@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -19,6 +21,15 @@ android {
         vectorDrawables {
             useSupportLibrary = true
         }
+
+        // Add Gemini API Key from local.properties
+        val properties = Properties()
+        val propertiesFile = project.rootProject.file("local.properties")
+        if (propertiesFile.exists()) {
+            properties.load(propertiesFile.inputStream())
+        }
+        val apiKey = properties.getProperty("GOOGLE_AI_API_KEY") ?: ""
+        buildConfigField("String", "GOOGLE_AI_API_KEY", "\"$apiKey\"")
     }
 
     buildTypes {
@@ -79,6 +90,7 @@ dependencies {
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.navigation.compose)
 
     // Core Android
     implementation(libs.androidx.core.ktx)
@@ -92,7 +104,7 @@ dependencies {
     // Room - Local Database
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
-    // ksp(libs.androidx.room.compiler)  // Disabled - KSP compatibility issue with Room 2.5.2+
+    ksp(libs.androidx.room.compiler)
 
     // CameraX - Camera Integration
     implementation(libs.androidx.camera.core)
@@ -100,6 +112,9 @@ dependencies {
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
     implementation(libs.androidx.camera.extensions)
+
+    // Accompanist Permissions - Runtime permission handling
+    implementation(libs.accompanist.permissions)
 
     // ML Kit - OCR
     implementation(libs.mlkit.text.recognition)
@@ -124,7 +139,7 @@ dependencies {
     // Moshi - JSON Serialization
     implementation(libs.moshi)
     implementation(libs.moshi.kotlin)
-    // ksp(libs.moshi.codegen) // Temporarily disabled - causes KSP issues
+    ksp(libs.moshi.codegen)
 
     // Testing
     testImplementation(libs.junit)

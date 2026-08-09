@@ -1,0 +1,88 @@
+package com.receipt2task.app.di
+
+import android.content.Context
+import androidx.room.Room
+import com.receipt2task.app.data.local.db.ReceiptDatabase
+import com.receipt2task.app.data.local.dao.GeminiReceiptParser
+import com.receipt2task.app.data.repository.ReceiptRepository
+import com.receipt2task.app.data.repository.ReceiptRepositoryImpl
+import com.receipt2task.app.domain.usecase.GetUpcomingDeadlinesUseCase
+import com.receipt2task.app.domain.usecase.MarkItemAsReturnedUseCase
+import com.receipt2task.app.domain.usecase.ScanReceiptUseCase
+import com.google.ai.client.generativeai.GenerativeModel
+
+/**
+ * ServiceLocator - Manual dependency injection without Hilt
+ * Provides singleton instances of all dependencies
+ */
+object ServiceLocator {
+    private var database: ReceiptDatabase? = null
+    private var repository: ReceiptRepository? = null
+    private var geminiParser: GeminiReceiptParser? = null
+    private var scanReceiptUseCase: ScanReceiptUseCase? = null
+    private var getUpcomingDeadlinesUseCase: GetUpcomingDeadlinesUseCase? = null
+    private var markItemAsReturnedUseCase: MarkItemAsReturnedUseCase? = null
+
+    fun initializeDatabase(context: Context) {
+        if (database == null) {
+            database = Room.databaseBuilder(
+                context,
+                ReceiptDatabase::class.java,
+                "receipt_database"
+            ).fallbackToDestructiveMigration().build()
+        }
+    }
+
+    fun getReceiptDatabase(): ReceiptDatabase {
+        return database ?: throw IllegalStateException("Database not initialized. Call initializeDatabase() first.")
+    }
+
+    fun getGeminiParser(): GeminiReceiptParser {
+        if (geminiParser == null) {
+            val apiKey = com.receipt2task.app.BuildConfig.GOOGLE_AI_API_KEY
+            if (apiKey.isEmpty()) {
+                throw IllegalStateException("Gemini API Key is missing. Please add GOOGLE_AI_API_KEY to your local.properties file.")
+            }
+            val generativeModel = GenerativeModel(
+                modelName = "gemini-2.5-flash",
+                apiKey = apiKey
+            )
+            geminiParser = GeminiReceiptParser(generativeModel)
+        }
+        return geminiParser!!
+    }
+
+    fun getReceiptRepository(): ReceiptRepository {
+        if (repository == null) {
+            val db = getReceiptDatabase()
+            val parser = getGeminiParser()
+            repository = ReceiptRepositoryImpl(db.receiptDao(), parser)
+        }
+        return repository!!
+    }
+
+    fun getScanReceiptUseCase(): ScanReceiptUseCase {
+        if (scanReceiptUseCase == null) {
+            val repo = getReceiptRepository()
+            val parser = getGeminiParser()
+            scanReceiptUseCase = ScanReceiptUseCase(repo, parser)
+        }
+        return scanReceiptUseCase!!
+    }
+
+    fun getGetUpcomingDeadlinesUseCase(): GetUpcomingDeadlinesUseCase {
+        if (getUpcomingDeadlinesUseCase == null) {
+            val repo = getReceiptRepository()
+            getUpcomingDeadlinesUseCase = GetUpcomingDeadlinesUseCase(repo)
+        }
+        return getUpcomingDeadlinesUseCase!!
+    }
+
+    fun getMarkItemAsReturnedUseCase(): MarkItemAsReturnedUseCase {
+        if (markItemAsReturnedUseCase == null) {
+            val repo = getReceiptRepository()
+            markItemAsReturnedUseCase = MarkItemAsReturnedUseCase(repo)
+        }
+        return markItemAsReturnedUseCase!!
+    }
+}

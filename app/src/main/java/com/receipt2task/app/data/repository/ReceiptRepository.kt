@@ -26,6 +26,11 @@ interface ReceiptRepository {
     suspend fun scanReceipt(ocrText: String): Result<Receipt>
 
     /**
+     * Scan a receipt that's already been parsed
+     */
+    suspend fun scanReceipt(receipt: Receipt): Result<Receipt>
+
+    /**
      * Retrieve a single receipt by ID from local cache.
      */
     fun getReceiptById(receiptId: Long): Flow<Receipt?>
@@ -51,7 +56,12 @@ interface ReceiptRepository {
     suspend fun deleteReceipt(receiptId: Long): Result<Unit>
 
     /**
-     * Mark an item as returned/completed.
+     * Mark an item as returned/completed by receipt and item ID.
+     */
+    suspend fun markItemAsReturned(receiptId: Long, itemId: Long): Result<Unit>
+
+    /**
+     * Mark an item as returned/completed by item ID only.
      */
     suspend fun markItemAsReturned(itemId: Long): Result<Unit>
 
@@ -59,6 +69,11 @@ interface ReceiptRepository {
      * Get all items with upcoming return deadlines (for reminders/notifications).
      */
     fun getUpcomingItems(): Flow<List<ReceiptItem>>
+
+    /**
+     * Get all items with upcoming return deadlines within target date in milliseconds.
+     */
+    fun getUpcomingItems(targetDateMillis: Long): Flow<List<ReceiptItem>>
 
     /**
      * Get all items with expired return deadlines (for archival/cleanup).

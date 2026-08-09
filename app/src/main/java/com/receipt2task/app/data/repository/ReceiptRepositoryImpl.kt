@@ -1,0 +1,216 @@
+package com.receipt2task.app.data.repository
+
+import com.receipt2task.app.data.local.dao.GeminiReceiptParser
+import com.receipt2task.app.data.local.dao.ReceiptDao
+import com.receipt2task.app.domain.model.Receipt
+import com.receipt2task.app.domain.model.ReceiptItem
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+
+/**
+ * ReceiptRepositoryImpl - Coordinates local Room database + remote Gemini parsing
+ * Implements the repository contract for receipt data access and transformation
+ */
+class ReceiptRepositoryImpl(
+    private val receiptDao: ReceiptDao,
+    private val geminiParser: GeminiReceiptParser
+) : ReceiptRepository {
+
+    override suspend fun scanReceipt(ocrText: String): Result<Receipt> = withContext(Dispatchers.IO) {
+        try {
+            // Parse OCR text using Gemini
+            val receipt = geminiParser.parseReceiptText(ocrText)
+            
+            // Save to local database
+            val receiptEntity = receipt.toEntity()
+            receiptDao.insertReceipt(receiptEntity)
+            
+            // Also save items
+            val itemEntities = receipt.items.map { it.toEntity(receiptEntity.id) }
+            if (itemEntities.isNotEmpty()) {
+                receiptDao.insertReceiptItems(itemEntities)
+            }
+            
+            Result.success(receipt)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    /**
+     * Overload for when Receipt object is already parsed
+     */
+    override suspend fun scanReceipt(receipt: Receipt): Result<Receipt> = withContext(Dispatchers.IO) {
+        try {
+            val receiptEntity = receipt.toEntity()
+            receiptDao.insertReceipt(receiptEntity)
+            
+            val itemEntities = receipt.items.map { it.toEntity(receiptEntity.id) }
+            if (itemEntities.isNotEmpty()) {
+                receiptDao.insertReceiptItems(itemEntities)
+            }
+            
+            Result.success(receipt)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override fun getReceiptById(receiptId: Long): Flow<Receipt?> =
+        receiptDao.getReceiptById(receiptId).map { entity ->
+            entity?.toDomainModel()
+        }
+
+    override fun getAllReceipts(): Flow<List<Receipt>> =
+        receiptDao.getAllReceipts().map { entities ->
+            entities.map { it.toDomainModel() }
+        }
+
+    override fun getAllReceiptsWithItems(): Flow<List<Receipt>> =
+        // For now, return same as getAllReceipts since we're not eager loading items yet
+        getAllReceipts()
+
+    override suspend fun updateReceipt(receipt: Receipt): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val entity = receipt.toEntity()
+            receiptDao.updateReceipt(entity)
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun deleteReceipt(receiptId: Long): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            // Deleting receipt will cascade delete items due to ForeignKey(onDelete = CASCADE)
+            receiptDao.getReceiptById(receiptId).collect { entity ->
+                if (entity != null) {
+                    receiptDao.deleteReceipt(entity)
+                }
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun markItemAsReturned(receiptId: Long, itemId: Long): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            receiptDao.getReceiptItemById(itemId).collect { entity ->
+                if (entity != null) {
+                    val updated = entity.copy(isReturned = true, returnedAt = System.currentTimeMillis())
+                    receiptDao.updateReceiptItem(updated)
+                }
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun markItemAsReturned(itemId: Long): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            try {
+                receiptDao.getReceiptItemById(itemId).collect { entity ->
+                    if (entity != null) {
+                        val updated = entity.copy(isReturned = true, returnedAt = System.currentTimeMillis())
+                        receiptDao.updateReceiptItem(updated)
+                    }
+                }
+                Result.success(Unit)
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+
+    override fun getUpcomingItems(): Flow<List<ReceiptItem>> {
+        val currentTimeMs = System.currentTimeMillis()
+        return receiptDao.getUpcomingItems(currentTimeMs).map { entities ->
+            entities.map { it.toDomainModel() }
+        }
+    }
+
+    override fun getUpcomingItems(targetDateMillis: Long): Flow<List<ReceiptItem>> =
+        receiptDao.getUpcomingItems(targetDateMillis).map { entities ->
+            entities.map { it.toDomainModel() }
+        }
+
+    override fun getExpiredItems(): Flow<List<ReceiptItem>> {
+        val currentTimeMs = System.currentTimeMillis()
+        return receiptDao.getExpiredItems(currentTimeMs).map { entities ->
+            entities.map { it.toDomainModel() }
+        }
+    }
+
+    override fun getReceiptCount(): Flow<Int> =
+        receiptDao.getReceiptCount()
+
+    override suspend fun clearAllReceipts(): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            receiptDao.deleteAllReceipts()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    // Transformation helpers
+    private fun Receipt.toEntity() =
+        com.receipt2task.app.data.local.entities.ReceiptEntity(
+            id = this.id.toLongOrNull() ?: System.currentTimeMillis(),
+            merchantName = this.merchantName,
+            merchantAddress = this.merchantAddress,
+            purchaseDate = this.purchaseDate.toEpochDay() * 86400000,
+            totalAmount = this.totalAmount,
+            imageUri = this.imageUri,
+            rawOcrText = this.rawOcrText,
+            returnPolicy = this.returnPolicy,
+            createdAt = this.createdAt
+        )
+
+    private fun com.receipt2task.app.data.local.entities.ReceiptEntity.toDomainModel() =
+        Receipt(
+            id = this.id.toString(),
+            merchantName = this.merchantName,
+            merchantAddress = this.merchantAddress,
+            purchaseDate = java.time.Instant.ofEpochMilli(this.purchaseDate).atZone(java.time.ZoneId.systemDefault()).toLocalDate(),
+            totalAmount = this.totalAmount,
+            items = emptyList(),
+            imageUri = this.imageUri,
+            rawOcrText = this.rawOcrText,
+            returnPolicy = this.returnPolicy,
+            createdAt = this.createdAt
+        )
+
+    private fun ReceiptItem.toEntity(receiptId: Long) =
+        com.receipt2task.app.data.local.entities.ReceiptItemEntity(
+            id = this.id.toLongOrNull() ?: 0,
+            receiptId = receiptId,
+            itemName = this.itemName,
+            description = this.description,
+            quantity = this.quantity,
+            unitPrice = this.unitPrice,
+            totalPrice = this.totalPrice,
+            returnDeadlineDate = this.returnDeadlineDate.toEpochDay() * 86400000,
+            returnPolicyDays = this.returnPolicyDays,
+            notes = this.notes,
+            createdAt = this.createdAt
+        )
+
+    private fun com.receipt2task.app.data.local.entities.ReceiptItemEntity.toDomainModel() =
+        ReceiptItem(
+            id = this.id.toString(),
+            receiptId = this.receiptId.toString(),
+            itemName = this.itemName,
+            description = this.description,
+            quantity = this.quantity,
+            unitPrice = this.unitPrice,
+            totalPrice = this.totalPrice,
+            returnDeadlineDate = java.time.Instant.ofEpochMilli(this.returnDeadlineDate).atZone(java.time.ZoneId.systemDefault()).toLocalDate(),
+            returnPolicyDays = this.returnPolicyDays,
+            notes = this.notes,
+            createdAt = this.createdAt
+        )
+}

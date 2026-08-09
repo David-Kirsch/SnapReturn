@@ -21,7 +21,7 @@ import com.receipt2task.app.data.local.entities.ReceiptItemEntity
  * Current version: 1 (initial schema)
  */
 @Database(
-    entities = [],
+    entities = [ReceiptEntity::class, ReceiptItemEntity::class],
     version = 1,
     exportSchema = true
 )
