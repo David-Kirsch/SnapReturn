@@ -1,0 +1,38 @@
+package com.receipt2task.app.data.local.entities
+
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.PrimaryKey
+
+/**
+ * Room entity representing a line item from a receipt.
+ */
+@Entity(
+    tableName = "receipt_items",
+    foreignKeys = [
+        ForeignKey(
+            entity = ReceiptEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["receiptId"],
+            onDelete = ForeignKey.CASCADE,
+            onUpdate = ForeignKey.CASCADE
+        )
+    ]
+)
+data class ReceiptItemEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0,
+    val receiptId: Long,
+    val itemName: String,
+    val description: String? = null,
+    val quantity: Int,
+    val unitPrice: Double,
+    val totalPrice: Double = 0.0,
+    val returnDeadlineDate: Long,
+    val returnPolicyDays: Int = 0,
+    val notes: String? = null,
+    val isReturned: Boolean = false,
+    val returnedAt: Long? = null,
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
+)

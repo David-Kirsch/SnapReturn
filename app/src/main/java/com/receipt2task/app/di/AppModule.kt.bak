@@ -1,0 +1,107 @@
+package com.receipt2task.app.di
+
+import android.content.Context
+import com.google.ai.client.generativeai.GenerativeModel
+import com.receipt2task.app.data.local.dao.ReceiptDao
+import com.receipt2task.app.data.local.db.ReceiptDatabase
+import com.receipt2task.app.data.remote.GeminiReceiptParser
+import com.receipt2task.app.data.repository.ReceiptRepository
+import com.receipt2task.app.data.repository.ReceiptRepositoryImpl
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+
+/**
+ * Hilt Dependency Injection module for Receipt2Task.
+ *
+ * Provides singleton instances of:
+ * - Room Database & DAO
+ * - Gemini API client
+ * - Repository implementation
+ *
+ * Scope: Application-wide (SingletonComponent)
+ * Thread-safe initialization via Hilt's @Singleton annotation
+ */
+@Module
+@InstallIn(SingletonComponent::class)
+object AppModule {
+
+    // ===== Database & DAO =====
+
+    /**
+     * Provide Room Database instance.
+     * Lazily initialized on first access.
+     */
+    @Singleton
+    @Provides
+    fun provideReceiptDatabase(
+        @ApplicationContext context: Context
+    ): ReceiptDatabase {
+        return ReceiptDatabase.getInstance(context)
+    }
+
+    /**
+     * Provide ReceiptDao from database.
+     */
+    @Singleton
+    @Provides
+    fun provideReceiptDao(database: ReceiptDatabase): ReceiptDao {
+        return database.receiptDao()
+    }
+
+    // ===== Gemini AI Client =====
+
+    /**
+     * Provide GenerativeModel for Gemini API.
+     * Uses gemini-1.5-flash model for fast structured JSON responses.
+     * API key must be in BuildConfig.GEMINI_API_KEY (set via secrets.properties or local.properties).
+     *
+     * Configuration:
+     * - Model: gemini-1.5-flash (cost-effective, fast)
+     * - Temperature: 0.0 (deterministic output for structured data)
+     */
+    @Singleton
+    @Provides
+    fun provideGenerativeModel(): GenerativeModel {
+        // Note: API key should be retrieved from BuildConfig or environment.
+        // This is a placeholder. In production, use com.receipt2task.app.BuildConfig.GEMINI_API_KEY
+        val apiKey = System.getenv("GEMINI_API_KEY") ?: ""
+        return GenerativeModel(
+            modelName = "gemini-1.5-flash",
+            apiKey = apiKey,
+            generationConfig = com.google.ai.client.generativeai.type.generationConfig {
+                temperature = 0.0f
+                topK = 1
+            }
+        )
+    }
+
+    /**
+     * Provide GeminiReceiptParser for OCR → structured parsing.
+     */
+    @Singleton
+    @Provides
+    fun provideGeminiReceiptParser(
+        generativeModel: GenerativeModel
+    ): GeminiReceiptParser {
+        return GeminiReceiptParser(generativeModel)
+    }
+
+    // ===== Repository =====
+
+    /**
+     * Provide ReceiptRepository implementation.
+     * Coordinates between local Room DB and remote Gemini parsing.
+     */
+    @Singleton
+    @Provides
+    fun provideReceiptRepository(
+        receiptDao: ReceiptDao,
+        geminiParser: GeminiReceiptParser
+    ): ReceiptRepository {
+        return ReceiptRepositoryImpl(receiptDao, geminiParser)
+    }
+}
