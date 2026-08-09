@@ -31,6 +31,13 @@ android {
         }
     }
 
+    bundle {
+        // Enable ABI splits for proper 16KB alignment on Android 15+ devices
+        abi {
+            enableSplit = true
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
@@ -49,6 +56,8 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+        pickFirst("lib/arm64-v8a/libandroidx.graphics.path.so")
+        pickFirst("lib/arm64-v8a/libimage_processing_util_jni.so")
     }
 }
 
