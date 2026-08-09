@@ -57,38 +57,42 @@ fun EmptyStateScreen(
         Column(
             modifier = Modifier.fillMaxSize()
         ) {
-            // Top bar now handles statusBarsPadding internally to extend edge-to-edge
             TopNavigationBar()
 
-            // Scrollable content area
+            // Scrollable Content Area
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 20.dp),
+                    // Updated Padding: Add 100.dp to the bottom so list content clears the dock
+                    .padding(
+                        start = 16.dp,
+                        top = 20.dp,
+                        end = 16.dp,
+                        bottom = 100.dp
+                    ),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
                 FeatureCard(onScanClick = onScanClick)
                 TaskListSection()
-                Spacer(modifier = Modifier.height(16.dp))
             }
+        }
 
-            // Bottom bar with navigationBarsPadding to respect gesture navigation
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-            ) {
-                BottomNavigationBar(
-                    selectedItem = selectedNavItem,
-                    onNavigationItemClick = {
-                        viewModel.updateSelectedNavItem(it)
-                        onNavigationItemClick(it)
-                    }
-                )
-            }
+        // Overlay Bottom Navigation Bar anchored at the bottom of the Box
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+        ) {
+            BottomNavigationBar(
+                selectedItem = selectedNavItem,
+                onNavigationItemClick = {
+                    viewModel.updateSelectedNavItem(it)
+                    onNavigationItemClick(it)
+                }
+            )
         }
     }
 }
