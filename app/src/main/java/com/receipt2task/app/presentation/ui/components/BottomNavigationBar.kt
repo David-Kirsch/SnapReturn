@@ -4,9 +4,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.extended.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,13 +39,13 @@ fun BottomNavigationBar(
         NavigationItem(
             id = "scan",
             label = "Scan",
-            icon = Icons.Default.List,
+            icon = Icons.Outlined.Receipt,
             contentDescription = "Scan Receipt"
         ),
         NavigationItem(
             id = "categories",
             label = "Categories",
-            icon = Icons.Default.Settings,
+            icon = Icons.Outlined.Category,
             contentDescription = "Categories"
         ),
         NavigationItem(
@@ -58,30 +61,74 @@ fun BottomNavigationBar(
             .fillMaxWidth()
             .wrapContentHeight()
             .background(
-                color = Color(0xFFF5F5F5),
-                shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+                color = Color(0xFFC0C5D0),
+                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
             )
             .shadow(
-                elevation = 12.dp,
-                shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+                elevation = 16.dp,
+                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
             )
-            .padding(vertical = 12.dp)
+            .padding(vertical = 8.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(72.dp)
+                .height(80.dp)
                 .padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            navigationItems.forEach { item ->
-                BottomNavItem(
-                    item = item,
-                    isSelected = selectedItem?.id == item.id,
-                    onClick = { onNavigationItemClick(item) }
+            // Home
+            BottomNavItem(
+                item = navigationItems[0],
+                isSelected = selectedItem?.id == navigationItems[0].id,
+                onClick = { onNavigationItemClick(navigationItems[0]) },
+                isFab = false
+            )
+
+            // Scan
+            BottomNavItem(
+                item = navigationItems[1],
+                isSelected = selectedItem?.id == navigationItems[1].id,
+                onClick = { onNavigationItemClick(navigationItems[1]) },
+                isFab = false
+            )
+
+            // FAB Center Camera Icon
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .background(
+                        color = Color(0xFF666666),
+                        shape = CircleShape
+                    )
+                    .shadow(elevation = 8.dp, shape = CircleShape)
+                    .clickable { onNavigationItemClick(navigationItems[1]) },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Receipt,
+                    contentDescription = "Scan Receipt",
+                    modifier = Modifier.size(32.dp),
+                    tint = Color.White
                 )
             }
+
+            // Categories
+            BottomNavItem(
+                item = navigationItems[2],
+                isSelected = selectedItem?.id == navigationItems[2].id,
+                onClick = { onNavigationItemClick(navigationItems[2]) },
+                isFab = false
+            )
+
+            // Settings
+            BottomNavItem(
+                item = navigationItems[3],
+                isSelected = selectedItem?.id == navigationItems[3].id,
+                onClick = { onNavigationItemClick(navigationItems[3]) },
+                isFab = false
+            )
         }
     }
 }
@@ -90,8 +137,11 @@ fun BottomNavigationBar(
 fun RowScope.BottomNavItem(
     item: NavigationItem,
     isSelected: Boolean = false,
-    onClick: () -> Unit = {}
+    onClick: () -> Unit = {},
+    isFab: Boolean = false
 ) {
+    if (isFab) return
+
     val interactionSource = remember { MutableInteractionSource() }
 
     Column(
@@ -110,7 +160,7 @@ fun RowScope.BottomNavItem(
             imageVector = item.icon,
             contentDescription = item.contentDescription,
             modifier = Modifier.size(28.dp),
-            tint = if (isSelected) Color(0xFFFF6B35) else Color(0xFF999999)
+            tint = Color(0xFF333333)
         )
 
         Spacer(modifier = Modifier.height(4.dp))
@@ -118,21 +168,8 @@ fun RowScope.BottomNavItem(
         Text(
             text = item.label,
             fontSize = 11.sp,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-            color = if (isSelected) Color(0xFFFF6B35) else Color(0xFF999999)
+            fontWeight = FontWeight.Normal,
+            color = Color(0xFF333333)
         )
-
-        if (isSelected) {
-            Spacer(modifier = Modifier.height(4.dp))
-            Box(
-                modifier = Modifier
-                    .width(32.dp)
-                    .height(3.dp)
-                    .background(
-                        color = Color(0xFFFF6B35),
-                        shape = RoundedCornerShape(1.5.dp)
-                    )
-            )
-        }
     }
 }

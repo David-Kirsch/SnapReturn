@@ -71,13 +71,14 @@ data class TaskListItemData(
     val title: String,
     val status: String,
     val amount: String,
-    val notificationCount: Int
+    val notificationCount: Int,
+    val isOverdue: Boolean = false
 )
 
 val PLACEHOLDER_TASKS = listOf(
     TaskListItemData(
         id = "1",
-        icon = Icons.Default.ShoppingCart,
+        icon = Icons.Default.Favorite,
         title = "Office Supplies - Target",
         status = "Due Today",
         amount = "$124.50",
@@ -85,19 +86,20 @@ val PLACEHOLDER_TASKS = listOf(
     ),
     TaskListItemData(
         id = "2",
-        icon = Icons.Default.Favorite,
-        title = "Groceries - Whole Foods",
-        status = "Due in 3 days",
-        amount = "$89.99",
-        notificationCount = 1
+        icon = Icons.Default.Build,
+        title = "Tech Upgrade - Best Buy",
+        status = "Due in 3 Days",
+        amount = "$899.99",
+        notificationCount = 0
     ),
     TaskListItemData(
         id = "3",
-        icon = Icons.Default.Settings,
-        title = "Electronics - Best Buy",
-        status = "Due in 15 days",
-        amount = "$299.00",
-        notificationCount = 0
+        icon = Icons.Default.Favorite,
+        title = "Travel Expenses - Delta",
+        status = "Overdue",
+        amount = "$450.00",
+        notificationCount = 0,
+        isOverdue = true
     )
 )
 
@@ -106,31 +108,30 @@ fun TaskListItem(task: TaskListItemData) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(72.dp)
+            .wrapContentHeight()
             .background(
                 color = Color(0xFFC0C5D0),
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(16.dp)
             )
             .shadow(
                 elevation = 4.dp,
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(16.dp)
             )
-            .padding(12.dp)
+            .padding(16.dp)
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxSize(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // Left: Icon
             Box(
                 modifier = Modifier
                     .size(48.dp)
                     .background(
                         color = Color(0xFF3A4563),
-                        shape = RoundedCornerShape(8.dp)
-                    )
-                    .clip(RoundedCornerShape(8.dp)),
+                        shape = RoundedCornerShape(12.dp)
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -141,66 +142,61 @@ fun TaskListItem(task: TaskListItemData) {
                 )
             }
 
+            Spacer(modifier = Modifier.width(12.dp))
+
+            // Center: Title and Status
             Column(
-                modifier = Modifier
-                    .weight(1f),
-                verticalArrangement = Arrangement.Center
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
                     text = task.title,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
                     color = Color(0xFF1A1A1A),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    maxLines = 1
                 )
 
-                Spacer(modifier = Modifier.height(4.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = task.status,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Normal,
-                        color = Color(0xFF666666)
-                    )
-
-                    Text(
-                        text = "•",
-                        fontSize = 11.sp,
-                        color = Color(0xFFB0B0B0)
-                    )
-
-                    Text(
-                        text = task.amount,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF333333)
-                    )
-                }
+                Text(
+                    text = task.status,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Normal,
+                    color = if (task.isOverdue) Color(0xFFCC0000) else Color(0xFF666666)
+                )
             }
 
-            if (task.notificationCount > 0) {
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .background(
-                            color = Color(0xFFFF6B35),
-                            shape = CircleShape
+            Spacer(modifier = Modifier.width(12.dp))
+
+            // Right: Amount and Notification Badge
+            Column(
+                modifier = Modifier.wrapContentWidth(),
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = task.amount,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF1A1A1A)
+                )
+
+                if (task.notificationCount > 0) {
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .background(
+                                color = Color(0xFFCC0000),
+                                shape = CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = task.notificationCount.toString(),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
                         )
-                        .clip(CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = task.notificationCount.toString(),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
+                    }
                 }
             }
         }
