@@ -56,9 +56,15 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+        // Disable legacy packaging to ensure native libraries remain uncompressed and properly aligned
+        jniLibs {
+            useLegacyPackaging = false
+        }
         pickFirst("lib/arm64-v8a/libandroidx.graphics.path.so")
         pickFirst("lib/arm64-v8a/libimage_processing_util_jni.so")
     }
+
+    ndkVersion = "27.0.12077973"
 }
 
 dependencies {
@@ -97,6 +103,9 @@ dependencies {
 
     // ML Kit - OCR
     implementation(libs.mlkit.text.recognition)
+    
+    // Jetpack Graphics Path - Compose graphics (with 16KB alignment support)
+    implementation(libs.androidx.graphics.path)
 
     // Google Generative AI - Gemini
     implementation(libs.google.generativeai)
