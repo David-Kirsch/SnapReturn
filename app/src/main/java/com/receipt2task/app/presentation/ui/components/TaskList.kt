@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -66,6 +67,15 @@ fun TaskListSection() {
     }
 }
 
+val TaskCardMetallicGradient = Brush.verticalGradient(
+    colors = listOf(
+        Color(0xFFFFFFFF), // Bright top edge specular reflection
+        Color(0xFFE5E8ED), // Light upper silver
+        Color(0xFFC4C9D3), // Mid-tone brushed aluminum
+        Color(0xFFB0B5C0)  // Darker base edge
+    )
+)
+
 data class TaskListItemData(
     val id: String,
     val icon: ImageVector,
@@ -106,39 +116,53 @@ val PLACEHOLDER_TASKS = listOf(
 
 @Composable
 fun TaskListItem(task: TaskListItemData) {
-    val shape = RoundedCornerShape(16.dp)
+    val cardShape = RoundedCornerShape(18.dp)
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .wrapContentHeight()
+            // Outer elevation shadow
             .shadow(
                 elevation = 6.dp,
-                shape = shape,
-                clip = true // Clips the shadow bounds so it doesn't bleed inside
+                shape = cardShape,
+                ambientColor = Color.Black.copy(alpha = 0.4f),
+                spotColor = Color.Black.copy(alpha = 0.5f)
             )
-            .background(
-                brush = MetallicCardGradient,
-                shape = shape
-            )
+            .clip(cardShape)
+            // Outer subtle dark metallic rim
             .border(
                 width = 1.dp,
-                color = Color.White.copy(alpha = 0.6f), // Clean subtle highlight edge
-                shape = shape
+                color = Color(0xFF6B7280),
+                shape = cardShape
             )
-            .padding(16.dp)
+            // Main metallic surface fill
+            .background(brush = TaskCardMetallicGradient)
+            // Inner white highlight rim stroke
+            .padding(1.dp)
+            .border(
+                width = 1.dp,
+                color = Color.White.copy(alpha = 0.9f),
+                shape = RoundedCornerShape(17.dp)
+            )
+            .padding(14.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Left: Icon
+            // Left: Dark Slate Icon Tile
             Box(
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(46.dp)
                     .background(
                         color = Color(0xFF28324A),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = Color.White.copy(alpha = 0.2f),
                         shape = RoundedCornerShape(12.dp)
                     ),
                 contentAlignment = Alignment.Center
@@ -153,16 +177,16 @@ fun TaskListItem(task: TaskListItemData) {
 
             Spacer(modifier = Modifier.width(12.dp))
 
-            // Center: Title and Status
+            // Center: Title & Status
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
                     text = task.title,
-                    fontSize = 14.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF1E2022),
+                    color = Color(0xFF0C0D10),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -177,7 +201,7 @@ fun TaskListItem(task: TaskListItemData) {
 
             Spacer(modifier = Modifier.width(12.dp))
 
-            // Right: Amount and Notification Badge
+            // Right: Amount & Badge
             Column(
                 modifier = Modifier.wrapContentWidth(),
                 horizontalAlignment = Alignment.End,
@@ -185,9 +209,9 @@ fun TaskListItem(task: TaskListItemData) {
             ) {
                 Text(
                     text = task.amount,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF1E2022)
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color(0xFF0C0D10)
                 )
 
                 if (task.notificationCount > 0) {
@@ -197,7 +221,8 @@ fun TaskListItem(task: TaskListItemData) {
                             .background(
                                 color = Color(0xFFD32F2F),
                                 shape = CircleShape
-                            ),
+                            )
+                            .border(1.dp, Color.White, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
