@@ -1,6 +1,7 @@
 package com.receipt2task.app.presentation.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -105,17 +106,25 @@ val PLACEHOLDER_TASKS = listOf(
 
 @Composable
 fun TaskListItem(task: TaskListItemData) {
+    val shape = RoundedCornerShape(16.dp)
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .wrapContentHeight()
-            .background(
-                color = Color(0xFFC0C5D0),
-                shape = RoundedCornerShape(16.dp)
-            )
             .shadow(
-                elevation = 4.dp,
-                shape = RoundedCornerShape(16.dp)
+                elevation = 6.dp,
+                shape = shape,
+                clip = true // Clips the shadow bounds so it doesn't bleed inside
+            )
+            .background(
+                brush = MetallicCardGradient,
+                shape = shape
+            )
+            .border(
+                width = 1.dp,
+                color = Color.White.copy(alpha = 0.6f), // Clean subtle highlight edge
+                shape = shape
             )
             .padding(16.dp)
     ) {
@@ -127,9 +136,9 @@ fun TaskListItem(task: TaskListItemData) {
             // Left: Icon
             Box(
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(44.dp)
                     .background(
-                        color = Color(0xFF3A4563),
+                        color = Color(0xFF28324A),
                         shape = RoundedCornerShape(12.dp)
                     ),
                 contentAlignment = Alignment.Center
@@ -137,8 +146,8 @@ fun TaskListItem(task: TaskListItemData) {
                 Icon(
                     imageVector = task.icon,
                     contentDescription = task.title,
-                    modifier = Modifier.size(24.dp),
-                    tint = Color(0xFFE8E8E8)
+                    modifier = Modifier.size(22.dp),
+                    tint = Color.White
                 )
             }
 
@@ -147,21 +156,22 @@ fun TaskListItem(task: TaskListItemData) {
             // Center: Title and Status
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
                     text = task.title,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF1A1A1A),
-                    maxLines = 1
+                    color = Color(0xFF1E2022),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
 
                 Text(
                     text = task.status,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.Normal,
-                    color = if (task.isOverdue) Color(0xFFCC0000) else Color(0xFF666666)
+                    fontWeight = FontWeight.Medium,
+                    color = if (task.isOverdue) Color(0xFFD32F2F) else Color(0xFF5A6065)
                 )
             }
 
@@ -177,15 +187,15 @@ fun TaskListItem(task: TaskListItemData) {
                     text = task.amount,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF1A1A1A)
+                    color = Color(0xFF1E2022)
                 )
 
                 if (task.notificationCount > 0) {
                     Box(
                         modifier = Modifier
-                            .size(24.dp)
+                            .size(20.dp)
                             .background(
-                                color = Color(0xFFCC0000),
+                                color = Color(0xFFD32F2F),
                                 shape = CircleShape
                             ),
                         contentAlignment = Alignment.Center

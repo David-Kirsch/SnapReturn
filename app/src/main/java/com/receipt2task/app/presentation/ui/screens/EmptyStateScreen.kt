@@ -55,34 +55,40 @@ fun EmptyStateScreen(
             )
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .systemBarsPadding()
+            modifier = Modifier.fillMaxSize()
         ) {
+            // Top bar now handles statusBarsPadding internally to extend edge-to-edge
             TopNavigationBar()
 
-            // Scrollable content area (weight=1f)
+            // Scrollable content area
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 24.dp),
+                    .padding(horizontal = 16.dp, vertical = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(24.dp)
+                verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
                 FeatureCard(onScanClick = onScanClick)
                 TaskListSection()
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
-            BottomNavigationBar(
-                selectedItem = selectedNavItem,
-                onNavigationItemClick = {
-                    viewModel.updateSelectedNavItem(it)
-                    onNavigationItemClick(it)
-                }
-            )
+            // Bottom bar with navigationBarsPadding to respect gesture navigation
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+            ) {
+                BottomNavigationBar(
+                    selectedItem = selectedNavItem,
+                    onNavigationItemClick = {
+                        viewModel.updateSelectedNavItem(it)
+                        onNavigationItemClick(it)
+                    }
+                )
+            }
         }
     }
 }
