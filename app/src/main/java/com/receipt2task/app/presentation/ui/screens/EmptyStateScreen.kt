@@ -31,11 +31,12 @@ import com.receipt2task.app.presentation.ui.viewmodel.EmptyStateViewModel
  */
 @Composable
 fun EmptyStateScreen(
-    viewModel: EmptyStateViewModel = viewModel(),
+    viewModel: EmptyStateViewModel,
     onScanClick: () -> Unit = {},
     onNavigationItemClick: (NavigationItem) -> Unit = {}
 ) {
     val selectedNavItem by viewModel.selectedNavigationItem.collectAsState()
+    val tasks by viewModel.tasks.collectAsState()
 
     Box(
         modifier = Modifier
@@ -76,7 +77,7 @@ fun EmptyStateScreen(
                 verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
                 FeatureCard(onScanClick = onScanClick)
-                TaskListSection()
+                TaskListSection(tasks = tasks)
             }
         }
 

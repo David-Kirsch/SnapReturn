@@ -5,6 +5,7 @@ import com.google.ai.client.generativeai.GenerativeModel
 import com.receipt2task.app.domain.model.Receipt
 import com.receipt2task.app.domain.model.ReceiptItem
 import com.squareup.moshi.JsonAdapter
+import com.squareup.moshi.JsonClass
 import com.squareup.moshi.Moshi
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -18,6 +19,7 @@ class GeminiReceiptParser(
 ) {
     private val moshi = Moshi.Builder().build()
 
+    @JsonClass(generateAdapter = true)
     data class ParsedReceipt(
         val merchant: String,
         val purchase_date: String,
@@ -26,9 +28,10 @@ class GeminiReceiptParser(
         val items: List<ParsedItem> = emptyList()
     )
 
+    @JsonClass(generateAdapter = true)
     data class ParsedItem(
         val name: String,
-        val quantity: Int,
+        val quantity: Double,
         val price: Double,
         val return_days: Int = 30
     )
@@ -124,7 +127,7 @@ class GeminiReceiptParser(
                 receiptId = "${System.currentTimeMillis()}",
                 itemName = item.name,
                 description = null,
-                quantity = item.quantity,
+                quantity = item.quantity.toInt(),
                 unitPrice = item.price,
                 totalPrice = item.price * item.quantity,
                 returnDeadlineDate = purchaseDate.plusDays(item.return_days.toLong()),

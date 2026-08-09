@@ -54,11 +54,11 @@ interface ReceiptDao {
     @Delete
     suspend fun deleteReceiptItem(item: ReceiptItemEntity)
 
-    @Query("SELECT * FROM receipt_items WHERE returnDeadlineDate > :currentTimeMs ORDER BY returnDeadlineDate ASC")
-    fun getUpcomingItems(currentTimeMs: Long): Flow<List<ReceiptItemEntity>>
+    @Query("SELECT * FROM receipt_items WHERE returnDeadlineDate >= :nowMs AND isReturned = 0 ORDER BY returnDeadlineDate ASC")
+    fun getUpcomingItems(nowMs: Long): Flow<List<ReceiptItemEntity>>
 
-    @Query("SELECT * FROM receipt_items WHERE returnDeadlineDate <= :currentTimeMs ORDER BY returnDeadlineDate DESC")
-    fun getExpiredItems(currentTimeMs: Long): Flow<List<ReceiptItemEntity>>
+    @Query("SELECT * FROM receipt_items WHERE returnDeadlineDate < :nowMs AND isReturned = 0 ORDER BY returnDeadlineDate DESC")
+    fun getExpiredItems(nowMs: Long): Flow<List<ReceiptItemEntity>>
 
     @Query("SELECT * FROM receipt_items WHERE receiptId = :receiptId AND isReturned = 0 ORDER BY returnDeadlineDate ASC")
     fun getUnreturnedItemsByReceipt(receiptId: Long): Flow<List<ReceiptItemEntity>>

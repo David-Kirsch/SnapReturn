@@ -3,15 +3,18 @@ package com.receipt2task.app.presentation.ui.viewmodel
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.receipt2task.app.domain.model.ReceiptItem
+import com.receipt2task.app.domain.usecase.GetUpcomingDeadlinesUseCase
 import com.receipt2task.app.presentation.ui.screens.NavigationItem
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.*
 
 /**
  * EmptyStateViewModel - ViewModel for managing the empty state screen's state.
  */
-class EmptyStateViewModel : ViewModel() {
+class EmptyStateViewModel(
+    private val getUpcomingDeadlinesUseCase: GetUpcomingDeadlinesUseCase
+) : ViewModel() {
 
     private val _selectedNavigationItem = MutableStateFlow<NavigationItem?>(
         NavigationItem(
@@ -22,6 +25,14 @@ class EmptyStateViewModel : ViewModel() {
         )
     )
     val selectedNavigationItem: StateFlow<NavigationItem?> = _selectedNavigationItem.asStateFlow()
+
+    // Observe tasks from the database
+    val tasks: StateFlow<List<ReceiptItem>> = getUpcomingDeadlinesUseCase.execute()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
 
     fun updateSelectedNavItem(item: NavigationItem) {
         _selectedNavigationItem.value = item

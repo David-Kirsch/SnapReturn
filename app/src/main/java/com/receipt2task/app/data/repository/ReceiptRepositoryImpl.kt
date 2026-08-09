@@ -126,8 +126,8 @@ class ReceiptRepositoryImpl(
         }
 
     override fun getUpcomingItems(): Flow<List<ReceiptItem>> {
-        val currentTimeMs = System.currentTimeMillis()
-        return receiptDao.getUpcomingItems(currentTimeMs).map { entities ->
+        val nowMs = System.currentTimeMillis()
+        return receiptDao.getUpcomingItems(nowMs).map { entities ->
             entities.map { it.toDomainModel() }
         }
     }
@@ -138,8 +138,8 @@ class ReceiptRepositoryImpl(
         }
 
     override fun getExpiredItems(): Flow<List<ReceiptItem>> {
-        val currentTimeMs = System.currentTimeMillis()
-        return receiptDao.getExpiredItems(currentTimeMs).map { entities ->
+        val nowMs = System.currentTimeMillis()
+        return receiptDao.getExpiredItems(nowMs).map { entities ->
             entities.map { it.toDomainModel() }
         }
     }

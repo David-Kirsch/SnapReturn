@@ -20,14 +20,16 @@ class GetUpcomingDeadlinesUseCase(
      * @return Flow of items sorted by deadline (urgent first)
      */
     fun execute(daysFromNow: Int = 30): Flow<List<ReceiptItem>> {
+        val nowMs = System.currentTimeMillis()
         val targetDate = LocalDate.now().plusDays(daysFromNow.toLong())
         val targetMillis = targetDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
         
-        return repository.getUpcomingItems(targetMillis).map { items ->
-            // Sort by deadline: overdue first, then by days remaining
-            items.sortedBy { item ->
-                item.returnDeadlineDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-            }
+        return repository.getUpcomingItems(nowMs).map { items ->
+            // Filter by deadline: only items due within the window
+            items.filter { item ->
+                val deadlineMs = item.returnDeadlineDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                deadlineMs <= targetMillis
+            }.sortedBy { it.returnDeadlineDate }
         }
     }
 

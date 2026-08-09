@@ -18,12 +18,17 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.receipt2task.app.domain.model.ReceiptItem
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 
 @Composable
-fun TaskListSection() {
+fun TaskListSection(tasks: List<ReceiptItem> = emptyList()) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -53,18 +58,55 @@ fun TaskListSection() {
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Use Column instead of LazyColumn (parent is already scrollable)
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .wrapContentHeight(),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            PLACEHOLDER_TASKS.forEach { task ->
-                TaskListItem(task = task)
+        if (tasks.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 40.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "No upcoming return deadlines.\nScan a receipt to get started!",
+                    color = Color(0xFFB0B0B0),
+                    fontSize = 14.sp,
+                    textAlign = TextAlign.Center,
+                    lineHeight = 20.sp
+                )
+            }
+        } else {
+            // Use Column instead of LazyColumn (parent is already scrollable)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .wrapContentHeight(),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                tasks.forEach { task ->
+                    TaskListItem(task = task.toUiModel())
+                }
             }
         }
     }
+}
+
+private fun ReceiptItem.toUiModel(): TaskListItemData {
+    val daysUntil = ChronoUnit.DAYS.between(LocalDate.now(), this.returnDeadlineDate)
+    val status = when {
+        daysUntil < 0 -> "Overdue"
+        daysUntil == 0L -> "Due Today"
+        daysUntil == 1L -> "Due Tomorrow"
+        else -> "Due in $daysUntil Days"
+    }
+    
+    return TaskListItemData(
+        id = this.id,
+        icon = Icons.Default.ShoppingCart,
+        title = this.itemName,
+        status = status,
+        amount = "$${String.format("%.2f", this.totalPrice)}",
+        notificationCount = if (daysUntil <= 1) 1 else 0,
+        isOverdue = daysUntil < 0
+    )
 }
 
 val TaskCardMetallicGradient = Brush.verticalGradient(
