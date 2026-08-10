@@ -18,6 +18,9 @@
     <!-- Required for WorkManager background execution -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    
+    <!-- Permission for accessing photo album -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
 
     <!-- Feature declarations -->
     <uses-feature

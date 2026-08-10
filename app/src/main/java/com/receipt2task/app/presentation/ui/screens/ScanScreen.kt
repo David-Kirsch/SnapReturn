@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
@@ -20,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -64,6 +67,24 @@ fun ScanScreen(
     val scanState by viewModel.scanState.collectAsState()
 
     val cameraPermissionState = rememberPermissionState(Manifest.permission.CAMERA)
+
+    // Photo picker launcher
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                val bitmap = context.contentResolver.openInputStream(uri)?.use { inputStream ->
+                    android.graphics.BitmapFactory.decodeStream(inputStream)
+                }
+                if (bitmap != null) {
+                    viewModel.processImage(bitmap)
+                }
+            } catch (e: Exception) {
+                Log.e("ScanScreen", "Failed to load image from gallery", e)
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         cameraPermissionState.launchPermissionRequest()
@@ -129,6 +150,13 @@ fun ScanScreen(
                             onImageCaptured = { bitmap ->
                                 viewModel.processImage(bitmap)
                             },
+                            onGallerySelected = {
+                                photoPickerLauncher.launch(
+                                    androidx.activity.result.PickVisualMediaRequest(
+                                        ActivityResultContracts.PickVisualMedia.ImageOnly
+                                    )
+                                )
+                            },
                             onBack = onBack
                         )
                     }
@@ -150,6 +178,7 @@ private fun CameraScreen(
     lifecycleOwner: androidx.lifecycle.LifecycleOwner,
     context: Context,
     onImageCaptured: (Bitmap) -> Unit,
+    onGallerySelected: () -> Unit,
     onBack: () -> Unit
 ) {
     val imageCapture = remember {
@@ -205,24 +234,45 @@ private fun CameraScreen(
         //     modifier = Modifier.align(Alignment.TopCenter)
         // )
 
-        // Capture Button
-        FloatingActionButton(
-            onClick = {
-                captureImage(imageCapture, context, onImageCaptured)
-            },
+        // Capture and Gallery Buttons
+        Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 32.dp)
-                .size(64.dp),
-            containerColor = Color(0xFFFF4E00),
-            shape = CircleShape
+                .padding(bottom = 32.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = Icons.Default.Check,
-                contentDescription = "Capture",
-                tint = Color.White,
-                modifier = Modifier.size(32.dp)
-            )
+            // Gallery Button
+            FloatingActionButton(
+                onClick = onGallerySelected,
+                modifier = Modifier.size(64.dp),
+                containerColor = Color(0xFF333333),
+                shape = CircleShape
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Image,
+                    contentDescription = "Pick from gallery",
+                    tint = Color.White,
+                    modifier = Modifier.size(32.dp)
+                )
+            }
+
+            // Capture Button
+            FloatingActionButton(
+                onClick = {
+                    captureImage(imageCapture, context, onImageCaptured)
+                },
+                modifier = Modifier.size(64.dp),
+                containerColor = Color(0xFFFF4E00),
+                shape = CircleShape
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = "Capture",
+                    tint = Color.White,
+                    modifier = Modifier.size(32.dp)
+                )
+            }
         }
 
         // Guide Text
