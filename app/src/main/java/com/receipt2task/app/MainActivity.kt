@@ -50,6 +50,7 @@ fun AppNavigation() {
                 },
                 onNavigationItemClick = { item ->
                     when (item.id) {
+                        "tasks" -> navController.navigate("tasks")
                         "scan" -> navController.navigate("scan")
                         "categories" -> navController.navigate("categories")
                         "settings" -> navController.navigate("settings")
@@ -66,6 +67,9 @@ fun AppNavigation() {
                     navController.popBackStack()
                 }
             )
+        }
+        composable("tasks") {
+            PlaceholderScreen(title = "Tasks", onBack = { navController.popBackStack() })
         }
         composable("categories") {
             PlaceholderScreen(title = "Categories", onBack = { navController.popBackStack() })

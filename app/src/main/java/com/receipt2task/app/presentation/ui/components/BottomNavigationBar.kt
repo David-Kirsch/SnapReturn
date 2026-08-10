@@ -9,19 +9,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.DocumentScanner
-import androidx.compose.material.icons.filled.Grid3x3
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.ListAlt
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.outlined.Category
-import androidx.compose.material.icons.outlined.CropFree
-import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -96,14 +92,13 @@ fun BottomNavigationBar(
     selectedItem: NavigationItem? = null,
     onNavigationItemClick: (NavigationItem) -> Unit = {}
 ) {
-    val navigationItems = listOf(
-        NavigationItem("home", "Home", Icons.Default.Home, "Home"),
-        NavigationItem("scan", "Scan", Icons.Filled.DocumentScanner, "Scan"),
-        NavigationItem("categories", "Categories", Icons.Filled.Category, "Categories"),
-        NavigationItem("settings", "Settings", Icons.Default.Settings, "Settings")
-    )
+    // Defined distinct NavigationItem destinations including Tasks for the central badge
+    val homeItem = NavigationItem("home", "Home", Icons.Default.Home, "Home")
+    val scanItem = NavigationItem("scan", "Scan", Icons.Filled.DocumentScanner, "Scan")
+    val tasksItem = NavigationItem("tasks", "Tasks", Icons.Default.ListAlt, "Tasks")
+    val categoriesItem = NavigationItem("categories", "Categories", Icons.Filled.Category, "Categories")
+    val settingsItem = NavigationItem("settings", "Settings", Icons.Default.Settings, "Settings")
 
-    // Expanded cradle width (from 82.dp -> 96.dp) to accommodate the larger button
     val cradleShape = FixedCradleShape(
         cutoutWidthDp = 130.dp,
         cutoutDepthDp = 50.dp
@@ -143,31 +138,31 @@ fun BottomNavigationBar(
                 horizontalArrangement = Arrangement.SpaceAround,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                BottomNavItem(navigationItems[0], selectedItem?.id == "home") {
-                    onNavigationItemClick(navigationItems[0])
+                BottomNavItem(homeItem, selectedItem?.id == "home") {
+                    onNavigationItemClick(homeItem)
                 }
-                BottomNavItem(navigationItems[1], selectedItem?.id == "scan") {
-                    onNavigationItemClick(navigationItems[1])
+                BottomNavItem(scanItem, selectedItem?.id == "scan") {
+                    onNavigationItemClick(scanItem)
                 }
 
-                // Expanded middle spacer (from 84.dp -> 98.dp)
+                // Middle spacer for cradle notch
                 Spacer(modifier = Modifier.width(98.dp))
 
-                BottomNavItem(navigationItems[2], selectedItem?.id == "categories") {
-                    onNavigationItemClick(navigationItems[2])
+                BottomNavItem(categoriesItem, selectedItem?.id == "categories") {
+                    onNavigationItemClick(categoriesItem)
                 }
-                BottomNavItem(navigationItems[3], selectedItem?.id == "settings") {
-                    onNavigationItemClick(navigationItems[3])
+                BottomNavItem(settingsItem, selectedItem?.id == "settings") {
+                    onNavigationItemClick(settingsItem)
                 }
             }
         }
 
-        // Larger Center Icon Badge (66.dp container with 50.dp icon)
+        // Center Icon Badge routing directly to the Tasks screen
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .offset(y = 2.dp)
-                .size(80.dp) // <-- Increased size here
+                .size(80.dp)
                 .shadow(
                     elevation = 12.dp,
                     shape = CircleShape,
@@ -187,14 +182,18 @@ fun BottomNavigationBar(
                     ),
                     shape = CircleShape
                 )
-                .border(1.dp, Color.White, CircleShape)
-                .clickable { onNavigationItemClick(navigationItems[1]) },
+                .border(
+                    width = 1.dp,
+                    color = if (selectedItem?.id == "tasks") Color(0xFF121858) else Color.White,
+                    shape = CircleShape
+                )
+                .clickable { onNavigationItemClick(tasksItem) },
             contentAlignment = Alignment.Center
         ) {
             Image(
                 painter = painterResource(id = R.drawable.icon),
-                contentDescription = "Main App Icon",
-                modifier = Modifier.size(55.dp) // <-- Scaled up image asset
+                contentDescription = "Tasks",
+                modifier = Modifier.size(55.dp)
             )
         }
     }
