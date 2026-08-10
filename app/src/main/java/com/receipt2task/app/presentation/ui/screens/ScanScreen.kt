@@ -238,7 +238,7 @@ private fun CameraScreen(
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 32.dp),
+                .padding(bottom = 120.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -279,8 +279,8 @@ private fun CameraScreen(
         Text(
             text = "Align receipt with frame and tap to scan",
             modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(start = 16.dp, bottom = 120.dp),
+                .align(Alignment.BottomCenter)
+                .padding(start = 16.dp, bottom = 190.dp),
             color = Color.White,
             fontSize = 12.sp
         )
