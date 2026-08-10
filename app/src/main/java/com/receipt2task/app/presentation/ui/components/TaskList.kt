@@ -101,7 +101,7 @@ private fun ReceiptItem.toUiModel(): TaskListItemData {
         daysUntil == 1L -> "Due Tomorrow"
         else -> "Due in $daysUntil Days"
     }
-    
+
     return TaskListItemData(
         id = this.id,
         icon = Icons.Default.ShoppingCart,
@@ -109,7 +109,8 @@ private fun ReceiptItem.toUiModel(): TaskListItemData {
         status = status,
         amount = "$${String.format("%.2f", this.totalPrice)}",
         notificationCount = if (daysUntil <= 1) 1 else 0,
-        isOverdue = daysUntil < 0
+        // Flags tasks due in 3 days or fewer (including overdue) as red
+        isOverdue = daysUntil <= 3
     )
 }
 
@@ -240,8 +241,8 @@ fun TaskListItem(task: TaskListItemData) {
                 Text(
                     text = task.status,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = if (task.isOverdue) Color(0xFFD32F2F) else Color(0xFF5A6065)
+                    fontWeight = if (task.isOverdue) FontWeight.Bold else FontWeight.Medium,
+                    color = if (task.isOverdue) Color(0xFFD32F2F) else Color(0xFF5A6065) // Red for <= 3 days, grey otherwise
                 )
             }
 
