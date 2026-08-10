@@ -1,5 +1,6 @@
 package com.receipt2task.app.data.repository
 
+import android.graphics.Bitmap
 import com.receipt2task.app.data.local.dao.GeminiReceiptParser
 import com.receipt2task.app.data.local.dao.ReceiptDao
 import com.receipt2task.app.domain.model.Receipt
@@ -9,30 +10,27 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
-/**
- * ReceiptRepositoryImpl - Coordinates local Room database + remote Gemini parsing
- * Implements the repository contract for receipt data access and transformation
- */
 class ReceiptRepositoryImpl(
     private val receiptDao: ReceiptDao,
     private val geminiParser: GeminiReceiptParser
 ) : ReceiptRepository {
 
-    override suspend fun scanReceipt(ocrText: String): Result<Receipt> = withContext(Dispatchers.IO) {
+    // Updated to take a Bitmap and invoke parseReceiptImage
+    override suspend fun scanReceipt(bitmap: Bitmap): Result<Receipt> = withContext(Dispatchers.IO) {
         try {
-            // Parse OCR text using Gemini
-            val receipt = geminiParser.parseReceiptText(ocrText)
-            
+            // Parse receipt image directly using Gemini Vision
+            val receipt = geminiParser.parseReceiptImage(bitmap)
+
             // Save to local database
             val receiptEntity = receipt.toEntity()
             receiptDao.insertReceipt(receiptEntity)
-            
-            // Also save items
+
+            // Save items
             val itemEntities = receipt.items.map { it.toEntity(receiptEntity.id) }
             if (itemEntities.isNotEmpty()) {
                 receiptDao.insertReceiptItems(itemEntities)
             }
-            
+
             Result.success(receipt)
         } catch (e: Exception) {
             Result.failure(e)
@@ -46,12 +44,12 @@ class ReceiptRepositoryImpl(
         try {
             val receiptEntity = receipt.toEntity()
             receiptDao.insertReceipt(receiptEntity)
-            
+
             val itemEntities = receipt.items.map { it.toEntity(receiptEntity.id) }
             if (itemEntities.isNotEmpty()) {
                 receiptDao.insertReceiptItems(itemEntities)
             }
-            
+
             Result.success(receipt)
         } catch (e: Exception) {
             Result.failure(e)
@@ -69,7 +67,6 @@ class ReceiptRepositoryImpl(
         }
 
     override fun getAllReceiptsWithItems(): Flow<List<Receipt>> =
-        // For now, return same as getAllReceipts since we're not eager loading items yet
         getAllReceipts()
 
     override suspend fun updateReceipt(receipt: Receipt): Result<Unit> = withContext(Dispatchers.IO) {
@@ -84,7 +81,6 @@ class ReceiptRepositoryImpl(
 
     override suspend fun deleteReceipt(receiptId: Long): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            // Deleting receipt will cascade delete items due to ForeignKey(onDelete = CASCADE)
             receiptDao.getReceiptById(receiptId).collect { entity ->
                 if (entity != null) {
                     receiptDao.deleteReceipt(entity)

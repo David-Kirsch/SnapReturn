@@ -1,5 +1,6 @@
 package com.receipt2task.app.data.repository
 
+import android.graphics.Bitmap
 import com.receipt2task.app.domain.model.Receipt
 import com.receipt2task.app.domain.model.ReceiptItem
 import kotlinx.coroutines.flow.Flow
@@ -23,7 +24,8 @@ interface ReceiptRepository {
      * 3. Persist to local database
      * 4. Return parsed receipt or throw exception
      */
-    suspend fun scanReceipt(ocrText: String): Result<Receipt>
+//    suspend fun scanReceipt(ocrText: String): Result<Receipt>
+    suspend fun scanReceipt(bitmap: Bitmap): Result<Receipt>
 
     /**
      * Scan a receipt that's already been parsed

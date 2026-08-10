@@ -73,24 +73,26 @@ class ScanViewModel(
     fun confirmItemSelection(selectedItemIndices: Set<Int>) {
         val currentState = _scanState.value
         if (currentState !is ScanState.SelectItems) return
-
         if (selectedItemIndices.isEmpty()) {
             _scanState.value = ScanState.ScanError("Please select at least one item")
             return
         }
 
         _scanState.value = ScanState.SavingItems()
-
         viewModelScope.launch {
             try {
-                val result = saveReceiptUseCase.execute(currentState.receipt, selectedItemIndices)
+                // Filter original list explicitly by index preserving exact price & name pairs
+                val selectedItems = currentState.receipt.items.filterIndexed { index, _ ->
+                    selectedItemIndices.contains(index)
+                }
 
+                val updatedReceipt = currentState.receipt.copy(items = selectedItems)
+
+                val result = saveReceiptUseCase.execute(updatedReceipt, selectedItemIndices)
                 if (result.isSuccess) {
-                    val receipt = result.getOrNull()!!
-                    _scanState.value = ScanState.ScanSuccess(receipt)
+                    _scanState.value = ScanState.ScanSuccess(result.getOrNull()!!)
                 } else {
-                    val error = result.exceptionOrNull()?.message ?: "Failed to save items"
-                    _scanState.value = ScanState.ScanError(error)
+                    _scanState.value = ScanState.ScanError("Failed to save selected items")
                 }
             } catch (e: Exception) {
                 _scanState.value = ScanState.ScanError(e.message ?: "Failed to save items")

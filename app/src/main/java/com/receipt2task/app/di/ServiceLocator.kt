@@ -67,7 +67,7 @@ object ServiceLocator {
         if (scanReceiptUseCase == null) {
             val repo = getReceiptRepository()
             val parser = getGeminiParser()
-            scanReceiptUseCase = ScanReceiptUseCase(repo, parser)
+            scanReceiptUseCase = ScanReceiptUseCase(parser)
         }
         return scanReceiptUseCase!!
     }

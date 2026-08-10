@@ -102,14 +102,20 @@ private fun ReceiptItem.toUiModel(): TaskListItemData {
         else -> "Due in $daysUntil Days"
     }
 
+    // Ensure valid price formatting without precision drift
+    val formattedPrice = if (this.totalPrice > 0.0) {
+        "$${String.format("%.2f", this.totalPrice)}"
+    } else {
+        "$0.00"
+    }
+
     return TaskListItemData(
         id = this.id,
         icon = Icons.Default.ShoppingCart,
         title = this.itemName,
         status = status,
-        amount = "$${String.format("%.2f", this.totalPrice)}",
+        amount = formattedPrice,
         notificationCount = if (daysUntil <= 1) 1 else 0,
-        // Flags tasks due in 3 days or fewer (including overdue) as red
         isOverdue = daysUntil <= 3
     )
 }
