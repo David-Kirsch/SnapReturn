@@ -1,5 +1,10 @@
 package com.receipt2task.app.presentation.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -15,8 +20,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.receipt2task.app.domain.model.ReceiptItem
 import com.receipt2task.app.presentation.ui.components.BottomNavigationBar
 import com.receipt2task.app.presentation.ui.components.FeatureCard
+import com.receipt2task.app.presentation.ui.components.TaskDetailEditCard
 import com.receipt2task.app.presentation.ui.components.TaskListSection
 import com.receipt2task.app.presentation.ui.components.TopNavigationBar
 import com.receipt2task.app.presentation.ui.viewmodel.EmptyStateViewModel
@@ -31,6 +38,8 @@ fun EmptyStateScreen(
 ) {
     val selectedNavItem by viewModel.selectedNavigationItem.collectAsState()
     val tasks by viewModel.tasks.collectAsState()
+
+    var selectedTaskForEdit by remember { mutableStateOf<ReceiptItem?>(null) }
 
     val currentTab = selectedNavItem?.id ?: "home"
 
@@ -63,17 +72,15 @@ fun EmptyStateScreen(
         Column(
             modifier = Modifier.fillMaxSize()
         ) {
-            // Top Navigation Bar stays fixed at top across ALL tabs
             TopNavigationBar()
 
-            // Dynamic Tab Content Area
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
             ) {
                 when (currentTab) {
-                    "home" -> {
+                    "home", "tasks" -> {
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -87,19 +94,42 @@ fun EmptyStateScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(20.dp)
                         ) {
-                            // Point onScanClick to select the "scan" tab on the ViewModel
-                            FeatureCard(
-                                onScanClick = {
-                                    viewModel.updateSelectedNavItem(scanNavItem)
+                            AnimatedVisibility(
+                                visible = selectedTaskForEdit != null,
+                                enter = expandVertically() + fadeIn(),
+                                exit = shrinkVertically() + fadeOut()
+                            ) {
+                                selectedTaskForEdit?.let { task ->
+                                    TaskDetailEditCard(
+                                        task = task,
+                                        onSaveTask = { updatedTask ->
+                                            viewModel.updateTask(updatedTask)
+                                            selectedTaskForEdit = null
+                                        },
+                                        onClose = {
+                                            selectedTaskForEdit = null
+                                        }
+                                    )
                                 }
-                            )
+                            }
+
+                            AnimatedVisibility(
+                                visible = selectedTaskForEdit == null && currentTab == "home",
+                                enter = expandVertically() + fadeIn(),
+                                exit = shrinkVertically() + fadeOut()
+                            ) {
+                                FeatureCard(
+                                    onScanClick = {
+                                        viewModel.updateSelectedNavItem(scanNavItem)
+                                    }
+                                )
+                            }
+
                             TaskListSection(
                                 tasks = tasks,
-                                limit = 3,
-                                onTaskClick = {
-                                    viewModel.updateSelectedNavItem(
-                                        NavigationItem("tasks", "Tasks", Icons.Default.ListAlt, "Tasks")
-                                    )
+                                limit = if (currentTab == "home") 3 else null,
+                                onTaskClick = { task ->
+                                    selectedTaskForEdit = task
                                 }
                             )
                         }
@@ -107,7 +137,6 @@ fun EmptyStateScreen(
                     "scan" -> {
                         ScanScreen(
                             onReceiptScanned = {
-                                // Navigate back home after successful scan
                                 viewModel.updateSelectedNavItem(
                                     NavigationItem("home", "Home", Icons.Default.Home, "Home")
                                 )
@@ -118,21 +147,6 @@ fun EmptyStateScreen(
                                 )
                             }
                         )
-                    }
-                    "tasks" -> {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                                .padding(
-                                    start = 16.dp,
-                                    top = 20.dp,
-                                    end = 16.dp,
-                                    bottom = 100.dp
-                                )
-                        ) {
-                            TaskListSection(tasks = tasks)
-                        }
                     }
                     "categories" -> {
                         PlaceholderScreen(
@@ -158,7 +172,6 @@ fun EmptyStateScreen(
             }
         }
 
-        // Bottom Navigation Bar stays fixed over top of the currentTab view
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -168,7 +181,6 @@ fun EmptyStateScreen(
                 selectedItem = selectedNavItem,
                 onNavigationItemClick = { item ->
                     viewModel.updateSelectedNavItem(item)
-//                    onNavigationItemClick(item)
                 }
             )
         }

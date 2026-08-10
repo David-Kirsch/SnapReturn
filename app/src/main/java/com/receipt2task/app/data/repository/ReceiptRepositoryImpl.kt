@@ -79,6 +79,16 @@ class ReceiptRepositoryImpl(
         }
     }
 
+    override suspend fun updateReceiptItem(item: ReceiptItem): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val entity = item.toEntity(item.receiptId.toLongOrNull() ?: 0)
+            receiptDao.updateReceiptItem(entity)
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     override suspend fun deleteReceipt(receiptId: Long): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             receiptDao.getReceiptById(receiptId).collect { entity ->
@@ -158,7 +168,7 @@ class ReceiptRepositoryImpl(
             id = this.id.toLongOrNull() ?: System.currentTimeMillis(),
             merchantName = this.merchantName,
             merchantAddress = this.merchantAddress,
-            purchaseDate = this.purchaseDate.toEpochDay() * 86400000,
+            purchaseDate = this.purchaseDate.atStartOfDay(java.time.ZoneId.of("UTC")).toInstant().toEpochMilli(),
             totalAmount = this.totalAmount,
             imageUri = this.imageUri,
             rawOcrText = this.rawOcrText,
@@ -171,7 +181,7 @@ class ReceiptRepositoryImpl(
             id = this.id.toString(),
             merchantName = this.merchantName,
             merchantAddress = this.merchantAddress,
-            purchaseDate = java.time.Instant.ofEpochMilli(this.purchaseDate).atZone(java.time.ZoneId.systemDefault()).toLocalDate(),
+            purchaseDate = java.time.Instant.ofEpochMilli(this.purchaseDate).atZone(java.time.ZoneId.of("UTC")).toLocalDate(),
             totalAmount = this.totalAmount,
             items = emptyList(),
             imageUri = this.imageUri,
@@ -189,7 +199,7 @@ class ReceiptRepositoryImpl(
             quantity = this.quantity,
             unitPrice = this.unitPrice,
             totalPrice = this.totalPrice,
-            returnDeadlineDate = this.returnDeadlineDate.toEpochDay() * 86400000,
+            returnDeadlineDate = this.returnDeadlineDate.atStartOfDay(java.time.ZoneId.of("UTC")).toInstant().toEpochMilli(),
             returnPolicyDays = this.returnPolicyDays,
             notes = this.notes,
             createdAt = this.createdAt
@@ -204,7 +214,7 @@ class ReceiptRepositoryImpl(
             quantity = this.quantity,
             unitPrice = this.unitPrice,
             totalPrice = this.totalPrice,
-            returnDeadlineDate = java.time.Instant.ofEpochMilli(this.returnDeadlineDate).atZone(java.time.ZoneId.systemDefault()).toLocalDate(),
+            returnDeadlineDate = java.time.Instant.ofEpochMilli(this.returnDeadlineDate).atZone(java.time.ZoneId.of("UTC")).toLocalDate(),
             returnPolicyDays = this.returnPolicyDays,
             notes = this.notes,
             createdAt = this.createdAt

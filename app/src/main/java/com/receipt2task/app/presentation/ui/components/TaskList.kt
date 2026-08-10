@@ -32,8 +32,8 @@ import java.time.temporal.ChronoUnit
 @Composable
 fun TaskListSection(
     tasks: List<ReceiptItem> = emptyList(),
-    limit: Int? = null, // Optional limit parameter
-    onTaskClick: (String) -> Unit = {} // Callback with task ID
+    limit: Int? = null,
+    onTaskClick: (ReceiptItem) -> Unit = {}
 ) {
     val displayTasks = remember(tasks, limit) {
         if (limit != null) tasks.take(limit) else tasks
@@ -90,7 +90,7 @@ fun TaskListSection(
                 displayTasks.forEach { task ->
                     TaskListItem(
                         task = task.toUiModel(),
-                        onTaskClick = { onTaskClick(task.id) }
+                        onTaskClick = { onTaskClick(task) }
                     )
                 }
             }

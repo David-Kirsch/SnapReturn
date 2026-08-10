@@ -58,6 +58,11 @@ interface ReceiptRepository {
     suspend fun deleteReceipt(receiptId: Long): Result<Unit>
 
     /**
+     * Update an existing receipt item (e.g., price, deadline, notes).
+     */
+    suspend fun updateReceiptItem(item: ReceiptItem): Result<Unit>
+
+    /**
      * Mark an item as returned/completed by receipt and item ID.
      */
     suspend fun markItemAsReturned(receiptId: Long, itemId: Long): Result<Unit>

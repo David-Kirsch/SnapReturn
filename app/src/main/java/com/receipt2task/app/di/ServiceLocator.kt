@@ -10,6 +10,7 @@ import com.receipt2task.app.domain.usecase.GetUpcomingDeadlinesUseCase
 import com.receipt2task.app.domain.usecase.MarkItemAsReturnedUseCase
 import com.receipt2task.app.domain.usecase.ScanReceiptUseCase
 import com.receipt2task.app.domain.usecase.SaveReceiptWithSelectedItemsUseCase
+import com.receipt2task.app.domain.usecase.UpdateReceiptItemUseCase
 import com.google.ai.client.generativeai.GenerativeModel
 
 /**
@@ -24,6 +25,7 @@ object ServiceLocator {
     private var saveReceiptUseCase: SaveReceiptWithSelectedItemsUseCase? = null
     private var getUpcomingDeadlinesUseCase: GetUpcomingDeadlinesUseCase? = null
     private var markItemAsReturnedUseCase: MarkItemAsReturnedUseCase? = null
+    private var updateReceiptItemUseCase: UpdateReceiptItemUseCase? = null
 
     fun initializeDatabase(context: Context) {
         if (database == null) {
@@ -94,5 +96,13 @@ object ServiceLocator {
             markItemAsReturnedUseCase = MarkItemAsReturnedUseCase(repo)
         }
         return markItemAsReturnedUseCase!!
+    }
+
+    fun getUpdateReceiptItemUseCase(): UpdateReceiptItemUseCase {
+        if (updateReceiptItemUseCase == null) {
+            val repo = getReceiptRepository()
+            updateReceiptItemUseCase = UpdateReceiptItemUseCase(repo)
+        }
+        return updateReceiptItemUseCase!!
     }
 }

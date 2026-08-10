@@ -1,0 +1,263 @@
+package com.receipt2task.app.presentation.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.receipt2task.app.domain.model.ReceiptItem
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TaskDetailEditCard(
+    task: ReceiptItem,
+    onSaveTask: (ReceiptItem) -> Unit,
+    onClose: () -> Unit
+) {
+    var title by remember(task) { mutableStateOf(task.itemName) }
+    var priceText by remember(task) { mutableStateOf(String.format("%.2f", task.totalPrice)) }
+    var notesText by remember(task) { mutableStateOf(task.notes ?: "") }
+    var selectedDate by remember(task) { mutableStateOf(task.returnDeadlineDate) }
+    var showDatePicker by remember { mutableStateOf(false) }
+
+    val cardShape = RoundedCornerShape(32.dp)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .wrapContentHeight()
+            .shadow(
+                elevation = 12.dp,
+                shape = cardShape,
+                ambientColor = Color.Black.copy(alpha = 0.4f),
+                spotColor = Color.Black.copy(alpha = 0.5f)
+            )
+            .clip(cardShape)
+            .border(
+                width = 1.5.dp,
+                color = Color(0xFF8A909A),
+                shape = cardShape
+            )
+            .background(brush = BrushedSteelCardGradient)
+            .padding(1.dp)
+            .border(
+                width = 1.dp,
+                color = Color.White.copy(alpha = 0.9f),
+                shape = RoundedCornerShape(31.dp)
+            )
+            .padding(20.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // Header: Title & Close Button
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = "Edit",
+                        tint = Color(0xFF1E2022),
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = "Edit Task Details",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF0F1115)
+                    )
+                }
+                IconButton(onClick = onClose) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close",
+                        tint = Color(0xFF4A505A)
+                    )
+                }
+            }
+
+            // Task Name Field
+            OutlinedTextField(
+                value = title,
+                onValueChange = { title = it },
+                label = { Text("Task Title") },
+                singleLine = true,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = Color.White.copy(alpha = 0.6f),
+                    unfocusedContainerColor = Color.White.copy(alpha = 0.4f),
+                    focusedBorderColor = Color(0xFF121858),
+                    unfocusedBorderColor = Color(0xFF8A909A)
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            // Price & Deadline Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedTextField(
+                    value = priceText,
+                    onValueChange = { priceText = it },
+                    label = { Text("Price ($)") },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = Color.White.copy(alpha = 0.6f),
+                        unfocusedContainerColor = Color.White.copy(alpha = 0.4f),
+                        focusedBorderColor = Color(0xFF121858),
+                        unfocusedBorderColor = Color(0xFF8A909A)
+                    ),
+                    modifier = Modifier.weight(1f)
+                )
+
+                // Clickable Deadline Pill
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(56.dp)
+                        .background(
+                            color = Color.White.copy(alpha = 0.4f),
+                            shape = RoundedCornerShape(4.dp)
+                        )
+                        .border(1.dp, Color(0xFF8A909A), RoundedCornerShape(4.dp))
+                        .padding(horizontal = 12.dp)
+                        .clickable { showDatePicker = true },
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CalendarToday,
+                            contentDescription = "Deadline",
+                            modifier = Modifier.size(16.dp),
+                            tint = Color(0xFF4A505A)
+                        )
+                        Text(
+                            text = selectedDate.format(
+                                DateTimeFormatter.ofPattern("MMM dd, yyyy")
+                            ),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF0F1115)
+                        )
+                    }
+                }
+            }
+
+            // Notes / Return Instructions Field
+            OutlinedTextField(
+                value = notesText,
+                onValueChange = { notesText = it },
+                label = { Text("Notes / Return Policy") },
+                maxLines = 2,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = Color.White.copy(alpha = 0.6f),
+                    unfocusedContainerColor = Color.White.copy(alpha = 0.4f),
+                    focusedBorderColor = Color(0xFF121858),
+                    unfocusedBorderColor = Color(0xFF8A909A)
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            // Metallic Save Button
+            val buttonShape = RoundedCornerShape(16.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .shadow(elevation = 4.dp, shape = buttonShape)
+                    .clip(buttonShape)
+                    .border(1.5.dp, Color(0xFF5E646E), buttonShape)
+                    .background(brush = SteelPlateGradient)
+                    .padding(1.dp)
+                    .border(1.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(15.dp))
+                    .clickable {
+                        val parsedPrice = priceText.toDoubleOrNull() ?: task.totalPrice
+                        val updatedTask = task.copy(
+                            itemName = title,
+                            totalPrice = parsedPrice,
+                            notes = notesText.ifBlank { null },
+                            returnDeadlineDate = selectedDate
+                        )
+                        onSaveTask(updatedTask)
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Save Changes",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF0C0D10)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = "Save",
+                        modifier = Modifier.size(20.dp),
+                        tint = Color(0xFF0C0D10)
+                    )
+                }
+            }
+        }
+    }
+
+    // Date Picker Dialog
+    if (showDatePicker) {
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = selectedDate.atStartOfDay(java.time.ZoneId.of("UTC")).toInstant().toEpochMilli()
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                Button(onClick = {
+                    datePickerState.selectedDateMillis?.let { millis ->
+                        val newDate = java.time.Instant.ofEpochMilli(millis)
+                            .atZone(java.time.ZoneId.of("UTC"))
+                            .toLocalDate()
+                        selectedDate = newDate
+                    }
+                    showDatePicker = false
+                }) {
+                    Text("OK")
+                }
+            }
+        ) {
+            DatePicker(
+                state = datePickerState,
+                modifier = Modifier.padding(12.dp)
+            )
+        }
+    }
+}

@@ -6,14 +6,17 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.receipt2task.app.domain.model.ReceiptItem
 import com.receipt2task.app.domain.usecase.GetUpcomingDeadlinesUseCase
+import com.receipt2task.app.domain.usecase.UpdateReceiptItemUseCase
 import com.receipt2task.app.presentation.ui.screens.NavigationItem
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
 
 /**
  * EmptyStateViewModel - ViewModel for managing the empty state screen's state.
  */
 class EmptyStateViewModel(
-    private val getUpcomingDeadlinesUseCase: GetUpcomingDeadlinesUseCase
+    private val getUpcomingDeadlinesUseCase: GetUpcomingDeadlinesUseCase,
+    private val updateReceiptItemUseCase: UpdateReceiptItemUseCase? = null
 ) : ViewModel() {
 
     private val _selectedNavigationItem = MutableStateFlow<NavigationItem?>(
@@ -36,6 +39,12 @@ class EmptyStateViewModel(
 
     fun updateSelectedNavItem(item: NavigationItem) {
         _selectedNavigationItem.value = item
+    }
+
+    fun updateTask(task: ReceiptItem) {
+        viewModelScope.launch {
+            updateReceiptItemUseCase?.execute(task)
+        }
     }
 
     fun onScanActionClicked() {

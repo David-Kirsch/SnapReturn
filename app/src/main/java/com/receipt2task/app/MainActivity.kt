@@ -38,7 +38,10 @@ fun AppNavigation() {
     
     // Create ViewModel for Home screen
     val homeViewModel = remember {
-        EmptyStateViewModel(ServiceLocator.getGetUpcomingDeadlinesUseCase())
+       EmptyStateViewModel(
+           ServiceLocator.getGetUpcomingDeadlinesUseCase(),
+           ServiceLocator.getUpdateReceiptItemUseCase()
+       )
     }
     
     NavHost(navController = navController, startDestination = "home") {
