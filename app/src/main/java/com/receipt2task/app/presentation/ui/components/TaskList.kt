@@ -10,6 +10,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,7 +29,14 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
 @Composable
-fun TaskListSection(tasks: List<ReceiptItem> = emptyList()) {
+fun TaskListSection(
+    tasks: List<ReceiptItem> = emptyList(),
+    limit: Int? = null // Optional limit parameter
+) {
+    val displayTasks = remember(tasks, limit) {
+        if (limit != null) tasks.take(limit) else tasks
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -47,7 +55,6 @@ fun TaskListSection(tasks: List<ReceiptItem> = emptyList()) {
                 fontWeight = FontWeight.SemiBold,
                 color = Color(0xFFE8E8E8)
             )
-
             Icon(
                 imageVector = Icons.Default.Share,
                 contentDescription = "View All Tasks",
@@ -55,10 +62,8 @@ fun TaskListSection(tasks: List<ReceiptItem> = emptyList()) {
                 tint = Color(0xFFB0B0B0)
             )
         }
-
         Spacer(modifier = Modifier.height(12.dp))
-
-        if (tasks.isEmpty()) {
+        if (displayTasks.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -74,14 +79,13 @@ fun TaskListSection(tasks: List<ReceiptItem> = emptyList()) {
                 )
             }
         } else {
-            // Use Column instead of LazyColumn (parent is already scrollable)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .wrapContentHeight(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                tasks.forEach { task ->
+                displayTasks.forEach { task ->
                     TaskListItem(task = task.toUiModel())
                 }
             }

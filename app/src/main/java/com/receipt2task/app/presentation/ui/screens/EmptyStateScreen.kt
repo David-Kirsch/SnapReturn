@@ -5,11 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -17,7 +13,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.receipt2task.app.presentation.ui.components.BottomNavigationBar
 import com.receipt2task.app.presentation.ui.components.FeatureCard
 import com.receipt2task.app.presentation.ui.components.TaskListSection
@@ -25,9 +20,8 @@ import com.receipt2task.app.presentation.ui.components.TopNavigationBar
 import com.receipt2task.app.presentation.ui.viewmodel.EmptyStateViewModel
 
 /**
- * EmptyStateScreen - The primary onboarding screen displayed when the user first opens the app.
- * Features a neumorphic design with gradient background, feature card with illustration,
- * and navigation elements.
+ * EmptyStateScreen - The primary onboarding and dashboard screen.
+ * Handles top-level bottom tab routing for Home, Scan, Tasks, Categories, and Settings.
  */
 @Composable
 fun EmptyStateScreen(
@@ -37,6 +31,8 @@ fun EmptyStateScreen(
 ) {
     val selectedNavItem by viewModel.selectedNavigationItem.collectAsState()
     val tasks by viewModel.tasks.collectAsState()
+
+    val currentTab = selectedNavItem?.id ?: "home"
 
     Box(
         modifier = Modifier
@@ -60,24 +56,78 @@ fun EmptyStateScreen(
         ) {
             TopNavigationBar()
 
-            // Scrollable Content Area
-            Column(
+            // Dynamic Tab Content Area
+            Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    // Updated Padding: Add 100.dp to the bottom so list content clears the dock
-                    .padding(
-                        start = 16.dp,
-                        top = 20.dp,
-                        end = 16.dp,
-                        bottom = 100.dp
-                    ),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
-                FeatureCard(onScanClick = onScanClick)
-                TaskListSection(tasks = tasks)
+                when (currentTab) {
+                    "home" -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(
+                                    start = 16.dp,
+                                    top = 20.dp,
+                                    end = 16.dp,
+                                    bottom = 100.dp
+                                ),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(20.dp)
+                        ) {
+                            FeatureCard(onScanClick = onScanClick)
+                            // Home Tab preview limited to the first 3 items
+                            TaskListSection(tasks = tasks, limit = 3)
+                        }
+                    }
+                    "tasks" -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(
+                                    start = 16.dp,
+                                    top = 20.dp,
+                                    end = 16.dp,
+                                    bottom = 100.dp
+                                )
+                        ) {
+                            // Dedicated Tasks Tab displaying all items without a limit
+                            TaskListSection(tasks = tasks)
+                        }
+                    }
+                    "scan" -> {
+                        ScanScreen(
+                            onBack = {
+                                viewModel.updateSelectedNavItem(
+                                    NavigationItem("home", "Home", Icons.Default.Home, "Home")
+                                )
+                            }
+                        )
+                    }
+                    "categories" -> {
+                        PlaceholderScreen(
+                            title = "Categories",
+                            onBack = {
+                                viewModel.updateSelectedNavItem(
+                                    NavigationItem("home", "Home", Icons.Default.Home, "Home")
+                                )
+                            }
+                        )
+                    }
+                    "settings" -> {
+                        PlaceholderScreen(
+                            title = "Settings",
+                            onBack = {
+                                viewModel.updateSelectedNavItem(
+                                    NavigationItem("home", "Home", Icons.Default.Home, "Home")
+                                )
+                            }
+                        )
+                    }
+                }
             }
         }
 
@@ -89,9 +139,8 @@ fun EmptyStateScreen(
         ) {
             BottomNavigationBar(
                 selectedItem = selectedNavItem,
-                onNavigationItemClick = {
-                    viewModel.updateSelectedNavItem(it)
-                    onNavigationItemClick(it)
+                onNavigationItemClick = { item ->
+                    viewModel.updateSelectedNavItem(item)
                 }
             )
         }
