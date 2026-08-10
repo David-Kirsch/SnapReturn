@@ -2,6 +2,7 @@ package com.receipt2task.app.presentation.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,7 +32,8 @@ import java.time.temporal.ChronoUnit
 @Composable
 fun TaskListSection(
     tasks: List<ReceiptItem> = emptyList(),
-    limit: Int? = null // Optional limit parameter
+    limit: Int? = null, // Optional limit parameter
+    onTaskClick: (String) -> Unit = {} // Callback with task ID
 ) {
     val displayTasks = remember(tasks, limit) {
         if (limit != null) tasks.take(limit) else tasks
@@ -86,7 +88,10 @@ fun TaskListSection(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 displayTasks.forEach { task ->
-                    TaskListItem(task = task.toUiModel())
+                    TaskListItem(
+                        task = task.toUiModel(),
+                        onTaskClick = { onTaskClick(task.id) }
+                    )
                 }
             }
         }
@@ -168,7 +173,10 @@ val PLACEHOLDER_TASKS = listOf(
 )
 
 @Composable
-fun TaskListItem(task: TaskListItemData) {
+fun TaskListItem(
+    task: TaskListItemData,
+    onTaskClick: () -> Unit = {}
+) {
     val cardShape = RoundedCornerShape(18.dp)
 
     Box(
@@ -199,6 +207,7 @@ fun TaskListItem(task: TaskListItemData) {
                 shape = RoundedCornerShape(17.dp)
             )
             .padding(14.dp)
+            .clickable(onClick = onTaskClick)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

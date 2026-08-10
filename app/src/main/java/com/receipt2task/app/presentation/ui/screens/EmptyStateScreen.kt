@@ -7,6 +7,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.ListAlt
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -92,7 +93,15 @@ fun EmptyStateScreen(
                                     viewModel.updateSelectedNavItem(scanNavItem)
                                 }
                             )
-                            TaskListSection(tasks = tasks, limit = 3)
+                            TaskListSection(
+                                tasks = tasks,
+                                limit = 3,
+                                onTaskClick = {
+                                    viewModel.updateSelectedNavItem(
+                                        NavigationItem("tasks", "Tasks", Icons.Default.ListAlt, "Tasks")
+                                    )
+                                }
+                            )
                         }
                     }
                     "scan" -> {
