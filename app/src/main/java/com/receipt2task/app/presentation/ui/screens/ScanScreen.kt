@@ -335,7 +335,7 @@ private fun ScanProcessingScreen(scanState: ScanState) {
             Text(
                 text = when (scanState) {
                     is ScanState.ProcessingImage -> "Processing image..."
-                    is ScanState.ExtractingText -> "Extracting text..."
+                    is ScanState.ExtractingText -> "Extracting items..."
                     is ScanState.ParsingReceipt -> "Parsing receipt..."
                     is ScanState.SavingItems -> "Saving selected items..."
                     else -> "Processing..."
