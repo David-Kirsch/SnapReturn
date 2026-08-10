@@ -44,18 +44,7 @@ fun AppNavigation() {
     NavHost(navController = navController, startDestination = "home") {
         composable("home") {
             EmptyStateScreen(
-                viewModel = homeViewModel,
-                onScanClick = {
-                    navController.navigate("scan")
-                },
-                onNavigationItemClick = { item ->
-                    when (item.id) {
-                        "tasks" -> navController.navigate("tasks")
-                        "scan" -> navController.navigate("scan")
-                        "categories" -> navController.navigate("categories")
-                        "settings" -> navController.navigate("settings")
-                    }
-                }
+                viewModel = homeViewModel
             )
         }
         composable("scan") {

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,14 +26,21 @@ import com.receipt2task.app.presentation.ui.viewmodel.EmptyStateViewModel
  */
 @Composable
 fun EmptyStateScreen(
-    viewModel: EmptyStateViewModel,
-    onScanClick: () -> Unit = {},
-    onNavigationItemClick: (NavigationItem) -> Unit = {}
+    viewModel: EmptyStateViewModel
 ) {
     val selectedNavItem by viewModel.selectedNavigationItem.collectAsState()
     val tasks by viewModel.tasks.collectAsState()
 
     val currentTab = selectedNavItem?.id ?: "home"
+
+    val scanNavItem = remember {
+        NavigationItem(
+            id = "scan",
+            label = "Scan",
+            icon = Icons.Filled.DocumentScanner,
+            contentDescription = "Scan"
+        )
+    }
 
     Box(
         modifier = Modifier
@@ -54,6 +62,7 @@ fun EmptyStateScreen(
         Column(
             modifier = Modifier.fillMaxSize()
         ) {
+            // Top Navigation Bar stays fixed at top across ALL tabs
             TopNavigationBar()
 
             // Dynamic Tab Content Area
@@ -77,10 +86,29 @@ fun EmptyStateScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(20.dp)
                         ) {
-                            FeatureCard(onScanClick = onScanClick)
-                            // Home Tab preview limited to the first 3 items
+                            // Point onScanClick to select the "scan" tab on the ViewModel
+                            FeatureCard(
+                                onScanClick = {
+                                    viewModel.updateSelectedNavItem(scanNavItem)
+                                }
+                            )
                             TaskListSection(tasks = tasks, limit = 3)
                         }
+                    }
+                    "scan" -> {
+                        ScanScreen(
+                            onReceiptScanned = {
+                                // Navigate back home after successful scan
+                                viewModel.updateSelectedNavItem(
+                                    NavigationItem("home", "Home", Icons.Default.Home, "Home")
+                                )
+                            },
+                            onBack = {
+                                viewModel.updateSelectedNavItem(
+                                    NavigationItem("home", "Home", Icons.Default.Home, "Home")
+                                )
+                            }
+                        )
                     }
                     "tasks" -> {
                         Column(
@@ -94,18 +122,8 @@ fun EmptyStateScreen(
                                     bottom = 100.dp
                                 )
                         ) {
-                            // Dedicated Tasks Tab displaying all items without a limit
                             TaskListSection(tasks = tasks)
                         }
-                    }
-                    "scan" -> {
-                        ScanScreen(
-                            onBack = {
-                                viewModel.updateSelectedNavItem(
-                                    NavigationItem("home", "Home", Icons.Default.Home, "Home")
-                                )
-                            }
-                        )
                     }
                     "categories" -> {
                         PlaceholderScreen(
@@ -131,7 +149,7 @@ fun EmptyStateScreen(
             }
         }
 
-        // Overlay Bottom Navigation Bar anchored at the bottom of the Box
+        // Bottom Navigation Bar stays fixed over top of the currentTab view
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -141,6 +159,7 @@ fun EmptyStateScreen(
                 selectedItem = selectedNavItem,
                 onNavigationItemClick = { item ->
                     viewModel.updateSelectedNavItem(item)
+//                    onNavigationItemClick(item)
                 }
             )
         }
