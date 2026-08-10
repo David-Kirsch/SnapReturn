@@ -9,6 +9,7 @@ import com.receipt2task.app.data.repository.ReceiptRepositoryImpl
 import com.receipt2task.app.domain.usecase.GetUpcomingDeadlinesUseCase
 import com.receipt2task.app.domain.usecase.MarkItemAsReturnedUseCase
 import com.receipt2task.app.domain.usecase.ScanReceiptUseCase
+import com.receipt2task.app.domain.usecase.SaveReceiptWithSelectedItemsUseCase
 import com.google.ai.client.generativeai.GenerativeModel
 
 /**
@@ -20,6 +21,7 @@ object ServiceLocator {
     private var repository: ReceiptRepository? = null
     private var geminiParser: GeminiReceiptParser? = null
     private var scanReceiptUseCase: ScanReceiptUseCase? = null
+    private var saveReceiptUseCase: SaveReceiptWithSelectedItemsUseCase? = null
     private var getUpcomingDeadlinesUseCase: GetUpcomingDeadlinesUseCase? = null
     private var markItemAsReturnedUseCase: MarkItemAsReturnedUseCase? = null
 
@@ -68,6 +70,14 @@ object ServiceLocator {
             scanReceiptUseCase = ScanReceiptUseCase(repo, parser)
         }
         return scanReceiptUseCase!!
+    }
+
+    fun getSaveReceiptWithSelectedItemsUseCase(): SaveReceiptWithSelectedItemsUseCase {
+        if (saveReceiptUseCase == null) {
+            val repo = getReceiptRepository()
+            saveReceiptUseCase = SaveReceiptWithSelectedItemsUseCase(repo)
+        }
+        return saveReceiptUseCase!!
     }
 
     fun getGetUpcomingDeadlinesUseCase(): GetUpcomingDeadlinesUseCase {

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.receipt2task.app.domain.model.Receipt
 import com.receipt2task.app.domain.usecase.ScanReceiptUseCase
+import com.receipt2task.app.domain.usecase.SaveReceiptWithSelectedItemsUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -15,16 +16,19 @@ sealed class ScanState {
     object ProcessingImage : ScanState()
     object ExtractingText : ScanState()
     object ParsingReceipt : ScanState()
+    data class SelectItems(val receipt: Receipt) : ScanState()
+    data class SavingItems(val message: String = "Saving selected items...") : ScanState()
     data class ScanSuccess(val receipt: Receipt) : ScanState()
     data class ScanError(val message: String) : ScanState()
 }
 
 /**
  * ScanViewModel - Manages the receipt scanning state machine
- * Coordinates CameraX capture, ML Kit OCR, and Gemini parsing
+ * Coordinates CameraX capture, ML Kit OCR, Gemini parsing, and item selection
  */
 class ScanViewModel(
-    private val scanReceiptUseCase: ScanReceiptUseCase
+    private val scanReceiptUseCase: ScanReceiptUseCase,
+    private val saveReceiptUseCase: SaveReceiptWithSelectedItemsUseCase
 ) : ViewModel() {
 
     private val _scanState = MutableStateFlow<ScanState>(ScanState.Idle)
@@ -35,6 +39,7 @@ class ScanViewModel(
 
     /**
      * Process captured image through OCR and Gemini pipeline
+     * Shows item selection screen instead of auto-saving
      * @param bitmap Image from CameraX
      */
     fun processImage(bitmap: Bitmap) {
@@ -49,7 +54,8 @@ class ScanViewModel(
 
                 if (result.isSuccess) {
                     val receipt = result.getOrNull()!!
-                    _scanState.value = ScanState.ScanSuccess(receipt)
+                    // Show item selection screen instead of auto-saving
+                    _scanState.value = ScanState.SelectItems(receipt)
                 } else {
                     val error = result.exceptionOrNull()?.message ?: "Unknown error"
                     _scanState.value = ScanState.ScanError(error)
@@ -58,6 +64,45 @@ class ScanViewModel(
                 _scanState.value = ScanState.ScanError(e.message ?: "Failed to process image")
             }
         }
+    }
+
+    /**
+     * Save receipt with only selected items
+     * @param selectedItemIndices Set of 0-based indices of items to save
+     */
+    fun confirmItemSelection(selectedItemIndices: Set<Int>) {
+        val currentState = _scanState.value
+        if (currentState !is ScanState.SelectItems) return
+
+        if (selectedItemIndices.isEmpty()) {
+            _scanState.value = ScanState.ScanError("Please select at least one item")
+            return
+        }
+
+        _scanState.value = ScanState.SavingItems()
+
+        viewModelScope.launch {
+            try {
+                val result = saveReceiptUseCase.execute(currentState.receipt, selectedItemIndices)
+
+                if (result.isSuccess) {
+                    val receipt = result.getOrNull()!!
+                    _scanState.value = ScanState.ScanSuccess(receipt)
+                } else {
+                    val error = result.exceptionOrNull()?.message ?: "Failed to save items"
+                    _scanState.value = ScanState.ScanError(error)
+                }
+            } catch (e: Exception) {
+                _scanState.value = ScanState.ScanError(e.message ?: "Failed to save items")
+            }
+        }
+    }
+
+    /**
+     * Cancel item selection and go back to camera
+     */
+    fun cancelItemSelection() {
+        _scanState.value = ScanState.Idle
     }
 
     /**

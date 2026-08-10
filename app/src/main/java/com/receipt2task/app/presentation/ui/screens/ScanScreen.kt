@@ -56,7 +56,10 @@ fun ScanScreen(
 
     // Create ViewModel with ServiceLocator
     val viewModel = remember {
-        ScanViewModel(ServiceLocator.getScanReceiptUseCase())
+        ScanViewModel(
+            ServiceLocator.getScanReceiptUseCase(),
+            ServiceLocator.getSaveReceiptWithSelectedItemsUseCase()
+        )
     }
     val scanState by viewModel.scanState.collectAsState()
 
@@ -83,6 +86,20 @@ fun ScanScreen(
         when {
             permissionStatus is com.google.accompanist.permissions.PermissionStatus.Granted -> {
                 when (scanState) {
+                    is ScanState.SelectItems -> {
+                        ItemSelectionScreen(
+                            receipt = (scanState as ScanState.SelectItems).receipt,
+                            onConfirm = { selectedIndices ->
+                                viewModel.confirmItemSelection(selectedIndices)
+                            },
+                            onCancel = {
+                                viewModel.cancelItemSelection()
+                            }
+                        )
+                    }
+                    is ScanState.SavingItems -> {
+                        ScanProcessingScreen(scanState = scanState)
+                    }
                     is ScanState.ScanSuccess -> {
                         ScanResultScreen(
                             receipt = (scanState as ScanState.ScanSuccess).receipt,
@@ -270,6 +287,7 @@ private fun ScanProcessingScreen(scanState: ScanState) {
                     is ScanState.ProcessingImage -> "Processing image..."
                     is ScanState.ExtractingText -> "Extracting text..."
                     is ScanState.ParsingReceipt -> "Parsing receipt..."
+                    is ScanState.SavingItems -> "Saving selected items..."
                     else -> "Processing..."
                 },
                 fontSize = 16.sp,

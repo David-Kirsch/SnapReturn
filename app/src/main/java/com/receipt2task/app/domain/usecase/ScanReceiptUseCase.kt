@@ -12,12 +12,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * ScanReceiptUseCase - Orchestrates the complete receipt scanning pipeline:
+ * ScanReceiptUseCase - Orchestrates the receipt scanning pipeline (WITHOUT saving):
  * 1. Capture image from CameraX
  * 2. Extract text using ML Kit OCR
  * 3. Parse structured data using Gemini AI
- * 4. Save to local Room database
- * 5. Return parsed receipt
+ * 4. Return parsed receipt for user selection (does NOT save to database)
  */
 class ScanReceiptUseCase(
     private val repository: ReceiptRepository,
@@ -26,7 +25,7 @@ class ScanReceiptUseCase(
     private val textRecognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
 
     /**
-     * Process receipt image and save to database
+     * Process receipt image and return parsed data (without saving)
      * @param bitmap Receipt image from camera
      * @return Result<Receipt> with parsed data or error
      */
@@ -41,9 +40,7 @@ class ScanReceiptUseCase(
             // Step 2: Parse structured receipt data using Gemini
             val receipt = geminiParser.parseReceiptText(extractedText)
 
-            // Step 3: Save to local database via repository
-            repository.scanReceipt(receipt)
-
+            // Do NOT save to database here — let user select items first
             Result.success(receipt)
         } catch (e: Exception) {
             Result.failure(e)
