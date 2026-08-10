@@ -118,7 +118,8 @@ fun TaskDetailEditCard(
             // Price & Deadline Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.Bottom
             ) {
                 OutlinedTextField(
                     value = priceText,
@@ -138,7 +139,7 @@ fun TaskDetailEditCard(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(56.dp)
+                        .height(60.dp)
                         .background(
                             color = Color.White.copy(alpha = 0.4f),
                             shape = RoundedCornerShape(4.dp)
