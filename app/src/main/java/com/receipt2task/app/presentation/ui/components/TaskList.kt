@@ -32,6 +32,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.receipt2task.app.domain.model.ReceiptItem
+import com.receipt2task.app.ui.theme.TaskTileBackground
+import com.receipt2task.app.ui.theme.TextDark
+import com.receipt2task.app.ui.theme.TextMuted
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -270,126 +273,65 @@ fun TaskListItem(
     task: TaskListItemData,
     onTaskClick: () -> Unit = {}
 ) {
-    val cardShape = RoundedCornerShape(18.dp)
+    val cardShape = RoundedCornerShape(14.dp)
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .wrapContentHeight()
-            // Outer elevation shadow
-            .shadow(
-                elevation = 6.dp,
-                shape = cardShape,
-                ambientColor = Color.Black.copy(alpha = 0.4f),
-                spotColor = Color.Black.copy(alpha = 0.5f)
-            )
             .clip(cardShape)
-            // Outer subtle dark metallic rim
-            .border(
-                width = 1.dp,
-                color = Color(0xFF6B7280),
-                shape = cardShape
-            )
-            // Main metallic surface fill
-            .background(brush = TaskCardMetallicGradient)
-            // Inner white highlight rim stroke
-            .padding(1.dp)
-            .border(
-                width = 1.dp,
-                color = Color.White.copy(alpha = 0.9f),
-                shape = RoundedCornerShape(17.dp)
-            )
-            .padding(14.dp)
+            .background(TaskTileBackground)
             .clickable(onClick = onTaskClick)
+            .padding(12.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Left: Dark Slate Icon Tile
+            // Cart Icon Box
             Box(
                 modifier = Modifier
-                    .size(46.dp)
-                    .background(
-                        color = Color(0xFF28324A),
-                        shape = RoundedCornerShape(12.dp)
-                    )
-                    .border(
-                        width = 1.dp,
-                        color = Color.White.copy(alpha = 0.2f),
-                        shape = RoundedCornerShape(12.dp)
-                    ),
+                    .size(40.dp)
+                    .background(Color.White.copy(alpha = 0.8f), RoundedCornerShape(10.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = task.icon,
-                    contentDescription = task.title,
-                    modifier = Modifier.size(22.dp),
-                    tint = Color.White
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = TextMuted
                 )
             }
 
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(10.dp))
 
-            // Center: Title & Status
+            // Task Name and Due Info
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
                     text = task.title,
-                    fontSize = 15.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF0C0D10),
+                    color = TextDark,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-
                 Text(
                     text = task.status,
-                    fontSize = 12.sp,
-                    fontWeight = if (task.isOverdue) FontWeight.Bold else FontWeight.Medium,
-                    color = if (task.isOverdue) Color(0xFFD32F2F) else Color(0xFF5A6065) // Red for <= 3 days, grey otherwise
+                    fontSize = 11.sp,
+                    color = TextMuted
                 )
             }
 
-            Spacer(modifier = Modifier.width(12.dp))
-
-            // Right: Amount & Badge
-            Column(
-                modifier = Modifier.wrapContentWidth(),
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = task.amount,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF0C0D10)
-                )
-
-                if (task.notificationCount > 0) {
-                    Box(
-                        modifier = Modifier
-                            .size(20.dp)
-                            .background(
-                                color = Color(0xFFD32F2F),
-                                shape = CircleShape
-                            )
-                            .border(1.dp, Color.White, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = task.notificationCount.toString(),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                }
-            }
+            // Price Text
+            Text(
+                text = task.amount,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextDark
+            )
         }
     }
-}
-
 }

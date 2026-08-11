@@ -1,36 +1,45 @@
 package com.receipt2task.app.presentation.ui.screens
 
 import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.unit.sp
 import com.receipt2task.app.domain.model.ReceiptItem
 import com.receipt2task.app.presentation.ui.components.BottomNavigationBar
-import com.receipt2task.app.presentation.ui.components.FeatureCard
 import com.receipt2task.app.presentation.ui.components.TaskDetailEditCard
 import com.receipt2task.app.presentation.ui.components.TaskListSection
 import com.receipt2task.app.presentation.ui.components.TopNavigationBar
 import com.receipt2task.app.presentation.ui.viewmodel.EmptyStateViewModel
+import com.receipt2task.app.ui.theme.*
 
 sealed interface PendingCalendarAction {
     data class SaveEdit(val task: ReceiptItem) : PendingCalendarAction
@@ -38,8 +47,8 @@ sealed interface PendingCalendarAction {
 }
 
 /**
- * EmptyStateScreen - The primary onboarding and dashboard screen.
- * Handles top-level bottom tab routing for Home, Scan, Tasks, Categories, and Settings.
+ * EmptyStateScreen - Dashboard screen following the modern teal dashboard design.
+ * Features top metric overview cards and a styled task activity section.
  */
 @Composable
 fun EmptyStateScreen(
@@ -54,7 +63,6 @@ fun EmptyStateScreen(
     var permissionsAsked by rememberSaveable { mutableStateOf(false) }
 
     val currentTab = selectedNavItem?.id ?: "home"
-
     val scanNavItem = remember {
         NavigationItem(
             id = "scan",
@@ -67,8 +75,6 @@ fun EmptyStateScreen(
     val calendarPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) {
-        // Grant result doesn't matter here: the ViewModel persists either way,
-        // it just skips the calendar leg if permission was denied.
         when (val action = pendingAction) {
             is PendingCalendarAction.SaveEdit -> {
                 viewModel.saveTaskEdits(action.task)
@@ -80,36 +86,14 @@ fun EmptyStateScreen(
         pendingAction = null
     }
 
-    // Calendar events are now created during the save flow in SaveReceiptWithSelectedItemsUseCase
-    // This auto-sync is no longer needed and can cause duplicate events
-    /*
-    LaunchedEffect(tasks) {
-        if (tasks.none { it.calendarEventId == null }) return@LaunchedEffect
-        if (viewModel.hasCalendarPermissions()) {
-            viewModel.syncMissingCalendarEvents()
-        } else if (!permissionsAsked) {
-            permissionsAsked = true
-            pendingAction = PendingCalendarAction.BackfillAll
-            calendarPermissionLauncher.launch(
-                arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
-            )
-        }
-    }
-    */
-
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(
-                brush = Brush.linearGradient(
+                brush = Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFFFF4E00),
-                        Color(0xFF121858)
-                    ),
-                    start = androidx.compose.ui.geometry.Offset(0f, 0f),
-                    end = androidx.compose.ui.geometry.Offset(
-                        Float.POSITIVE_INFINITY,
-                        Float.POSITIVE_INFINITY
+                        Color(0xFF339DA5), // Teal Background Start
+                        Color(0xFF287983)  // Teal Background End
                     )
                 )
             )
@@ -132,13 +116,14 @@ fun EmptyStateScreen(
                                 .verticalScroll(rememberScrollState())
                                 .padding(
                                     start = 16.dp,
-                                    top = 20.dp,
+                                    top = 16.dp,
                                     end = 16.dp,
                                     bottom = 100.dp
                                 ),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(20.dp)
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
+                            // Expandable Task Edit Sheet
                             AnimatedVisibility(
                                 visible = selectedTaskForEdit != null,
                                 enter = expandVertically() + fadeIn(),
@@ -172,30 +157,51 @@ fun EmptyStateScreen(
                                 }
                             }
 
+                            // Dashboard Metrics Header Section
                             AnimatedVisibility(
                                 visible = selectedTaskForEdit == null && currentTab == "home",
                                 enter = expandVertically() + fadeIn(),
                                 exit = shrinkVertically() + fadeOut()
                             ) {
-                                FeatureCard(
-                                    onScanClick = {
+                                DashboardOverviewSection(
+                                    pendingTaskCount = tasks.size,
+                                    onScanNewClick = {
                                         viewModel.updateSelectedNavItem(scanNavItem)
                                     }
                                 )
                             }
 
-                            TaskListSection(
-                                tasks = tasks,
-                                limit = if (currentTab == "home") 3 else null,
-                                onTaskClick = { task ->
-                                    selectedTaskForEdit = task
-                                },
-                                onTaskDelete = { task ->
-                                    viewModel.deleteTask(task)
+                            // Glassmorphic Card Container for Recent Expenses
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(22.dp))
+                                    .background(Color(0x80BDE0E2))
+                                    .padding(16.dp)
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Text(
+                                        text = if (currentTab == "home") "Recent Expenses" else "All Tasks",
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFF0F171B)
+                                    )
+
+                                    TaskListSection(
+                                        tasks = tasks,
+                                        limit = if (currentTab == "home") 5 else null,
+                                        onTaskClick = { task ->
+                                            selectedTaskForEdit = task
+                                        },
+                                        onTaskDelete = { task ->
+                                            viewModel.deleteTask(task)
+                                        }
+                                    )
                                 }
-                            )
+                            }
                         }
                     }
+
                     "scan" -> {
                         ScanScreen(
                             onReceiptScanned = {
@@ -210,6 +216,7 @@ fun EmptyStateScreen(
                             }
                         )
                     }
+
                     "categories" -> {
                         PlaceholderScreen(
                             title = "Categories",
@@ -220,6 +227,7 @@ fun EmptyStateScreen(
                             }
                         )
                     }
+
                     "settings" -> {
                         PlaceholderScreen(
                             title = "Settings",
@@ -246,6 +254,155 @@ fun EmptyStateScreen(
                 }
             )
         }
+    }
+}
+
+/**
+ * Top Overview Section containing the Total Pending Tasks ring graph
+ * and the Task Priority Overview pie chart.
+ */
+@Composable
+private fun DashboardOverviewSection(
+    pendingTaskCount: Int,
+    onScanNewClick: () -> Unit
+) {
+    val cardBackground = Color(0x99BDE0E2)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(180.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // Card 1: Total Pending Tasks
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(20.dp))
+                .background(cardBackground)
+                .padding(12.dp)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Total Pending\nTasks",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF0F171B),
+                    lineHeight = 16.sp
+                )
+
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.size(62.dp)
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawArc(
+                            color = Color.White.copy(alpha = 0.4f),
+                            startAngle = 135f,
+                            sweepAngle = 270f,
+                            useCenter = false,
+                            style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round)
+                        )
+                        drawArc(
+                            color = Color(0xFFF3AB55),
+                            startAngle = 135f,
+                            sweepAngle = 90f,
+                            useCenter = false,
+                            style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round)
+                        )
+                        drawArc(
+                            color = Color(0xFF23767E),
+                            startAngle = 225f,
+                            sweepAngle = 130f,
+                            useCenter = false,
+                            style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round)
+                        )
+                    }
+                    Text(
+                        text = "$pendingTaskCount",
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFF0F171B)
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(32.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Color(0xFF23767E))
+                        .clickable { onScanNewClick() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Scan New",
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
+        // Card 2: Task Priority Overview
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(20.dp))
+                .background(cardBackground)
+                .padding(12.dp)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Task Priority\nOverview",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF0F171B),
+                    lineHeight = 16.sp
+                )
+
+                Canvas(modifier = Modifier.size(58.dp)) {
+                    drawArc(Color(0xFF1E7582), startAngle = 0f, sweepAngle = 210f, useCenter = true)
+                    drawArc(Color(0xFF88D0B3), startAngle = 210f, sweepAngle = 90f, useCenter = true)
+                    drawArc(Color(0xFFF3AB55), startAngle = 300f, sweepAngle = 60f, useCenter = true)
+                }
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    LegendIndicator(Color(0xFF1E7582), "1")
+                    LegendIndicator(Color(0xFF88D0B3), "2")
+                    LegendIndicator(Color(0xFFF3AB55), "3")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LegendIndicator(color: Color, label: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .background(color, RoundedCornerShape(2.dp))
+        )
+        Text(text = label, fontSize = 11.sp, color = Color(0xFF5A6E75))
     }
 }
 
