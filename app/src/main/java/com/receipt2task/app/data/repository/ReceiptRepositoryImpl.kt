@@ -162,6 +162,11 @@ class ReceiptRepositoryImpl @Inject constructor(
             entities.map { it.toDomainModel() }
         }
 
+    override suspend fun getItemsExpiringBetween(startMs: Long, endMs: Long): List<ReceiptItem> =
+        withContext(Dispatchers.IO) {
+            receiptDao.getItemsExpiringBetween(startMs, endMs).map { it.toDomainModel() }
+        }
+
     override fun getExpiredItems(): Flow<List<ReceiptItem>> {
         // Use start of today (midnight) for date comparison, not current time
         val todayStartMs = java.time.LocalDate.now()

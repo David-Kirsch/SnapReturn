@@ -83,6 +83,11 @@ interface ReceiptRepository {
     fun getUpcomingItems(targetDateMillis: Long): Flow<List<ReceiptItem>>
 
     /**
+     * Get items expiring between two timestamps.
+     */
+    suspend fun getItemsExpiringBetween(startMs: Long, endMs: Long): List<ReceiptItem>
+
+    /**
      * Get all items with expired return deadlines (for archival/cleanup).
      */
     fun getExpiredItems(): Flow<List<ReceiptItem>>

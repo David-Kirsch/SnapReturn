@@ -102,6 +102,7 @@ dependencies {
     implementation(libs.hilt.android)
     ksp(libs.hilt.android.compiler)
     implementation(libs.hilt.work)
+    ksp(libs.hilt.compiler.ext)
 
     // Room - Local Database
     implementation(libs.androidx.room.runtime)
