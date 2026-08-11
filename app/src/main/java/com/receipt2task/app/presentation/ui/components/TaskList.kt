@@ -57,26 +57,6 @@ fun TaskListSection(
             .fillMaxWidth()
             .wrapContentHeight()
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "My Tasks",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Color(0xFFE8E8E8)
-            )
-            Icon(
-                imageVector = Icons.Default.Share,
-                contentDescription = "View All Tasks",
-                modifier = Modifier.size(24.dp),
-                tint = Color(0xFFB0B0B0)
-            )
-        }
         Spacer(modifier = Modifier.height(12.dp))
         if (displayTasks.isEmpty()) {
             Box(
@@ -87,7 +67,7 @@ fun TaskListSection(
             ) {
                 Text(
                     text = "No upcoming return deadlines.\nScan a receipt to get started!",
-                    color = Color(0xFFB0B0B0),
+                    color = Color(0xFF4D4D4D),
                     fontSize = 14.sp,
                     textAlign = TextAlign.Center,
                     lineHeight = 20.sp

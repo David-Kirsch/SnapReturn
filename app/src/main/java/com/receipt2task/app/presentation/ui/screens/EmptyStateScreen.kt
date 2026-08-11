@@ -40,6 +40,8 @@ import com.receipt2task.app.presentation.ui.components.TaskListSection
 import com.receipt2task.app.presentation.ui.components.TopNavigationBar
 import com.receipt2task.app.presentation.ui.viewmodel.EmptyStateViewModel
 import com.receipt2task.app.ui.theme.*
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 sealed interface PendingCalendarAction {
     data class SaveEdit(val task: ReceiptItem) : PendingCalendarAction
@@ -181,15 +183,29 @@ fun EmptyStateScreen(
                             ) {
                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Text(
-                                        text = if (currentTab == "home") "Recent Expenses" else "All Tasks",
+                                        text = if (currentTab == "home") "Last Chance Returns" else "All Items",
                                         fontSize = 18.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = Color(0xFF0F171B)
                                     )
 
+                                    val filteredTasks = remember(tasks, currentTab) {
+                                        if (currentTab == "home") {
+                                            tasks.filter { item ->
+                                                val daysUntil = ChronoUnit.DAYS.between(
+                                                    LocalDate.now(),
+                                                    item.returnDeadlineDate
+                                                )
+                                                daysUntil in 0..3
+                                            }
+                                        } else {
+                                            tasks
+                                        }
+                                    }
+
                                     TaskListSection(
-                                        tasks = tasks,
-                                        limit = if (currentTab == "home") 5 else null,
+                                        tasks = filteredTasks,
+                                        limit = null,
                                         onTaskClick = { task ->
                                             selectedTaskForEdit = task
                                         },
