@@ -101,9 +101,9 @@ private fun ReceiptItem.toUiModel(): TaskListItemData {
     val daysUntil = ChronoUnit.DAYS.between(LocalDate.now(), this.returnDeadlineDate)
     val status = when {
         daysUntil < 0 -> "Overdue"
-        daysUntil == 0L -> "Due Today"
-        daysUntil == 1L -> "Due Tomorrow"
-        else -> "Due in $daysUntil Days"
+        daysUntil == 0L -> "Return by Today"
+        daysUntil == 1L -> "Return by Tomorrow"
+        else -> "Return within $daysUntil Days"
     }
 
     // Ensure valid price formatting without precision drift
