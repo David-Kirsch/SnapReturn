@@ -301,7 +301,8 @@ fun TaskListItem(
                 Text(
                     text = task.status,
                     fontSize = 11.sp,
-                    color = TextMuted
+                    fontWeight = if (task.isOverdue) FontWeight.Bold else FontWeight.Normal,
+                    color = if (task.isOverdue) Color(0xFFD32F2F) else TextMuted
                 )
             }
 

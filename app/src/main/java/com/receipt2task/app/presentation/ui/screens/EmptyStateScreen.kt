@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -184,7 +185,7 @@ fun EmptyStateScreen(
                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Text(
                                         text = if (currentTab == "home") "Last Chance Returns" else "All Items",
-                                        fontSize = 18.sp,
+                                        fontSize = 22.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = Color(0xFF0F171B)
                                     )
@@ -282,12 +283,14 @@ private fun DashboardOverviewSection(
     pendingTaskCount: Int,
     onScanNewClick: () -> Unit
 ) {
+    val configuration = LocalConfiguration.current
+    val dashboardHeight = configuration.screenHeightDp.dp / 3
     val cardBackground = Color(0x99BDE0E2)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(180.dp),
+            .height(dashboardHeight),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Card 1: Total Pending Tasks
@@ -306,7 +309,7 @@ private fun DashboardOverviewSection(
             ) {
                 Text(
                     text = "Total Pending\nTasks",
-                    fontSize = 14.sp,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF0F171B),
                     lineHeight = 16.sp
@@ -314,43 +317,45 @@ private fun DashboardOverviewSection(
 
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(62.dp)
+                    modifier = Modifier.weight(1f).fillMaxWidth()
                 ) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
+                    Canvas(modifier = Modifier.size(130.dp)) {
                         drawArc(
                             color = Color.White.copy(alpha = 0.4f),
                             startAngle = 135f,
                             sweepAngle = 270f,
                             useCenter = false,
-                            style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round)
+                            style = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round)
                         )
                         drawArc(
                             color = Color(0xFFF3AB55),
                             startAngle = 135f,
                             sweepAngle = 90f,
                             useCenter = false,
-                            style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round)
+                            style = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round)
                         )
                         drawArc(
                             color = Color(0xFF23767E),
                             startAngle = 225f,
                             sweepAngle = 130f,
                             useCenter = false,
-                            style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round)
+                            style = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round)
                         )
                     }
                     Text(
                         text = "$pendingTaskCount",
-                        fontSize = 19.sp,
+                        fontSize = 36.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = Color(0xFF0F171B)
                     )
                 }
 
+                Spacer(modifier = Modifier.height(8.dp))
+
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(32.dp)
+                        .height(44.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .background(Color(0xFF23767E))
                         .clickable { onScanNewClick() },
@@ -359,7 +364,7 @@ private fun DashboardOverviewSection(
                     Text(
                         text = "Scan New",
                         color = Color.White,
-                        fontSize = 12.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -382,17 +387,24 @@ private fun DashboardOverviewSection(
             ) {
                 Text(
                     text = "Task Priority\nOverview",
-                    fontSize = 14.sp,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF0F171B),
-                    lineHeight = 16.sp
+                    lineHeight = 20.sp
                 )
 
-                Canvas(modifier = Modifier.size(58.dp)) {
-                    drawArc(Color(0xFF1E7582), startAngle = 0f, sweepAngle = 210f, useCenter = true)
-                    drawArc(Color(0xFF88D0B3), startAngle = 210f, sweepAngle = 90f, useCenter = true)
-                    drawArc(Color(0xFFF3AB55), startAngle = 300f, sweepAngle = 60f, useCenter = true)
+                Box(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Canvas(modifier = Modifier.size(120.dp)) {
+                        drawArc(Color(0xFF1E7582), startAngle = 0f, sweepAngle = 210f, useCenter = true)
+                        drawArc(Color(0xFF88D0B3), startAngle = 210f, sweepAngle = 90f, useCenter = true)
+                        drawArc(Color(0xFFF3AB55), startAngle = 300f, sweepAngle = 60f, useCenter = true)
+                    }
                 }
+
+                Spacer(modifier = Modifier.height(8.dp))
 
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
