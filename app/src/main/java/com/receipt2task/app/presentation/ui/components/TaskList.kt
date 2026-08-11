@@ -1,8 +1,11 @@
 package com.receipt2task.app.presentation.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -10,8 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -19,15 +21,19 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.receipt2task.app.domain.model.ReceiptItem
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import kotlin.math.roundToInt
 
 @Composable
 fun TaskListSection(
@@ -89,10 +95,14 @@ fun TaskListSection(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 displayTasks.forEach { task ->
-                    TaskListItem(
-                        task = task.toUiModel(),
-                        onTaskClick = { onTaskClick(task) }
-                    )
+                    SwipeableTaskItem(
+                        onDelete = { onTaskDelete(task) }
+                    ) {
+                        TaskListItem(
+                            task = task.toUiModel(),
+                            onTaskClick = { onTaskClick(task) }
+                        )
+                    }
                 }
             }
         }
@@ -172,6 +182,76 @@ val PLACEHOLDER_TASKS = listOf(
         isOverdue = true
     )
 )
+
+@Composable
+fun SwipeableTaskItem(
+    onDelete: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    val offsetX = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val swipeThreshold = -200f // Swipe 200dp left to trigger delete
+    
+    Box(
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        // Red delete background
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .matchParentSize()
+                .background(Color(0xFFD32F2F), shape = RoundedCornerShape(18.dp))
+                .padding(horizontal = 24.dp),
+            contentAlignment = Alignment.CenterEnd
+        ) {
+            Icon(
+                imageVector = Icons.Default.Delete,
+                contentDescription = "Delete",
+                tint = Color.White,
+                modifier = Modifier.size(32.dp)
+            )
+        }
+        
+        // Swipeable content
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .offset { IntOffset(offsetX.value.roundToInt(), 0) }
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures(
+                        onDragEnd = {
+                            scope.launch {
+                                if (offsetX.value < swipeThreshold) {
+                                    // Swipe past threshold - delete
+                                    offsetX.animateTo(
+                                        targetValue = -size.width.toFloat(),
+                                        animationSpec = tween(durationMillis = 200)
+                                    )
+                                    onDelete()
+                                } else {
+                                    // Snap back
+                                    offsetX.animateTo(
+                                        targetValue = 0f,
+                                        animationSpec = tween(durationMillis = 200)
+                                    )
+                                }
+                            }
+                        },
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            scope.launch {
+                                // Only allow left swipe
+                                val newOffset = (offsetX.value + dragAmount).coerceAtMost(0f)
+                                offsetX.snapTo(newOffset)
+                            }
+                        }
+                    )
+                }
+        ) {
+            content()
+        }
+    }
+}
 
 @Composable
 fun TaskListItem(
