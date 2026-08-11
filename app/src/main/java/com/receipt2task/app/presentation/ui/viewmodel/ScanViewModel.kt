@@ -69,8 +69,9 @@ class ScanViewModel(
     /**
      * Save receipt with only selected items
      * @param selectedItemIndices Set of 0-based indices of items to save
+     * @param merchantName Updated merchant name from user
      */
-    fun confirmItemSelection(selectedItemIndices: Set<Int>) {
+    fun confirmItemSelection(selectedItemIndices: Set<Int>, merchantName: String) {
         val currentState = _scanState.value
         if (currentState !is ScanState.SelectItems) return
         if (selectedItemIndices.isEmpty()) {
@@ -84,9 +85,16 @@ class ScanViewModel(
                 // Filter original list explicitly by index preserving exact price & name pairs
                 val selectedItems = currentState.receipt.items.filterIndexed { index, _ ->
                     selectedItemIndices.contains(index)
+                }.map { item ->
+                    // Update merchant name for each item
+                    item.copy(merchantName = merchantName)
                 }
 
-                val updatedReceipt = currentState.receipt.copy(items = selectedItems)
+                // Update receipt with edited merchant name and selected items
+                val updatedReceipt = currentState.receipt.copy(
+                    merchantName = merchantName,
+                    items = selectedItems
+                )
 
                 val result = saveReceiptUseCase.execute(updatedReceipt, selectedItemIndices)
                 if (result.isSuccess) {

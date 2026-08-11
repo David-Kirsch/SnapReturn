@@ -27,11 +27,12 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun ItemSelectionScreen(
     receipt: Receipt,
-    onConfirm: (selectedIndices: Set<Int>) -> Unit,
+    onConfirm: (selectedIndices: Set<Int>, merchantName: String) -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var selectedIndices by remember { mutableStateOf(setOf<Int>()) }
+    var merchantName by remember { mutableStateOf(receipt.merchantName) }
 
     Column(
         modifier = modifier
@@ -59,14 +60,20 @@ fun ItemSelectionScreen(
                 )
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Text(
-                    text = receipt.merchantName,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF555555)
+                // Editable merchant name
+                OutlinedTextField(
+                    value = merchantName,
+                    onValueChange = { merchantName = it },
+                    label = { Text("Merchant Name") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color(0xFF4CAF50),
+                        focusedLabelColor = Color(0xFF4CAF50)
+                    )
                 )
 
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
                     text = "Purchase Date: ${receipt.purchaseDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}",
@@ -147,11 +154,11 @@ fun ItemSelectionScreen(
             }
 
             Button(
-                onClick = { onConfirm(selectedIndices) },
+                onClick = { onConfirm(selectedIndices, merchantName) },
                 modifier = Modifier
                     .weight(1f)
                     .height(48.dp),
-                enabled = selectedIndices.isNotEmpty(),
+                enabled = selectedIndices.isNotEmpty() && merchantName.isNotBlank(),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Color(0xFF4CAF50)
                 )
