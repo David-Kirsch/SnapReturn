@@ -166,8 +166,18 @@ fun EmptyStateScreen(
                                 enter = expandVertically() + fadeIn(),
                                 exit = shrinkVertically() + fadeOut()
                             ) {
+                                val totalTasks = tasks.size
+                                val urgentTasks = tasks.count { item ->
+                                    val daysUntil = ChronoUnit.DAYS.between(
+                                        LocalDate.now(),
+                                        item.returnDeadlineDate
+                                    )
+                                    daysUntil <= 3
+                                }
+                                
                                 DashboardOverviewSection(
-                                    pendingTaskCount = tasks.size,
+                                    totalTaskCount = totalTasks,
+                                    urgentTaskCount = urgentTasks,
                                     onScanNewClick = {
                                         viewModel.updateSelectedNavItem(scanNavItem)
                                     }
@@ -280,7 +290,8 @@ fun EmptyStateScreen(
  */
 @Composable
 private fun DashboardOverviewSection(
-    pendingTaskCount: Int,
+    totalTaskCount: Int,
+    urgentTaskCount: Int,
     onScanNewClick: () -> Unit
 ) {
     val configuration = LocalConfiguration.current
@@ -308,7 +319,7 @@ private fun DashboardOverviewSection(
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Total Pending\nTasks",
+                    text = "Urgent vs Total\nTasks",
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF0F171B),
@@ -319,7 +330,12 @@ private fun DashboardOverviewSection(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier.weight(1f).fillMaxWidth()
                 ) {
+                    val urgentRatio = if (totalTaskCount > 0) {
+                        urgentTaskCount.toFloat() / totalTaskCount.toFloat()
+                    } else 0f
+                    
                     Canvas(modifier = Modifier.size(130.dp)) {
+                        // Background Track
                         drawArc(
                             color = Color.White.copy(alpha = 0.4f),
                             startAngle = 135f,
@@ -327,27 +343,44 @@ private fun DashboardOverviewSection(
                             useCenter = false,
                             style = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round)
                         )
-                        drawArc(
-                            color = Color(0xFFF3AB55),
-                            startAngle = 135f,
-                            sweepAngle = 90f,
-                            useCenter = false,
-                            style = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round)
+                        
+                        // Total Progress (Full length if > 0)
+                        if (totalTaskCount > 0) {
+                            drawArc(
+                                color = Color(0xFF23767E),
+                                startAngle = 135f,
+                                sweepAngle = 270f,
+                                useCenter = false,
+                                style = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round)
+                            )
+                        }
+
+                        // Urgent Highlight
+                        if (urgentTaskCount > 0) {
+                            drawArc(
+                                color = Color(0xFFF3AB55),
+                                startAngle = 135f,
+                                sweepAngle = 270f * urgentRatio,
+                                useCenter = false,
+                                style = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round)
+                            )
+                        }
+                    }
+                    
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "$urgentTaskCount",
+                            fontSize = 32.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFFF3AB55)
                         )
-                        drawArc(
-                            color = Color(0xFF23767E),
-                            startAngle = 225f,
-                            sweepAngle = 130f,
-                            useCenter = false,
-                            style = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round)
+                        Text(
+                            text = "/ $totalTaskCount",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF0F171B)
                         )
                     }
-                    Text(
-                        text = "$pendingTaskCount",
-                        fontSize = 36.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFF0F171B)
-                    )
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
