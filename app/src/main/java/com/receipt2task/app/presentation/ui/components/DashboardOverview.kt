@@ -57,7 +57,7 @@ fun DashboardOverviewSection(
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Urgent vs Total\nTasks",
+                    text = "Expiring / Total",
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF0F171B),

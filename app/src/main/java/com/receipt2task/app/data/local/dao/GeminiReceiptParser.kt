@@ -40,6 +40,38 @@ class GeminiReceiptParser @Inject constructor(
         return try {
             val promptText = """
                 Extract purchasable items from this receipt image into strict JSON format.
+                
+               DYNAMIC MERCHANT & ITEM-CATEGORY RETURN RULES:
+    1. PRINTED RECEIPT OVERRIDE: Check if an explicit "Return by" date or category return window is printed directly on or below the line item on the receipt image. Use that exact value if present.
+    
+    2. MERCHANT & CATEGORY LOOKUP (if no date is printed on the receipt):
+       Identify the merchant and evaluate the specific item category using standard retail policies:
+       
+       A. TARGET:
+          - Apple / Beats Products / Mobile Phones: Set "return_days" to 14.
+          - General Electronics (TVs, Laptops, Audio, Cameras, Consoles): Set "return_days" to 30.
+          - Target Owned / Private Label Brands (e.g., Cat & Jack, Good & Gather): Set "return_days" to 365.
+          - Standard Merchandise / Clothing / General Household: Set "return_days" to 90.
+          
+       B. BEST BUY:
+          - Cellular / Activatable Devices (Phones, Tablets with cellular): Set "return_days" to 14.
+          - Standard Electronics / Computers / Appliances: Set "return_days" to 15.
+          
+       C. WALMART:
+          - Mobile / Contract Phones: Set "return_days" to 14.
+          - Major Electronics (TVs, Laptops, Computers): Set "return_days" to 30.
+          - General Merchandise: Set "return_days" to 90.
+          
+       D. APPLE STORE / ZARA:
+          - All Products: Set "return_days" to 14 for Apple Store, 30 for Zara.
+          
+       E. OTHER MERCHANTS (Default Category Heuristics):
+          - Mobile / Carrier Phones: Set "return_days" to 14.
+          - Computers / Laptops / TVs / Major Electronics: Set "return_days" to 30.
+          - Perishables / Groceries: Set "return_days" to 14.
+          - Standard Apparel / Accessories / Home Goods: Set "return_days" to 30.
+
+    3. STORE DEFAULT: Set "return_policy_days" to the merchant's base return window (e.g., 90 for Target, 15 for Best Buy, 30 for Whole Foods).
 
                 CRITICAL SPATIAL RULES:
                 1. Read line-by-line horizontally. Match each item description directly to the price printed on its exact right-hand side.
