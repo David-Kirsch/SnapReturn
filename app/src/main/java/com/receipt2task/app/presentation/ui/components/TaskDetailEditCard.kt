@@ -9,6 +9,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -29,7 +30,8 @@ import java.time.format.DateTimeFormatter
 fun TaskDetailEditCard(
     task: ReceiptItem,
     onSaveTask: (ReceiptItem) -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    onDelete: () -> Unit = {}
 ) {
     var title by remember(task) { mutableStateOf(task.itemName) }
     var priceText by remember(task) { mutableStateOf(String.format("%.2f", task.totalPrice)) }
@@ -228,6 +230,42 @@ fun TaskDetailEditCard(
                         contentDescription = "Save",
                         modifier = Modifier.size(20.dp),
                         tint = Color(0xFF0C0D10)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Delete Button
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .clip(buttonShape)
+                    .shadow(4.dp, buttonShape)
+                    .border(1.5.dp, Color(0xFFB71C1C), buttonShape)
+                    .background(Color(0xFFD32F2F))
+                    .clickable {
+                        onDelete()
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Delete Task",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = "Delete",
+                        modifier = Modifier.size(20.dp),
+                        tint = Color.White
                     )
                 }
             }

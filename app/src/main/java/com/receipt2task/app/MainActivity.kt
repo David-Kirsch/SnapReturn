@@ -43,7 +43,8 @@ fun AppNavigation() {
        EmptyStateViewModel(
            ServiceLocator.getGetUpcomingDeadlinesUseCase(),
            ServiceLocator.getUpdateReceiptItemUseCase(),
-           ServiceLocator.getCalendarSyncManager()
+           ServiceLocator.getCalendarSyncManager(),
+           ServiceLocator.getDeleteReceiptItemUseCase()
        )
     }
     

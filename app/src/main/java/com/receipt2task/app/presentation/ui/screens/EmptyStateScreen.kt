@@ -163,6 +163,10 @@ fun EmptyStateScreen(
                                         },
                                         onClose = {
                                             selectedTaskForEdit = null
+                                        },
+                                        onDelete = {
+                                            viewModel.deleteTask(task)
+                                            selectedTaskForEdit = null
                                         }
                                     )
                                 }
@@ -185,6 +189,9 @@ fun EmptyStateScreen(
                                 limit = if (currentTab == "home") 3 else null,
                                 onTaskClick = { task ->
                                     selectedTaskForEdit = task
+                                },
+                                onTaskDelete = { task ->
+                                    viewModel.deleteTask(task)
                                 }
                             )
                         }

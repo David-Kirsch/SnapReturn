@@ -33,7 +33,8 @@ import java.time.temporal.ChronoUnit
 fun TaskListSection(
     tasks: List<ReceiptItem> = emptyList(),
     limit: Int? = null,
-    onTaskClick: (ReceiptItem) -> Unit = {}
+    onTaskClick: (ReceiptItem) -> Unit = {},
+    onTaskDelete: (ReceiptItem) -> Unit = {}
 ) {
     val displayTasks = remember(tasks, limit) {
         if (limit != null) tasks.take(limit) else tasks
@@ -293,9 +294,10 @@ fun TaskListItem(
                             fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
-                    }
                 }
             }
         }
     }
+}
+
 }

@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.receipt2task.app.domain.model.ReceiptItem
 import com.receipt2task.app.domain.usecase.GetUpcomingDeadlinesUseCase
 import com.receipt2task.app.domain.usecase.UpdateReceiptItemUseCase
+import com.receipt2task.app.domain.usecase.DeleteReceiptItemUseCase
 import com.receipt2task.app.presentation.ui.screens.NavigationItem
 import com.receipt2task.app.presentation.utils.CalendarSyncManager
 import kotlinx.coroutines.flow.*
@@ -18,7 +19,8 @@ import kotlinx.coroutines.launch
 class EmptyStateViewModel(
     private val getUpcomingDeadlinesUseCase: GetUpcomingDeadlinesUseCase,
     private val updateReceiptItemUseCase: UpdateReceiptItemUseCase? = null,
-    private val calendarSync: CalendarSyncManager
+    private val calendarSync: CalendarSyncManager,
+    private val deleteReceiptItemUseCase: DeleteReceiptItemUseCase? = null
 ) : ViewModel() {
 
     private val _selectedNavigationItem = MutableStateFlow<NavigationItem?>(
@@ -86,6 +88,15 @@ class EmptyStateViewModel(
     }
 
     fun hasCalendarPermissions() = calendarSync.hasCalendarPermissions()
+
+    /**
+     * Delete a task and its associated calendar event
+     */
+    fun deleteTask(task: ReceiptItem) {
+        viewModelScope.launch {
+            deleteReceiptItemUseCase?.execute(task)
+        }
+    }
 
     fun onScanActionClicked() {
         // Future implementation: navigate to camera/scan screen

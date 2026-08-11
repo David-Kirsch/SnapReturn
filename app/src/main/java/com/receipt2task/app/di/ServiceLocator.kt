@@ -11,6 +11,7 @@ import com.receipt2task.app.domain.usecase.MarkItemAsReturnedUseCase
 import com.receipt2task.app.domain.usecase.ScanReceiptUseCase
 import com.receipt2task.app.domain.usecase.SaveReceiptWithSelectedItemsUseCase
 import com.receipt2task.app.domain.usecase.UpdateReceiptItemUseCase
+import com.receipt2task.app.domain.usecase.DeleteReceiptItemUseCase
 import com.receipt2task.app.presentation.utils.CalendarSyncManager
 import com.google.ai.client.generativeai.GenerativeModel
 
@@ -27,6 +28,7 @@ object ServiceLocator {
     private var getUpcomingDeadlinesUseCase: GetUpcomingDeadlinesUseCase? = null
     private var markItemAsReturnedUseCase: MarkItemAsReturnedUseCase? = null
     private var updateReceiptItemUseCase: UpdateReceiptItemUseCase? = null
+    private var deleteReceiptItemUseCase: DeleteReceiptItemUseCase? = null
     private var calendarSyncManager: CalendarSyncManager? = null
 
     fun initializeDatabase(context: Context) {
@@ -114,5 +116,14 @@ object ServiceLocator {
             updateReceiptItemUseCase = UpdateReceiptItemUseCase(repo)
         }
         return updateReceiptItemUseCase!!
+    }
+
+    fun getDeleteReceiptItemUseCase(): DeleteReceiptItemUseCase {
+        if (deleteReceiptItemUseCase == null) {
+            val repo = getReceiptRepository()
+            val calendarSync = getCalendarSyncManager()
+            deleteReceiptItemUseCase = DeleteReceiptItemUseCase(repo, calendarSync)
+        }
+        return deleteReceiptItemUseCase!!
     }
 }
