@@ -1,7 +1,10 @@
 package com.receipt2task.app.presentation.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -95,13 +98,15 @@ fun TaskListSection(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 displayTasks.forEach { task ->
-                    SwipeableTaskItem(
-                        onDelete = { onTaskDelete(task) }
-                    ) {
-                        TaskListItem(
-                            task = task.toUiModel(),
-                            onTaskClick = { onTaskClick(task) }
-                        )
+                    key(task.id) {
+                        SwipeableTaskItem(
+                            onDelete = { onTaskDelete(task) }
+                        ) {
+                            TaskListItem(
+                                task = task.toUiModel(),
+                                onTaskClick = { onTaskClick(task) }
+                            )
+                        }
                     }
                 }
             }
@@ -188,68 +193,75 @@ fun SwipeableTaskItem(
     onDelete: () -> Unit,
     content: @Composable () -> Unit
 ) {
+    var isDeleted by remember { mutableStateOf(false) }
     val offsetX = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val swipeThreshold = -200f // Swipe 200dp left to trigger delete
     
-    Box(
-        modifier = Modifier.fillMaxWidth()
+    AnimatedVisibility(
+        visible = !isDeleted,
+        exit = shrinkVertically(animationSpec = tween(300)) + fadeOut(animationSpec = tween(300))
     ) {
-        // Red delete background
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .matchParentSize()
-                .background(Color(0xFFD32F2F), shape = RoundedCornerShape(18.dp))
-                .padding(horizontal = 24.dp),
-            contentAlignment = Alignment.CenterEnd
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Icon(
-                imageVector = Icons.Default.Delete,
-                contentDescription = "Delete",
-                tint = Color.White,
-                modifier = Modifier.size(32.dp)
-            )
-        }
-        
-        // Swipeable content
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .offset { IntOffset(offsetX.value.roundToInt(), 0) }
-                .pointerInput(Unit) {
-                    detectHorizontalDragGestures(
-                        onDragEnd = {
-                            scope.launch {
-                                if (offsetX.value < swipeThreshold) {
-                                    // Swipe past threshold - delete
-                                    offsetX.animateTo(
-                                        targetValue = -size.width.toFloat(),
-                                        animationSpec = tween(durationMillis = 200)
-                                    )
-                                    onDelete()
-                                } else {
-                                    // Snap back
-                                    offsetX.animateTo(
-                                        targetValue = 0f,
-                                        animationSpec = tween(durationMillis = 200)
-                                    )
+            // Red delete background
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .matchParentSize()
+                    .background(Color(0xFFD32F2F), shape = RoundedCornerShape(18.dp))
+                    .padding(horizontal = 24.dp),
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = "Delete",
+                    tint = Color.White,
+                    modifier = Modifier.size(32.dp)
+                )
+            }
+            
+            // Swipeable content
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .offset { IntOffset(offsetX.value.roundToInt(), 0) }
+                    .pointerInput(Unit) {
+                        detectHorizontalDragGestures(
+                            onDragEnd = {
+                                scope.launch {
+                                    if (offsetX.value < swipeThreshold) {
+                                        // Swipe past threshold - delete
+                                        offsetX.animateTo(
+                                            targetValue = -size.width.toFloat(),
+                                            animationSpec = tween(durationMillis = 200)
+                                        )
+                                        isDeleted = true
+                                        onDelete()
+                                    } else {
+                                        // Snap back
+                                        offsetX.animateTo(
+                                            targetValue = 0f,
+                                            animationSpec = tween(durationMillis = 200)
+                                        )
+                                    }
+                                }
+                            },
+                            onHorizontalDrag = { change, dragAmount ->
+                                change.consume()
+                                scope.launch {
+                                    // Only allow left swipe
+                                    val newOffset = (offsetX.value + dragAmount).coerceAtMost(0f)
+                                    offsetX.snapTo(newOffset)
                                 }
                             }
-                        },
-                        onHorizontalDrag = { change, dragAmount ->
-                            change.consume()
-                            scope.launch {
-                                // Only allow left swipe
-                                val newOffset = (offsetX.value + dragAmount).coerceAtMost(0f)
-                                offsetX.snapTo(newOffset)
-                            }
-                        }
-                    )
-                }
-        ) {
+                        )
+                    }
+            ) {
             content()
         }
+    }
     }
 }
 
