@@ -8,6 +8,7 @@ import com.receipt2task.app.domain.model.ReceiptItem
 import com.receipt2task.app.domain.usecase.GetUpcomingDeadlinesUseCase
 import com.receipt2task.app.domain.usecase.UpdateReceiptItemUseCase
 import com.receipt2task.app.presentation.ui.screens.NavigationItem
+import com.receipt2task.app.presentation.utils.CalendarSyncManager
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
@@ -16,7 +17,8 @@ import kotlinx.coroutines.launch
  */
 class EmptyStateViewModel(
     private val getUpcomingDeadlinesUseCase: GetUpcomingDeadlinesUseCase,
-    private val updateReceiptItemUseCase: UpdateReceiptItemUseCase? = null
+    private val updateReceiptItemUseCase: UpdateReceiptItemUseCase? = null,
+    private val calendarSync: CalendarSyncManager
 ) : ViewModel() {
 
     private val _selectedNavigationItem = MutableStateFlow<NavigationItem?>(
@@ -37,6 +39,9 @@ class EmptyStateViewModel(
             initialValue = emptyList()
         )
 
+    /** Ids we've already attempted this session, so re-emissions don't re-run the sync. */
+    private val attemptedSyncIds = mutableSetOf<String>()
+
     fun updateSelectedNavItem(item: NavigationItem) {
         _selectedNavigationItem.value = item
     }
@@ -46,6 +51,41 @@ class EmptyStateViewModel(
             updateReceiptItemUseCase?.execute(task)
         }
     }
+
+    /** Called from TaskDetailEditCard's save button. */
+    fun saveTaskEdits(task: ReceiptItem) {
+        viewModelScope.launch {
+            val eventId = calendarSync.upsertReturnDeadlineEvent(task)
+            val merged = if (eventId != null) task.copy(calendarEventId = eventId) else task
+            attemptedSyncIds += merged.id.toString()
+            updateReceiptItemUseCase?.execute(merged)   // single write
+        }
+    }
+
+    /** Backfills events for tasks created by the scan flow. Safe to call on every emission. */
+    fun syncMissingCalendarEvents() {
+        if (!calendarSync.hasCalendarPermissions()) return
+        viewModelScope.launch {
+            val synced = tasks.value
+                .filter { it.calendarEventId == null && attemptedSyncIds.add(it.id.toString()) }
+                .mapNotNull { task ->
+                    val eventId = calendarSync.upsertReturnDeadlineEvent(task)
+                    if (eventId != null) {
+                        updateReceiptItemUseCase?.execute(task.copy(calendarEventId = eventId))
+                        true
+                    } else {
+                        null
+                    }
+                }
+            
+            // Notify calendar apps if we created any events
+            if (synced.isNotEmpty()) {
+                calendarSync.notifyCalendarChanged()
+            }
+        }
+    }
+
+    fun hasCalendarPermissions() = calendarSync.hasCalendarPermissions()
 
     fun onScanActionClicked() {
         // Future implementation: navigate to camera/scan screen

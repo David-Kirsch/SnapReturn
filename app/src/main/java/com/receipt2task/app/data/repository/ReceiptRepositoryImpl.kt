@@ -23,15 +23,22 @@ class ReceiptRepositoryImpl(
 
             // Save to local database
             val receiptEntity = receipt.toEntity()
-            receiptDao.insertReceipt(receiptEntity)
+            val receiptId = receiptDao.insertReceipt(receiptEntity)
 
-            // Save items
-            val itemEntities = receipt.items.map { it.toEntity(receiptEntity.id) }
-            if (itemEntities.isNotEmpty()) {
+            // Save items and get their IDs
+            val itemEntities = receipt.items.map { it.toEntity(receiptId) }
+            val itemIds = if (itemEntities.isNotEmpty()) {
                 receiptDao.insertReceiptItems(itemEntities)
+            } else {
+                emptyList()
             }
 
-            Result.success(receipt)
+            // Return the receipt with items updated to have their database IDs
+            val itemsWithIds = receipt.items.zip(itemIds).map { (item, id) ->
+                item.copy(id = id.toString())
+            }
+
+            Result.success(receipt.copy(id = receiptId.toString(), items = itemsWithIds))
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -43,14 +50,21 @@ class ReceiptRepositoryImpl(
     override suspend fun scanReceipt(receipt: Receipt): Result<Receipt> = withContext(Dispatchers.IO) {
         try {
             val receiptEntity = receipt.toEntity()
-            receiptDao.insertReceipt(receiptEntity)
+            val receiptId = receiptDao.insertReceipt(receiptEntity)
 
-            val itemEntities = receipt.items.map { it.toEntity(receiptEntity.id) }
-            if (itemEntities.isNotEmpty()) {
+            val itemEntities = receipt.items.map { it.toEntity(receiptId) }
+            val itemIds = if (itemEntities.isNotEmpty()) {
                 receiptDao.insertReceiptItems(itemEntities)
+            } else {
+                emptyList()
             }
 
-            Result.success(receipt)
+            // Return the receipt with items updated to have their database IDs
+            val itemsWithIds = receipt.items.zip(itemIds).map { (item, id) ->
+                item.copy(id = id.toString())
+            }
+            
+            Result.success(receipt.copy(id = receiptId.toString(), items = itemsWithIds))
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -132,8 +146,12 @@ class ReceiptRepositoryImpl(
         }
 
     override fun getUpcomingItems(): Flow<List<ReceiptItem>> {
-        val nowMs = System.currentTimeMillis()
-        return receiptDao.getUpcomingItems(nowMs).map { entities ->
+        // Use start of today (midnight) for date comparison, not current time
+        val todayStartMs = java.time.LocalDate.now()
+            .atStartOfDay(java.time.ZoneId.systemDefault())
+            .toInstant()
+            .toEpochMilli()
+        return receiptDao.getUpcomingItems(todayStartMs).map { entities ->
             entities.map { it.toDomainModel() }
         }
     }
@@ -144,8 +162,12 @@ class ReceiptRepositoryImpl(
         }
 
     override fun getExpiredItems(): Flow<List<ReceiptItem>> {
-        val nowMs = System.currentTimeMillis()
-        return receiptDao.getExpiredItems(nowMs).map { entities ->
+        // Use start of today (midnight) for date comparison, not current time
+        val todayStartMs = java.time.LocalDate.now()
+            .atStartOfDay(java.time.ZoneId.systemDefault())
+            .toInstant()
+            .toEpochMilli()
+        return receiptDao.getExpiredItems(todayStartMs).map { entities ->
             entities.map { it.toDomainModel() }
         }
     }
@@ -168,7 +190,7 @@ class ReceiptRepositoryImpl(
             id = this.id.toLongOrNull() ?: System.currentTimeMillis(),
             merchantName = this.merchantName,
             merchantAddress = this.merchantAddress,
-            purchaseDate = this.purchaseDate.atStartOfDay(java.time.ZoneId.of("UTC")).toInstant().toEpochMilli(),
+            purchaseDate = this.purchaseDate.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(),
             totalAmount = this.totalAmount,
             imageUri = this.imageUri,
             rawOcrText = this.rawOcrText,
@@ -181,7 +203,7 @@ class ReceiptRepositoryImpl(
             id = this.id.toString(),
             merchantName = this.merchantName,
             merchantAddress = this.merchantAddress,
-            purchaseDate = java.time.Instant.ofEpochMilli(this.purchaseDate).atZone(java.time.ZoneId.of("UTC")).toLocalDate(),
+            purchaseDate = java.time.Instant.ofEpochMilli(this.purchaseDate).atZone(java.time.ZoneId.systemDefault()).toLocalDate(),
             totalAmount = this.totalAmount,
             items = emptyList(),
             imageUri = this.imageUri,
@@ -199,9 +221,11 @@ class ReceiptRepositoryImpl(
             quantity = this.quantity,
             unitPrice = this.unitPrice,
             totalPrice = this.totalPrice,
-            returnDeadlineDate = this.returnDeadlineDate.atStartOfDay(java.time.ZoneId.of("UTC")).toInstant().toEpochMilli(),
+            returnDeadlineDate = this.returnDeadlineDate.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(),
             returnPolicyDays = this.returnPolicyDays,
             notes = this.notes,
+            merchantName = this.merchantName,
+            calendarEventId = this.calendarEventId,
             createdAt = this.createdAt
         )
 
@@ -214,9 +238,11 @@ class ReceiptRepositoryImpl(
             quantity = this.quantity,
             unitPrice = this.unitPrice,
             totalPrice = this.totalPrice,
-            returnDeadlineDate = java.time.Instant.ofEpochMilli(this.returnDeadlineDate).atZone(java.time.ZoneId.of("UTC")).toLocalDate(),
+            returnDeadlineDate = java.time.Instant.ofEpochMilli(this.returnDeadlineDate).atZone(java.time.ZoneId.systemDefault()).toLocalDate(),
             returnPolicyDays = this.returnPolicyDays,
             notes = this.notes,
+            merchantName = this.merchantName,
+            calendarEventId = this.calendarEventId,
             createdAt = this.createdAt
         )
 }

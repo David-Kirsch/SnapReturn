@@ -20,16 +20,32 @@ class GetUpcomingDeadlinesUseCase(
      * @return Flow of items sorted by deadline (urgent first)
      */
     fun execute(daysFromNow: Int = 30): Flow<List<ReceiptItem>> {
-        val nowMs = System.currentTimeMillis()
+        // Use start of today (midnight) for date comparison
+        val todayStartMs = LocalDate.now()
+            .atStartOfDay(ZoneId.systemDefault())
+            .toInstant()
+            .toEpochMilli()
         val targetDate = LocalDate.now().plusDays(daysFromNow.toLong())
         val targetMillis = targetDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
         
-        return repository.getUpcomingItems(nowMs).map { items ->
+        android.util.Log.d("GetUpcomingDeadlines", "Fetching items from ${LocalDate.now()} to $targetDate")
+        android.util.Log.d("GetUpcomingDeadlines", "Start ms: $todayStartMs, Target ms: $targetMillis")
+        
+        return repository.getUpcomingItems(todayStartMs).map { items ->
+            android.util.Log.d("GetUpcomingDeadlines", "DAO returned ${items.size} items")
+            items.forEachIndexed { idx, item ->
+                val deadlineMs = item.returnDeadlineDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                android.util.Log.d("GetUpcomingDeadlines", "  Item $idx: ${item.itemName}, deadline: ${item.returnDeadlineDate} ($deadlineMs ms)")
+            }
+            
             // Filter by deadline: only items due within the window
-            items.filter { item ->
+            val filtered = items.filter { item ->
                 val deadlineMs = item.returnDeadlineDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
                 deadlineMs <= targetMillis
             }.sortedBy { it.returnDeadlineDate }
+            
+            android.util.Log.d("GetUpcomingDeadlines", "After filtering: ${filtered.size} items within window")
+            filtered
         }
     }
 

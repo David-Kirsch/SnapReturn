@@ -90,7 +90,8 @@ fun ScanScreen(
         cameraPermissionState.launchPermissionRequest()
     }
 
-    // Listen for successful scan
+    // Listen for successful scan - DON'T create calendar events here
+    // Calendar events will be created when items are added to the database
     LaunchedEffect(scanState) {
         if (scanState is ScanState.ScanSuccess) {
             val receipt = (scanState as ScanState.ScanSuccess).receipt

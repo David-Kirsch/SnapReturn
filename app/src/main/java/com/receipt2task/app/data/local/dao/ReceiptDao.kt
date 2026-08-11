@@ -40,7 +40,7 @@ interface ReceiptDao {
     suspend fun insertReceiptItem(item: ReceiptItemEntity): Long
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertReceiptItems(items: List<ReceiptItemEntity>)
+    suspend fun insertReceiptItems(items: List<ReceiptItemEntity>): List<Long>
 
     @Query("SELECT * FROM receipt_items WHERE receiptId = :receiptId ORDER BY createdAt DESC")
     fun getItemsByReceiptId(receiptId: Long): Flow<List<ReceiptItemEntity>>

@@ -17,6 +17,8 @@ data class ReceiptItem(
     val returnDeadlineDate: LocalDate,
     val returnPolicyDays: Int,
     val notes: String?,
+    val merchantName: String = "",
+    val calendarEventId: Long? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )

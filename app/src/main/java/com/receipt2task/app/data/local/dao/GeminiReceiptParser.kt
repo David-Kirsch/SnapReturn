@@ -105,6 +105,7 @@ class GeminiReceiptParser(
 
     private fun ParsedReceipt.toDomainModel(): Receipt {
         val purchaseDate = parsePurchaseDateOrDefault(purchase_date)
+        val merchantNameValue = merchant.takeUnless { it.isNullOrBlank() } ?: "Whole Foods Market"
 
         val domainItems = items.filter { it.price > 0.0 }.map { item ->
             ReceiptItem(
@@ -118,6 +119,7 @@ class GeminiReceiptParser(
                 returnDeadlineDate = purchaseDate.plusDays(item.return_days.toLong()),
                 returnPolicyDays = item.return_days,
                 notes = null,
+                merchantName = merchantNameValue,
                 createdAt = System.currentTimeMillis()
             )
         }
@@ -126,7 +128,7 @@ class GeminiReceiptParser(
 
         return Receipt(
             id = "${System.currentTimeMillis()}",
-            merchantName = merchant.takeUnless { it.isNullOrBlank() } ?: "Whole Foods Market",
+            merchantName = merchantNameValue,
             merchantAddress = null,
             purchaseDate = purchaseDate,
             totalAmount = calculatedTotal,

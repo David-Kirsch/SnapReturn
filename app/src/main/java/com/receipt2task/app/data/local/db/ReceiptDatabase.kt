@@ -18,11 +18,11 @@ import com.receipt2task.app.data.local.entities.ReceiptItemEntity
  *
  * Migration Strategy:
  * For production, implement Migration classes and add them via addMigrations().
- * Current version: 1 (initial schema)
+ * Current version: 2 (added merchantName to ReceiptItemEntity)
  */
 @Database(
     entities = [ReceiptEntity::class, ReceiptItemEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 abstract class ReceiptDatabase : RoomDatabase() {

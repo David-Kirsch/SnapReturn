@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -35,12 +36,14 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun AppNavigation() {
     val navController = rememberNavController()
+    val context = LocalContext.current
     
     // Create ViewModel for Home screen
     val homeViewModel = remember {
        EmptyStateViewModel(
            ServiceLocator.getGetUpcomingDeadlinesUseCase(),
-           ServiceLocator.getUpdateReceiptItemUseCase()
+           ServiceLocator.getUpdateReceiptItemUseCase(),
+           ServiceLocator.getCalendarSyncManager()
        )
     }
     

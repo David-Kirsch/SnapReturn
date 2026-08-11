@@ -1,5 +1,6 @@
 package com.receipt2task.app.presentation.ui.screens
 
+import android.Manifest
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -12,14 +13,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.ListAlt
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import com.receipt2task.app.domain.model.ReceiptItem
 import com.receipt2task.app.presentation.ui.components.BottomNavigationBar
 import com.receipt2task.app.presentation.ui.components.FeatureCard
@@ -27,6 +31,11 @@ import com.receipt2task.app.presentation.ui.components.TaskDetailEditCard
 import com.receipt2task.app.presentation.ui.components.TaskListSection
 import com.receipt2task.app.presentation.ui.components.TopNavigationBar
 import com.receipt2task.app.presentation.ui.viewmodel.EmptyStateViewModel
+
+sealed interface PendingCalendarAction {
+    data class SaveEdit(val task: ReceiptItem) : PendingCalendarAction
+    data object BackfillAll : PendingCalendarAction
+}
 
 /**
  * EmptyStateScreen - The primary onboarding and dashboard screen.
@@ -38,8 +47,11 @@ fun EmptyStateScreen(
 ) {
     val selectedNavItem by viewModel.selectedNavigationItem.collectAsState()
     val tasks by viewModel.tasks.collectAsState()
+    val context = LocalContext.current
 
     var selectedTaskForEdit by remember { mutableStateOf<ReceiptItem?>(null) }
+    var pendingAction by remember { mutableStateOf<PendingCalendarAction?>(null) }
+    var permissionsAsked by rememberSaveable { mutableStateOf(false) }
 
     val currentTab = selectedNavItem?.id ?: "home"
 
@@ -50,6 +62,35 @@ fun EmptyStateScreen(
             icon = Icons.Filled.DocumentScanner,
             contentDescription = "Scan"
         )
+    }
+
+    val calendarPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        // Grant result doesn't matter here: the ViewModel persists either way,
+        // it just skips the calendar leg if permission was denied.
+        when (val action = pendingAction) {
+            is PendingCalendarAction.SaveEdit -> {
+                viewModel.saveTaskEdits(action.task)
+                selectedTaskForEdit = null
+            }
+            PendingCalendarAction.BackfillAll -> viewModel.syncMissingCalendarEvents()
+            null -> Unit
+        }
+        pendingAction = null
+    }
+
+    LaunchedEffect(tasks) {
+        if (tasks.none { it.calendarEventId == null }) return@LaunchedEffect
+        if (viewModel.hasCalendarPermissions()) {
+            viewModel.syncMissingCalendarEvents()
+        } else if (!permissionsAsked) {
+            permissionsAsked = true
+            pendingAction = PendingCalendarAction.BackfillAll
+            calendarPermissionLauncher.launch(
+                arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
+            )
+        }
     }
 
     Box(
@@ -103,8 +144,18 @@ fun EmptyStateScreen(
                                     TaskDetailEditCard(
                                         task = task,
                                         onSaveTask = { updatedTask ->
-                                            viewModel.updateTask(updatedTask)
-                                            selectedTaskForEdit = null
+                                            if (viewModel.hasCalendarPermissions()) {
+                                                viewModel.saveTaskEdits(updatedTask)
+                                                selectedTaskForEdit = null
+                                            } else {
+                                                pendingAction = PendingCalendarAction.SaveEdit(updatedTask)
+                                                calendarPermissionLauncher.launch(
+                                                    arrayOf(
+                                                        Manifest.permission.READ_CALENDAR,
+                                                        Manifest.permission.WRITE_CALENDAR
+                                                    )
+                                                )
+                                            }
                                         },
                                         onClose = {
                                             selectedTaskForEdit = null

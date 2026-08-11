@@ -11,6 +11,7 @@ import com.receipt2task.app.domain.usecase.MarkItemAsReturnedUseCase
 import com.receipt2task.app.domain.usecase.ScanReceiptUseCase
 import com.receipt2task.app.domain.usecase.SaveReceiptWithSelectedItemsUseCase
 import com.receipt2task.app.domain.usecase.UpdateReceiptItemUseCase
+import com.receipt2task.app.presentation.utils.CalendarSyncManager
 import com.google.ai.client.generativeai.GenerativeModel
 
 /**
@@ -26,6 +27,7 @@ object ServiceLocator {
     private var getUpcomingDeadlinesUseCase: GetUpcomingDeadlinesUseCase? = null
     private var markItemAsReturnedUseCase: MarkItemAsReturnedUseCase? = null
     private var updateReceiptItemUseCase: UpdateReceiptItemUseCase? = null
+    private var calendarSyncManager: CalendarSyncManager? = null
 
     fun initializeDatabase(context: Context) {
         if (database == null) {
@@ -35,10 +37,17 @@ object ServiceLocator {
                 "receipt_database"
             ).fallbackToDestructiveMigration().build()
         }
+        if (calendarSyncManager == null) {
+            calendarSyncManager = CalendarSyncManager(context.applicationContext)
+        }
     }
 
     fun getReceiptDatabase(): ReceiptDatabase {
         return database ?: throw IllegalStateException("Database not initialized. Call initializeDatabase() first.")
+    }
+
+    fun getCalendarSyncManager(): CalendarSyncManager {
+        return calendarSyncManager ?: throw IllegalStateException("CalendarSyncManager not initialized. Call initializeDatabase() first.")
     }
 
     fun getGeminiParser(): GeminiReceiptParser {
@@ -77,7 +86,8 @@ object ServiceLocator {
     fun getSaveReceiptWithSelectedItemsUseCase(): SaveReceiptWithSelectedItemsUseCase {
         if (saveReceiptUseCase == null) {
             val repo = getReceiptRepository()
-            saveReceiptUseCase = SaveReceiptWithSelectedItemsUseCase(repo)
+            val calendarSync = getCalendarSyncManager()
+            saveReceiptUseCase = SaveReceiptWithSelectedItemsUseCase(repo, calendarSync)
         }
         return saveReceiptUseCase!!
     }
