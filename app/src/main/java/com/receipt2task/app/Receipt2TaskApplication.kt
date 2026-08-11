@@ -1,8 +1,10 @@
 package com.receipt2task.app
 
 import android.app.Application
+import dagger.hilt.android.HiltAndroidApp
 
 /**
- * Application class (Hilt support disabled due to KSP compatibility issues).
+ * Application class with Hilt support.
  */
+@HiltAndroidApp
 class Receipt2TaskApplication : Application()

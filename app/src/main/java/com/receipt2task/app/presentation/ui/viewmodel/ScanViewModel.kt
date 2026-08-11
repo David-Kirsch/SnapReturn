@@ -6,9 +6,11 @@ import androidx.lifecycle.viewModelScope
 import com.receipt2task.app.domain.model.Receipt
 import com.receipt2task.app.domain.usecase.ScanReceiptUseCase
 import com.receipt2task.app.domain.usecase.SaveReceiptWithSelectedItemsUseCase
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 sealed class ScanState {
     object Idle : ScanState()
@@ -26,7 +28,8 @@ sealed class ScanState {
  * ScanViewModel - Manages the receipt scanning state machine
  * Coordinates CameraX capture, ML Kit OCR, Gemini parsing, and item selection
  */
-class ScanViewModel(
+@HiltViewModel
+class ScanViewModel @Inject constructor(
     private val scanReceiptUseCase: ScanReceiptUseCase,
     private val saveReceiptUseCase: SaveReceiptWithSelectedItemsUseCase
 ) : ViewModel() {

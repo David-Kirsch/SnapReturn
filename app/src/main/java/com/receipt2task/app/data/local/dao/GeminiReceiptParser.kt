@@ -10,8 +10,9 @@ import com.squareup.moshi.JsonClass
 import com.squareup.moshi.Moshi
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import javax.inject.Inject
 
-class GeminiReceiptParser(
+class GeminiReceiptParser @Inject constructor(
     private val generativeModel: GenerativeModel
 ) {
     private val moshi = Moshi.Builder().build()

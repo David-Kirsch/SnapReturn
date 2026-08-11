@@ -5,7 +5,9 @@ import com.receipt2task.app.data.local.dao.GeminiReceiptParser
 import com.receipt2task.app.domain.model.Receipt
 import com.receipt2task.app.domain.model.ReceiptItem
 
-class ScanReceiptUseCase(
+import javax.inject.Inject
+
+class ScanReceiptUseCase @Inject constructor(
     private val geminiReceiptParser: GeminiReceiptParser
 ) {
     suspend fun execute(bitmap: Bitmap): Result<Receipt> {

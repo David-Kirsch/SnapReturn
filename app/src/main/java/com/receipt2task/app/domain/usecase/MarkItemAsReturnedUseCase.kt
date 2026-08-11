@@ -3,12 +3,13 @@ package com.receipt2task.app.domain.usecase
 import com.receipt2task.app.data.repository.ReceiptRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import javax.inject.Inject
 
 /**
  * MarkItemAsReturnedUseCase - Updates item status to returned
  * and removes it from active tracking
  */
-class MarkItemAsReturnedUseCase(
+class MarkItemAsReturnedUseCase @Inject constructor(
     private val repository: ReceiptRepository
 ) {
     /**

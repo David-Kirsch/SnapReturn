@@ -9,8 +9,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import javax.inject.Inject
 
-class ReceiptRepositoryImpl(
+class ReceiptRepositoryImpl @Inject constructor(
     private val receiptDao: ReceiptDao,
     private val geminiParser: GeminiReceiptParser
 ) : ReceiptRepository {

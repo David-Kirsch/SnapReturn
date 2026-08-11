@@ -7,23 +7,22 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.receipt2task.app.di.ServiceLocator
-import com.receipt2task.app.presentation.ui.screens.EmptyStateScreen
+import com.receipt2task.app.presentation.ui.screens.HomeScreen
 import com.receipt2task.app.presentation.ui.screens.PlaceholderScreen
 import com.receipt2task.app.presentation.ui.screens.ScanScreen
 import com.receipt2task.app.presentation.ui.viewmodel.EmptyStateViewModel
 import com.receipt2task.app.ui.theme.Receipt2TaskTheme
+import dagger.hilt.android.AndroidEntryPoint
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        
-        // Initialize ServiceLocator dependencies
-        ServiceLocator.initializeDatabase(this)
         
         setContent {
             Receipt2TaskTheme {
@@ -36,21 +35,11 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun AppNavigation() {
     val navController = rememberNavController()
-    val context = LocalContext.current
-    
-    // Create ViewModel for Home screen
-    val homeViewModel = remember {
-       EmptyStateViewModel(
-           ServiceLocator.getGetUpcomingDeadlinesUseCase(),
-           ServiceLocator.getUpdateReceiptItemUseCase(),
-           ServiceLocator.getCalendarSyncManager(),
-           ServiceLocator.getDeleteReceiptItemUseCase()
-       )
-    }
     
     NavHost(navController = navController, startDestination = "home") {
         composable("home") {
-            EmptyStateScreen(
+            val homeViewModel: EmptyStateViewModel = hiltViewModel()
+            HomeScreen(
                 viewModel = homeViewModel
             )
         }

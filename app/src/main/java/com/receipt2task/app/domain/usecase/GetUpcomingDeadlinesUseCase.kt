@@ -6,12 +6,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
 import java.time.ZoneId
+import javax.inject.Inject
 
 /**
  * GetUpcomingDeadlinesUseCase - Retrieves receipts with return deadlines
  * within the next N days, sorted by urgency
  */
-class GetUpcomingDeadlinesUseCase(
+class GetUpcomingDeadlinesUseCase @Inject constructor(
     private val repository: ReceiptRepository
 ) {
     /**

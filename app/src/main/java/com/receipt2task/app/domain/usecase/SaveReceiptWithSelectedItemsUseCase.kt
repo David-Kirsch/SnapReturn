@@ -3,12 +3,13 @@ package com.receipt2task.app.domain.usecase
 import com.receipt2task.app.data.repository.ReceiptRepository
 import com.receipt2task.app.domain.model.Receipt
 import com.receipt2task.app.presentation.utils.CalendarSyncManager
+import javax.inject.Inject
 
 /**
  * SaveReceiptWithSelectedItemsUseCase - Saves receipt with only user-selected items
  * and creates calendar events for each item.
  */
-class SaveReceiptWithSelectedItemsUseCase(
+class SaveReceiptWithSelectedItemsUseCase @Inject constructor(
     private val repository: ReceiptRepository,
     private val calendarSync: CalendarSyncManager
 ) {

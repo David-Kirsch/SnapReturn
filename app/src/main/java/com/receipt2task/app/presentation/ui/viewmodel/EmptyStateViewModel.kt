@@ -10,17 +10,20 @@ import com.receipt2task.app.domain.usecase.UpdateReceiptItemUseCase
 import com.receipt2task.app.domain.usecase.DeleteReceiptItemUseCase
 import com.receipt2task.app.presentation.ui.screens.NavigationItem
 import com.receipt2task.app.presentation.utils.CalendarSyncManager
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
 /**
  * EmptyStateViewModel - ViewModel for managing the empty state screen's state.
  */
-class EmptyStateViewModel(
+@HiltViewModel
+class EmptyStateViewModel @Inject constructor(
     private val getUpcomingDeadlinesUseCase: GetUpcomingDeadlinesUseCase,
-    private val updateReceiptItemUseCase: UpdateReceiptItemUseCase? = null,
+    private val updateReceiptItemUseCase: UpdateReceiptItemUseCase,
     private val calendarSync: CalendarSyncManager,
-    private val deleteReceiptItemUseCase: DeleteReceiptItemUseCase? = null
+    private val deleteReceiptItemUseCase: DeleteReceiptItemUseCase
 ) : ViewModel() {
 
     private val _selectedNavigationItem = MutableStateFlow<NavigationItem?>(
@@ -50,7 +53,7 @@ class EmptyStateViewModel(
 
     fun updateTask(task: ReceiptItem) {
         viewModelScope.launch {
-            updateReceiptItemUseCase?.execute(task)
+            updateReceiptItemUseCase.execute(task)
         }
     }
 
@@ -94,7 +97,7 @@ class EmptyStateViewModel(
      */
     fun deleteTask(task: ReceiptItem) {
         viewModelScope.launch {
-            deleteReceiptItemUseCase?.execute(task)
+            deleteReceiptItemUseCase.execute(task)
         }
     }
 

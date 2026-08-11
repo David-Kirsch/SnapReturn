@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -40,6 +41,26 @@ fun TaskDetailEditCard(
     var showDatePicker by remember { mutableStateOf(false) }
 
     val cardShape = RoundedCornerShape(32.dp)
+
+    // Brushed Steel Plate Gradient for Main Feature Card
+    val BrushedSteelCardGradient = Brush.verticalGradient(
+        colors = listOf(
+            Color(0xFFFFFFFF), // Top specular reflection
+            Color(0xFFE8ECEF), // Upper light metal face
+            Color(0xFFD0D5DD), // Mid-tone silver steel
+            Color(0xFFB8BDC6)  // Bottom edge bevel shading
+        )
+    )
+
+    // High-Contrast Button Gradient
+    val SteelPlateGradient = Brush.verticalGradient(
+        colors = listOf(
+            Color(0xFFF2F4F7),
+            Color(0xFFDCDFE5),
+            Color(0xFFBCC1CA),
+            Color(0xFFA0A5B0)
+        )
+    )
 
     Box(
         modifier = Modifier
