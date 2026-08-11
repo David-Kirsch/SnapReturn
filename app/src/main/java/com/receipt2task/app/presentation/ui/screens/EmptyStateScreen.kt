@@ -80,6 +80,9 @@ fun EmptyStateScreen(
         pendingAction = null
     }
 
+    // Calendar events are now created during the save flow in SaveReceiptWithSelectedItemsUseCase
+    // This auto-sync is no longer needed and can cause duplicate events
+    /*
     LaunchedEffect(tasks) {
         if (tasks.none { it.calendarEventId == null }) return@LaunchedEffect
         if (viewModel.hasCalendarPermissions()) {
@@ -92,6 +95,7 @@ fun EmptyStateScreen(
             )
         }
     }
+    */
 
     Box(
         modifier = Modifier
