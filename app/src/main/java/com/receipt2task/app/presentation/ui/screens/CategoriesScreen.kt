@@ -89,18 +89,24 @@ fun CategoriesScreen(
     
     var rootCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
-    val groupedTasks = remember(tasks, sessionCategories) {
+    val groupedTasks = remember(tasks, sessionCategories, dragAndDropState.draggingItem) {
         val groups = tasks.groupBy { it.category.lowercase().replaceFirstChar { it.uppercase() } }
             .toMutableMap()
         
-        // Add empty session categories if they don't exist in groups
-        sessionCategories.forEach { category ->
-            val formatted = category.lowercase().replaceFirstChar { it.uppercase() }
-            if (!groups.containsKey(formatted)) {
-                groups[formatted] = emptyList()
+        // Show empty session categories ONLY while dragging, so they can be targets
+        if (dragAndDropState.draggingItem != null) {
+            sessionCategories.forEach { category ->
+                val formatted = category.lowercase().replaceFirstChar { it.uppercase() }
+                if (!groups.containsKey(formatted)) {
+                    groups[formatted] = emptyList()
+                }
             }
         }
         
+        // Filter out any categories that are empty and NOT currently being targeted or part of session categories while dragging
+        // (The logic above ensures session categories are added during drag, 
+        //  and the groupBy ensures existing ones are added. 
+        //  The default groupBy naturally "deletes" empty categories from the items list.)
         groups.toSortedMap()
     }
 
