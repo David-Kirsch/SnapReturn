@@ -39,8 +39,14 @@ class EmptyStateViewModel @Inject constructor(
     private val _selectedTaskForEdit = MutableStateFlow<ReceiptItem?>(null)
     val selectedTaskForEdit: StateFlow<ReceiptItem?> = _selectedTaskForEdit.asStateFlow()
 
+    private val refreshTrigger = MutableSharedFlow<Unit>(replay = 1).apply { tryEmit(Unit) }
+
     // Observe tasks from the database
-    val tasks: StateFlow<List<ReceiptItem>> = getUpcomingDeadlinesUseCase.execute()
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val tasks: StateFlow<List<ReceiptItem>> = refreshTrigger
+        .flatMapLatest { 
+            getUpcomingDeadlinesUseCase.execute(java.time.LocalDate.now()) 
+        }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
@@ -53,6 +59,10 @@ class EmptyStateViewModel @Inject constructor(
     fun updateSelectedNavItem(item: NavigationItem) {
         android.util.Log.d("EmptyStateViewModel", "Updating selected nav item to: ${item.id}")
         _selectedNavigationItem.value = item
+    }
+
+    fun refreshData() {
+        refreshTrigger.tryEmit(Unit)
     }
 
     fun selectTaskForEdit(task: ReceiptItem?) {

@@ -29,6 +29,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.receipt2task.app.domain.model.ReceiptItem
 import com.receipt2task.app.presentation.ui.components.BottomNavigationBar
 import com.receipt2task.app.presentation.ui.components.DashboardOverviewSection
@@ -56,6 +59,23 @@ fun HomeScreen(
     val tasks by viewModel.tasks.collectAsState()
     val selectedTaskForEdit by viewModel.selectedTaskForEdit.collectAsState()
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    var currentDate by remember { mutableStateOf(LocalDate.now()) }
+
+    // Refresh today's date when app is resumed
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                currentDate = LocalDate.now()
+                viewModel.refreshData()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
 
     var pendingAction by remember { mutableStateOf<PendingCalendarAction?>(null) }
     var permissionsAsked by rememberSaveable { mutableStateOf(false) }
@@ -238,6 +258,7 @@ fun HomeScreen(
                                     TaskListSection(
                                         tasks = filteredTasks,
                                         limit = null,
+                                        currentDate = currentDate,
                                         onTaskClick = { task ->
                                             viewModel.selectTaskForEdit(task)
                                         },
@@ -268,6 +289,7 @@ fun HomeScreen(
                     "categories" -> {
                         CategoriesScreen(
                             viewModel = viewModel,
+                            currentDate = currentDate,
                             onTaskClick = { task ->
                                 viewModel.selectTaskForEdit(task)
                                 viewModel.updateSelectedNavItem(

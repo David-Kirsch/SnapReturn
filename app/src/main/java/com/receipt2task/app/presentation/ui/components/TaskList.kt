@@ -45,6 +45,7 @@ import kotlin.math.roundToInt
 fun TaskListSection(
     tasks: List<ReceiptItem> = emptyList(),
     limit: Int? = null,
+    currentDate: LocalDate = LocalDate.now(),
     onTaskClick: (ReceiptItem) -> Unit = {},
     onTaskDelete: (ReceiptItem) -> Unit = {}
 ) {
@@ -86,7 +87,7 @@ fun TaskListSection(
                             onDelete = { onTaskDelete(task) }
                         ) {
                             TaskListItem(
-                                task = task.toUiModel(),
+                                task = task.toUiModel(currentDate),
                                 onTaskClick = { onTaskClick(task) }
                             )
                         }
@@ -97,8 +98,8 @@ fun TaskListSection(
     }
 }
 
-private fun ReceiptItem.toUiModel(): TaskListItemData {
-    val daysUntil = ChronoUnit.DAYS.between(LocalDate.now(), this.returnDeadlineDate)
+private fun ReceiptItem.toUiModel(currentDate: LocalDate): TaskListItemData {
+    val daysUntil = ChronoUnit.DAYS.between(currentDate, this.returnDeadlineDate)
     val status = when {
         daysUntil < 0 -> "Overdue"
         daysUntil == 0L -> "Return by Today"

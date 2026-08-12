@@ -19,7 +19,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.glance.layout.Spacer
 import com.receipt2task.app.domain.model.ReceiptItem
 import com.receipt2task.app.presentation.ui.components.TaskListItem
 import com.receipt2task.app.presentation.ui.viewmodel.EmptyStateViewModel
@@ -32,6 +31,7 @@ import java.time.temporal.ChronoUnit
 @Composable
 fun CategoriesScreen(
     viewModel: EmptyStateViewModel,
+    currentDate: LocalDate = LocalDate.now(),
     onTaskClick: (ReceiptItem) -> Unit
 ) {
     val tasks by viewModel.tasks.collectAsState()
@@ -67,6 +67,7 @@ fun CategoriesScreen(
                         CategorySection(
                             category = category,
                             items = items,
+                            currentDate = currentDate,
                             onTaskClick = onTaskClick
                         )
                     }
@@ -80,6 +81,7 @@ fun CategoriesScreen(
 fun CategorySection(
     category: String,
     items: List<ReceiptItem>,
+    currentDate: LocalDate,
     onTaskClick: (ReceiptItem) -> Unit
 ) {
     var expanded by remember { mutableStateOf(true) }
@@ -126,7 +128,7 @@ fun CategorySection(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items.forEach { item ->
                     TaskListItem(
-                        task = item.toUiModel(),
+                        task = item.toUiModel(currentDate),
                         onTaskClick = { onTaskClick(item) }
                     )
                 }
@@ -135,8 +137,8 @@ fun CategorySection(
     }
 }
 
-private fun ReceiptItem.toUiModel(): com.receipt2task.app.presentation.ui.components.TaskListItemData {
-    val daysUntil = ChronoUnit.DAYS.between(LocalDate.now(), this.returnDeadlineDate)
+private fun ReceiptItem.toUiModel(currentDate: LocalDate): com.receipt2task.app.presentation.ui.components.TaskListItemData {
+    val daysUntil = ChronoUnit.DAYS.between(currentDate, this.returnDeadlineDate)
     val status = when {
         daysUntil < 0 -> "Overdue"
         daysUntil == 0L -> "Return by Today"

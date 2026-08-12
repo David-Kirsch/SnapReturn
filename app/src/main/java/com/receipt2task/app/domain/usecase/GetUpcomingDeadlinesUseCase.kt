@@ -20,16 +20,16 @@ class GetUpcomingDeadlinesUseCase @Inject constructor(
      * @param daysFromNow Number of days to look ahead (default: 30 days)
      * @return Flow of items sorted by deadline (urgent first)
      */
-    fun execute(daysFromNow: Int = 30): Flow<List<ReceiptItem>> {
+    fun execute(currentDate: LocalDate = LocalDate.now(), daysFromNow: Int = 30): Flow<List<ReceiptItem>> {
         // Use start of today (midnight) for date comparison
-        val todayStartMs = LocalDate.now()
+        val todayStartMs = currentDate
             .atStartOfDay(ZoneId.systemDefault())
             .toInstant()
             .toEpochMilli()
-        val targetDate = LocalDate.now().plusDays(daysFromNow.toLong())
+        val targetDate = currentDate.plusDays(daysFromNow.toLong())
         val targetMillis = targetDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
         
-        android.util.Log.d("GetUpcomingDeadlines", "Fetching items from ${LocalDate.now()} to $targetDate")
+        android.util.Log.d("GetUpcomingDeadlines", "Fetching items from $currentDate to $targetDate")
         android.util.Log.d("GetUpcomingDeadlines", "Start ms: $todayStartMs, Target ms: $targetMillis")
         
         return repository.getUpcomingItems(todayStartMs).map { items ->
