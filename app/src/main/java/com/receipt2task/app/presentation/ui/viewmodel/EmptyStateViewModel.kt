@@ -17,6 +17,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
+enum class SearchType {
+    ITEM, MERCHANT
+}
+
 /**
  * EmptyStateViewModel - ViewModel for managing the empty state screen's state.
  */
@@ -37,6 +41,12 @@ class EmptyStateViewModel @Inject constructor(
         )
     )
     val selectedNavigationItem: StateFlow<NavigationItem?> = _selectedNavigationItem.asStateFlow()
+
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
+    private val _searchType = MutableStateFlow(SearchType.ITEM)
+    val searchType: StateFlow<SearchType> = _searchType.asStateFlow()
 
     private val _selectedTaskForEdit = MutableStateFlow<ReceiptItem?>(null)
     val selectedTaskForEdit: StateFlow<ReceiptItem?> = _selectedTaskForEdit.asStateFlow()
@@ -80,6 +90,16 @@ class EmptyStateViewModel @Inject constructor(
     fun updateSelectedNavItem(item: NavigationItem) {
         android.util.Log.d("EmptyStateViewModel", "Updating selected nav item to: ${item.id}")
         _selectedNavigationItem.value = item
+        // Clear search when switching tabs
+        _searchQuery.value = ""
+    }
+
+    fun updateSearchQuery(query: String) {
+        _searchQuery.value = query
+    }
+
+    fun updateSearchType(type: SearchType) {
+        _searchType.value = type
     }
 
     fun refreshData() {

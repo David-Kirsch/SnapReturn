@@ -16,8 +16,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -40,6 +42,7 @@ import com.receipt2task.app.presentation.ui.components.TaskDetailEditCard
 import com.receipt2task.app.presentation.ui.components.TaskListSection
 import com.receipt2task.app.presentation.ui.components.TopNavigationBar
 import com.receipt2task.app.presentation.ui.viewmodel.EmptyStateViewModel
+import com.receipt2task.app.presentation.ui.viewmodel.SearchType
 import com.receipt2task.app.presentation.ui.viewmodel.SettingsViewModel
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -61,6 +64,8 @@ fun HomeScreen(
     val selectedNavItem by viewModel.selectedNavigationItem.collectAsState()
     val tasks by viewModel.tasks.collectAsState()
     val selectedTaskForEdit by viewModel.selectedTaskForEdit.collectAsState()
+    val searchQuery by viewModel.searchQuery.collectAsState()
+    val searchType by viewModel.searchType.collectAsState()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -247,6 +252,16 @@ fun HomeScreen(
                                 )
                             }
 
+                            // Search Section for Tasks Tab
+                            if (currentTab == "tasks") {
+                                SearchSection(
+                                    query = searchQuery,
+                                    onQueryChange = { viewModel.updateSearchQuery(it) },
+                                    searchType = searchType,
+                                    onSearchTypeChange = { viewModel.updateSearchType(it) }
+                                )
+                            }
+
                             // Glassmorphic Card Container for Recent Expenses
                             Box(
                                 modifier = Modifier
@@ -263,8 +278,8 @@ fun HomeScreen(
                                         color = Color(0xFF0F171B)
                                     )
 
-                                    val filteredTasks = remember(tasks, currentTab, currentDate) {
-                                        if (currentTab == "home") {
+                                    val filteredTasks = remember(tasks, currentTab, currentDate, searchQuery, searchType) {
+                                        val baseList = if (currentTab == "home") {
                                             tasks.filter { item ->
                                                 val daysUntil = ChronoUnit.DAYS.between(
                                                     currentDate,
@@ -275,6 +290,17 @@ fun HomeScreen(
                                         } else {
                                             // "All Items" tab - filter out expired ones as they live in Categories
                                             tasks.filter { !it.returnDeadlineDate.isBefore(currentDate) }
+                                        }
+
+                                        if (searchQuery.isBlank()) {
+                                            baseList
+                                        } else {
+                                            baseList.filter { item ->
+                                                when (searchType) {
+                                                    SearchType.ITEM -> item.itemName.contains(searchQuery, ignoreCase = true)
+                                                    SearchType.MERCHANT -> item.merchantName.contains(searchQuery, ignoreCase = true)
+                                                }
+                                            }
                                         }
                                     }
 
@@ -357,5 +383,79 @@ fun HomeScreen(
                 }
             )
         }
+    }
+}
+
+@Composable
+fun SearchSection(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    searchType: SearchType,
+    onSearchTypeChange: (SearchType) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(Color(0x80BDE0E2))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = searchType == SearchType.ITEM,
+                onClick = { onSearchTypeChange(SearchType.ITEM) },
+                label = { Text("Item Name") },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = Color(0xFF287983),
+                    selectedLabelColor = Color.White
+                )
+            )
+            FilterChip(
+                selected = searchType == SearchType.MERCHANT,
+                onClick = { onSearchTypeChange(SearchType.MERCHANT) },
+                label = { Text("Merchant") },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = Color(0xFF287983),
+                    selectedLabelColor = Color.White
+                )
+            )
+        }
+
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            placeholder = { Text("Search ${if (searchType == SearchType.ITEM) "items" else "merchants"}...") },
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            singleLine = true,
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Default.Search,
+                    contentDescription = null,
+                    tint = Color(0xFF287983)
+                )
+            },
+            trailingIcon = {
+                if (query.isNotEmpty()) {
+                    IconButton(onClick = { onQueryChange("") }) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Clear",
+                            tint = Color.Gray
+                        )
+                    }
+                }
+            },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Color(0xFF287983),
+                unfocusedBorderColor = Color.White.copy(alpha = 0.5f),
+                focusedContainerColor = Color.White.copy(alpha = 0.5f),
+                unfocusedContainerColor = Color.White.copy(alpha = 0.5f)
+            )
+        )
     }
 }
