@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.DocumentScanner
@@ -17,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -158,6 +160,9 @@ fun BottomNavigationBar(
         }
 
         // Center Icon Badge routing directly to the Tasks screen
+        val isTasksSelected = selectedItem?.id == "tasks"
+        val activeColor = Color(0xFF287983)
+
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -176,15 +181,19 @@ fun BottomNavigationBar(
                     shape = CircleShape
                 )
                 .padding(2.dp)
-                .background(
-                    brush = Brush.verticalGradient(
-                        listOf(Color(0xFFFFFFFF), Color(0xFFC0C5D0))
-                    ),
-                    shape = CircleShape
+                .then(
+                    if (isTasksSelected) {
+                        Modifier.background(activeColor, CircleShape)
+                    } else {
+                        Modifier.background(
+                            Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFC0C5D0))),
+                            CircleShape
+                        )
+                    }
                 )
                 .border(
-                    width = 1.dp,
-                    color = if (selectedItem?.id == "tasks") Color(0xFF121858) else Color.White,
+                    width = 2.dp,
+                    color = if (isTasksSelected) activeColor else Color.White,
                     shape = CircleShape
                 )
                 .clickable { onNavigationItemClick(tasksItem) },
@@ -205,6 +214,9 @@ fun RowScope.BottomNavItem(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
+    val activeColor = Color(0xFF287983)
+    val inactiveColor = Color(0xFF0F1115)
+    
     Column(
         modifier = Modifier
             .weight(1f)
@@ -216,14 +228,27 @@ fun RowScope.BottomNavItem(
             imageVector = item.icon,
             contentDescription = item.contentDescription,
             modifier = Modifier.size(24.dp),
-            tint = Color(0xFF0F1115)
+            tint = if (isSelected) activeColor else inactiveColor
         )
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = item.label,
             fontSize = 11.sp,
             fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
-            color = Color(0xFF0F1115)
+            color = if (isSelected) activeColor else inactiveColor
         )
+        
+        // Active Indicator Dot
+        if (isSelected) {
+            Box(
+                modifier = Modifier
+                    .padding(top = 4.dp)
+                    .size(4.dp)
+                    .background(activeColor, CircleShape)
+            )
+        } else {
+            // Spacer to keep layout height consistent
+            Spacer(modifier = Modifier.height(8.dp))
+        }
     }
 }
