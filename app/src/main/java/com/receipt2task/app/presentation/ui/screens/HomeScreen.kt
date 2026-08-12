@@ -15,9 +15,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material3.Text
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -81,6 +82,8 @@ fun HomeScreen(
     var permissionsAsked by rememberSaveable { mutableStateOf(false) }
 
     val currentTab = selectedNavItem?.id ?: "home"
+    var showAddCategoryDialog by remember { mutableStateOf(false) }
+
     val scanNavItem = remember {
         NavigationItem(
             id = "scan",
@@ -146,6 +149,17 @@ fun HomeScreen(
                         viewModel.updateSelectedNavItem(
                             NavigationItem("home", "Home", Icons.Default.Home, "Home")
                         )
+                    }
+                } else null,
+                trailingAction = if (currentTab == "categories") {
+                    {
+                        IconButton(onClick = { showAddCategoryDialog = true }) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = "Add Category",
+                                tint = Color(0xFF1E2022)
+                            )
+                        }
                     }
                 } else null
             )
@@ -305,6 +319,8 @@ fun HomeScreen(
                         CategoriesScreen(
                             viewModel = viewModel,
                             currentDate = currentDate,
+                            showAddCategoryDialog = showAddCategoryDialog,
+                            onDismissAddCategoryDialog = { showAddCategoryDialog = false },
                             onTaskClick = { task ->
                                 viewModel.selectTaskForEdit(task)
                                 viewModel.updateSelectedNavItem(

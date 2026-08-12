@@ -31,7 +31,8 @@ val BrushedMetalGradient = Brush.verticalGradient(
 @Composable
 fun TopNavigationBar(
     title: String = "Receipt2Task",
-    onBackClick: (() -> Unit)? = null
+    onBackClick: (() -> Unit)? = null,
+    trailingAction: (@Composable () -> Unit)? = null
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -51,6 +52,7 @@ fun TopNavigationBar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -82,7 +84,9 @@ fun TopNavigationBar(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (onBackClick == null) {
+                    if (trailingAction != null) {
+                        trailingAction()
+                    } else if (onBackClick == null) {
                         Icon(
                             imageVector = Icons.Default.Search,
                             contentDescription = "Search",

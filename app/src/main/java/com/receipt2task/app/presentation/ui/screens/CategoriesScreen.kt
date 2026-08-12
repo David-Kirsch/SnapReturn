@@ -78,17 +78,65 @@ class DragAndDropState(
 fun CategoriesScreen(
     viewModel: EmptyStateViewModel,
     currentDate: LocalDate = LocalDate.now(),
+    showAddCategoryDialog: Boolean = false,
+    onDismissAddCategoryDialog: () -> Unit = {},
     onTaskClick: (ReceiptItem) -> Unit
 ) {
     val tasks by viewModel.tasks.collectAsState()
+    val sessionCategories by viewModel.sessionCategories.collectAsState()
     val dragAndDropState = remember { DragAndDropState(viewModel) }
     val listState = rememberLazyListState()
     
     var rootCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
-    val groupedTasks = remember(tasks) {
-        tasks.groupBy { it.category.lowercase().replaceFirstChar { it.uppercase() } }
-            .toSortedMap()
+    val groupedTasks = remember(tasks, sessionCategories) {
+        val groups = tasks.groupBy { it.category.lowercase().replaceFirstChar { it.uppercase() } }
+            .toMutableMap()
+        
+        // Add empty session categories if they don't exist in groups
+        sessionCategories.forEach { category ->
+            val formatted = category.lowercase().replaceFirstChar { it.uppercase() }
+            if (!groups.containsKey(formatted)) {
+                groups[formatted] = emptyList()
+            }
+        }
+        
+        groups.toSortedMap()
+    }
+
+    if (showAddCategoryDialog) {
+        var newCategoryName by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = onDismissAddCategoryDialog,
+            title = { Text("New Category") },
+            text = {
+                OutlinedTextField(
+                    value = newCategoryName,
+                    onValueChange = { newCategoryName = it },
+                    label = { Text("Category Name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (newCategoryName.isNotBlank()) {
+                            viewModel.addSessionCategory(newCategoryName)
+                            onDismissAddCategoryDialog()
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF287983))
+                ) {
+                    Text("Create")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissAddCategoryDialog) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 
     Box(

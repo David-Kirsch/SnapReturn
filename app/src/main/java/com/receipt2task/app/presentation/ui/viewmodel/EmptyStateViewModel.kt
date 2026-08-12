@@ -41,6 +41,9 @@ class EmptyStateViewModel @Inject constructor(
     private val _selectedTaskForEdit = MutableStateFlow<ReceiptItem?>(null)
     val selectedTaskForEdit: StateFlow<ReceiptItem?> = _selectedTaskForEdit.asStateFlow()
 
+    private val _sessionCategories = MutableStateFlow<Set<String>>(emptySet())
+    val sessionCategories: StateFlow<Set<String>> = _sessionCategories.asStateFlow()
+
     private val refreshTrigger = MutableSharedFlow<Unit>(replay = 1).apply { tryEmit(Unit) }
 
     // Observe tasks from the database
@@ -78,6 +81,10 @@ class EmptyStateViewModel @Inject constructor(
 
     fun refreshData() {
         refreshTrigger.tryEmit(Unit)
+    }
+
+    fun addSessionCategory(category: String) {
+        _sessionCategories.value = _sessionCategories.value + category.trim()
     }
 
     fun selectTaskForEdit(task: ReceiptItem?) {
