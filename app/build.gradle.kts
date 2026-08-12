@@ -14,7 +14,7 @@ android {
     defaultConfig {
         applicationId = "com.receipt2task.app"
         minSdk = 26
-        targetSdk = 37
+        targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
 
@@ -72,8 +72,6 @@ android {
         jniLibs {
             useLegacyPackaging = false
         }
-        pickFirst("lib/arm64-v8a/libandroidx.graphics.path.so")
-        pickFirst("lib/arm64-v8a/libimage_processing_util_jni.so")
     }
 
     ndkVersion = "27.0.12077973"
