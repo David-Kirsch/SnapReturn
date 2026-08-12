@@ -47,4 +47,26 @@ class ReceiptImageManager @Inject constructor(
             null
         }
     }
+
+    /**
+     * Deletes a receipt image file from internal storage.
+     */
+    suspend fun deleteReceiptImage(uriString: String): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val uri = Uri.parse(uriString)
+            if (uri.scheme == "file") {
+                val file = File(uri.path ?: return@withContext false)
+                if (file.exists()) {
+                    file.delete()
+                } else {
+                    false
+                }
+            } else {
+                false
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
+    }
 }

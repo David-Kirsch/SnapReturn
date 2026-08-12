@@ -22,11 +22,11 @@ class DeleteReceiptItemUseCase @Inject constructor(
                 android.util.Log.d("DeleteItemUseCase", "Calendar event deleted: $deleted")
             }
             
-            // Mark item as returned (removes from upcoming items list)
+            // Delete from database and cleanup storage
             val itemId = item.id.toLongOrNull() ?: return Result.failure(Exception("Invalid item ID"))
-            repository.markItemAsReturned(itemId)
+            repository.deleteReceiptItem(itemId)
             
-            android.util.Log.d("DeleteItemUseCase", "✅ Item marked as returned")
+            android.util.Log.d("DeleteItemUseCase", "✅ Item and resources deleted")
             Result.success(Unit)
         } catch (e: Exception) {
             android.util.Log.e("DeleteItemUseCase", "Error deleting item", e)

@@ -5,15 +5,19 @@ import com.snapreturn.app.data.local.dao.GeminiReceiptParser
 import com.snapreturn.app.data.local.dao.ReceiptDao
 import com.snapreturn.app.domain.model.Receipt
 import com.snapreturn.app.domain.model.ReceiptItem
+import com.snapreturn.app.presentation.utils.ReceiptImageManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 class ReceiptRepositoryImpl @Inject constructor(
     private val receiptDao: ReceiptDao,
-    private val geminiParser: GeminiReceiptParser
+    private val geminiParser: GeminiReceiptParser,
+    private val imageManager: ReceiptImageManager
 ) : ReceiptRepository {
 
     // Updated to take a Bitmap and invoke parseReceiptImage
@@ -109,6 +113,30 @@ class ReceiptRepositoryImpl @Inject constructor(
             receiptDao.getReceiptById(receiptId).collect { entity ->
                 if (entity != null) {
                     receiptDao.deleteReceipt(entity)
+                }
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun deleteReceiptItem(itemId: Long): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            // 1. Get the item first to check for imageUri
+            val entity = receiptDao.getReceiptItemById(itemId).firstOrNull()
+            if (entity != null) {
+                val uri = entity.imageUri
+                
+                // 2. Delete from database
+                receiptDao.deleteReceiptItem(entity)
+                
+                // 3. If there was an image, check if it's still used by other items
+                if (uri != null) {
+                    val count = receiptDao.countItemsWithImageUri(uri)
+                    if (count == 0) {
+                        imageManager.deleteReceiptImage(uri)
+                    }
                 }
             }
             Result.success(Unit)

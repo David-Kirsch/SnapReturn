@@ -68,4 +68,7 @@ interface ReceiptDao {
 
     @Query("SELECT * FROM receipt_items WHERE receiptId = :receiptId AND isReturned = 0 ORDER BY returnDeadlineDate ASC")
     fun getUnreturnedItemsByReceipt(receiptId: Long): Flow<List<ReceiptItemEntity>>
+
+    @Query("SELECT COUNT(*) FROM receipt_items WHERE imageUri = :imageUri")
+    suspend fun countItemsWithImageUri(imageUri: String): Int
 }

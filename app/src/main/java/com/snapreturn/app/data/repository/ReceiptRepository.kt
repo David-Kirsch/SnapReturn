@@ -73,6 +73,11 @@ interface ReceiptRepository {
     suspend fun markItemAsReturned(itemId: Long): Result<Unit>
 
     /**
+     * Delete an item and its associated resources.
+     */
+    suspend fun deleteReceiptItem(itemId: Long): Result<Unit>
+
+    /**
      * Get all unreturned items (both upcoming and expired).
      */
     fun getAllUnreturnedItems(): Flow<List<ReceiptItem>>
