@@ -30,7 +30,8 @@ class GeminiReceiptParser @Inject constructor(
     data class ParsedItem(
         val name: String,
         val price: Double = 0.0,
-        val return_days: Int = 30
+        val return_days: Int = 30,
+        val category: String = "Other"
     )
 
     /**
@@ -73,6 +74,16 @@ class GeminiReceiptParser @Inject constructor(
 
     3. STORE DEFAULT: Set "return_policy_days" to the merchant's base return window (e.g., 90 for Target, 15 for Best Buy, 30 for Whole Foods).
 
+                CATEGORY INSTRUCTIONS:
+                Assign each item to one of these specific categories based on its type:
+                - "Clothing" (Apparel, shoes, etc.)
+                - "Electronics" (Computers, TVs, phones, gadgets)
+                - "Jewelry" (Watches, rings, necklaces)
+                - "Accessories" (Bags, hats, belts, sunglasses)
+                - "Home" (Furniture, decor, kitchenware)
+                - "Groceries" (Food, drinks)
+                - "Other" (Anything else)
+
                 CRITICAL SPATIAL RULES:
                 1. Read line-by-line horizontally. Match each item description directly to the price printed on its exact right-hand side.
                 2. If an item name wraps across two text lines before a price, combine them into one item name.
@@ -89,7 +100,8 @@ class GeminiReceiptParser @Inject constructor(
                     {
                       "name": "SUNST FLV BMB CHERRY TOM",
                       "price": 4.99,
-                      "return_days": 30
+                      "return_days": 30,
+                      "category": "Groceries"
                     }
                   ]
                 }
@@ -151,6 +163,7 @@ class GeminiReceiptParser @Inject constructor(
                 totalPrice = item.price,
                 returnDeadlineDate = purchaseDate.plusDays(item.return_days.toLong()),
                 returnPolicyDays = item.return_days,
+                category = item.category,
                 notes = null,
                 merchantName = merchantNameValue,
                 createdAt = System.currentTimeMillis()

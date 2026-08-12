@@ -38,7 +38,6 @@ fun ItemSelectionScreen(
         modifier = modifier
             .fillMaxSize()
             .background(Color(0xFFF5F5F5))
-            .verticalScroll(rememberScrollState())
     ) {
         // Header with receipt info
         Surface(
@@ -68,8 +67,8 @@ fun ItemSelectionScreen(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color(0xFF4CAF50),
-                        focusedLabelColor = Color(0xFF4CAF50)
+                        focusedBorderColor = Color(0xFF287983),
+                        focusedLabelColor = Color(0xFF287983)
                     )
                 )
 
@@ -93,17 +92,18 @@ fun ItemSelectionScreen(
         }
 
         // Items list with checkboxes
-        Spacer(modifier = Modifier.height(8.dp))
-
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .weight(1f)
+                .weight(1f),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(bottom = 16.dp)
         ) {
             itemsIndexed(receipt.items) { index, item ->
                 ItemSelectionRow(
                     itemName = item.itemName,
+                    category = item.category,
                     returnDeadline = item.returnDeadlineDate,
                     isSelected = selectedIndices.contains(index),
                     onSelectionChanged = { isSelected ->
@@ -114,64 +114,61 @@ fun ItemSelectionScreen(
                         }
                     }
                 )
-
-                if (index < receipt.items.size - 1) {
-                    Divider(
-                        modifier = Modifier.padding(vertical = 8.dp),
-                        color = Color(0xFFE0E0E0),
-                        thickness = 1.dp
-                    )
-                }
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
-
         // Action buttons
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding( bottom = 120.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shadowElevation = 8.dp,
+            color = Color.White
         ) {
-            OutlinedButton(
-                onClick = onCancel,
+            Row(
                 modifier = Modifier
-                    .weight(1f)
-                    .height(48.dp),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    contentColor = Color(0xFF666666)
-                )
+                    .fillMaxWidth()
+                    .padding(16.dp)
+                    .padding(bottom = 110.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Icon(
-                    Icons.Filled.Close,
-                    contentDescription = "Cancel",
+                OutlinedButton(
+                    onClick = onCancel,
                     modifier = Modifier
-                        .size(18.dp)
-                        .padding(end = 4.dp)
-                )
-                Text("Cancel")
-            }
+                        .weight(1f)
+                        .height(48.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = Color(0xFF666666)
+                    )
+                ) {
+                    Icon(
+                        Icons.Filled.Close,
+                        contentDescription = "Cancel",
+                        modifier = Modifier
+                            .size(18.dp)
+                            .padding(end = 4.dp)
+                    )
+                    Text("Cancel")
+                }
 
-            Button(
-                onClick = { onConfirm(selectedIndices, merchantName) },
-                modifier = Modifier
-                    .weight(1f)
-                    .height(48.dp),
-                enabled = selectedIndices.isNotEmpty() && merchantName.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF4CAF50)
-                )
-            ) {
-                Icon(
-                    Icons.Filled.Check,
-                    contentDescription = "Confirm",
+                Button(
+                    onClick = { onConfirm(selectedIndices, merchantName) },
                     modifier = Modifier
-                        .size(18.dp)
-                        .padding(end = 4.dp),
-                    tint = Color.White
-                )
-                Text("Create Tasks (${selectedIndices.size})")
+                        .weight(1f)
+                        .height(48.dp),
+                    enabled = selectedIndices.isNotEmpty() && merchantName.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF287983)
+                    )
+                ) {
+                    Icon(
+                        Icons.Filled.Check,
+                        contentDescription = "Confirm",
+                        modifier = Modifier
+                            .size(18.dp)
+                            .padding(end = 4.dp),
+                        tint = Color.White
+                    )
+                    Text("Create Tasks (${selectedIndices.size})")
+                }
             }
         }
     }
@@ -180,6 +177,7 @@ fun ItemSelectionScreen(
 @Composable
 private fun ItemSelectionRow(
     itemName: String,
+    category: String,
     returnDeadline: java.time.LocalDate,
     isSelected: Boolean,
     onSelectionChanged: (Boolean) -> Unit,
@@ -188,7 +186,7 @@ private fun ItemSelectionRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(Color.White, shape = RoundedCornerShape(8.dp))
+            .background(Color.White, shape = RoundedCornerShape(12.dp))
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -197,7 +195,7 @@ private fun ItemSelectionRow(
             onCheckedChange = onSelectionChanged,
             modifier = Modifier.size(24.dp),
             colors = CheckboxDefaults.colors(
-                checkedColor = Color(0xFF4CAF50)
+                checkedColor = Color(0xFF287983)
             )
         )
 
@@ -206,12 +204,31 @@ private fun ItemSelectionRow(
         Column(
             modifier = Modifier.weight(1f)
         ) {
-            Text(
-                text = itemName,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                color = Color(0xFF333333)
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = itemName,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF333333),
+                    modifier = Modifier.weight(1f)
+                )
+                
+                Surface(
+                    color = Color(0xFFEBF3F5),
+                    shape = RoundedCornerShape(4.dp)
+                ) {
+                    Text(
+                        text = category,
+                        fontSize = 10.sp,
+                        color = Color(0xFF287983),
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(4.dp))
 

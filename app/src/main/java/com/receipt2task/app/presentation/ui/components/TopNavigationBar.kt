@@ -4,8 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,7 +29,10 @@ val BrushedMetalGradient = Brush.verticalGradient(
 )
 
 @Composable
-fun TopNavigationBar() {
+fun TopNavigationBar(
+    title: String = "Receipt2Task",
+    onBackClick: (() -> Unit)? = null
+) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shadowElevation = 8.dp, // Applies cleanly across the bottom edge only
@@ -49,14 +54,24 @@ fun TopNavigationBar() {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Home,
-                        contentDescription = "Logo",
-                        modifier = Modifier.size(24.dp),
-                        tint = Color(0xFF1E2022)
-                    )
+                    if (onBackClick != null) {
+                        IconButton(onClick = onBackClick) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = Color(0xFF1E2022)
+                            )
+                        }
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.Home,
+                            contentDescription = "Logo",
+                            modifier = Modifier.size(24.dp),
+                            tint = Color(0xFF1E2022)
+                        )
+                    }
                     Text(
-                        text = "Receipt2Task",
+                        text = title,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF1E2022)
@@ -67,34 +82,36 @@ fun TopNavigationBar() {
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Search,
-                        contentDescription = "Search",
-                        modifier = Modifier.size(22.dp),
-                        tint = Color(0xFF5A6065)
-                    )
+                    if (onBackClick == null) {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = "Search",
+                            modifier = Modifier.size(22.dp),
+                            tint = Color(0xFF5A6065)
+                        )
 
-                    Box(modifier = Modifier.size(34.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .background(Color(0xFFB8BDC6), CircleShape)
-                                .clip(CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Person,
-                                contentDescription = "Profile",
-                                modifier = Modifier.size(20.dp),
-                                tint = Color.White
+                        Box(modifier = Modifier.size(34.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .background(Color(0xFFB8BDC6), CircleShape)
+                                    .clip(CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Person,
+                                    contentDescription = "Profile",
+                                    modifier = Modifier.size(20.dp),
+                                    tint = Color.White
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .background(Color(0xFF4CAF50), CircleShape)
+                                    .align(Alignment.BottomEnd)
                             )
                         }
-                        Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .background(Color(0xFF4CAF50), CircleShape)
-                                .align(Alignment.BottomEnd)
-                        )
                     }
                 }
             }

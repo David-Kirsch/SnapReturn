@@ -30,7 +30,8 @@ fun ScanErrorView(
         Column(
             modifier = Modifier
                 .fillMaxWidth(0.85f)
-                .padding(24.dp),
+                .padding(24.dp)
+                .padding(bottom = 100.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -96,7 +97,8 @@ fun PermissionDeniedView(
         Column(
             modifier = Modifier
                 .fillMaxWidth(0.85f)
-                .padding(24.dp),
+                .padding(24.dp)
+                .padding(bottom = 100.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {

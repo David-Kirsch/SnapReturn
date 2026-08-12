@@ -36,6 +36,9 @@ class EmptyStateViewModel @Inject constructor(
     )
     val selectedNavigationItem: StateFlow<NavigationItem?> = _selectedNavigationItem.asStateFlow()
 
+    private val _selectedTaskForEdit = MutableStateFlow<ReceiptItem?>(null)
+    val selectedTaskForEdit: StateFlow<ReceiptItem?> = _selectedTaskForEdit.asStateFlow()
+
     // Observe tasks from the database
     val tasks: StateFlow<List<ReceiptItem>> = getUpcomingDeadlinesUseCase.execute()
         .stateIn(
@@ -48,7 +51,12 @@ class EmptyStateViewModel @Inject constructor(
     private val attemptedSyncIds = mutableSetOf<String>()
 
     fun updateSelectedNavItem(item: NavigationItem) {
+        android.util.Log.d("EmptyStateViewModel", "Updating selected nav item to: ${item.id}")
         _selectedNavigationItem.value = item
+    }
+
+    fun selectTaskForEdit(task: ReceiptItem?) {
+        _selectedTaskForEdit.value = task
     }
 
     fun updateTask(task: ReceiptItem) {

@@ -30,6 +30,7 @@ data class ReceiptItemEntity(
     val totalPrice: Double = 0.0,
     val returnDeadlineDate: Long,
     val returnPolicyDays: Int = 0,
+    val category: String = "Other",
     val notes: String? = null,
     val merchantName: String = "",
     val isReturned: Boolean = false,

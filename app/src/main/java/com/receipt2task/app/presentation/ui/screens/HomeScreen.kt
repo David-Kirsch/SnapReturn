@@ -54,9 +54,9 @@ fun HomeScreen(
 ) {
     val selectedNavItem by viewModel.selectedNavigationItem.collectAsState()
     val tasks by viewModel.tasks.collectAsState()
+    val selectedTaskForEdit by viewModel.selectedTaskForEdit.collectAsState()
     val context = LocalContext.current
 
-    var selectedTaskForEdit by remember { mutableStateOf<ReceiptItem?>(null) }
     var pendingAction by remember { mutableStateOf<PendingCalendarAction?>(null) }
     var permissionsAsked by rememberSaveable { mutableStateOf(false) }
 
@@ -76,7 +76,7 @@ fun HomeScreen(
         when (val action = pendingAction) {
             is PendingCalendarAction.SaveEdit -> {
                 viewModel.saveTaskEdits(action.task)
-                selectedTaskForEdit = null
+                viewModel.selectTaskForEdit(null)
             }
             PendingCalendarAction.BackfillAll -> viewModel.syncMissingCalendarEvents()
             null -> Unit
@@ -112,7 +112,20 @@ fun HomeScreen(
         Column(
             modifier = Modifier.fillMaxSize()
         ) {
-            TopNavigationBar()
+            TopNavigationBar(
+                title = when (currentTab) {
+                    "categories" -> "Categories"
+                    "settings" -> "Settings"
+                    else -> "Receipt2Task"
+                },
+                onBackClick = if (currentTab == "categories" || currentTab == "settings") {
+                    {
+                        viewModel.updateSelectedNavItem(
+                            NavigationItem("home", "Home", Icons.Default.Home, "Home")
+                        )
+                    }
+                } else null
+            )
 
             Box(
                 modifier = Modifier
@@ -146,7 +159,7 @@ fun HomeScreen(
                                         onSaveTask = { updatedTask ->
                                             if (viewModel.hasCalendarPermissions()) {
                                                 viewModel.saveTaskEdits(updatedTask)
-                                                selectedTaskForEdit = null
+                                                viewModel.selectTaskForEdit(null)
                                             } else {
                                                 pendingAction = PendingCalendarAction.SaveEdit(updatedTask)
                                                 calendarPermissionLauncher.launch(
@@ -158,11 +171,11 @@ fun HomeScreen(
                                             }
                                         },
                                         onClose = {
-                                            selectedTaskForEdit = null
+                                            viewModel.selectTaskForEdit(null)
                                         },
                                         onDelete = {
                                             viewModel.deleteTask(task)
-                                            selectedTaskForEdit = null
+                                            viewModel.selectTaskForEdit(null)
                                         }
                                     )
                                 }
@@ -226,7 +239,7 @@ fun HomeScreen(
                                         tasks = filteredTasks,
                                         limit = null,
                                         onTaskClick = { task ->
-                                            selectedTaskForEdit = task
+                                            viewModel.selectTaskForEdit(task)
                                         },
                                         onTaskDelete = { task ->
                                             viewModel.deleteTask(task)
@@ -253,9 +266,10 @@ fun HomeScreen(
                     }
 
                     "categories" -> {
-                        PlaceholderScreen(
-                            title = "Categories",
-                            onBack = {
+                        CategoriesScreen(
+                            viewModel = viewModel,
+                            onTaskClick = { task ->
+                                viewModel.selectTaskForEdit(task)
                                 viewModel.updateSelectedNavItem(
                                     NavigationItem("home", "Home", Icons.Default.Home, "Home")
                                 )
@@ -265,12 +279,7 @@ fun HomeScreen(
 
                     "settings" -> {
                         PlaceholderScreen(
-                            title = "Settings",
-                            onBack = {
-                                viewModel.updateSelectedNavItem(
-                                    NavigationItem("home", "Home", Icons.Default.Home, "Home")
-                                )
-                            }
+                            title = "Settings"
                         )
                     }
                 }

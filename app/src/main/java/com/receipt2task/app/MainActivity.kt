@@ -12,6 +12,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.receipt2task.app.presentation.ui.screens.HomeScreen
+import com.receipt2task.app.presentation.ui.screens.CategoriesScreen
 import com.receipt2task.app.presentation.ui.screens.PlaceholderScreen
 import com.receipt2task.app.presentation.ui.screens.ScanScreen
 import com.receipt2task.app.presentation.ui.viewmodel.EmptyStateViewModel
@@ -35,10 +36,10 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun AppNavigation() {
     val navController = rememberNavController()
+    val homeViewModel: EmptyStateViewModel = hiltViewModel()
     
     NavHost(navController = navController, startDestination = "home") {
         composable("home") {
-            val homeViewModel: EmptyStateViewModel = hiltViewModel()
             HomeScreen(
                 viewModel = homeViewModel
             )
@@ -52,15 +53,6 @@ fun AppNavigation() {
                     navController.popBackStack()
                 }
             )
-        }
-        composable("tasks") {
-            PlaceholderScreen(title = "Tasks", onBack = { navController.popBackStack() })
-        }
-        composable("categories") {
-            PlaceholderScreen(title = "Categories", onBack = { navController.popBackStack() })
-        }
-        composable("settings") {
-            PlaceholderScreen(title = "Settings", onBack = { navController.popBackStack() })
         }
     }
 }

@@ -126,7 +126,8 @@ fun ScanResultView(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 16.dp),
+                .padding(horizontal = 16.dp, vertical = 16.dp)
+                .padding(bottom = 100.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Button(
@@ -141,7 +142,10 @@ fun ScanResultView(
             }
 
             Button(
-                onClick = onConfirm,
+                onClick = {
+                    android.util.Log.d("ScanResultView", "Confirm button clicked")
+                    onConfirm()
+                },
                 modifier = Modifier
                     .weight(1f)
                     .height(48.dp),

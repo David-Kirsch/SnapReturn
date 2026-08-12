@@ -25,8 +25,8 @@ import com.receipt2task.app.presentation.ui.viewmodel.ScanViewModel
 @OptIn(ExperimentalPermissionsApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun ScanScreen(
-    onReceiptScanned: (Receipt) -> Unit = {},
-    onBack: () -> Unit = {}
+    onReceiptScanned: (Receipt) -> Unit = { Log.d("ScanScreen", "Default onReceiptScanned called") },
+    onBack: () -> Unit = { Log.d("ScanScreen", "Default onBack called") }
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -56,14 +56,19 @@ fun ScanScreen(
     }
 
     LaunchedEffect(Unit) {
+        Log.d("ScanScreen", "Entering ScanScreen, resetting ViewModel.")
+        viewModel.reset()
         cameraPermissionState.launchPermissionRequest()
     }
 
-    // Listen for successful scan
+    // Listen for successful item selection and saving
     LaunchedEffect(scanState) {
         if (scanState is ScanState.ScanSuccess) {
             val receipt = (scanState as ScanState.ScanSuccess).receipt
+            Log.d("ScanScreen", "ScanSuccess detected for ${receipt.merchantName}. Navigating back.")
             onReceiptScanned(receipt)
+            // Reset state so we don't immediately trigger this again if we return to this screen
+            viewModel.reset()
         }
     }
 
@@ -91,16 +96,8 @@ fun ScanScreen(
                         ScanProcessingView(scanState = scanState)
                     }
                     is ScanState.ScanSuccess -> {
-                        ScanResultView(
-                            receipt = (scanState as ScanState.ScanSuccess).receipt,
-                            onConfirm = {
-                                viewModel.reset()
-                                onReceiptScanned((scanState as ScanState.ScanSuccess).receipt)
-                            },
-                            onRetry = {
-                                viewModel.reset()
-                            }
-                        )
+                        // We handle this via LaunchedEffect above to go straight to Home
+                        ScanProcessingView(scanState = scanState)
                     }
                     is ScanState.ScanError -> {
                         ScanErrorView(

@@ -1,14 +1,11 @@
 package com.receipt2task.app.presentation.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -18,11 +15,12 @@ import com.receipt2task.app.BuildConfig
 import com.receipt2task.app.presentation.utils.DeadlineReminderWorker
 import com.receipt2task.app.presentation.utils.ShakeDetector
 
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PlaceholderScreen(
-    title: String,
-    onBack: () -> Unit
+    title: String
 ) {
     val context = LocalContext.current
     var showTriggerButton by remember { mutableStateOf(false) }
@@ -40,27 +38,11 @@ fun PlaceholderScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(title) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
-                    }
-                }
-            )
-        }
-    ) { padding ->
+    Column(modifier = Modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .background(
-                    brush = Brush.linearGradient(
-                        colors = listOf(Color(0xFFE8EBEF), Color(0xFFC0C5D0))
-                    )
-                ),
+                .weight(1f)
+                .fillMaxWidth(),
             contentAlignment = Alignment.Center
         ) {
             Column(
@@ -71,12 +53,12 @@ fun PlaceholderScreen(
                     text = "$title Coming Soon",
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF1E2022)
+                    color = Color.White
                 )
                 
                 Text(
                     text = "We're working on this feature!",
-                    color = Color(0xFF5A6065)
+                    color = Color.White.copy(alpha = 0.7f)
                 )
 
                 if (title == "Settings" && showTriggerButton) {
@@ -92,7 +74,7 @@ fun PlaceholderScreen(
                     Text(
                         text = "(Requires a task expiring tomorrow)",
                         fontSize = 12.sp,
-                        color = Color(0xFF5A6065)
+                        color = Color.White.copy(alpha = 0.6f)
                     )
                 }
             }
