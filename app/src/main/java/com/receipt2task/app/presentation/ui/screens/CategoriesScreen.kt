@@ -233,7 +233,7 @@ fun CategorySection(
     rootCoordinates: LayoutCoordinates?,
     onTaskClick: (ReceiptItem) -> Unit
 ) {
-    var expanded by remember { mutableStateOf(true) }
+    var expanded by remember { mutableStateOf(category != "Expired Items") }
     val isTarget = dragAndDropState.currentTargetCategory == category
 
     Column(
