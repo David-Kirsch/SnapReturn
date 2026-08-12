@@ -43,7 +43,16 @@ class NotificationHelper @Inject constructor(
     }
 
     fun showDeadlineReminder(itemsCount: Int, firstItemName: String?) {
-        android.util.Log.d("NotificationHelper", "Preparing notification for $itemsCount items. First item: $firstItemName")
+        val message = if (itemsCount == 1) {
+            "Your return window for $firstItemName expires tomorrow!"
+        } else {
+            "You have $itemsCount items with return windows expiring tomorrow!"
+        }
+        showDeadlineReminderWithMessage(message)
+    }
+
+    fun showDeadlineReminderWithMessage(message: String) {
+        android.util.Log.d("NotificationHelper", "Preparing notification with message: $message")
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
         }
@@ -53,11 +62,6 @@ class NotificationHelper @Inject constructor(
         )
 
         val title = "Return Deadline Approaching"
-        val message = if (itemsCount == 1) {
-            "Your return window for $firstItemName expires tomorrow!"
-        } else {
-            "You have $itemsCount items with return windows expiring tomorrow!"
-        }
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.outline)
@@ -68,8 +72,6 @@ class NotificationHelper @Inject constructor(
             .setAutoCancel(true)
 
         with(NotificationManagerCompat.from(context)) {
-            // Check for permission is required on Android 13+
-            // WorkManager will handle the execution, but we should be mindful
             try {
                 android.util.Log.d("NotificationHelper", "Sending notification...")
                 notify(NOTIFICATION_ID, builder.build())

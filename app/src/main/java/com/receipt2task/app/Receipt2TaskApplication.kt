@@ -23,7 +23,7 @@ class Receipt2TaskApplication : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
-        // Schedule daily check for expiring return deadlines
-        DeadlineReminderWorker.scheduleDaily(this)
+        // Schedule daily check for expiring return deadlines at 9:00 AM
+        DeadlineReminderWorker.scheduleDaily(this, 8, 0)
     }
 }
