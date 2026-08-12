@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.glance.layout.Spacer
 import com.receipt2task.app.domain.model.ReceiptItem
 import com.receipt2task.app.presentation.ui.components.TaskListItem
 import com.receipt2task.app.presentation.ui.viewmodel.EmptyStateViewModel
@@ -53,14 +54,13 @@ fun CategoriesScreen(
                 )
             }
         } else {
-            Spacer(modifier = Modifier.height(32.dp))
             LazyColumn(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
-                contentPadding = PaddingValues(bottom = 100.dp)
+                contentPadding = PaddingValues(bottom = 100.dp, top = 32.dp)
             ) {
                 groupedTasks.forEach { (category, items) ->
                     item {
