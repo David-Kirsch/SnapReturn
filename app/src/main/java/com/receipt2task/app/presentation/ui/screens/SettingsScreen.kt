@@ -1,6 +1,10 @@
 package com.receipt2task.app.presentation.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -158,23 +162,44 @@ fun SettingsScreen(
         Spacer(modifier = Modifier.weight(1f))
 
         // Credits Section
+        val instagramUrl = "https://www.instagram.com/davidkirsch_nyc/"
+        val onInstagramClick = {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(instagramUrl))
+            context.startActivity(intent)
+        }
+
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
-                text = "Built by David Kirsch",
+                text = "Made with ❤️ in NYC by:",
                 fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.Normal,
                 color = Color.White
             )
-            Text(
-                text = "Thank you for supporting this app ❤️",
-                fontSize = 12.sp,
-                color = Color.White.copy(alpha = 0.8f),
-                textAlign = TextAlign.Center
-            )
+            Column(
+                modifier = Modifier.clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) { onInstagramClick() },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = "David Kirsch",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Normal,
+                    color = Color.White,
+                )
+                Text(
+                    text = "@davidkirsch_nyc",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Normal,
+                    color = Color.White,
+                )
+            }
             Spacer(modifier = Modifier.height(100.dp)) // Bottom Nav spacing
         }
     }
