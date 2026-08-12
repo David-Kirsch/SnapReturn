@@ -20,7 +20,17 @@ class GetUpcomingDeadlinesUseCase @Inject constructor(
      * @param daysFromNow Number of days to look ahead (default: 30 days)
      * @return Flow of items sorted by deadline (urgent first)
      */
-    fun execute(currentDate: LocalDate = LocalDate.now(), daysFromNow: Int = 30, includeExpired: Boolean = false): Flow<List<ReceiptItem>> {
+    fun execute(
+        currentDate: LocalDate = LocalDate.now(),
+        daysFromNow: Int = 30,
+        includeExpired: Boolean = false,
+        includeReturned: Boolean = false
+    ): Flow<List<ReceiptItem>> {
+        if (includeReturned) {
+            return repository.getAllItems().map { items ->
+                items.sortedBy { it.returnDeadlineDate }
+            }
+        }
         if (includeExpired) {
             return repository.getAllUnreturnedItems().map { items ->
                 items.sortedBy { it.returnDeadlineDate }

@@ -66,6 +66,9 @@ interface ReceiptDao {
     @Query("SELECT * FROM receipt_items WHERE isReturned = 0 ORDER BY returnDeadlineDate ASC")
     fun getAllUnreturnedItems(): Flow<List<ReceiptItemEntity>>
 
+    @Query("SELECT * FROM receipt_items ORDER BY returnDeadlineDate ASC")
+    fun getAllItems(): Flow<List<ReceiptItemEntity>>
+
     @Query("SELECT * FROM receipt_items WHERE receiptId = :receiptId AND isReturned = 0 ORDER BY returnDeadlineDate ASC")
     fun getUnreturnedItemsByReceipt(receiptId: Long): Flow<List<ReceiptItemEntity>>
 

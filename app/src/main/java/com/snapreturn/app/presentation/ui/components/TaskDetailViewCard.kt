@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.*
@@ -30,7 +31,8 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun TaskDetailViewCard(
     task: ReceiptItem,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    onMarkAsReturned: (ReceiptItem) -> Unit = {}
 ) {
     val cardShape = RoundedCornerShape(32.dp)
     var showFullImage by remember { mutableStateOf(false) }
@@ -137,6 +139,19 @@ fun TaskDetailViewCard(
                 isMultiLine = true
             )
 
+            // Returned Status Section
+            if (task.isReturned) {
+                ViewField(
+                    label = "Returned On",
+                    value = task.returnedAt?.let {
+                        java.time.Instant.ofEpochMilli(it)
+                            .atZone(java.time.ZoneId.systemDefault())
+                            .format(DateTimeFormatter.ofPattern("MMM dd, yyyy HH:mm"))
+                    } ?: "Unknown Date",
+                    icon = Icons.Default.Check
+                )
+            }
+
             // Receipt Image Section
             task.imageUri?.let { uri ->
                 Spacer(modifier = Modifier.height(4.dp))
@@ -165,6 +180,54 @@ fun TaskDetailViewCard(
             }
             
             Spacer(modifier = Modifier.height(8.dp))
+
+            // Returned Button
+            if (!task.isReturned) {
+                val buttonShape = RoundedCornerShape(16.dp)
+                val SteelPlateGradient = Brush.verticalGradient(
+                    colors = listOf(
+                        Color(0xFFF2F4F7),
+                        Color(0xFFDCDFE5),
+                        Color(0xFFBCC1CA),
+                        Color(0xFFA0A5B0)
+                    )
+                )
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .shadow(elevation = 4.dp, shape = buttonShape)
+                        .clip(buttonShape)
+                        .border(1.5.dp, Color(0xFF5E646E), buttonShape)
+                        .background(brush = SteelPlateGradient)
+                        .padding(1.dp)
+                        .border(1.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(15.dp))
+                        .clickable {
+                            onMarkAsReturned(task)
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Mark as Returned",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF0C0D10)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = "Returned",
+                            modifier = Modifier.size(20.dp),
+                            tint = Color(0xFF0C0D10)
+                        )
+                    }
+                }
+            }
         }
     }
 

@@ -21,6 +21,8 @@ data class ReceiptItem(
     val imageUri: String? = null,
     val merchantName: String = "",
     val calendarEventId: Long? = null,
+    val isReturned: Boolean = false,
+    val returnedAt: Long? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )

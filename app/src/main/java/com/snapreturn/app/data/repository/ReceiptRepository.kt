@@ -83,6 +83,11 @@ interface ReceiptRepository {
     fun getAllUnreturnedItems(): Flow<List<ReceiptItem>>
 
     /**
+     * Get all items including returned ones.
+     */
+    fun getAllItems(): Flow<List<ReceiptItem>>
+
+    /**
      * Get all items with upcoming return deadlines (for reminders/notifications).
      */
     fun getUpcomingItems(): Flow<List<ReceiptItem>>

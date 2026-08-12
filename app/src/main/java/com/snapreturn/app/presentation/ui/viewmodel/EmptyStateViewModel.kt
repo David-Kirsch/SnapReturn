@@ -8,6 +8,7 @@ import com.snapreturn.app.domain.model.ReceiptItem
 import com.snapreturn.app.domain.usecase.GetUpcomingDeadlinesUseCase
 import com.snapreturn.app.domain.usecase.UpdateReceiptItemUseCase
 import com.snapreturn.app.domain.usecase.DeleteReceiptItemUseCase
+import com.snapreturn.app.domain.usecase.MarkItemAsReturnedUseCase
 import com.snapreturn.app.presentation.ui.screens.NavigationItem
 import com.snapreturn.app.presentation.utils.CalendarSyncManager
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -29,7 +30,8 @@ class EmptyStateViewModel @Inject constructor(
     private val getUpcomingDeadlinesUseCase: GetUpcomingDeadlinesUseCase,
     private val updateReceiptItemUseCase: UpdateReceiptItemUseCase,
     private val calendarSync: CalendarSyncManager,
-    private val deleteReceiptItemUseCase: DeleteReceiptItemUseCase
+    private val deleteReceiptItemUseCase: DeleteReceiptItemUseCase,
+    private val markItemAsReturnedUseCase: MarkItemAsReturnedUseCase
 ) : ViewModel() {
 
     private val _selectedNavigationItem = MutableStateFlow<NavigationItem?>(
@@ -65,7 +67,8 @@ class EmptyStateViewModel @Inject constructor(
         .flatMapLatest { 
             getUpcomingDeadlinesUseCase.execute(
                 currentDate = java.time.LocalDate.now(),
-                includeExpired = true
+                includeExpired = true,
+                includeReturned = true
             ) 
         }
         .stateIn(
@@ -200,6 +203,23 @@ class EmptyStateViewModel @Inject constructor(
     fun deleteTask(task: ReceiptItem) {
         viewModelScope.launch {
             deleteReceiptItemUseCase.execute(task)
+        }
+    }
+
+    /**
+     * Mark an item as returned
+     */
+    fun markAsReturned(task: ReceiptItem) {
+        viewModelScope.launch {
+            val receiptId = task.receiptId.toLongOrNull() ?: 0L
+            val itemId = task.id.toLongOrNull() ?: 0L
+            
+            // Delete calendar event if it exists
+            if (task.calendarEventId != null) {
+                calendarSync.deleteReturnDeadlineEvent(task.calendarEventId)
+            }
+            
+            markItemAsReturnedUseCase.execute(receiptId, itemId)
         }
     }
 

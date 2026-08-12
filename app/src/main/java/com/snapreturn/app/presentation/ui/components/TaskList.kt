@@ -103,6 +103,7 @@ fun TaskListSection(
 private fun ReceiptItem.toUiModel(currentDate: LocalDate): TaskListItemData {
     val daysUntil = ChronoUnit.DAYS.between(currentDate, this.returnDeadlineDate)
     val status = when {
+        this.isReturned -> "Returned"
         daysUntil < 0 -> "Overdue"
         daysUntil == 0L -> "Return by Today"
         daysUntil == 1L -> "Return by Tomorrow"
@@ -118,12 +119,12 @@ private fun ReceiptItem.toUiModel(currentDate: LocalDate): TaskListItemData {
 
     return TaskListItemData(
         id = this.id,
-        icon = Icons.Default.ShoppingCart,
+        icon = if (this.isReturned) Icons.Default.CheckCircle else Icons.Default.ShoppingCart,
         title = this.itemName,
         status = status,
         amount = formattedPrice,
-        notificationCount = if (daysUntil <= 1) 1 else 0,
-        isOverdue = daysUntil <= 3
+        notificationCount = if (daysUntil <= 1 && !this.isReturned) 1 else 0,
+        isOverdue = daysUntil <= 3 && !this.isReturned
     )
 }
 

@@ -253,6 +253,10 @@ fun HomeScreen(
                                         task = task,
                                         onClose = {
                                             viewModel.selectTaskForView(null)
+                                        },
+                                        onMarkAsReturned = {
+                                            viewModel.markAsReturned(it)
+                                            viewModel.selectTaskForView(null)
                                         }
                                     )
                                 }
@@ -324,15 +328,16 @@ fun HomeScreen(
                                     val filteredTasks = remember(tasks, currentTab, currentDate, searchQuery, searchType) {
                                         val baseList = if (currentTab == "home") {
                                             tasks.filter { item ->
-                                                val daysUntil = ChronoUnit.DAYS.between(
+                                                !item.isReturned && ChronoUnit.DAYS.between(
                                                     currentDate,
                                                     item.returnDeadlineDate
-                                                )
-                                                daysUntil in 0..3
+                                                ) in 0..3
                                             }
                                         } else {
                                             // "All Items" tab - filter out expired ones as they live in Categories
-                                            tasks.filter { !it.returnDeadlineDate.isBefore(currentDate) }
+                                            tasks.filter { item -> 
+                                                !item.isReturned && !item.returnDeadlineDate.isBefore(currentDate) 
+                                            }
                                         }
 
                                         if (searchQuery.isBlank()) {

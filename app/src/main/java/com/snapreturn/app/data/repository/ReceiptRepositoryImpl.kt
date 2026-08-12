@@ -147,11 +147,14 @@ class ReceiptRepositoryImpl @Inject constructor(
 
     override suspend fun markItemAsReturned(receiptId: Long, itemId: Long): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            receiptDao.getReceiptItemById(itemId).collect { entity ->
-                if (entity != null) {
-                    val updated = entity.copy(isReturned = true, returnedAt = System.currentTimeMillis())
-                    receiptDao.updateReceiptItem(updated)
-                }
+            val entity = receiptDao.getReceiptItemById(itemId).firstOrNull()
+            if (entity != null) {
+                val updated = entity.copy(
+                    isReturned = true,
+                    returnedAt = System.currentTimeMillis(),
+                    category = "Returned Items"
+                )
+                receiptDao.updateReceiptItem(updated)
             }
             Result.success(Unit)
         } catch (e: Exception) {
@@ -162,11 +165,14 @@ class ReceiptRepositoryImpl @Inject constructor(
     override suspend fun markItemAsReturned(itemId: Long): Result<Unit> =
         withContext(Dispatchers.IO) {
             try {
-                receiptDao.getReceiptItemById(itemId).collect { entity ->
-                    if (entity != null) {
-                        val updated = entity.copy(isReturned = true, returnedAt = System.currentTimeMillis())
-                        receiptDao.updateReceiptItem(updated)
-                    }
+                val entity = receiptDao.getReceiptItemById(itemId).firstOrNull()
+                if (entity != null) {
+                    val updated = entity.copy(
+                        isReturned = true,
+                        returnedAt = System.currentTimeMillis(),
+                        category = "Returned Items"
+                    )
+                    receiptDao.updateReceiptItem(updated)
                 }
                 Result.success(Unit)
             } catch (e: Exception) {
@@ -187,6 +193,11 @@ class ReceiptRepositoryImpl @Inject constructor(
 
     override fun getAllUnreturnedItems(): Flow<List<ReceiptItem>> =
         receiptDao.getAllUnreturnedItems().map { entities ->
+            entities.map { it.toDomainModel() }
+        }
+
+    override fun getAllItems(): Flow<List<ReceiptItem>> =
+        receiptDao.getAllItems().map { entities ->
             entities.map { it.toDomainModel() }
         }
 
@@ -266,6 +277,8 @@ class ReceiptRepositoryImpl @Inject constructor(
             notes = this.notes,
             imageUri = this.imageUri,
             merchantName = this.merchantName,
+            isReturned = this.isReturned,
+            returnedAt = this.returnedAt,
             calendarEventId = this.calendarEventId,
             createdAt = this.createdAt
         )
@@ -285,6 +298,8 @@ class ReceiptRepositoryImpl @Inject constructor(
             notes = this.notes,
             imageUri = this.imageUri,
             merchantName = this.merchantName,
+            isReturned = this.isReturned,
+            returnedAt = this.returnedAt,
             calendarEventId = this.calendarEventId,
             createdAt = this.createdAt
         )

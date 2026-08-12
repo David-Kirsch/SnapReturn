@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.ShoppingCart
@@ -95,10 +96,10 @@ fun CategoriesScreen(
 
     val groupedTasks = remember(tasks, sessionCategories, dragAndDropState.draggingItem, currentDate) {
         val groups = tasks.groupBy { item ->
-            if (item.returnDeadlineDate.isBefore(currentDate)) {
-                "Expired Items"
-            } else {
-                item.category.lowercase().replaceFirstChar { it.uppercase() }
+            when {
+                item.category == "Returned Items" -> "Returned Items"
+                item.returnDeadlineDate.isBefore(currentDate) -> "Expired Items"
+                else -> item.category.lowercase().replaceFirstChar { it.uppercase() }
             }
         }.toMutableMap()
         
@@ -113,11 +114,10 @@ fun CategoriesScreen(
         }
         
         groups.toSortedMap { a, b ->
-            when {
-                a == "Expired Items" -> 1
-                b == "Expired Items" -> -1
-                else -> a.compareTo(b)
-            }
+            val weight = mapOf("Expired Items" to 1, "Returned Items" to 2)
+            val wa = weight[a] ?: 0
+            val wb = weight[b] ?: 0
+            if (wa != wb) wa.compareTo(wb) else a.compareTo(b)
         }
     }
 
@@ -350,6 +350,7 @@ fun CategorySection(
 private fun ReceiptItem.toUiModel(currentDate: LocalDate): com.snapreturn.app.presentation.ui.components.TaskListItemData {
     val daysUntil = ChronoUnit.DAYS.between(currentDate, this.returnDeadlineDate)
     val status = when {
+        this.isReturned -> "Returned"
         daysUntil < 0 -> "Overdue"
         daysUntil == 0L -> "Return by Today"
         daysUntil == 1L -> "Return by Tomorrow"
@@ -364,11 +365,11 @@ private fun ReceiptItem.toUiModel(currentDate: LocalDate): com.snapreturn.app.pr
 
     return com.snapreturn.app.presentation.ui.components.TaskListItemData(
         id = this.id,
-        icon = Icons.Default.ShoppingCart,
+        icon = if (this.isReturned) Icons.Default.CheckCircle else Icons.Default.ShoppingCart,
         title = this.itemName,
         status = status,
         amount = formattedPrice,
-        notificationCount = if (daysUntil <= 1) 1 else 0,
-        isOverdue = daysUntil <= 3
+        notificationCount = if (daysUntil <= 1 && !this.isReturned) 1 else 0,
+        isOverdue = daysUntil <= 3 && !this.isReturned
     )
 }
