@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
@@ -183,16 +184,9 @@ fun BottomNavigationBar(
                     shape = CircleShape
                 )
                 .padding(2.dp)
-                .then(
-                    if (isTasksSelected) {
-                        Modifier.background(activeColor, CircleShape)
-                    } else {
-                        Modifier.background(
-                            Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFC0C5D0))),
-                            CircleShape
-                        )
-                    }
-                )
+                .background(
+                    Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFC0C5D0))),
+                    CircleShape)
                 .border(
                     width = 2.dp,
                     color = if (isTasksSelected) activeColor else Color.White,
@@ -207,7 +201,8 @@ fun BottomNavigationBar(
             Image(
                 painter = painterResource(id = R.drawable.tasks),
                 contentDescription = "Tasks",
-                modifier = Modifier.size(55.dp)
+                modifier = Modifier.size(55.dp),
+                colorFilter = if (isTasksSelected) ColorFilter.tint(activeColor) else null
             )
         }
     }

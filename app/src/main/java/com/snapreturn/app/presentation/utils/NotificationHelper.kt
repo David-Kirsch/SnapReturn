@@ -64,7 +64,7 @@ class NotificationHelper @Inject constructor(
         val title = "Return Deadline Approaching"
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.outline)
+            .setSmallIcon(R.drawable.outline_logo)
             .setContentTitle(title)
             .setContentText(message)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
