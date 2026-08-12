@@ -4,11 +4,8 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -234,41 +231,51 @@ fun HomeScreen(
                                 }
                             }
 
-                            // Dashboard Metrics Header Section
-                            AnimatedVisibility(
-                                visible = selectedTaskForEdit == null && currentTab == "home",
-                                enter = expandVertically() + fadeIn(),
-                                exit = shrinkVertically() + fadeOut()
-                            ) {
-                                val activeTasks = remember(tasks, currentDate) {
-                                    tasks.filter { !it.returnDeadlineDate.isBefore(currentDate) }
-                                }
-                                val totalActiveCount = activeTasks.size
-                                val urgentTasksCount = activeTasks.count { item ->
-                                    val daysUntil = ChronoUnit.DAYS.between(
-                                        currentDate,
-                                        item.returnDeadlineDate
-                                    )
-                                    daysUntil <= 3
-                                }
-                                
-                                DashboardOverviewSection(
-                                    totalTaskCount = totalActiveCount,
-                                    urgentTaskCount = urgentTasksCount,
-                                    onScanNewClick = {
-                                        viewModel.updateSelectedNavItem(scanNavItem)
+                            // Unified Header Section (Dashboard or Search)
+                            AnimatedContent(
+                                targetState = if (selectedTaskForEdit != null) "edit" else currentTab,
+                                transitionSpec = {
+                                    (fadeIn(animationSpec = tween(220, delayMillis = 90)) + 
+                                     scaleIn(initialScale = 0.92f, animationSpec = tween(220, delayMillis = 90)))
+                                    .togetherWith(fadeOut(animationSpec = tween(90)))
+                                },
+                                label = "HeaderTransition"
+                            ) { targetTab ->
+                                when (targetTab) {
+                                    "home" -> {
+                                        val activeTasks = remember(tasks, currentDate) {
+                                            tasks.filter { !it.returnDeadlineDate.isBefore(currentDate) }
+                                        }
+                                        val totalActiveCount = activeTasks.size
+                                        val urgentTasksCount = activeTasks.count { item ->
+                                            val daysUntil = ChronoUnit.DAYS.between(
+                                                currentDate,
+                                                item.returnDeadlineDate
+                                            )
+                                            daysUntil <= 3
+                                        }
+                                        
+                                        DashboardOverviewSection(
+                                            totalTaskCount = totalActiveCount,
+                                            urgentTaskCount = urgentTasksCount,
+                                            onScanNewClick = {
+                                                viewModel.updateSelectedNavItem(scanNavItem)
+                                            }
+                                        )
                                     }
-                                )
-                            }
-
-                            // Search Section for Tasks Tab
-                            if (currentTab == "tasks") {
-                                SearchSection(
-                                    query = searchQuery,
-                                    onQueryChange = { viewModel.updateSearchQuery(it) },
-                                    searchType = searchType,
-                                    onSearchTypeChange = { viewModel.updateSearchType(it) }
-                                )
+                                    "tasks" -> {
+                                        SearchSection(
+                                            query = searchQuery,
+                                            onQueryChange = { viewModel.updateSearchQuery(it) },
+                                            searchType = searchType,
+                                            onSearchTypeChange = { viewModel.updateSearchType(it) }
+                                        )
+                                    }
+                                    else -> {
+                                        // Empty space if editing or on other screens
+                                        Spacer(modifier = Modifier.height(0.dp))
+                                    }
+                                }
                             }
 
                             // Glassmorphic Card Container for Recent Expenses
