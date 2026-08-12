@@ -58,7 +58,9 @@ class DragAndDropState(
         dragOffset += delta
         // Check middle of the dragged item for target category
         val checkPoint = dragOffset + Offset(itemWidth / 2f, 40f)
-        currentTargetCategory = categoryBounds.entries.find { it.value.contains(checkPoint) }?.key
+        val target = categoryBounds.entries.find { it.value.contains(checkPoint) }?.key
+        // Do not allow "Expired Items" as a drop target
+        currentTargetCategory = if (target == "Expired Items") null else target
     }
 
     fun stopDragging() {
@@ -89,9 +91,14 @@ fun CategoriesScreen(
     
     var rootCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
-    val groupedTasks = remember(tasks, sessionCategories, dragAndDropState.draggingItem) {
-        val groups = tasks.groupBy { it.category.lowercase().replaceFirstChar { it.uppercase() } }
-            .toMutableMap()
+    val groupedTasks = remember(tasks, sessionCategories, dragAndDropState.draggingItem, currentDate) {
+        val groups = tasks.groupBy { item ->
+            if (item.returnDeadlineDate.isBefore(currentDate)) {
+                "Expired Items"
+            } else {
+                item.category.lowercase().replaceFirstChar { it.uppercase() }
+            }
+        }.toMutableMap()
         
         // Show empty session categories ONLY while dragging, so they can be targets
         if (dragAndDropState.draggingItem != null) {
@@ -103,11 +110,13 @@ fun CategoriesScreen(
             }
         }
         
-        // Filter out any categories that are empty and NOT currently being targeted or part of session categories while dragging
-        // (The logic above ensures session categories are added during drag, 
-        //  and the groupBy ensures existing ones are added. 
-        //  The default groupBy naturally "deletes" empty categories from the items list.)
-        groups.toSortedMap()
+        groups.toSortedMap { a, b ->
+            when {
+                a == "Expired Items" -> 1
+                b == "Expired Items" -> -1
+                else -> a.compareTo(b)
+            }
+        }
     }
 
     if (showAddCategoryDialog) {
@@ -276,36 +285,42 @@ fun CategorySection(
                 items.forEach { item ->
                     var itemCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
                     
+                    val isExpired = category == "Expired Items"
+                    
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .onGloballyPositioned { itemCoordinates = it }
-                            .pointerInput(item) {
-                                detectDragGesturesAfterLongPress(
-                                    onDragStart = { _ ->
-                                        itemCoordinates?.let { coords ->
-                                            rootCoordinates?.let { root ->
-                                                val positionInRoot = root.localPositionOf(coords, Offset.Zero)
-                                                dragAndDropState.startDragging(
-                                                    item,
-                                                    positionInRoot,
-                                                    coords.size.width
-                                                )
+                            .then(
+                                if (!isExpired) {
+                                    Modifier.pointerInput(item) {
+                                        detectDragGesturesAfterLongPress(
+                                            onDragStart = { _ ->
+                                                itemCoordinates?.let { coords ->
+                                                    rootCoordinates?.let { root ->
+                                                        val positionInRoot = root.localPositionOf(coords, Offset.Zero)
+                                                        dragAndDropState.startDragging(
+                                                            item,
+                                                            positionInRoot,
+                                                            coords.size.width
+                                                        )
+                                                    }
+                                                }
+                                            },
+                                            onDrag = { change, dragAmount ->
+                                                change.consume()
+                                                dragAndDropState.updateDrag(dragAmount)
+                                            },
+                                            onDragEnd = {
+                                                dragAndDropState.stopDragging()
+                                            },
+                                            onDragCancel = {
+                                                dragAndDropState.stopDragging()
                                             }
-                                        }
-                                    },
-                                    onDrag = { change, dragAmount ->
-                                        change.consume()
-                                        dragAndDropState.updateDrag(dragAmount)
-                                    },
-                                    onDragEnd = {
-                                        dragAndDropState.stopDragging()
-                                    },
-                                    onDragCancel = {
-                                        dragAndDropState.stopDragging()
+                                        )
                                     }
-                                )
-                            }
+                                } else Modifier
+                            )
                             .graphicsLayer {
                                 alpha = if (dragAndDropState.draggingItem?.id == item.id) 0.3f else 1f
                             }

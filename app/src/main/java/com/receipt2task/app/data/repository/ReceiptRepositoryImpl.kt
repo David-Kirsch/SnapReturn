@@ -157,6 +157,11 @@ class ReceiptRepositoryImpl @Inject constructor(
         }
     }
 
+    override fun getAllUnreturnedItems(): Flow<List<ReceiptItem>> =
+        receiptDao.getAllUnreturnedItems().map { entities ->
+            entities.map { it.toDomainModel() }
+        }
+
     override fun getUpcomingItems(targetDateMillis: Long): Flow<List<ReceiptItem>> =
         receiptDao.getUpcomingItems(targetDateMillis).map { entities ->
             entities.map { it.toDomainModel() }

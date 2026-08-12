@@ -46,11 +46,14 @@ class EmptyStateViewModel @Inject constructor(
 
     private val refreshTrigger = MutableSharedFlow<Unit>(replay = 1).apply { tryEmit(Unit) }
 
-    // Observe tasks from the database
+    // Observe tasks from the database (including expired items)
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val tasks: StateFlow<List<ReceiptItem>> = refreshTrigger
         .flatMapLatest { 
-            getUpcomingDeadlinesUseCase.execute(java.time.LocalDate.now()) 
+            getUpcomingDeadlinesUseCase.execute(
+                currentDate = java.time.LocalDate.now(),
+                includeExpired = true
+            ) 
         }
         .stateIn(
             scope = viewModelScope,

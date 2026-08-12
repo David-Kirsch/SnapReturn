@@ -20,7 +20,13 @@ class GetUpcomingDeadlinesUseCase @Inject constructor(
      * @param daysFromNow Number of days to look ahead (default: 30 days)
      * @return Flow of items sorted by deadline (urgent first)
      */
-    fun execute(currentDate: LocalDate = LocalDate.now(), daysFromNow: Int = 30): Flow<List<ReceiptItem>> {
+    fun execute(currentDate: LocalDate = LocalDate.now(), daysFromNow: Int = 30, includeExpired: Boolean = false): Flow<List<ReceiptItem>> {
+        if (includeExpired) {
+            return repository.getAllUnreturnedItems().map { items ->
+                items.sortedBy { it.returnDeadlineDate }
+            }
+        }
+
         // Use start of today (midnight) for date comparison
         val todayStartMs = currentDate
             .atStartOfDay(ZoneId.systemDefault())
@@ -34,10 +40,6 @@ class GetUpcomingDeadlinesUseCase @Inject constructor(
         
         return repository.getUpcomingItems(todayStartMs).map { items ->
             android.util.Log.d("GetUpcomingDeadlines", "DAO returned ${items.size} items")
-            items.forEachIndexed { idx, item ->
-                val deadlineMs = item.returnDeadlineDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-                android.util.Log.d("GetUpcomingDeadlines", "  Item $idx: ${item.itemName}, deadline: ${item.returnDeadlineDate} ($deadlineMs ms)")
-            }
             
             // Filter by deadline: only items due within the window
             val filtered = items.filter { item ->

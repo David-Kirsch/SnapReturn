@@ -73,6 +73,11 @@ interface ReceiptRepository {
     suspend fun markItemAsReturned(itemId: Long): Result<Unit>
 
     /**
+     * Get all unreturned items (both upcoming and expired).
+     */
+    fun getAllUnreturnedItems(): Flow<List<ReceiptItem>>
+
+    /**
      * Get all items with upcoming return deadlines (for reminders/notifications).
      */
     fun getUpcomingItems(): Flow<List<ReceiptItem>>
