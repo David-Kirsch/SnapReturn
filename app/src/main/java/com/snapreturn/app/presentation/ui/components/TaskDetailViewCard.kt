@@ -85,7 +85,7 @@ fun TaskDetailViewCard(
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
-                        text = "Task Details",
+                        text = "Item Details",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF0F1115)
@@ -101,7 +101,7 @@ fun TaskDetailViewCard(
             }
 
             // Task Name Display
-            ViewField(label = "Task Title", value = task.itemName)
+            ViewField(label = "Item Title", value = task.itemName)
 
             // Price & Deadline Row
             Row(

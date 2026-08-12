@@ -108,7 +108,7 @@ fun TaskDetailEditCard(
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
-                        text = "Edit Task Details",
+                        text = "Edit Item Details",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color(0xFF0F1115)
@@ -276,7 +276,7 @@ fun TaskDetailEditCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Delete Task",
+                        text = "Delete Item",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
