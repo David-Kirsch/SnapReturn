@@ -92,14 +92,17 @@ fun HomeScreen(
 
     val calendarPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) {
-        when (val action = pendingAction) {
-            is PendingCalendarAction.SaveEdit -> {
-                viewModel.saveTaskEdits(action.task)
-                viewModel.selectTaskForEdit(null)
+    ) { results ->
+        val allGranted = results.values.all { it }
+        if (allGranted) {
+            when (val action = pendingAction) {
+                is PendingCalendarAction.SaveEdit -> {
+                    viewModel.saveTaskEdits(action.task)
+                    viewModel.selectTaskForEdit(null)
+                }
+                PendingCalendarAction.BackfillAll -> viewModel.syncMissingCalendarEvents(force = true)
+                null -> Unit
             }
-            PendingCalendarAction.BackfillAll -> viewModel.syncMissingCalendarEvents()
-            null -> Unit
         }
         pendingAction = null
     }
@@ -277,6 +280,19 @@ fun HomeScreen(
                                 viewModel.updateSelectedNavItem(
                                     NavigationItem("home", "Home", Icons.Default.Home, "Home")
                                 )
+                                // Sync newly created items to calendar
+                                if (viewModel.hasCalendarPermissions()) {
+                                    // Give Room a tiny moment to commit and emit the new items before force-syncing
+                                    viewModel.syncMissingCalendarEvents(force = true)
+                                } else {
+                                    pendingAction = PendingCalendarAction.BackfillAll
+                                    calendarPermissionLauncher.launch(
+                                        arrayOf(
+                                            Manifest.permission.READ_CALENDAR,
+                                            Manifest.permission.WRITE_CALENDAR
+                                        )
+                                    )
+                                }
                             },
                             onBack = {
                                 viewModel.updateSelectedNavItem(

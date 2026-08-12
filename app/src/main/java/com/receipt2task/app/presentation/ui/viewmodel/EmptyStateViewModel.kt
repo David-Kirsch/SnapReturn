@@ -13,6 +13,8 @@ import com.receipt2task.app.presentation.utils.CalendarSyncManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
 /**
@@ -55,6 +57,19 @@ class EmptyStateViewModel @Inject constructor(
 
     /** Ids we've already attempted this session, so re-emissions don't re-run the sync. */
     private val attemptedSyncIds = mutableSetOf<String>()
+    private val syncMutex = Mutex()
+
+    init {
+        // Auto-sync items to calendar if permissions are already granted
+        tasks.onEach { items ->
+            if (calendarSync.hasCalendarPermissions()) {
+                val hasNewItems = items.any { it.calendarEventId == null && !attemptedSyncIds.contains(it.id) }
+                if (hasNewItems) {
+                    syncMissingCalendarEvents()
+                }
+            }
+        }.launchIn(viewModelScope)
+    }
 
     fun updateSelectedNavItem(item: NavigationItem) {
         android.util.Log.d("EmptyStateViewModel", "Updating selected nav item to: ${item.id}")
@@ -86,24 +101,43 @@ class EmptyStateViewModel @Inject constructor(
     }
 
     /** Backfills events for tasks created by the scan flow. Safe to call on every emission. */
-    fun syncMissingCalendarEvents() {
+    fun syncMissingCalendarEvents(force: Boolean = false) {
         if (!calendarSync.hasCalendarPermissions()) return
+
         viewModelScope.launch {
-            val synced = tasks.value
-                .filter { it.calendarEventId == null && attemptedSyncIds.add(it.id.toString()) }
-                .mapNotNull { task ->
+            syncMutex.withLock {
+                if (force) {
+                    attemptedSyncIds.clear()
+                }
+
+                // Refresh the items list to get the most up-to-date calendarEventIds
+                val currentItems = tasks.value
+                val toSync = currentItems.filter { 
+                    it.calendarEventId == null && (force || !attemptedSyncIds.contains(it.id)) 
+                }
+                
+                if (toSync.isEmpty()) return@withLock
+
+                var syncCount = 0
+                for (task in toSync) {
+                    // Double check before each individual item sync to prevent races
+                    if (!force && attemptedSyncIds.contains(task.id)) continue
+                    
+                    attemptedSyncIds.add(task.id)
                     val eventId = calendarSync.upsertReturnDeadlineEvent(task)
                     if (eventId != null) {
-                        updateReceiptItemUseCase?.execute(task.copy(calendarEventId = eventId))
-                        true
+                        updateReceiptItemUseCase.execute(task.copy(calendarEventId = eventId))
+                        syncCount++
                     } else {
-                        null
+                        // If it failed, remove from attempted so we can try again later
+                        attemptedSyncIds.remove(task.id)
                     }
                 }
-            
-            // Notify calendar apps if we created any events
-            if (synced.isNotEmpty()) {
-                calendarSync.notifyCalendarChanged()
+                
+                // Notify calendar apps if we created any events
+                if (syncCount > 0) {
+                    calendarSync.notifyCalendarChanged()
+                }
             }
         }
     }
