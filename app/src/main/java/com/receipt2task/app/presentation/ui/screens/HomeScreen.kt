@@ -100,7 +100,7 @@ fun HomeScreen(
                     viewModel.saveTaskEdits(action.task)
                     viewModel.selectTaskForEdit(null)
                 }
-                PendingCalendarAction.BackfillAll -> viewModel.syncMissingCalendarEvents(force = true)
+                PendingCalendarAction.BackfillAll -> viewModel.syncMissingCalendarEvents()
                 null -> Unit
             }
         }
@@ -280,11 +280,10 @@ fun HomeScreen(
                                 viewModel.updateSelectedNavItem(
                                     NavigationItem("home", "Home", Icons.Default.Home, "Home")
                                 )
-                                // Sync newly created items to calendar
-                                if (viewModel.hasCalendarPermissions()) {
-                                    // Give Room a tiny moment to commit and emit the new items before force-syncing
-                                    viewModel.syncMissingCalendarEvents(force = true)
-                                } else {
+                                // We no longer need to manually trigger sync here. 
+                                // The EmptyStateViewModel observes the database and will 
+                                // automatically sync new items as they arrive.
+                                if (!viewModel.hasCalendarPermissions()) {
                                     pendingAction = PendingCalendarAction.BackfillAll
                                     calendarPermissionLauncher.launch(
                                         arrayOf(

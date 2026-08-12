@@ -55,16 +55,16 @@ class EmptyStateViewModel @Inject constructor(
             initialValue = emptyList()
         )
 
-    /** Ids we've already attempted this session, so re-emissions don't re-run the sync. */
     private val attemptedSyncIds = mutableSetOf<String>()
     private val syncMutex = Mutex()
+    private var isSyncInProgress = false
 
     init {
         // Auto-sync items to calendar if permissions are already granted
         tasks.onEach { items ->
-            if (calendarSync.hasCalendarPermissions()) {
-                val hasNewItems = items.any { it.calendarEventId == null && !attemptedSyncIds.contains(it.id) }
-                if (hasNewItems) {
+            if (calendarSync.hasCalendarPermissions() && !isSyncInProgress) {
+                val needsSync = items.any { it.calendarEventId == null && !attemptedSyncIds.contains(it.id) }
+                if (needsSync) {
                     syncMissingCalendarEvents()
                 }
             }
@@ -93,10 +93,13 @@ class EmptyStateViewModel @Inject constructor(
     /** Called from TaskDetailEditCard's save button. */
     fun saveTaskEdits(task: ReceiptItem) {
         viewModelScope.launch {
-            val eventId = calendarSync.upsertReturnDeadlineEvent(task)
-            val merged = if (eventId != null) task.copy(calendarEventId = eventId) else task
-            attemptedSyncIds += merged.id.toString()
-            updateReceiptItemUseCase?.execute(merged)   // single write
+            // Lock during manual save as well to prevent overlapping with auto-sync
+            syncMutex.withLock {
+                val eventId = calendarSync.upsertReturnDeadlineEvent(task)
+                val merged = if (eventId != null) task.copy(calendarEventId = eventId) else task
+                attemptedSyncIds.add(merged.id)
+                updateReceiptItemUseCase.execute(merged)
+            }
         }
     }
 
@@ -105,39 +108,42 @@ class EmptyStateViewModel @Inject constructor(
         if (!calendarSync.hasCalendarPermissions()) return
 
         viewModelScope.launch {
-            syncMutex.withLock {
-                if (force) {
-                    attemptedSyncIds.clear()
-                }
-
-                // Refresh the items list to get the most up-to-date calendarEventIds
+            // Use tryLock to instantly skip if another sync is already in progress
+            if (!syncMutex.tryLock()) return@launch
+            
+            try {
+                isSyncInProgress = true
+                
+                // Get absolute latest items from the StateFlow
                 val currentItems = tasks.value
                 val toSync = currentItems.filter { 
                     it.calendarEventId == null && (force || !attemptedSyncIds.contains(it.id)) 
                 }
                 
-                if (toSync.isEmpty()) return@withLock
+                if (toSync.isEmpty()) return@launch
 
-                var syncCount = 0
+                // Immediately mark these as attempted to block any quick re-emissions from Room
+                toSync.forEach { attemptedSyncIds.add(it.id) }
+
+                var successCount = 0
                 for (task in toSync) {
-                    // Double check before each individual item sync to prevent races
-                    if (!force && attemptedSyncIds.contains(task.id)) continue
-                    
-                    attemptedSyncIds.add(task.id)
                     val eventId = calendarSync.upsertReturnDeadlineEvent(task)
                     if (eventId != null) {
+                        // Crucially, we update the DB here which will trigger tasks.onEach again
+                        // But our isSyncInProgress flag will prevent recursion
                         updateReceiptItemUseCase.execute(task.copy(calendarEventId = eventId))
-                        syncCount++
+                        successCount++
                     } else {
-                        // If it failed, remove from attempted so we can try again later
                         attemptedSyncIds.remove(task.id)
                     }
                 }
                 
-                // Notify calendar apps if we created any events
-                if (syncCount > 0) {
+                if (successCount > 0) {
                     calendarSync.notifyCalendarChanged()
                 }
+            } finally {
+                isSyncInProgress = false
+                syncMutex.unlock()
             }
         }
     }
