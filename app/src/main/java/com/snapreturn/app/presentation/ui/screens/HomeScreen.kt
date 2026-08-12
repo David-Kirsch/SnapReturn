@@ -101,6 +101,15 @@ fun HomeScreen(
         )
     }
 
+    val tasksNavItem = remember {
+        NavigationItem(
+            id = "tasks",
+            label = "Tasks",
+            icon = Icons.Default.ListAlt,
+            contentDescription = "Tasks"
+        )
+    }
+
     val calendarPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
@@ -345,10 +354,12 @@ fun HomeScreen(
                                         onTaskClick = { task ->
                                             viewModel.selectTaskForView(task)
                                             viewModel.selectTaskForEdit(null)
+                                            viewModel.updateSelectedNavItem(tasksNavItem)
                                         },
                                         onTaskEdit = { task ->
                                             viewModel.selectTaskForEdit(task)
                                             viewModel.selectTaskForView(null)
+                                            viewModel.updateSelectedNavItem(tasksNavItem)
                                         },
                                         onTaskDelete = { task ->
                                             viewModel.deleteTask(task)
@@ -394,15 +405,11 @@ fun HomeScreen(
                             onDismissAddCategoryDialog = { showAddCategoryDialog = false },
                             onTaskClick = { task ->
                                 viewModel.selectTaskForView(task)
-                                viewModel.updateSelectedNavItem(
-                                    NavigationItem("home", "Home", Icons.Default.Home, "Home")
-                                )
+                                viewModel.updateSelectedNavItem(tasksNavItem)
                             },
                             onTaskEdit = { task ->
                                 viewModel.selectTaskForEdit(task)
-                                viewModel.updateSelectedNavItem(
-                                    NavigationItem("home", "Home", Icons.Default.Home, "Home")
-                                )
+                                viewModel.updateSelectedNavItem(tasksNavItem)
                             }
                         )
                     }
