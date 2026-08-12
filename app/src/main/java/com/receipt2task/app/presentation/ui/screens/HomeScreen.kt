@@ -226,18 +226,21 @@ fun HomeScreen(
                                 enter = expandVertically() + fadeIn(),
                                 exit = shrinkVertically() + fadeOut()
                             ) {
-                                val totalTasks = tasks.size
-                                val urgentTasks = tasks.count { item ->
+                                val activeTasks = remember(tasks, currentDate) {
+                                    tasks.filter { !it.returnDeadlineDate.isBefore(currentDate) }
+                                }
+                                val totalActiveCount = activeTasks.size
+                                val urgentTasksCount = activeTasks.count { item ->
                                     val daysUntil = ChronoUnit.DAYS.between(
-                                        LocalDate.now(),
+                                        currentDate,
                                         item.returnDeadlineDate
                                     )
                                     daysUntil <= 3
                                 }
                                 
                                 DashboardOverviewSection(
-                                    totalTaskCount = totalTasks,
-                                    urgentTaskCount = urgentTasks,
+                                    totalTaskCount = totalActiveCount,
+                                    urgentTaskCount = urgentTasksCount,
                                     onScanNewClick = {
                                         viewModel.updateSelectedNavItem(scanNavItem)
                                     }
@@ -260,17 +263,18 @@ fun HomeScreen(
                                         color = Color(0xFF0F171B)
                                     )
 
-                                    val filteredTasks = remember(tasks, currentTab) {
+                                    val filteredTasks = remember(tasks, currentTab, currentDate) {
                                         if (currentTab == "home") {
                                             tasks.filter { item ->
                                                 val daysUntil = ChronoUnit.DAYS.between(
-                                                    LocalDate.now(),
+                                                    currentDate,
                                                     item.returnDeadlineDate
                                                 )
                                                 daysUntil in 0..3
                                             }
                                         } else {
-                                            tasks
+                                            // "All Items" tab - filter out expired ones as they live in Categories
+                                            tasks.filter { !it.returnDeadlineDate.isBefore(currentDate) }
                                         }
                                     }
 
