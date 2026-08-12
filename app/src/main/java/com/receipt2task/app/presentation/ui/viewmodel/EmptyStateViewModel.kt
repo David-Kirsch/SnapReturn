@@ -84,6 +84,13 @@ class EmptyStateViewModel @Inject constructor(
         _selectedTaskForEdit.value = task
     }
 
+    fun moveTaskToCategory(task: ReceiptItem, newCategory: String) {
+        viewModelScope.launch {
+            val updatedTask = task.copy(category = newCategory)
+            updateReceiptItemUseCase.execute(updatedTask)
+        }
+    }
+
     fun updateTask(task: ReceiptItem) {
         viewModelScope.launch {
             updateReceiptItemUseCase.execute(task)

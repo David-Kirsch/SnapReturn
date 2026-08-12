@@ -2,8 +2,10 @@ package com.receipt2task.app.presentation.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -15,8 +17,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.receipt2task.app.domain.model.ReceiptItem
@@ -26,6 +35,43 @@ import com.receipt2task.app.ui.theme.TextDark
 import com.receipt2task.app.ui.theme.TextMuted
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
+import kotlin.math.roundToInt
+
+@Stable
+class DragAndDropState(
+    val viewModel: EmptyStateViewModel
+) {
+    var draggingItem by mutableStateOf<ReceiptItem?>(null)
+    var dragOffset by mutableStateOf(Offset.Zero)
+    var currentTargetCategory by mutableStateOf<String?>(null)
+    var itemWidth by mutableStateOf(0)
+    
+    val categoryBounds = mutableMapOf<String, androidx.compose.ui.geometry.Rect>()
+
+    fun startDragging(item: ReceiptItem, initialPosition: Offset, width: Int) {
+        draggingItem = item
+        dragOffset = initialPosition
+        itemWidth = width
+    }
+
+    fun updateDrag(delta: Offset) {
+        dragOffset += delta
+        // Check middle of the dragged item for target category
+        val checkPoint = dragOffset + Offset(itemWidth / 2f, 40f)
+        currentTargetCategory = categoryBounds.entries.find { it.value.contains(checkPoint) }?.key
+    }
+
+    fun stopDragging() {
+        val item = draggingItem
+        val target = currentTargetCategory
+        if (item != null && target != null && item.category != target) {
+            viewModel.moveTaskToCategory(item, target)
+        }
+        draggingItem = null
+        dragOffset = Offset.Zero
+        currentTargetCategory = null
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -35,43 +81,81 @@ fun CategoriesScreen(
     onTaskClick: (ReceiptItem) -> Unit
 ) {
     val tasks by viewModel.tasks.collectAsState()
+    val dragAndDropState = remember { DragAndDropState(viewModel) }
+    val listState = rememberLazyListState()
     
+    var rootCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+
     val groupedTasks = remember(tasks) {
         tasks.groupBy { it.category.lowercase().replaceFirstChar { it.uppercase() } }
             .toSortedMap()
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        if (tasks.isEmpty()) {
-            Box(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "No items scanned yet.\nScan a receipt to see categories!",
-                    color = Color.White.copy(alpha = 0.8f),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                )
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                contentPadding = PaddingValues(bottom = 100.dp, top = 32.dp)
-            ) {
-                groupedTasks.forEach { (category, items) ->
-                    item {
-                        CategorySection(
-                            category = category,
-                            items = items,
-                            currentDate = currentDate,
-                            onTaskClick = onTaskClick
-                        )
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { rootCoordinates = it }
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            if (tasks.isEmpty()) {
+                Box(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "No items scanned yet.\nScan a receipt to see categories!",
+                        color = Color.White.copy(alpha = 0.8f),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
+            } else {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    contentPadding = PaddingValues(bottom = 100.dp, top = 32.dp)
+                ) {
+                    groupedTasks.forEach { (category, items) ->
+                        item(key = category) {
+                            CategorySection(
+                                category = category,
+                                items = items,
+                                currentDate = currentDate,
+                                dragAndDropState = dragAndDropState,
+                                rootCoordinates = rootCoordinates,
+                                onTaskClick = onTaskClick
+                            )
+                        }
                     }
                 }
+            }
+        }
+
+        // Draggable Overlay
+        dragAndDropState.draggingItem?.let { item ->
+            Box(
+                modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            dragAndDropState.dragOffset.x.roundToInt(),
+                            dragAndDropState.dragOffset.y.roundToInt()
+                        )
+                    }
+                    .width(androidx.compose.ui.unit.Dp(dragAndDropState.itemWidth.toFloat() / 2.75f)) // Convert px back to dp roughly for the visual scale
+                    .graphicsLayer {
+                        alpha = 0.9f
+                        scaleX = 1.05f
+                        scaleY = 1.05f
+                        shadowElevation = 12.dp.toPx()
+                    }
+            ) {
+                TaskListItem(
+                    task = item.toUiModel(currentDate),
+                    onTaskClick = {}
+                )
             }
         }
     }
@@ -82,15 +166,24 @@ fun CategorySection(
     category: String,
     items: List<ReceiptItem>,
     currentDate: LocalDate,
+    dragAndDropState: DragAndDropState,
+    rootCoordinates: LayoutCoordinates?,
     onTaskClick: (ReceiptItem) -> Unit
 ) {
     var expanded by remember { mutableStateOf(true) }
+    val isTarget = dragAndDropState.currentTargetCategory == category
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(Color(0x80BDE0E2))
+            .background(if (isTarget) Color(0xFF287983).copy(alpha = 0.4f) else Color(0x80BDE0E2))
+            .onGloballyPositioned { coordinates ->
+                rootCoordinates?.let { root ->
+                    val rect = root.localBoundingBoxOf(coordinates)
+                    dragAndDropState.categoryBounds[category] = rect
+                }
+            }
             .padding(12.dp)
     ) {
         Row(
@@ -127,10 +220,47 @@ fun CategorySection(
             Spacer(modifier = Modifier.height(8.dp))
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items.forEach { item ->
-                    TaskListItem(
-                        task = item.toUiModel(currentDate),
-                        onTaskClick = { onTaskClick(item) }
-                    )
+                    var itemCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+                    
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onGloballyPositioned { itemCoordinates = it }
+                            .pointerInput(item) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = { _ ->
+                                        itemCoordinates?.let { coords ->
+                                            rootCoordinates?.let { root ->
+                                                val positionInRoot = root.localPositionOf(coords, Offset.Zero)
+                                                dragAndDropState.startDragging(
+                                                    item,
+                                                    positionInRoot,
+                                                    coords.size.width
+                                                )
+                                            }
+                                        }
+                                    },
+                                    onDrag = { change, dragAmount ->
+                                        change.consume()
+                                        dragAndDropState.updateDrag(dragAmount)
+                                    },
+                                    onDragEnd = {
+                                        dragAndDropState.stopDragging()
+                                    },
+                                    onDragCancel = {
+                                        dragAndDropState.stopDragging()
+                                    }
+                                )
+                            }
+                            .graphicsLayer {
+                                alpha = if (dragAndDropState.draggingItem?.id == item.id) 0.3f else 1f
+                            }
+                    ) {
+                        TaskListItem(
+                            task = item.toUiModel(currentDate),
+                            onTaskClick = { onTaskClick(item) }
+                        )
+                    }
                 }
             }
         }
