@@ -155,13 +155,6 @@ fun HomeScreen(
                     else -> "Receipt2Task"
                 },
                 onBackClick = null,
-                onLogoClick = if (currentTab != "home") {
-                    {
-                        viewModel.updateSelectedNavItem(
-                            NavigationItem("home", "Home", Icons.Default.Home, "Home")
-                        )
-                    }
-                } else null,
                 onSearchClick = if (currentTab != "tasks") {
                     {
                         viewModel.updateSelectedNavItem(

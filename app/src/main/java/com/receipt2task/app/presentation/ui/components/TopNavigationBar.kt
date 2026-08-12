@@ -32,7 +32,6 @@ val BrushedMetalGradient = Brush.verticalGradient(
 fun TopNavigationBar(
     title: String = "Receipt2Task",
     onBackClick: (() -> Unit)? = null,
-    onLogoClick: (() -> Unit)? = null,
     onSearchClick: (() -> Unit)? = null,
     trailingAction: (@Composable () -> Unit)? = null
 ) {
@@ -66,22 +65,6 @@ fun TopNavigationBar(
                                 tint = Color(0xFF1E2022)
                             )
                         }
-                    } else if (onLogoClick != null) {
-                        IconButton(onClick = onLogoClick) {
-                            Icon(
-                                imageVector = Icons.Default.Home,
-                                contentDescription = "Logo",
-                                modifier = Modifier.size(24.dp),
-                                tint = Color(0xFF1E2022)
-                            )
-                        }
-                    } else {
-                        Icon(
-                            imageVector = Icons.Default.Home,
-                            contentDescription = "Logo",
-                            modifier = Modifier.size(24.dp),
-                            tint = Color(0xFF1E2022)
-                        )
                     }
                     Text(
                         text = title,
