@@ -152,6 +152,7 @@ fun HomeScreen(
                     "categories" -> "Categories"
                     "settings" -> "Settings"
                     "tasks" -> "All Tasks"
+                    "scan" -> "Scan"
                     else -> "Receipt2Task"
                 },
                 onBackClick = null,
