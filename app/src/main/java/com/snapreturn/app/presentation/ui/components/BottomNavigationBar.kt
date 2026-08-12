@@ -205,7 +205,7 @@ fun BottomNavigationBar(
             contentAlignment = Alignment.Center
         ) {
             Image(
-                painter = painterResource(id = R.drawable.icon),
+                painter = painterResource(id = R.drawable.tasks),
                 contentDescription = "Tasks",
                 modifier = Modifier.size(55.dp)
             )
