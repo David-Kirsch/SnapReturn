@@ -37,7 +37,7 @@ fun TopNavigationBar(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shadowElevation = 8.dp, // Applies cleanly across the bottom edge only
+        shadowElevation = 4.dp, // Reduced from 8dp for a sleeker profile
         color = Color.Transparent
     ) {
         Box(
@@ -45,10 +45,12 @@ fun TopNavigationBar(
                 .fillMaxWidth()
                 .background(brush = BrushedMetalGradient)
                 .statusBarsPadding() // Pushes content below the camera notch while keeping gradient behind it
-                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .padding(horizontal = 16.dp, vertical = 4.dp) // Reduced vertical padding
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(40.dp), // Enforce consistent height across all screens
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -58,11 +60,15 @@ fun TopNavigationBar(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     if (onBackClick != null) {
-                        IconButton(onClick = onBackClick) {
+                        IconButton(
+                            onClick = onBackClick,
+                            modifier = Modifier.size(32.dp) // Compact size
+                        ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = "Back",
-                                tint = Color(0xFF1E2022)
+                                tint = Color(0xFF1E2022),
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
@@ -75,7 +81,7 @@ fun TopNavigationBar(
                 }
 
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (trailingAction != null) {
@@ -83,11 +89,14 @@ fun TopNavigationBar(
                     }
                     
                     if (onSearchClick != null) {
-                        IconButton(onClick = onSearchClick) {
+                        IconButton(
+                            onClick = onSearchClick,
+                            modifier = Modifier.size(32.dp)
+                        ) {
                             Icon(
                                 imageVector = Icons.Default.Search,
                                 contentDescription = "Search",
-                                modifier = Modifier.size(22.dp),
+                                modifier = Modifier.size(20.dp),
                                 tint = Color(0xFF5A6065)
                             )
                         }
@@ -95,7 +104,7 @@ fun TopNavigationBar(
                         Icon(
                             imageVector = Icons.Default.Search,
                             contentDescription = "Search",
-                            modifier = Modifier.size(22.dp),
+                            modifier = Modifier.size(20.dp),
                             tint = Color(0xFF5A6065)
                         )
                     }

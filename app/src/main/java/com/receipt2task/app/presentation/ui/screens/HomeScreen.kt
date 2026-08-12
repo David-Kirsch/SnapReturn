@@ -164,11 +164,15 @@ fun HomeScreen(
                 } else null,
                 trailingAction = if (currentTab == "categories") {
                     {
-                        IconButton(onClick = { showAddCategoryDialog = true }) {
+                        IconButton(
+                            onClick = { showAddCategoryDialog = true },
+                            modifier = Modifier.size(32.dp)
+                        ) {
                             Icon(
                                 imageVector = Icons.Default.Add,
                                 contentDescription = "Add Category",
-                                tint = Color(0xFF1E2022)
+                                tint = Color(0xFF1E2022),
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
