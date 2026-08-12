@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.snapreturn.app.domain.model.ReceiptItem
+import com.snapreturn.app.presentation.ui.components.SwipeableTaskItem
 import com.snapreturn.app.presentation.ui.components.TaskListItem
 import com.snapreturn.app.presentation.ui.viewmodel.EmptyStateViewModel
 import com.snapreturn.app.ui.theme.TextDark
@@ -82,7 +83,8 @@ fun CategoriesScreen(
     currentDate: LocalDate = LocalDate.now(),
     showAddCategoryDialog: Boolean = false,
     onDismissAddCategoryDialog: () -> Unit = {},
-    onTaskClick: (ReceiptItem) -> Unit
+    onTaskClick: (ReceiptItem) -> Unit,
+    onTaskEdit: (ReceiptItem) -> Unit = {}
 ) {
     val tasks by viewModel.tasks.collectAsState()
     val sessionCategories by viewModel.sessionCategories.collectAsState()
@@ -189,7 +191,9 @@ fun CategoriesScreen(
                                 currentDate = currentDate,
                                 dragAndDropState = dragAndDropState,
                                 rootCoordinates = rootCoordinates,
-                                onTaskClick = onTaskClick
+                                onTaskClick = onTaskClick,
+                                onTaskEdit = onTaskEdit,
+                                onTaskDelete = { viewModel.deleteTask(it) }
                             )
                         }
                     }
@@ -231,7 +235,9 @@ fun CategorySection(
     currentDate: LocalDate,
     dragAndDropState: DragAndDropState,
     rootCoordinates: LayoutCoordinates?,
-    onTaskClick: (ReceiptItem) -> Unit
+    onTaskClick: (ReceiptItem) -> Unit,
+    onTaskEdit: (ReceiptItem) -> Unit,
+    onTaskDelete: (ReceiptItem) -> Unit
 ) {
     var expanded by remember { mutableStateOf(category != "Expired Items") }
     val isTarget = dragAndDropState.currentTargetCategory == category
@@ -325,10 +331,15 @@ fun CategorySection(
                                 alpha = if (dragAndDropState.draggingItem?.id == item.id) 0.3f else 1f
                             }
                     ) {
-                        TaskListItem(
-                            task = item.toUiModel(currentDate),
-                            onTaskClick = { onTaskClick(item) }
-                        )
+                        SwipeableTaskItem(
+                            onEdit = { onTaskEdit(item) },
+                            onDelete = { onTaskDelete(item) }
+                        ) {
+                            TaskListItem(
+                                task = item.toUiModel(currentDate),
+                                onTaskClick = { onTaskClick(item) }
+                            )
+                        }
                     }
                 }
             }

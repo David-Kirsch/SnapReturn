@@ -47,6 +47,7 @@ fun TaskListSection(
     limit: Int? = null,
     currentDate: LocalDate = LocalDate.now(),
     onTaskClick: (ReceiptItem) -> Unit = {},
+    onTaskEdit: (ReceiptItem) -> Unit = {},
     onTaskDelete: (ReceiptItem) -> Unit = {}
 ) {
     val displayTasks = remember(tasks, limit) {
@@ -84,6 +85,7 @@ fun TaskListSection(
                 displayTasks.forEach { task ->
                     key(task.id) {
                         SwipeableTaskItem(
+                            onEdit = { onTaskEdit(task) },
                             onDelete = { onTaskDelete(task) }
                         ) {
                             TaskListItem(
@@ -174,13 +176,15 @@ val PLACEHOLDER_TASKS = listOf(
 
 @Composable
 fun SwipeableTaskItem(
+    onEdit: () -> Unit = {},
     onDelete: () -> Unit,
     content: @Composable () -> Unit
 ) {
     var isDeleted by remember { mutableStateOf(false) }
     val offsetX = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    val swipeThreshold = -200f // Swipe 200dp left to trigger delete
+    val deleteThreshold = -200f // Swipe 200dp left to trigger delete
+    val editThreshold = 200f   // Swipe 200dp right to trigger edit
     
     AnimatedVisibility(
         visible = !isDeleted,
@@ -189,21 +193,41 @@ fun SwipeableTaskItem(
         Box(
             modifier = Modifier.fillMaxWidth()
         ) {
-            // Red delete background
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .matchParentSize()
-                    .background(Color(0xFFD32F2F), shape = RoundedCornerShape(18.dp))
-                    .padding(horizontal = 24.dp),
-                contentAlignment = Alignment.CenterEnd
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = "Delete",
-                    tint = Color.White,
-                    modifier = Modifier.size(32.dp)
-                )
+            // Backgrounds based on swipe direction
+            if (offsetX.value < 0) {
+                // Red delete background
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .matchParentSize()
+                        .background(Color(0xFFD32F2F), shape = RoundedCornerShape(18.dp))
+                        .padding(horizontal = 24.dp),
+                    contentAlignment = Alignment.CenterEnd
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = "Delete",
+                        tint = Color.White,
+                        modifier = Modifier.size(32.dp)
+                    )
+                }
+            } else if (offsetX.value > 0) {
+                // Teal edit background
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .matchParentSize()
+                        .background(Color(0xFF287983), shape = RoundedCornerShape(18.dp))
+                        .padding(horizontal = 24.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = "Edit",
+                        tint = Color.White,
+                        modifier = Modifier.size(32.dp)
+                    )
+                }
             }
             
             // Swipeable content
@@ -215,14 +239,21 @@ fun SwipeableTaskItem(
                         detectHorizontalDragGestures(
                             onDragEnd = {
                                 scope.launch {
-                                    if (offsetX.value < swipeThreshold) {
-                                        // Swipe past threshold - delete
+                                    if (offsetX.value < deleteThreshold) {
+                                        // Swipe past delete threshold
                                         offsetX.animateTo(
                                             targetValue = -size.width.toFloat(),
                                             animationSpec = tween(durationMillis = 200)
                                         )
                                         isDeleted = true
                                         onDelete()
+                                    } else if (offsetX.value > editThreshold) {
+                                        // Swipe past edit threshold
+                                        offsetX.animateTo(
+                                            targetValue = 0f,
+                                            animationSpec = tween(durationMillis = 200)
+                                        )
+                                        onEdit()
                                     } else {
                                         // Snap back
                                         offsetX.animateTo(
@@ -235,17 +266,16 @@ fun SwipeableTaskItem(
                             onHorizontalDrag = { change, dragAmount ->
                                 change.consume()
                                 scope.launch {
-                                    // Only allow left swipe
-                                    val newOffset = (offsetX.value + dragAmount).coerceAtMost(0f)
+                                    val newOffset = offsetX.value + dragAmount
                                     offsetX.snapTo(newOffset)
                                 }
                             }
                         )
                     }
             ) {
-            content()
+                content()
+            }
         }
-    }
     }
 }
 

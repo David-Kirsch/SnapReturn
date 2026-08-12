@@ -38,6 +38,7 @@ import com.snapreturn.app.domain.model.ReceiptItem
 import com.snapreturn.app.presentation.ui.components.BottomNavigationBar
 import com.snapreturn.app.presentation.ui.components.DashboardOverviewSection
 import com.snapreturn.app.presentation.ui.components.TaskDetailEditCard
+import com.snapreturn.app.presentation.ui.components.TaskDetailViewCard
 import com.snapreturn.app.presentation.ui.components.TaskListSection
 import com.snapreturn.app.presentation.ui.components.TopNavigationBar
 import com.snapreturn.app.presentation.ui.viewmodel.EmptyStateViewModel
@@ -63,6 +64,7 @@ fun HomeScreen(
     val selectedNavItem by viewModel.selectedNavigationItem.collectAsState()
     val tasks by viewModel.tasks.collectAsState()
     val selectedTaskForEdit by viewModel.selectedTaskForEdit.collectAsState()
+    val selectedTaskForView by viewModel.selectedTaskForView.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val searchType by viewModel.searchType.collectAsState()
     val context = LocalContext.current
@@ -231,9 +233,25 @@ fun HomeScreen(
                                 }
                             }
 
+                            // Expandable Task View Sheet (Read-Only)
+                            AnimatedVisibility(
+                                visible = selectedTaskForView != null,
+                                enter = expandVertically() + fadeIn(),
+                                exit = shrinkVertically() + fadeOut()
+                            ) {
+                                selectedTaskForView?.let { task ->
+                                    TaskDetailViewCard(
+                                        task = task,
+                                        onClose = {
+                                            viewModel.selectTaskForView(null)
+                                        }
+                                    )
+                                }
+                            }
+
                             // Unified Header Section (Dashboard or Search)
                             AnimatedContent(
-                                targetState = if (selectedTaskForEdit != null) "edit" else currentTab,
+                                targetState = if (selectedTaskForEdit != null || selectedTaskForView != null) "edit" else currentTab,
                                 transitionSpec = {
                                     (fadeIn(animationSpec = tween(220, delayMillis = 90)) + 
                                      scaleIn(initialScale = 0.92f, animationSpec = tween(220, delayMillis = 90)))
@@ -325,7 +343,12 @@ fun HomeScreen(
                                         limit = null,
                                         currentDate = currentDate,
                                         onTaskClick = { task ->
+                                            viewModel.selectTaskForView(task)
+                                            viewModel.selectTaskForEdit(null)
+                                        },
+                                        onTaskEdit = { task ->
                                             viewModel.selectTaskForEdit(task)
+                                            viewModel.selectTaskForView(null)
                                         },
                                         onTaskDelete = { task ->
                                             viewModel.deleteTask(task)
@@ -370,6 +393,12 @@ fun HomeScreen(
                             showAddCategoryDialog = showAddCategoryDialog,
                             onDismissAddCategoryDialog = { showAddCategoryDialog = false },
                             onTaskClick = { task ->
+                                viewModel.selectTaskForView(task)
+                                viewModel.updateSelectedNavItem(
+                                    NavigationItem("home", "Home", Icons.Default.Home, "Home")
+                                )
+                            },
+                            onTaskEdit = { task ->
                                 viewModel.selectTaskForEdit(task)
                                 viewModel.updateSelectedNavItem(
                                     NavigationItem("home", "Home", Icons.Default.Home, "Home")

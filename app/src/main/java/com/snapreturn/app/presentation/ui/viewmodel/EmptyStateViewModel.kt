@@ -51,6 +51,9 @@ class EmptyStateViewModel @Inject constructor(
     private val _selectedTaskForEdit = MutableStateFlow<ReceiptItem?>(null)
     val selectedTaskForEdit: StateFlow<ReceiptItem?> = _selectedTaskForEdit.asStateFlow()
 
+    private val _selectedTaskForView = MutableStateFlow<ReceiptItem?>(null)
+    val selectedTaskForView: StateFlow<ReceiptItem?> = _selectedTaskForView.asStateFlow()
+
     private val _sessionCategories = MutableStateFlow<Set<String>>(emptySet())
     val sessionCategories: StateFlow<Set<String>> = _sessionCategories.asStateFlow()
 
@@ -112,6 +115,10 @@ class EmptyStateViewModel @Inject constructor(
 
     fun selectTaskForEdit(task: ReceiptItem?) {
         _selectedTaskForEdit.value = task
+    }
+
+    fun selectTaskForView(task: ReceiptItem?) {
+        _selectedTaskForView.value = task
     }
 
     fun moveTaskToCategory(task: ReceiptItem, newCategory: String) {

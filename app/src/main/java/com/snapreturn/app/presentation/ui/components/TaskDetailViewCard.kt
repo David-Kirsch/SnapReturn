@@ -1,0 +1,191 @@
+package com.snapreturn.app.presentation.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.snapreturn.app.domain.model.ReceiptItem
+import java.time.format.DateTimeFormatter
+
+@Composable
+fun TaskDetailViewCard(
+    task: ReceiptItem,
+    onClose: () -> Unit
+) {
+    val cardShape = RoundedCornerShape(32.dp)
+
+    // Brushed Steel Plate Gradient for Main Feature Card
+    val BrushedSteelCardGradient = Brush.verticalGradient(
+        colors = listOf(
+            Color(0xFFFFFFFF), // Top specular reflection
+            Color(0xFFE8ECEF), // Upper light metal face
+            Color(0xFFD0D5DD), // Mid-tone silver steel
+            Color(0xFFB8BDC6)  // Bottom edge bevel shading
+        )
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .wrapContentHeight()
+            .shadow(
+                elevation = 12.dp,
+                shape = cardShape,
+                ambientColor = Color.Black.copy(alpha = 0.4f),
+                spotColor = Color.Black.copy(alpha = 0.5f)
+            )
+            .clip(cardShape)
+            .border(
+                width = 1.5.dp,
+                color = Color(0xFF8A909A),
+                shape = cardShape
+            )
+            .background(brush = BrushedSteelCardGradient)
+            .padding(1.dp)
+            .border(
+                width = 1.dp,
+                color = Color.White.copy(alpha = 0.9f),
+                shape = RoundedCornerShape(31.dp)
+            )
+            .padding(20.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // Header: Title & Close Button
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Info,
+                        contentDescription = "View",
+                        tint = Color(0xFF1E2022),
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = "Task Details",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF0F1115)
+                    )
+                }
+                IconButton(onClick = onClose) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close",
+                        tint = Color(0xFF4A505A)
+                    )
+                }
+            }
+
+            // Task Name Display
+            ViewField(label = "Task Title", value = task.itemName)
+
+            // Price & Deadline Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                ViewField(
+                    label = "Price",
+                    value = "$${String.format("%.2f", task.totalPrice)}",
+                    modifier = Modifier.weight(1f)
+                )
+
+                ViewField(
+                    label = "Deadline",
+                    value = task.returnDeadlineDate.format(
+                        DateTimeFormatter.ofPattern("MMM dd, yyyy")
+                    ),
+                    icon = Icons.Default.CalendarToday,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            // Notes / Return Instructions Display
+            ViewField(
+                label = "Notes / Return Policy",
+                value = task.notes ?: "No additional notes.",
+                isMultiLine = true
+            )
+            
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+    }
+}
+
+@Composable
+private fun ViewField(
+    label: String,
+    value: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    isMultiLine: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Color(0xFF4A505A)
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (isMultiLine) Modifier.heightIn(min = 56.dp) else Modifier.height(56.dp))
+                .background(
+                    color = Color.White.copy(alpha = 0.4f),
+                    shape = RoundedCornerShape(8.dp)
+                )
+                .border(1.dp, Color(0xFF8A909A), RoundedCornerShape(8.dp))
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (icon != null) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = Color(0xFF4A505A)
+                    )
+                }
+                Text(
+                    text = value,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Color(0xFF0F1115),
+                    maxLines = if (isMultiLine) 4 else 1
+                )
+            }
+        }
+    }
+}
