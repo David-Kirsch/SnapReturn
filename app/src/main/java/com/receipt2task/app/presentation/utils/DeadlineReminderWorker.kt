@@ -3,6 +3,7 @@ package com.receipt2task.app.presentation.utils
 import android.content.Context
 import androidx.hilt.work.HiltWorker
 import androidx.work.*
+import com.receipt2task.app.data.local.PreferenceManager
 import com.receipt2task.app.data.repository.ReceiptRepository
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -18,45 +19,59 @@ class DeadlineReminderWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted workerParams: WorkerParameters,
     private val repository: ReceiptRepository,
-    private val notificationHelper: NotificationHelper
+    private val notificationHelper: NotificationHelper,
+    private val preferenceManager: PreferenceManager
 ) : CoroutineWorker(context, workerParams) {
 
     override suspend fun doWork(): Result {
-        val today = LocalDate.now()
-        val tomorrow = today.plusDays(1)
-        
-        // Start from beginning of today to include missed/current deadlines
-        val startMs = today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        // End at end of tomorrow
-        val endMs = tomorrow.atTime(LocalTime.MAX).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        if (!preferenceManager.remindersEnabled) {
+            android.util.Log.d("DeadlineReminderWorker", "Reminders disabled in settings. Skipping.")
+            return Result.success()
+        }
 
-        android.util.Log.d("DeadlineReminderWorker", "Checking items expiring between $today and $tomorrow")
+        val leadDays = preferenceManager.remindersDaysBefore
+        val today = LocalDate.now()
+        val targetDate = today.plusDays(leadDays.toLong())
+        
+        // Start from today, end at targetDate
+        val startMs = today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val endMs = targetDate.atTime(LocalTime.MAX).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+        android.util.Log.d("DeadlineReminderWorker", "Checking items expiring between $today and $targetDate (Lead time: $leadDays days)")
 
         val expiringItems = repository.getItemsExpiringBetween(startMs, endMs)
         
-        android.util.Log.d("DeadlineReminderWorker", "Found ${expiringItems.size} items expiring today or tomorrow")
+        android.util.Log.d("DeadlineReminderWorker", "Found ${expiringItems.size} items expiring within the window")
 
         if (expiringItems.isNotEmpty()) {
-            val todayCount = expiringItems.count { it.returnDeadlineDate == today }
-            val tomorrowCount = expiringItems.count { it.returnDeadlineDate == tomorrow }
-
-            val message = when {
-                todayCount > 0 && tomorrowCount > 0 ->
-                    "Today is the last day to return $todayCount ${"item".pluralize(todayCount)}, plus $tomorrowCount ${"item".pluralize(tomorrowCount)} expires tomorrow!"
-                todayCount > 0 ->
-                    "Today is the last day to return $todayCount of your items!"
-                else -> 
-                    "Tomorrow is the last day to return $tomorrowCount of your items!"
+            val totalCount = expiringItems.size
+            val dueToday = expiringItems.count { it.returnDeadlineDate == today }
+            
+            val finalMessage = when {
+                totalCount == 1 -> {
+                    val item = expiringItems.first()
+                    if (item.returnDeadlineDate == today) {
+                        "Today is the last day to return ${item.itemName}!"
+                    } else {
+                        val daysLeft = java.time.temporal.ChronoUnit.DAYS.between(today, item.returnDeadlineDate)
+                        "Your return window for ${item.itemName} expires in $daysLeft ${"day".pluralize(daysLeft.toInt())}!"
+                    }
+                }
+                dueToday > 0 -> {
+                    "You have $totalCount items expiring soon, including $dueToday due today!"
+                }
+                else -> {
+                    "You have $totalCount items with return windows expiring within $leadDays days!"
+                }
             }
 
-            notificationHelper.showDeadlineReminderWithMessage(message)
+            notificationHelper.showDeadlineReminderWithMessage(finalMessage)
         }
 
         return Result.success()
     }
 
     fun String.pluralize(count: Int) = if (count == 1) this else "${this}s"
-
 
     companion object {
         private const val WORK_NAME = "DeadlineReminderWork"

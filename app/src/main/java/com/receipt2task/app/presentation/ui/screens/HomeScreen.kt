@@ -40,6 +40,7 @@ import com.receipt2task.app.presentation.ui.components.TaskDetailEditCard
 import com.receipt2task.app.presentation.ui.components.TaskListSection
 import com.receipt2task.app.presentation.ui.components.TopNavigationBar
 import com.receipt2task.app.presentation.ui.viewmodel.EmptyStateViewModel
+import com.receipt2task.app.presentation.ui.viewmodel.SettingsViewModel
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
@@ -54,7 +55,8 @@ sealed interface PendingCalendarAction {
  */
 @Composable
 fun HomeScreen(
-    viewModel: EmptyStateViewModel
+    viewModel: EmptyStateViewModel,
+    settingsViewModel: SettingsViewModel = androidx.hilt.navigation.compose.hiltViewModel()
 ) {
     val selectedNavItem by viewModel.selectedNavigationItem.collectAsState()
     val tasks by viewModel.tasks.collectAsState()
@@ -331,8 +333,8 @@ fun HomeScreen(
                     }
 
                     "settings" -> {
-                        PlaceholderScreen(
-                            title = "Settings"
+                        SettingsScreen(
+                            viewModel = settingsViewModel
                         )
                     }
                 }
