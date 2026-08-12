@@ -1,0 +1,25 @@
+package com.snapreturn.app.domain.model
+
+import java.time.LocalDate
+
+/**
+ * Domain model representing a single line item from a receipt.
+ * Contains product details and return deadline information.
+ */
+data class ReceiptItem(
+    val id: String,
+    val receiptId: String,
+    val itemName: String,
+    val description: String?,
+    val quantity: Int,
+    val unitPrice: Double,
+    val totalPrice: Double,
+    val returnDeadlineDate: LocalDate,
+    val returnPolicyDays: Int,
+    val category: String = "Other",
+    val notes: String?,
+    val merchantName: String = "",
+    val calendarEventId: Long? = null,
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
+)

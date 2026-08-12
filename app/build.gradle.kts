@@ -8,11 +8,11 @@ plugins {
 }
 
 android {
-    namespace = "com.receipt2task.app"
+    namespace = "com.snapreturn.app"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.receipt2task.app"
+        applicationId = "com.snapreturn.app"
         minSdk = 26
         targetSdk = 35
         versionCode = 1

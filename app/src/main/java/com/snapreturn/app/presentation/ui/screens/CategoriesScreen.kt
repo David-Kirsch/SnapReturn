@@ -1,0 +1,363 @@
+package com.snapreturn.app.presentation.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.snapreturn.app.domain.model.ReceiptItem
+import com.snapreturn.app.presentation.ui.components.TaskListItem
+import com.snapreturn.app.presentation.ui.viewmodel.EmptyStateViewModel
+import com.snapreturn.app.ui.theme.TextDark
+import com.snapreturn.app.ui.theme.TextMuted
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+import kotlin.math.roundToInt
+
+@Stable
+class DragAndDropState(
+    val viewModel: EmptyStateViewModel
+) {
+    var draggingItem by mutableStateOf<ReceiptItem?>(null)
+    var dragOffset by mutableStateOf(Offset.Zero)
+    var currentTargetCategory by mutableStateOf<String?>(null)
+    var itemWidth by mutableStateOf(0)
+    
+    val categoryBounds = mutableMapOf<String, androidx.compose.ui.geometry.Rect>()
+
+    fun startDragging(item: ReceiptItem, initialPosition: Offset, width: Int) {
+        draggingItem = item
+        dragOffset = initialPosition
+        itemWidth = width
+    }
+
+    fun updateDrag(delta: Offset) {
+        dragOffset += delta
+        // Check middle of the dragged item for target category
+        val checkPoint = dragOffset + Offset(itemWidth / 2f, 40f)
+        val target = categoryBounds.entries.find { it.value.contains(checkPoint) }?.key
+        // Do not allow "Expired Items" as a drop target
+        currentTargetCategory = if (target == "Expired Items") null else target
+    }
+
+    fun stopDragging() {
+        val item = draggingItem
+        val target = currentTargetCategory
+        if (item != null && target != null && item.category != target) {
+            viewModel.moveTaskToCategory(item, target)
+        }
+        draggingItem = null
+        dragOffset = Offset.Zero
+        currentTargetCategory = null
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CategoriesScreen(
+    viewModel: EmptyStateViewModel,
+    currentDate: LocalDate = LocalDate.now(),
+    showAddCategoryDialog: Boolean = false,
+    onDismissAddCategoryDialog: () -> Unit = {},
+    onTaskClick: (ReceiptItem) -> Unit
+) {
+    val tasks by viewModel.tasks.collectAsState()
+    val sessionCategories by viewModel.sessionCategories.collectAsState()
+    val dragAndDropState = remember { DragAndDropState(viewModel) }
+    val listState = rememberLazyListState()
+    
+    var rootCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+
+    val groupedTasks = remember(tasks, sessionCategories, dragAndDropState.draggingItem, currentDate) {
+        val groups = tasks.groupBy { item ->
+            if (item.returnDeadlineDate.isBefore(currentDate)) {
+                "Expired Items"
+            } else {
+                item.category.lowercase().replaceFirstChar { it.uppercase() }
+            }
+        }.toMutableMap()
+        
+        // Show empty session categories ONLY while dragging, so they can be targets
+        if (dragAndDropState.draggingItem != null) {
+            sessionCategories.forEach { category ->
+                val formatted = category.lowercase().replaceFirstChar { it.uppercase() }
+                if (!groups.containsKey(formatted)) {
+                    groups[formatted] = emptyList()
+                }
+            }
+        }
+        
+        groups.toSortedMap { a, b ->
+            when {
+                a == "Expired Items" -> 1
+                b == "Expired Items" -> -1
+                else -> a.compareTo(b)
+            }
+        }
+    }
+
+    if (showAddCategoryDialog) {
+        var newCategoryName by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = onDismissAddCategoryDialog,
+            title = { Text("New Category") },
+            text = {
+                OutlinedTextField(
+                    value = newCategoryName,
+                    onValueChange = { newCategoryName = it },
+                    label = { Text("Category Name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (newCategoryName.isNotBlank()) {
+                            viewModel.addSessionCategory(newCategoryName)
+                            onDismissAddCategoryDialog()
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF287983))
+                ) {
+                    Text("Create")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissAddCategoryDialog) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { rootCoordinates = it }
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            if (tasks.isEmpty()) {
+                Box(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "No items scanned yet.\nScan a receipt to see categories!",
+                        color = Color.White.copy(alpha = 0.8f),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
+            } else {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    contentPadding = PaddingValues(bottom = 100.dp, top = 32.dp)
+                ) {
+                    groupedTasks.forEach { (category, items) ->
+                        item(key = category) {
+                            CategorySection(
+                                category = category,
+                                items = items,
+                                currentDate = currentDate,
+                                dragAndDropState = dragAndDropState,
+                                rootCoordinates = rootCoordinates,
+                                onTaskClick = onTaskClick
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Draggable Overlay
+        dragAndDropState.draggingItem?.let { item ->
+            Box(
+                modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            dragAndDropState.dragOffset.x.roundToInt(),
+                            dragAndDropState.dragOffset.y.roundToInt()
+                        )
+                    }
+                    .width(androidx.compose.ui.unit.Dp(dragAndDropState.itemWidth.toFloat() / 2.75f)) // Convert px back to dp roughly for the visual scale
+                    .graphicsLayer {
+                        alpha = 0.9f
+                        scaleX = 1.05f
+                        scaleY = 1.05f
+                        shadowElevation = 12.dp.toPx()
+                    }
+            ) {
+                TaskListItem(
+                    task = item.toUiModel(currentDate),
+                    onTaskClick = {}
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun CategorySection(
+    category: String,
+    items: List<ReceiptItem>,
+    currentDate: LocalDate,
+    dragAndDropState: DragAndDropState,
+    rootCoordinates: LayoutCoordinates?,
+    onTaskClick: (ReceiptItem) -> Unit
+) {
+    var expanded by remember { mutableStateOf(category != "Expired Items") }
+    val isTarget = dragAndDropState.currentTargetCategory == category
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (isTarget) Color(0xFF287983).copy(alpha = 0.4f) else Color(0x80BDE0E2))
+            .onGloballyPositioned { coordinates ->
+                rootCoordinates?.let { root ->
+                    val rect = root.localBoundingBoxOf(coordinates)
+                    dragAndDropState.categoryBounds[category] = rect
+                }
+            }
+            .padding(12.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { expanded = !expanded }
+                .padding(8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = category,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextDark
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Badge(
+                    containerColor = Color(0xFF287983),
+                    contentColor = Color.White
+                ) {
+                    Text(items.size.toString())
+                }
+            }
+            Icon(
+                imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                contentDescription = if (expanded) "Collapse" else "Expand",
+                tint = TextMuted
+            )
+        }
+
+        if (expanded) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items.forEach { item ->
+                    var itemCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+                    
+                    val isExpired = category == "Expired Items"
+                    
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onGloballyPositioned { itemCoordinates = it }
+                            .then(
+                                if (!isExpired) {
+                                    Modifier.pointerInput(item) {
+                                        detectDragGesturesAfterLongPress(
+                                            onDragStart = { _ ->
+                                                itemCoordinates?.let { coords ->
+                                                    rootCoordinates?.let { root ->
+                                                        val positionInRoot = root.localPositionOf(coords, Offset.Zero)
+                                                        dragAndDropState.startDragging(
+                                                            item,
+                                                            positionInRoot,
+                                                            coords.size.width
+                                                        )
+                                                    }
+                                                }
+                                            },
+                                            onDrag = { change, dragAmount ->
+                                                change.consume()
+                                                dragAndDropState.updateDrag(dragAmount)
+                                            },
+                                            onDragEnd = {
+                                                dragAndDropState.stopDragging()
+                                            },
+                                            onDragCancel = {
+                                                dragAndDropState.stopDragging()
+                                            }
+                                        )
+                                    }
+                                } else Modifier
+                            )
+                            .graphicsLayer {
+                                alpha = if (dragAndDropState.draggingItem?.id == item.id) 0.3f else 1f
+                            }
+                    ) {
+                        TaskListItem(
+                            task = item.toUiModel(currentDate),
+                            onTaskClick = { onTaskClick(item) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun ReceiptItem.toUiModel(currentDate: LocalDate): com.snapreturn.app.presentation.ui.components.TaskListItemData {
+    val daysUntil = ChronoUnit.DAYS.between(currentDate, this.returnDeadlineDate)
+    val status = when {
+        daysUntil < 0 -> "Overdue"
+        daysUntil == 0L -> "Return by Today"
+        daysUntil == 1L -> "Return by Tomorrow"
+        else -> "Return within $daysUntil Days"
+    }
+
+    val formattedPrice = if (this.totalPrice > 0.0) {
+        "$${String.format("%.2f", this.totalPrice)}"
+    } else {
+        "$0.00"
+    }
+
+    return com.snapreturn.app.presentation.ui.components.TaskListItemData(
+        id = this.id,
+        icon = Icons.Default.ShoppingCart,
+        title = this.itemName,
+        status = status,
+        amount = formattedPrice,
+        notificationCount = if (daysUntil <= 1) 1 else 0,
+        isOverdue = daysUntil <= 3
+    )
+}

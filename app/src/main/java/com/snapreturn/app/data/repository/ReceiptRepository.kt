@@ -1,0 +1,109 @@
+package com.snapreturn.app.data.repository
+
+import android.graphics.Bitmap
+import com.snapreturn.app.domain.model.Receipt
+import com.snapreturn.app.domain.model.ReceiptItem
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * Repository interface for receipt operations.
+ * Defines the contract for all receipt data access (local caching + remote Gemini parsing).
+ *
+ * Implementation handles:
+ * - Local Room database persistence
+ * - Remote Gemini AI parsing of OCR text
+ * - Error handling and data validation
+ * - Flow-based reactive updates for Compose
+ */
+interface ReceiptRepository {
+
+    /**
+     * Scan a receipt from OCR text:
+     * 1. Send OCR text to Gemini API for structured parsing
+     * 2. Extract merchant, items, return deadlines
+     * 3. Persist to local database
+     * 4. Return parsed receipt or throw exception
+     */
+//    suspend fun scanReceipt(ocrText: String): Result<Receipt>
+    suspend fun scanReceipt(bitmap: Bitmap): Result<Receipt>
+
+    /**
+     * Scan a receipt that's already been parsed
+     */
+    suspend fun scanReceipt(receipt: Receipt): Result<Receipt>
+
+    /**
+     * Retrieve a single receipt by ID from local cache.
+     */
+    fun getReceiptById(receiptId: Long): Flow<Receipt?>
+
+    /**
+     * Retrieve all receipts, ordered by creation date (newest first).
+     */
+    fun getAllReceipts(): Flow<List<Receipt>>
+
+    /**
+     * Retrieve all receipts with their items (eager load relationship).
+     */
+    fun getAllReceiptsWithItems(): Flow<List<Receipt>>
+
+    /**
+     * Update an existing receipt (e.g., manual merchant name correction).
+     */
+    suspend fun updateReceipt(receipt: Receipt): Result<Unit>
+
+    /**
+     * Delete a receipt and its items from local cache.
+     */
+    suspend fun deleteReceipt(receiptId: Long): Result<Unit>
+
+    /**
+     * Update an existing receipt item (e.g., price, deadline, notes).
+     */
+    suspend fun updateReceiptItem(item: ReceiptItem): Result<Unit>
+
+    /**
+     * Mark an item as returned/completed by receipt and item ID.
+     */
+    suspend fun markItemAsReturned(receiptId: Long, itemId: Long): Result<Unit>
+
+    /**
+     * Mark an item as returned/completed by item ID only.
+     */
+    suspend fun markItemAsReturned(itemId: Long): Result<Unit>
+
+    /**
+     * Get all unreturned items (both upcoming and expired).
+     */
+    fun getAllUnreturnedItems(): Flow<List<ReceiptItem>>
+
+    /**
+     * Get all items with upcoming return deadlines (for reminders/notifications).
+     */
+    fun getUpcomingItems(): Flow<List<ReceiptItem>>
+
+    /**
+     * Get all items with upcoming return deadlines within target date in milliseconds.
+     */
+    fun getUpcomingItems(targetDateMillis: Long): Flow<List<ReceiptItem>>
+
+    /**
+     * Get items expiring between two timestamps.
+     */
+    suspend fun getItemsExpiringBetween(startMs: Long, endMs: Long): List<ReceiptItem>
+
+    /**
+     * Get all items with expired return deadlines (for archival/cleanup).
+     */
+    fun getExpiredItems(): Flow<List<ReceiptItem>>
+
+    /**
+     * Get receipt count (for UI empty state checks).
+     */
+    fun getReceiptCount(): Flow<Int>
+
+    /**
+     * Clear all cached receipts (user logout, cache reset).
+     */
+    suspend fun clearAllReceipts(): Result<Unit>
+}

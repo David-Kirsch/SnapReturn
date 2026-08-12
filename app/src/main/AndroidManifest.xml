@@ -31,7 +31,7 @@
         android:required="false" />
 
     <application
-        android:name=".Receipt2TaskApplication"
+        android:name=".SnapReturnApplication"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -39,7 +39,7 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Receipt2Task"
+        android:theme="@style/Theme.SnapReturn"
         android:usesCleartextTraffic="false"
         android:extractNativeLibs="false">
 
@@ -47,7 +47,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:label="@string/app_name"
-            android:theme="@style/Theme.Receipt2Task"
+            android:theme="@style/Theme.SnapReturn"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

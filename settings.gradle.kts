@@ -23,5 +23,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Receipt2Task"
+rootProject.name = "SnapReturn"
 include(":app")
