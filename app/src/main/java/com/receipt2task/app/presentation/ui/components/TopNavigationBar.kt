@@ -32,6 +32,8 @@ val BrushedMetalGradient = Brush.verticalGradient(
 fun TopNavigationBar(
     title: String = "Receipt2Task",
     onBackClick: (() -> Unit)? = null,
+    onLogoClick: (() -> Unit)? = null,
+    onSearchClick: (() -> Unit)? = null,
     trailingAction: (@Composable () -> Unit)? = null
 ) {
     Surface(
@@ -64,6 +66,15 @@ fun TopNavigationBar(
                                 tint = Color(0xFF1E2022)
                             )
                         }
+                    } else if (onLogoClick != null) {
+                        IconButton(onClick = onLogoClick) {
+                            Icon(
+                                imageVector = Icons.Default.Home,
+                                contentDescription = "Logo",
+                                modifier = Modifier.size(24.dp),
+                                tint = Color(0xFF1E2022)
+                            )
+                        }
                     } else {
                         Icon(
                             imageVector = Icons.Default.Home,
@@ -86,36 +97,24 @@ fun TopNavigationBar(
                 ) {
                     if (trailingAction != null) {
                         trailingAction()
-                    } else if (onBackClick == null) {
+                    }
+                    
+                    if (onSearchClick != null) {
+                        IconButton(onClick = onSearchClick) {
+                            Icon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = "Search",
+                                modifier = Modifier.size(22.dp),
+                                tint = Color(0xFF5A6065)
+                            )
+                        }
+                    } else if (trailingAction == null && onBackClick == null) {
                         Icon(
                             imageVector = Icons.Default.Search,
                             contentDescription = "Search",
                             modifier = Modifier.size(22.dp),
                             tint = Color(0xFF5A6065)
                         )
-
-                        Box(modifier = Modifier.size(34.dp)) {
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .background(Color(0xFFB8BDC6), CircleShape)
-                                    .clip(CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Person,
-                                    contentDescription = "Profile",
-                                    modifier = Modifier.size(20.dp),
-                                    tint = Color.White
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .size(10.dp)
-                                    .background(Color(0xFF4CAF50), CircleShape)
-                                    .align(Alignment.BottomEnd)
-                            )
-                        }
                     }
                 }
             }

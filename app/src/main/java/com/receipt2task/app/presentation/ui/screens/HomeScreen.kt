@@ -16,9 +16,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.ListAlt
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -149,12 +151,27 @@ fun HomeScreen(
                 title = when (currentTab) {
                     "categories" -> "Categories"
                     "settings" -> "Settings"
+                    "tasks" -> "All Tasks"
                     else -> "Receipt2Task"
                 },
                 onBackClick = if (currentTab == "categories" || currentTab == "settings") {
                     {
                         viewModel.updateSelectedNavItem(
                             NavigationItem("home", "Home", Icons.Default.Home, "Home")
+                        )
+                    }
+                } else null,
+                onLogoClick = if (currentTab != "home") {
+                    {
+                        viewModel.updateSelectedNavItem(
+                            NavigationItem("home", "Home", Icons.Default.Home, "Home")
+                        )
+                    }
+                } else null,
+                onSearchClick = if (currentTab != "tasks") {
+                    {
+                        viewModel.updateSelectedNavItem(
+                            NavigationItem("tasks", "Tasks", Icons.Default.ListAlt, "Tasks")
                         )
                     }
                 } else null,
