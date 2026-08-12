@@ -45,24 +45,31 @@ class DeadlineReminderWorker @AssistedInject constructor(
 
         if (expiringItems.isNotEmpty()) {
             val totalCount = expiringItems.size
-            val dueToday = expiringItems.count { it.returnDeadlineDate == today }
             
-            val finalMessage = when {
-                totalCount == 1 -> {
-                    val item = expiringItems.first()
-                    if (item.returnDeadlineDate == today) {
-                        "Today is the last day to return ${item.itemName}!"
-                    } else {
-                        val daysLeft = java.time.temporal.ChronoUnit.DAYS.between(today, item.returnDeadlineDate)
-                        "Your return window for ${item.itemName} expires in $daysLeft ${"day".pluralize(daysLeft.toInt())}!"
+            val finalMessage = if (totalCount == 1) {
+                val item = expiringItems.first()
+                val daysLeft = java.time.temporal.ChronoUnit.DAYS.between(today, item.returnDeadlineDate).toInt()
+                when (daysLeft) {
+                    0 -> "Today is the last day to return ${item.itemName}!"
+                    1 -> "Tomorrow is the last day to return ${item.itemName}!"
+                    else -> "Your return window for ${item.itemName} expires in $daysLeft days!"
+                }
+            } else {
+                // Group items by days remaining
+                val summaryParts = expiringItems
+                    .groupBy { java.time.temporal.ChronoUnit.DAYS.between(today, it.returnDeadlineDate).toInt() }
+                    .toSortedMap()
+                    .map { (days, items) ->
+                        val count = items.size
+                        when (days) {
+                            0 -> "Your return window for $count ${"item".pluralize(count)} expires today"
+                            1 -> "Your return window for $count ${"item".pluralize(count)} expires tomorrow"
+                            else -> "Your return window for $count ${"item".pluralize(count)} expires in $days days"
+                        }
                     }
-                }
-                dueToday > 0 -> {
-                    "You have $totalCount items expiring soon, including $dueToday due today!"
-                }
-                else -> {
-                    "You have $totalCount items with return windows expiring within $leadDays days!"
-                }
+                
+                // Join parts (e.g., "1 item due today, 2 items due in 3 days")
+                summaryParts.joinToString(", ").replaceFirstChar { it.uppercase() } + "!"
             }
 
             notificationHelper.showDeadlineReminderWithMessage(finalMessage)
