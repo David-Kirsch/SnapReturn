@@ -18,11 +18,11 @@ import com.snapreturn.app.data.local.entities.ReceiptItemEntity
  *
  * Migration Strategy:
  * For production, implement Migration classes and add them via addMigrations().
- * Current version: 2 (added merchantName to ReceiptItemEntity)
+ * Current version: 3 (added imageUri to ReceiptItemEntity)
  */
 @Database(
     entities = [ReceiptEntity::class, ReceiptItemEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class ReceiptDatabase : RoomDatabase() {

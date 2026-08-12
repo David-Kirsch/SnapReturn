@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.snapreturn.app.domain.model.Receipt
 import com.snapreturn.app.domain.usecase.ScanReceiptUseCase
 import com.snapreturn.app.domain.usecase.SaveReceiptWithSelectedItemsUseCase
+import com.snapreturn.app.presentation.utils.ReceiptImageManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -31,7 +32,8 @@ sealed class ScanState {
 @HiltViewModel
 class ScanViewModel @Inject constructor(
     private val scanReceiptUseCase: ScanReceiptUseCase,
-    private val saveReceiptUseCase: SaveReceiptWithSelectedItemsUseCase
+    private val saveReceiptUseCase: SaveReceiptWithSelectedItemsUseCase,
+    private val imageManager: ReceiptImageManager
 ) : ViewModel() {
 
     private val _scanState = MutableStateFlow<ScanState>(ScanState.Idle)
@@ -53,12 +55,16 @@ class ScanViewModel @Inject constructor(
             try {
                 _scanState.value = ScanState.ExtractingText
 
+                // Save image to local storage first
+                val imageUri = imageManager.saveReceiptImage(bitmap)
+
                 val result = scanReceiptUseCase.execute(bitmap)
 
                 if (result.isSuccess) {
                     val receipt = result.getOrNull()!!
-                    // Show item selection screen instead of auto-saving
-                    _scanState.value = ScanState.SelectItems(receipt)
+                    // Add image URI to the receipt object
+                    val receiptWithImage = receipt.copy(imageUri = imageUri)
+                    _scanState.value = ScanState.SelectItems(receiptWithImage)
                 } else {
                     val error = result.exceptionOrNull()?.message ?: "Unknown error"
                     _scanState.value = ScanState.ScanError(error)
@@ -89,8 +95,11 @@ class ScanViewModel @Inject constructor(
                 val selectedItems = currentState.receipt.items.filterIndexed { index, _ ->
                     selectedItemIndices.contains(index)
                 }.map { item ->
-                    // Update merchant name for each item
-                    item.copy(merchantName = merchantName)
+                    // Update merchant name and include receipt image URI for each item
+                    item.copy(
+                        merchantName = merchantName,
+                        imageUri = currentState.receipt.imageUri
+                    )
                 }
 
                 // Update receipt with edited merchant name and selected items

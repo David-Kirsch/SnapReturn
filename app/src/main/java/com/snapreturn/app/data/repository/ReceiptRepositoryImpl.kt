@@ -236,6 +236,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             returnPolicyDays = this.returnPolicyDays,
             category = this.category,
             notes = this.notes,
+            imageUri = this.imageUri,
             merchantName = this.merchantName,
             calendarEventId = this.calendarEventId,
             createdAt = this.createdAt
@@ -254,6 +255,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             returnPolicyDays = this.returnPolicyDays,
             category = this.category,
             notes = this.notes,
+            imageUri = this.imageUri,
             merchantName = this.merchantName,
             calendarEventId = this.calendarEventId,
             createdAt = this.createdAt

@@ -142,6 +142,9 @@ dependencies {
     implementation(libs.moshi.kotlin)
     ksp(libs.moshi.codegen)
 
+    // Coil - Image Loading
+    implementation(libs.coil.compose)
+
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.0")
 
     // Testing

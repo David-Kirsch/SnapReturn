@@ -2,6 +2,7 @@ package com.snapreturn.app.presentation.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -16,9 +17,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import coil.compose.AsyncImage
 import com.snapreturn.app.domain.model.ReceiptItem
 import java.time.format.DateTimeFormatter
 
@@ -28,6 +33,7 @@ fun TaskDetailViewCard(
     onClose: () -> Unit
 ) {
     val cardShape = RoundedCornerShape(32.dp)
+    var showFullImage by remember { mutableStateOf(false) }
 
     // Brushed Steel Plate Gradient for Main Feature Card
     val BrushedSteelCardGradient = Brush.verticalGradient(
@@ -130,8 +136,74 @@ fun TaskDetailViewCard(
                 value = task.notes ?: "No additional notes.",
                 isMultiLine = true
             )
+
+            // Receipt Image Section
+            task.imageUri?.let { uri ->
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Receipt Image",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF4A505A)
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(200.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.White.copy(alpha = 0.4f))
+                        .border(1.dp, Color(0xFF8A909A), RoundedCornerShape(12.dp))
+                        .clickable { showFullImage = true }
+                ) {
+                    AsyncImage(
+                        model = uri,
+                        contentDescription = "Receipt Image",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                }
+            }
             
             Spacer(modifier = Modifier.height(8.dp))
+        }
+    }
+
+    // Full Image Viewer Dialog
+    if (showFullImage && task.imageUri != null) {
+        Dialog(
+            onDismissRequest = { showFullImage = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.9f))
+                    .clickable { showFullImage = false },
+                contentAlignment = Alignment.Center
+            ) {
+                AsyncImage(
+                    model = task.imageUri,
+                    contentDescription = "Full Receipt Image",
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(16.dp),
+                    contentScale = ContentScale.Fit
+                )
+                
+                IconButton(
+                    onClick = { showFullImage = false },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(16.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close",
+                        tint = Color.White,
+                        modifier = Modifier.size(32.dp)
+                    )
+                }
+            }
         }
     }
 }
