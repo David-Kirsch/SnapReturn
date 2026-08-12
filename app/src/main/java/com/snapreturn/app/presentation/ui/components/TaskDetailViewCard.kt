@@ -177,17 +177,15 @@ fun TaskDetailViewCard(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.9f))
-                    .clickable { showFullImage = false },
+                    .background(Color.Black.copy(alpha = 0.9f)),
                 contentAlignment = Alignment.Center
             ) {
-                AsyncImage(
+                ZoomableImage(
                     model = task.imageUri,
                     contentDescription = "Full Receipt Image",
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(16.dp),
-                    contentScale = ContentScale.Fit
+                        .padding(16.dp)
                 )
                 
                 IconButton(
