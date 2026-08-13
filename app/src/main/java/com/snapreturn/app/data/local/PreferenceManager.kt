@@ -22,6 +22,7 @@ class PreferenceManager @Inject constructor(
         const val KEY_REMINDERS_DAYS_BEFORE = "reminders_days_before"
         const val KEY_REMINDER_HOUR = "reminder_hour"
         const val KEY_REMINDER_MINUTE = "reminder_minute"
+        const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
     }
 
     val remindersEnabledFlow: Flow<Boolean> = callbackFlow {
@@ -79,4 +80,8 @@ class PreferenceManager @Inject constructor(
     var reminderMinute: Int
         get() = sharedPreferences.getInt(KEY_REMINDER_MINUTE, 0)
         set(value) = sharedPreferences.edit().putInt(KEY_REMINDER_MINUTE, value).apply()
+
+    var onboardingCompleted: Boolean
+        get() = sharedPreferences.getBoolean(KEY_ONBOARDING_COMPLETED, false)
+        set(value) = sharedPreferences.edit().putBoolean(KEY_ONBOARDING_COMPLETED, value).apply()
 }

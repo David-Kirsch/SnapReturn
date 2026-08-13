@@ -50,9 +50,9 @@ class DeadlineReminderWorker @AssistedInject constructor(
                 val item = expiringItems.first()
                 val daysLeft = java.time.temporal.ChronoUnit.DAYS.between(today, item.returnDeadlineDate).toInt()
                 when (daysLeft) {
-                    0 -> "Today is the last day to return ${item.itemName}!"
-                    1 -> "Tomorrow is the last day to return ${item.itemName}!"
-                    else -> "Your return window for ${item.itemName} expires in $daysLeft days!"
+                    0 -> "Today is the last day to return your ${item.itemName} to ${item.merchantName}."
+                    1 -> "Tomorrow is the last day to return your ${item.itemName} to ${item.merchantName}."
+                    else -> "$daysLeft days left to return your ${item.itemName} to ${item.merchantName}."
                 }
             } else {
                 // Group items by days remaining
