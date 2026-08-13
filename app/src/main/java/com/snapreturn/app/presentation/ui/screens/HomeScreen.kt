@@ -156,13 +156,6 @@ fun HomeScreen(
             modifier = Modifier.fillMaxSize()
         ) {
             TopNavigationBar(
-                title = when (currentTab) {
-                    "categories" -> "Categories"
-                    "settings" -> "Settings"
-                    "tasks" -> "All Tasks"
-                    "scan" -> "Scan"
-                    else -> "SnapReturn"
-                },
                 onBackClick = null,
                 onSearchClick = if (currentTab != "tasks") {
                     {

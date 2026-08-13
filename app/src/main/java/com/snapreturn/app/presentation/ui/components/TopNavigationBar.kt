@@ -2,10 +2,9 @@ package com.snapreturn.app.presentation.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
@@ -13,12 +12,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.snapreturn.app.ui.theme.TealBackgroundEnd
 
 val BrushedMetalGradient = Brush.verticalGradient(
     colors = listOf(
@@ -29,40 +31,59 @@ val BrushedMetalGradient = Brush.verticalGradient(
 )
 
 @Composable
+fun SnapReturnText(modifier: Modifier = Modifier) {
+    val annotatedString = buildAnnotatedString {
+        withStyle(style = SpanStyle(color = Color(0xFF1E2022))) {
+            append("Snap")
+        }
+        withStyle(style = SpanStyle(color = TealBackgroundEnd)) {
+            append("Return")
+        }
+    }
+
+    Text(
+        text = annotatedString,
+        fontSize = 28.sp, // Slightly adjusted for navigation bar scale
+        fontWeight = FontWeight.ExtraBold,
+        modifier = modifier
+    )
+}
+
+@Composable
 fun TopNavigationBar(
-    title: String = "SnapReturn",
     onBackClick: (() -> Unit)? = null,
     onSearchClick: (() -> Unit)? = null,
     trailingAction: (@Composable () -> Unit)? = null
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shadowElevation = 4.dp, // Reduced from 8dp for a sleeker profile
+        shadowElevation = 4.dp,
         color = Color.Transparent
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(brush = BrushedMetalGradient)
-                .statusBarsPadding() // Pushes content below the camera notch while keeping gradient behind it
-                .padding(horizontal = 16.dp, vertical = 4.dp) // Reduced vertical padding
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            contentAlignment = Alignment.Center
         ) {
+            // Centered Branding
+            SnapReturnText()
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(40.dp), // Enforce consistent height across all screens
+                    .height(48.dp), // Height increased slightly for branding presence
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+                // Left side: Back Button
+                Box(modifier = Modifier.size(32.dp)) {
                     if (onBackClick != null) {
                         IconButton(
                             onClick = onBackClick,
-                            modifier = Modifier.size(32.dp) // Compact size
+                            modifier = Modifier.fillMaxSize()
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -72,14 +93,9 @@ fun TopNavigationBar(
                             )
                         }
                     }
-                    Text(
-                        text = title,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF1E2022)
-                    )
                 }
 
+                // Right side: Actions
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -87,7 +103,7 @@ fun TopNavigationBar(
                     if (trailingAction != null) {
                         trailingAction()
                     }
-                    
+
                     if (onSearchClick != null) {
                         IconButton(
                             onClick = onSearchClick,
@@ -100,13 +116,6 @@ fun TopNavigationBar(
                                 tint = Color(0xFF5A6065)
                             )
                         }
-                    } else if (trailingAction == null && onBackClick == null) {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = "Search",
-                            modifier = Modifier.size(20.dp),
-                            tint = Color(0xFF5A6065)
-                        )
                     }
                 }
             }
