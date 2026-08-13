@@ -250,7 +250,7 @@ fun CategorySection(
     onTaskDelete: (ReceiptItem) -> Unit,
     remindersDaysBefore: Int = 3
 ) {
-    var expanded by remember { mutableStateOf(category != "Expired Items") }
+    var expanded by remember { mutableStateOf(category != "Expired Items" && category != "Returned Items") }
     val isTarget = dragAndDropState.currentTargetCategory == category
 
     val categoryColor = when (category) {
