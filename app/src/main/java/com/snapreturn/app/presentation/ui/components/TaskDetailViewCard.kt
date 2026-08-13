@@ -24,6 +24,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -45,6 +46,7 @@ fun TaskDetailViewCard(
     var showFullImage by remember { mutableStateOf(false) }
     var showFullBarcode by remember { mutableStateOf(false) }
     var showDeadlineNotice by remember { mutableStateOf(false) }
+    var showAIScanNotice by remember { mutableStateOf(false) }
 
     val barcodeBitmap = remember(task.barcodeValue, task.barcodeFormat) {
         task.barcodeValue?.let { value ->
@@ -99,14 +101,19 @@ fun TaskDetailViewCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Info,
-                        contentDescription = "View",
-                        tint = Color(0xFF1E2022),
-                        modifier = Modifier.size(20.dp)
-                    )
+                    IconButton(
+                        onClick = { showAIScanNotice = true },
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Info,
+                            contentDescription = "AI Info",
+                            tint = Color(0xFF1E2022),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                     Text(
                         text = "Item Details",
                         fontSize = 18.sp,
@@ -148,6 +155,10 @@ fun TaskDetailViewCard(
                     else -> Color(0xFF0F1115)
                 }
 
+                val confidenceText = if (!task.isDeadlineManuallyEdited && task.confidence != null) {
+                    "Confidence level: ${task.confidence.replaceFirstChar { it.uppercase() }}"
+                } else null
+
                 ViewField(
                     label = "Deadline",
                     value = task.returnDeadlineDate.format(
@@ -157,6 +168,7 @@ fun TaskDetailViewCard(
                     valueColor = deadlineColor,
                     trailingIcon = if (!task.isDeadlineManuallyEdited) Icons.Default.Info else null,
                     onTrailingIconClick = { showDeadlineNotice = true },
+                    subtitle = confidenceText,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -399,6 +411,24 @@ fun TaskDetailViewCard(
             }
         )
     }
+
+    // AI Scan Notice Dialog
+    if (showAIScanNotice) {
+        AlertDialog(
+            onDismissRequest = { showAIScanNotice = false },
+            confirmButton = {
+                TextButton(onClick = { showAIScanNotice = false }) {
+                    Text("Got it")
+                }
+            },
+            title = { Text("AI Scan Notice") },
+            text = {
+                Text(
+                    "Details on this card were automatically extracted from your scanned receipt. OCR / AI and policy calculations can occasionally misread text—please double-check critical details against your original physical receipt."
+                )
+            }
+        )
+    }
 }
 
 @Composable
@@ -410,12 +440,10 @@ private fun ViewField(
     valueColor: Color = Color(0xFF0F1115),
     trailingIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     onTrailingIconClick: () -> Unit = {},
+    subtitle: String? = null,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
+    Column(modifier = modifier.fillMaxWidth()) {
         Text(
             text = label,
             fontSize = 12.sp,
@@ -425,7 +453,7 @@ private fun ViewField(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 4.dp),
+                .padding(top = 4.dp, bottom = if (subtitle != null) 0.dp else 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -458,6 +486,19 @@ private fun ViewField(
                     )
                 }
             }
+        }
+        if (subtitle != null) {
+            Text(
+                text = subtitle,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Medium,
+                color = Color.Gray.copy(alpha = 0.8f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .padding(top = 1.dp) // Tighten the gap to ~5px equivalent
+                    .padding(start = if (icon != null) 26.dp else 0.dp)
+            )
         }
     }
 }
