@@ -124,7 +124,11 @@ fun TaskDetailViewCard(
             }
 
             // Task Name Display
-            ViewField(label = "Item Title", value = task.itemName)
+            ViewField(
+                label = "Item Title",
+                value = task.itemName,
+                isMultiLine = true
+            )
 
             // Price & Deadline Row
             Row(
