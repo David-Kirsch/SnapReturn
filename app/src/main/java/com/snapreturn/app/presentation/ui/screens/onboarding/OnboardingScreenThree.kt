@@ -96,7 +96,7 @@ fun OnboardingScreenThree(
                             contentAlignment = Alignment.Center
                         ) {
                             Image(
-                                painter = painterResource(id = R.drawable.updated_logo),
+                                painter = painterResource(id = R.drawable.logo_1),
                                 contentDescription = "Frustrated shopper missing a return deadline",
                                 contentScale = ContentScale.Fit
                             )
@@ -256,7 +256,7 @@ fun OnboardingScreenThree(
                 Button(
                     onClick = onRequestPermissionsClick,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = PrimaryEmerald,
+                        containerColor = TealBackgroundEnd,
                         contentColor = Color.White
                     ),
                     shape = RoundedCornerShape(24.dp),

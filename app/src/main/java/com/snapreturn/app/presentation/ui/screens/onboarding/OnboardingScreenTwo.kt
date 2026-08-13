@@ -1,6 +1,5 @@
 package com.snapreturn.app.presentation.ui.screens.onboarding
 
-import android.graphics.DashPathEffect
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -42,7 +41,7 @@ fun OnboardingScreenTwo(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1.2f)
-                    .background(MintBackground),
+                    .background(TaskTileBackground),
                 contentAlignment = Alignment.BottomCenter
             ) {
                 InteractiveReceiptIllustration(
@@ -73,7 +72,7 @@ fun OnboardingScreenTwo(
                     Text(
                         text = "Scan receipts.\nSelect items.",
                         style = MaterialTheme.typography.headlineLarge.copy(
-                            color = DeepForestGreen,
+                            color = AccentTeal,
                             fontWeight = FontWeight.Bold,
                             fontSize = 32.sp,
                             lineHeight = 38.sp,
@@ -87,7 +86,7 @@ fun OnboardingScreenTwo(
                     Text(
                         text = "Snap a photo of any physical or digital receipt. SnapReturn instantly extracts the items. You simply check off the ones you might want to return.",
                         style = MaterialTheme.typography.bodyLarge.copy(
-                            color = BodyTextGray,
+                            color = TextDark,
                             fontSize = 15.sp,
                             lineHeight = 22.sp,
                             textAlign = TextAlign.Center
@@ -100,7 +99,7 @@ fun OnboardingScreenTwo(
                 Button(
                     onClick = onNextClick,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = PrimaryEmerald,
+                        containerColor = TealBackgroundEnd,
                         contentColor = Color.White
                     ),
                     shape = RoundedCornerShape(24.dp),
@@ -202,8 +201,8 @@ private fun InteractiveReceiptIllustration(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Description", fontSize = 11.sp, color = SubtitleGray)
-                            Text("Store", fontSize = 11.sp, color = SubtitleGray)
+                            Text("Description", fontSize = 11.sp, color = TextMuted)
+                            Text("Store", fontSize = 11.sp, color = TextMuted)
                         }
 
                         Spacer(modifier = Modifier.height(8.dp))
@@ -263,11 +262,11 @@ private fun ExtractedItemOverlayCard(
     modifier: Modifier = Modifier
 ) {
     val animatedBgColor by animateColorAsState(
-        targetValue = if (isSelected) SelectedCardBg else Color.White,
+        targetValue = if (isSelected) CardSurfaceColor else Color.White,
         label = "BgColorAnimation"
     )
     val animatedBorderColor by animateColorAsState(
-        targetValue = if (isSelected) PrimaryEmerald else UnselectedBorder,
+        targetValue = if (isSelected) TealBackgroundEnd else Color.LightGray,
         label = "BorderColorAnimation"
     )
 
@@ -297,10 +296,10 @@ private fun ExtractedItemOverlayCard(
                 modifier = Modifier
                     .size(24.dp)
                     .clip(RoundedCornerShape(6.dp))
-                    .background(if (isSelected) PrimaryEmerald else Color.Transparent)
+                    .background(if (isSelected) TealBackgroundEnd else Color.Transparent)
                     .border(
                         width = if (isSelected) 0.dp else 1.5.dp,
-                        color = if (isSelected) Color.Transparent else UnselectedBorder,
+                        color = if (isSelected) Color.Transparent else Color.LightGray,
                         shape = RoundedCornerShape(6.dp)
                     ),
                 contentAlignment = Alignment.Center

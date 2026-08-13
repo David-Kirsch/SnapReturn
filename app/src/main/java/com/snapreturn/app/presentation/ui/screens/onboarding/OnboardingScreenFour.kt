@@ -30,7 +30,7 @@ fun OnboardingScreenFour(
     modifier: Modifier = Modifier
 ) {
     Scaffold(
-        containerColor = MintGradientEnd,
+        containerColor = Color.White,
         modifier = modifier.fillMaxSize()
     ) { innerPadding ->
         Column(
@@ -39,7 +39,7 @@ fun OnboardingScreenFour(
                 .padding(innerPadding)
                 .background(
                     brush = Brush.verticalGradient(
-                        colors = listOf(MintGradientStart, MintGradientEnd)
+                        colors = listOf(TaskTileBackground, Color.White)
                     )
                 )
                 .padding(horizontal = 28.dp),
@@ -61,21 +61,21 @@ fun OnboardingScreenFour(
                     modifier = Modifier
                         .size(220.dp)
                         .clip(CircleShape)
-                        .background(ConcentricRingOuter.copy(alpha = 0.5f)),
+                        .background(CardSurfaceColor.copy(alpha = 0.5f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Box(
                         modifier = Modifier
                             .size(170.dp)
                             .clip(CircleShape)
-                            .background(ConcentricRingMiddle.copy(alpha = 0.6f)),
+                            .background(AccentTeal.copy(alpha = 0.2f)),
                         contentAlignment = Alignment.Center
                     ) {
                         // Core Camera Floating Button
                         Surface(
                             modifier = Modifier.size(116.dp),
                             shape = CircleShape,
-                            color = PrimaryEmerald,
+                            color = TealBackgroundEnd,
                             shadowElevation = 6.dp
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -102,7 +102,7 @@ fun OnboardingScreenFour(
                 Text(
                     text = "Let’s secure your\nfirst return",
                     style = MaterialTheme.typography.headlineLarge.copy(
-                        color = DeepForestGreen,
+                        color = AccentTeal,
                         fontWeight = FontWeight.Bold,
                         fontSize = 32.sp,
                         lineHeight = 38.sp,
@@ -115,7 +115,7 @@ fun OnboardingScreenFour(
                 Text(
                     text = "Got a recent receipt lying around on your desk or sitting in your photo gallery?\nTry it out right now to see the magic.",
                     style = MaterialTheme.typography.bodyLarge.copy(
-                        color = Color(0xFF222222),
+                        color = TextDark,
                         fontSize = 15.sp,
                         lineHeight = 22.sp,
                         textAlign = TextAlign.Center
@@ -135,7 +135,7 @@ fun OnboardingScreenFour(
                 Button(
                     onClick = onScanReceiptClick,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = PrimaryEmerald,
+                        containerColor = TealBackgroundEnd,
                         contentColor = Color.White
                     ),
                     shape = RoundedCornerShape(24.dp),
@@ -169,9 +169,9 @@ fun OnboardingScreenFour(
                 OutlinedButton(
                     onClick = onUploadFromLibraryClick,
                     shape = RoundedCornerShape(24.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.5.dp, DeepForestGreen),
+                    border = androidx.compose.foundation.BorderStroke(1.5.dp, AccentTeal),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = DeepForestGreen
+                        contentColor = AccentTeal
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -184,7 +184,7 @@ fun OnboardingScreenFour(
                         Icon(
                             imageVector = Icons.Outlined.PhotoLibrary,
                             contentDescription = null,
-                            tint = DeepForestGreen,
+                            tint = AccentTeal,
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
@@ -193,7 +193,7 @@ fun OnboardingScreenFour(
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 16.sp,
-                                color = DeepForestGreen
+                                color = AccentTeal
                             )
                         )
                     }
@@ -205,7 +205,7 @@ fun OnboardingScreenFour(
                 Text(
                     text = "Skip for now (Take me to Dashboard)",
                     style = MaterialTheme.typography.bodyMedium.copy(
-                        color = DeepForestGreen,
+                        color = AccentTeal,
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp
                     ),

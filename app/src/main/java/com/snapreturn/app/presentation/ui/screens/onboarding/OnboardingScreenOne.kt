@@ -17,10 +17,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.snapreturn.app.R
-import com.snapreturn.app.ui.theme.BodyTextGray
-import com.snapreturn.app.ui.theme.DeepForestGreen
-import com.snapreturn.app.ui.theme.PrimaryEmerald
-import com.snapreturn.app.ui.theme.WarmBackground
+import com.snapreturn.app.ui.theme.*
 
 @Composable
 fun OnboardingScreenOne(
@@ -36,15 +33,14 @@ fun OnboardingScreenOne(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // Top Section: Illustration Container (Warm Background)
+            // Top Section: Illustration Container
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .weight(1.2f)
-                    .background(WarmBackground),
+                    .background(TaskTileBackground),
                 contentAlignment = Alignment.BottomCenter
             ) {
-                // TODO: Replace with actual ic_onboarding_hook when available
                 Image(
                     painter = painterResource(id = R.drawable.onboarding_hook),
                     contentDescription = "Frustrated shopper missing a return deadline",
@@ -75,7 +71,7 @@ fun OnboardingScreenOne(
                     Text(
                         text = "Stop throwing\nmoney away.",
                         style = MaterialTheme.typography.headlineLarge.copy(
-                            color = DeepForestGreen,
+                            color = AccentTeal,
                             fontWeight = FontWeight.Bold,
                             fontSize = 32.sp,
                             lineHeight = 38.sp,
@@ -89,7 +85,7 @@ fun OnboardingScreenOne(
                     Text(
                         text = "We’ve all been there—missing a return deadline by just a few days. SnapReturn tracks your receipts so stores never pocket your hard-earned money again.",
                         style = MaterialTheme.typography.bodyLarge.copy(
-                            color = BodyTextGray,
+                            color = TextDark,
                             fontSize = 15.sp,
                             lineHeight = 22.sp,
                             textAlign = TextAlign.Center
@@ -102,7 +98,7 @@ fun OnboardingScreenOne(
                 Button(
                     onClick = onNextClick,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = PrimaryEmerald,
+                        containerColor = TealBackgroundEnd,
                         contentColor = Color.White
                     ),
                     shape = RoundedCornerShape(24.dp),
