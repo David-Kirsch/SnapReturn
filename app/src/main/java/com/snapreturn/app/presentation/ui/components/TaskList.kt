@@ -322,65 +322,82 @@ fun TaskListItem(
     task: TaskListItemData,
     onTaskClick: () -> Unit = {}
 ) {
-    val cardShape = RoundedCornerShape(14.dp)
+    val cardShape = RoundedCornerShape(20.dp) // More modern rounded look
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(TaskTileBackground)
+            .background(Color.White.copy(alpha = 0.9f))
+            .border(0.5.dp, Color.Black.copy(alpha = 0.05f), cardShape)
             .clickable(onClick = onTaskClick)
-            .padding(12.dp)
+            .padding(14.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Cart Icon Box
+            // Category Icon Box
             Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .background(Color.White.copy(alpha = 0.8f), RoundedCornerShape(10.dp)),
+                    .size(46.dp)
+                    .background(Color(0xFFF1F5F9), RoundedCornerShape(14.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = task.icon,
                     contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = TextMuted
+                    modifier = Modifier.size(22.dp),
+                    tint = if (task.status == "Returned") Color(0xFF287983) else Color(0xFF475569)
                 )
             }
 
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(14.dp))
 
             // Task Name and Due Info
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
                     text = task.title,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextDark,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color(0xFF1E293B),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(
-                    text = task.status,
-                    fontSize = 11.sp,
-                    fontWeight = if (task.isOverdue) FontWeight.Bold else FontWeight.Normal,
-                    color = if (task.isOverdue) Color(0xFFD32F2F) else TextMuted
-                )
+                
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (task.isOverdue && task.status != "Returned") {
+                        Icon(
+                            imageVector = Icons.Default.Warning,
+                            contentDescription = null,
+                            tint = Color(0xFFE11D48),
+                            modifier = Modifier.size(12.dp).padding(end = 4.dp)
+                        )
+                    }
+                    Text(
+                        text = task.status,
+                        fontSize = 12.sp,
+                        fontWeight = if (task.isOverdue) FontWeight.Bold else FontWeight.Medium,
+                        color = when {
+                            task.status == "Returned" -> Color(0xFF059669)
+                            task.isOverdue -> Color(0xFFE11D48) // More vibrant professional red
+                            else -> Color(0xFF64748B)
+                        }
+                    )
+                }
             }
 
             // Price Text
             Text(
                 text = task.amount,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextDark
+                fontSize = 16.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color(0xFF0F172A),
+                modifier = Modifier.padding(start = 8.dp)
             )
         }
     }

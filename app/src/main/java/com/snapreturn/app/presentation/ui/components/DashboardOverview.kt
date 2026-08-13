@@ -1,15 +1,19 @@
 package com.snapreturn.app.presentation.ui.components
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -33,23 +37,25 @@ fun DashboardOverviewSection(
     onScanNewClick: () -> Unit
 ) {
     val configuration = LocalConfiguration.current
-    val dashboardHeight = configuration.screenHeightDp.dp / 3
-    val cardBackground = Color(0x99BDE0E2)
+    val dashboardHeight = configuration.screenHeightDp.dp / 3.2f // Slightly more compact
+    val cardBackground = Color.White.copy(alpha = 0.15f)
+    val cardBorder = Color.White.copy(alpha = 0.2f)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(dashboardHeight),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(16.dp) // More breathing room
     ) {
         // Card 1: Total Pending Tasks
         Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(24.dp))
                 .background(cardBackground)
-                .padding(12.dp)
+                .border(1.dp, cardBorder, RoundedCornerShape(24.dp))
+                .padding(16.dp)
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
@@ -57,11 +63,11 @@ fun DashboardOverviewSection(
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Expiring / Total",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF0F171B),
-                    lineHeight = 16.sp
+                    text = "Status",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White,
+                    letterSpacing = 0.5.sp
                 )
 
                 Box(
@@ -72,24 +78,24 @@ fun DashboardOverviewSection(
                         urgentTaskCount.toFloat() / totalTaskCount.toFloat()
                     } else 0f
                     
-                    Canvas(modifier = Modifier.size(130.dp)) {
+                    Canvas(modifier = Modifier.size(100.dp)) {
                         // Background Track
                         drawArc(
-                            color = Color.White.copy(alpha = 0.4f),
+                            color = Color.White.copy(alpha = 0.1f),
                             startAngle = 135f,
                             sweepAngle = 270f,
                             useCenter = false,
-                            style = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round)
+                            style = Stroke(width = 10.dp.toPx(), cap = StrokeCap.Round)
                         )
                         
                         // Total Progress (Full length if > 0)
                         if (totalTaskCount > 0) {
                             drawArc(
-                                color = Color(0xFF23767E),
+                                color = Color(0xFF339DA5).copy(alpha = 0.6f),
                                 startAngle = 135f,
                                 sweepAngle = 270f,
                                 useCenter = false,
-                                style = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round)
+                                style = Stroke(width = 10.dp.toPx(), cap = StrokeCap.Round)
                             )
                         }
 
@@ -100,7 +106,7 @@ fun DashboardOverviewSection(
                                 startAngle = 135f,
                                 sweepAngle = 270f * urgentRatio,
                                 useCenter = false,
-                                style = Stroke(width = 12.dp.toPx(), cap = StrokeCap.Round)
+                                style = Stroke(width = 10.dp.toPx(), cap = StrokeCap.Round)
                             )
                         }
                     }
@@ -108,36 +114,38 @@ fun DashboardOverviewSection(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             text = "$urgentTaskCount",
-                            fontSize = 32.sp,
+                            fontSize = 28.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = Color(0xFFF3AB55)
                         )
                         Text(
                             text = "/ $totalTaskCount",
-                            fontSize = 16.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF0F171B)
+                            color = Color.White.copy(alpha = 0.8f)
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
-                Box(
+                Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(44.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFF23767E))
+                        .height(38.dp)
+                        .clip(RoundedCornerShape(19.dp))
                         .clickable { onScanNewClick() },
-                    contentAlignment = Alignment.Center
+                    color = Color(0xFF339DA5),
+                    shadowElevation = 4.dp
                 ) {
-                    Text(
-                        text = "Scan New",
-                        color = Color.White,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = "Scan New",
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
                 }
             }
         }
@@ -147,9 +155,10 @@ fun DashboardOverviewSection(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(24.dp))
                 .background(cardBackground)
-                .padding(12.dp)
+                .border(1.dp, cardBorder, RoundedCornerShape(24.dp))
+                .padding(16.dp)
         ) {
             Column(
                 modifier = Modifier.fillMaxSize(),
@@ -157,33 +166,34 @@ fun DashboardOverviewSection(
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Task Priority\nOverview",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF0F171B),
-                    lineHeight = 20.sp
+                    text = "Priority",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White,
+                    letterSpacing = 0.5.sp
                 )
 
                 Box(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     contentAlignment = Alignment.Center
                 ) {
-                    Canvas(modifier = Modifier.size(120.dp)) {
+                    Canvas(modifier = Modifier.size(90.dp)) {
                         drawArc(PieColor1, startAngle = 0f, sweepAngle = 210f, useCenter = true)
                         drawArc(PieColor2, startAngle = 210f, sweepAngle = 90f, useCenter = true)
                         drawArc(PieColor3, startAngle = 300f, sweepAngle = 60f, useCenter = true)
                     }
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center
                 ) {
-                    LegendIndicator(PieColor1, "1")
-                    LegendIndicator(PieColor2, "2")
-                    LegendIndicator(PieColor3, "3")
+                    LegendIndicator(PieColor1, "H")
+                    LegendIndicator(PieColor2, "M")
+                    LegendIndicator(PieColor3, "L")
                 }
             }
         }
@@ -201,6 +211,6 @@ private fun LegendIndicator(color: Color, label: String) {
                 .size(8.dp)
                 .background(color, RoundedCornerShape(2.dp))
         )
-        Text(text = label, fontSize = 11.sp, color = Color(0xFF5A6E75))
+        Text(text = label, fontSize = 11.sp, color = Color.White.copy(alpha = 0.7f), fontWeight = FontWeight.Bold)
     }
 }

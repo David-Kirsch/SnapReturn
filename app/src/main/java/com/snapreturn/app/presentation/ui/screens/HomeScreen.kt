@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -146,8 +147,8 @@ fun HomeScreen(
             .background(
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF339DA5), // Teal Background Start
-                        Color(0xFF287983)  // Teal Background End
+                        Color(0xFF1E6068), // Deeper, more sophisticated teal start
+                        Color(0xFF0F3D42)  // Deep Forest Teal end
                     )
                 )
             )
@@ -261,9 +262,9 @@ fun HomeScreen(
                             AnimatedContent(
                                 targetState = if (selectedTaskForEdit != null || selectedTaskForView != null) "edit" else currentTab,
                                 transitionSpec = {
-                                    (fadeIn(animationSpec = tween(220, delayMillis = 90)) + 
-                                     scaleIn(initialScale = 0.92f, animationSpec = tween(220, delayMillis = 90)))
-                                    .togetherWith(fadeOut(animationSpec = tween(90)))
+                                    (fadeIn(animationSpec = tween(250, delayMillis = 100)) + 
+                                     scaleIn(initialScale = 0.95f, animationSpec = tween(250, delayMillis = 100)))
+                                    .togetherWith(fadeOut(animationSpec = tween(100)))
                                 },
                                 label = "HeaderTransition"
                             ) { targetTab ->
@@ -308,16 +309,17 @@ fun HomeScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(22.dp))
-                                    .background(Color(0x80BDE0E2))
-                                    .padding(16.dp)
+                                    .clip(RoundedCornerShape(24.dp))
+                                    .background(Color.White.copy(alpha = 0.12f))
+                                    .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(24.dp))
+                                    .padding(20.dp)
                             ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                                     Text(
                                         text = if (currentTab == "home") "Last Chance Returns" else "All Items",
-                                        fontSize = 22.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF0F171B)
+                                        fontSize = 20.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color.White
                                     )
 
                                     val filteredTasks = remember(tasks, currentTab, currentDate, searchQuery, searchType) {
@@ -451,47 +453,51 @@ fun SearchSection(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(Color(0x80BDE0E2))
+            .clip(RoundedCornerShape(24.dp))
+            .background(Color.White.copy(alpha = 0.15f))
+            .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(24.dp))
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            val chipColors = FilterChipDefaults.filterChipColors(
+                selectedContainerColor = Color(0xFF23767E),
+                selectedLabelColor = Color.White,
+                containerColor = Color.White.copy(alpha = 0.1f),
+                labelColor = Color.White.copy(alpha = 0.8f)
+            )
+            
             FilterChip(
                 selected = searchType == SearchType.ITEM,
                 onClick = { onSearchTypeChange(SearchType.ITEM) },
-                label = { Text("Item Name") },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = Color(0xFF287983),
-                    selectedLabelColor = Color.White
-                )
+                label = { Text("Item Name", fontWeight = FontWeight.Bold) },
+                colors = chipColors,
+                border = null
             )
             FilterChip(
                 selected = searchType == SearchType.MERCHANT,
                 onClick = { onSearchTypeChange(SearchType.MERCHANT) },
-                label = { Text("Merchant") },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = Color(0xFF287983),
-                    selectedLabelColor = Color.White
-                )
+                label = { Text("Merchant", fontWeight = FontWeight.Bold) },
+                colors = chipColors,
+                border = null
             )
         }
 
         OutlinedTextField(
             value = query,
             onValueChange = onQueryChange,
-            placeholder = { Text("Search ${if (searchType == SearchType.ITEM) "items" else "merchants"}...") },
+            placeholder = { Text("Search ${if (searchType == SearchType.ITEM) "items" else "merchants"}...", color = Color.White.copy(alpha = 0.6f)) },
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(16.dp),
             singleLine = true,
             leadingIcon = {
                 Icon(
                     imageVector = Icons.Default.Search,
                     contentDescription = null,
-                    tint = Color(0xFF287983)
+                    tint = Color.White.copy(alpha = 0.7f)
                 )
             },
             trailingIcon = {
@@ -500,16 +506,19 @@ fun SearchSection(
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = "Clear",
-                            tint = Color.Gray
+                            tint = Color.White.copy(alpha = 0.7f)
                         )
                     }
                 }
             },
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = Color(0xFF287983),
-                unfocusedBorderColor = Color.White.copy(alpha = 0.5f),
-                focusedContainerColor = Color.White.copy(alpha = 0.5f),
-                unfocusedContainerColor = Color.White.copy(alpha = 0.5f)
+                focusedBorderColor = Color.White.copy(alpha = 0.5f),
+                unfocusedBorderColor = Color.White.copy(alpha = 0.2f),
+                focusedContainerColor = Color.White.copy(alpha = 0.1f),
+                unfocusedContainerColor = Color.White.copy(alpha = 0.1f),
+                cursorColor = Color.White,
+                focusedTextColor = Color.White,
+                unfocusedTextColor = Color.White
             )
         )
     }

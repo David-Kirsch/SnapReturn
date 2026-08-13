@@ -1,6 +1,7 @@
 package com.snapreturn.app.presentation.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
@@ -175,7 +176,8 @@ fun CategoriesScreen(
                 ) {
                     Text(
                         text = "No items scanned yet.\nScan a receipt to see categories!",
-                        color = Color.White.copy(alpha = 0.8f),
+                        color = Color.White.copy(alpha = 0.9f),
+                        fontWeight = FontWeight.Medium,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                 }
@@ -248,11 +250,22 @@ fun CategorySection(
     var expanded by remember { mutableStateOf(category != "Expired Items") }
     val isTarget = dragAndDropState.currentTargetCategory == category
 
+    val categoryColor = when (category) {
+        "Expired Items" -> Color(0xFFE11D48)
+        "Returned Items" -> Color(0xFF059669)
+        else -> Color(0xFF23767E)
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(if (isTarget) Color(0xFF287983).copy(alpha = 0.4f) else Color(0x80BDE0E2))
+            .clip(RoundedCornerShape(22.dp))
+            .background(if (isTarget) categoryColor.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.12f))
+            .border(
+                width = 1.dp,
+                color = if (isTarget) categoryColor.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.15f),
+                shape = RoundedCornerShape(22.dp)
+            )
             .onGloballyPositioned { coordinates ->
                 rootCoordinates?.let { root ->
                     val rect = root.localBoundingBoxOf(coordinates)
@@ -265,29 +278,34 @@ fun CategorySection(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable { expanded = !expanded }
-                .padding(8.dp),
+                .padding(12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = category,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextDark
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(10.dp))
                 Badge(
-                    containerColor = Color(0xFF287983),
+                    containerColor = categoryColor,
                     contentColor = Color.White
                 ) {
-                    Text(items.size.toString())
+                    Text(
+                        text = items.size.toString(),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
             Icon(
                 imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                 contentDescription = if (expanded) "Collapse" else "Expand",
-                tint = TextMuted
+                tint = Color.White.copy(alpha = 0.7f),
+                modifier = Modifier.size(20.dp)
             )
         }
 

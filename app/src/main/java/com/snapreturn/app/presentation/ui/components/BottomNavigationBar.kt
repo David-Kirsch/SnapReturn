@@ -86,9 +86,9 @@ class FixedCradleShape(
 
 val MetallicNavGradient = Brush.verticalGradient(
     colors = listOf(
-        Color(0xFFFFFFFF),
-        Color(0xFFE5E8ED),
-        Color(0xFFBCC1CA)
+        Color(0xFFF1F5F9), // Very light cool gray top
+        Color(0xFFE2E8F0), // Soft slate middle
+        Color(0xFFCBD5E1)  // Clean gray-blue bottom
     )
 )
 
@@ -179,13 +179,13 @@ fun BottomNavigationBar(
                 )
                 .background(
                     brush = Brush.verticalGradient(
-                        listOf(Color(0xFF8A909A), Color(0xFF3F444D))
+                        listOf(Color(0xFFCBD5E1), Color(0xFF94A3B8))
                     ),
                     shape = CircleShape
                 )
                 .padding(2.dp)
                 .background(
-                    Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFC0C5D0))),
+                    Brush.verticalGradient(listOf(Color(0xFFF8FAFB), Color(0xFFE2E8F0))),
                     CircleShape)
                 .border(
                     width = 2.dp,
@@ -214,8 +214,8 @@ fun RowScope.BottomNavItem(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
-    val activeColor = Color(0xFF287983)
-    val inactiveColor = Color(0xFF0F1115)
+    val activeColor = Color(0xFF23767E)
+    val inactiveColor = Color(0xFF64748B)
     
     Column(
         modifier = Modifier
@@ -234,12 +234,13 @@ fun RowScope.BottomNavItem(
             modifier = Modifier.size(24.dp),
             tint = if (isSelected) activeColor else inactiveColor
         )
-        Spacer(modifier = Modifier.height(2.dp))
+        Spacer(modifier = Modifier.height(3.dp))
         Text(
             text = item.label,
-            fontSize = 11.sp,
-            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
-            color = if (isSelected) activeColor else inactiveColor
+            fontSize = 10.sp,
+            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold,
+            color = if (isSelected) activeColor else inactiveColor,
+            letterSpacing = 0.2.sp
         )
         
         // Active Indicator Dot

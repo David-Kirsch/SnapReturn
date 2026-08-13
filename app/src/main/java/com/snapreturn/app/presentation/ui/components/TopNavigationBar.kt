@@ -12,6 +12,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
@@ -24,9 +26,9 @@ import com.snapreturn.app.ui.theme.TealBackgroundEnd
 
 val BrushedMetalGradient = Brush.verticalGradient(
     colors = listOf(
-        Color(0xFFFFFFFF),
-        Color(0xFFE8EBEF),
-        Color(0xFFC0C5D0)
+        Color(0xFFF8FAFB), // Clean white-smoke top
+        Color(0xFFE2E8F0), // Soft slate middle
+        Color(0xFFCBD5E1)  // Refined cool gray bottom
     )
 )
 
@@ -57,15 +59,24 @@ fun TopNavigationBar(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shadowElevation = 4.dp,
+        shadowElevation = 2.dp,
         color = Color.Transparent
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(brush = BrushedMetalGradient)
+                .drawBehind {
+                    // Thin bottom border for high-end definition
+                    drawLine(
+                        color = Color.Black.copy(alpha = 0.08f),
+                        start = Offset(0f, size.height),
+                        end = Offset(size.width, size.height),
+                        strokeWidth = 1.dp.toPx()
+                    )
+                }
                 .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 6.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             contentAlignment = Alignment.Center
         ) {
             // Centered Branding
