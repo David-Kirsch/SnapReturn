@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -114,9 +115,19 @@ private fun ReceiptItem.toUiModel(currentDate: LocalDate): TaskListItemData {
         "$0.00"
     }
 
+    val categoryIcon = when (this.category.lowercase()) {
+        "clothing" -> Icons.Default.Checkroom
+        "electronics" -> Icons.Default.Devices
+        "jewelry" -> Icons.Default.Diamond
+        "accessories" -> Icons.Default.Watch
+        "home" -> Icons.Default.Home
+        "groceries" -> Icons.Default.LocalGroceryStore
+        else -> Icons.Default.ShoppingCart
+    }
+
     return TaskListItemData(
         id = this.id,
-        icon = if (this.isReturned) Icons.Default.CheckCircle else Icons.Default.ShoppingCart,
+        icon = if (this.isReturned) Icons.Default.CheckCircle else categoryIcon,
         title = this.itemName,
         status = status,
         amount = formattedPrice,

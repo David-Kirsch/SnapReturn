@@ -10,9 +10,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Checkroom
+import androidx.compose.material.icons.filled.Devices
+import androidx.compose.material.icons.filled.Diamond
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.LocalGroceryStore
 import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.Watch
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -364,9 +370,19 @@ private fun ReceiptItem.toUiModel(currentDate: LocalDate): com.snapreturn.app.pr
         "$0.00"
     }
 
+    val categoryIcon = when (this.category.lowercase()) {
+        "clothing" -> Icons.Default.Checkroom
+        "electronics" -> Icons.Default.Devices
+        "jewelry" -> Icons.Default.Diamond
+        "accessories" -> Icons.Default.Watch
+        "home" -> Icons.Default.Home
+        "groceries" -> Icons.Default.LocalGroceryStore
+        else -> Icons.Default.ShoppingCart
+    }
+
     return com.snapreturn.app.presentation.ui.components.TaskListItemData(
         id = this.id,
-        icon = if (this.isReturned) Icons.Default.CheckCircle else Icons.Default.ShoppingCart,
+        icon = if (this.isReturned) Icons.Default.CheckCircle else categoryIcon,
         title = this.itemName,
         status = status,
         amount = formattedPrice,
