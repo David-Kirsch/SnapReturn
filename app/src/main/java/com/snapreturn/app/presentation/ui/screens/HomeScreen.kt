@@ -361,14 +361,14 @@ fun HomeScreen(
                                         limit = null,
                                         currentDate = currentDate,
                                         onTaskClick = { task ->
+                                            viewModel.updateSelectedNavItem(tasksNavItem, resetOverlays = false)
                                             viewModel.selectTaskForView(task)
                                             viewModel.selectTaskForEdit(null)
-                                            viewModel.updateSelectedNavItem(tasksNavItem)
                                         },
                                         onTaskEdit = { task ->
+                                            viewModel.updateSelectedNavItem(tasksNavItem, resetOverlays = false)
                                             viewModel.selectTaskForEdit(task)
                                             viewModel.selectTaskForView(null)
-                                            viewModel.updateSelectedNavItem(tasksNavItem)
                                         },
                                         onTaskDelete = { task ->
                                             viewModel.deleteTask(task)
@@ -413,12 +413,12 @@ fun HomeScreen(
                             showAddCategoryDialog = showAddCategoryDialog,
                             onDismissAddCategoryDialog = { showAddCategoryDialog = false },
                             onTaskClick = { task ->
+                                viewModel.updateSelectedNavItem(tasksNavItem, resetOverlays = false)
                                 viewModel.selectTaskForView(task)
-                                viewModel.updateSelectedNavItem(tasksNavItem)
                             },
                             onTaskEdit = { task ->
+                                viewModel.updateSelectedNavItem(tasksNavItem, resetOverlays = false)
                                 viewModel.selectTaskForEdit(task)
-                                viewModel.updateSelectedNavItem(tasksNavItem)
                             }
                         )
                     }

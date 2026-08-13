@@ -95,11 +95,17 @@ class EmptyStateViewModel @Inject constructor(
         }.launchIn(viewModelScope)
     }
 
-    fun updateSelectedNavItem(item: NavigationItem) {
-        android.util.Log.d("EmptyStateViewModel", "Updating selected nav item to: ${item.id}")
+    fun updateSelectedNavItem(item: NavigationItem, resetOverlays: Boolean = true) {
+        android.util.Log.d("EmptyStateViewModel", "Updating selected nav item to: ${item.id}, resetOverlays: $resetOverlays")
         _selectedNavigationItem.value = item
         // Clear search when switching tabs
         _searchQuery.value = ""
+        
+        if (resetOverlays) {
+            // Reset detail card states
+            _selectedTaskForEdit.value = null
+            _selectedTaskForView.value = null
+        }
     }
 
     fun updateSearchQuery(query: String) {
