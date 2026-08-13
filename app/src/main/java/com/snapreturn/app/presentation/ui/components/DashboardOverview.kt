@@ -1,13 +1,18 @@
 package com.snapreturn.app.presentation.ui.components
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DocumentScanner
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -15,8 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -26,6 +30,85 @@ import com.snapreturn.app.ui.theme.PieColor1
 import com.snapreturn.app.ui.theme.PieColor2
 import com.snapreturn.app.ui.theme.PieColor3
 import java.util.Locale
+
+/**
+ * Sleek row of actions for common tasks.
+ */
+@Composable
+fun QuickActionsRow(
+    onScanClick: () -> Unit,
+    onManualClick: () -> Unit,
+    onImportClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        QuickActionButton(
+            label = "Scan",
+            icon = Icons.Default.DocumentScanner,
+            onClick = onScanClick,
+            containerColor = Color(0xFF339DA5),
+            modifier = Modifier.weight(1f)
+        )
+        QuickActionButton(
+            label = "Manual",
+            icon = Icons.Default.Add,
+            onClick = onManualClick,
+            containerColor = Color.White.copy(alpha = 0.12f),
+            modifier = Modifier.weight(1f)
+        )
+        QuickActionButton(
+            label = "Import",
+            icon = Icons.Default.PhotoLibrary,
+            onClick = onImportClick,
+            containerColor = Color.White.copy(alpha = 0.12f),
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun QuickActionButton(
+    label: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    containerColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .height(52.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable { onClick() },
+        color = containerColor,
+        border = if (containerColor != Color(0xFF339DA5)) 
+                 androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.15f)) 
+                 else null,
+        shadowElevation = 4.dp
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = Color.White,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = label,
+                color = Color.White,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+        }
+    }
+}
 
 /**
  * Full-width Financial Summary card showing money saved vs money at risk.
@@ -153,11 +236,10 @@ fun CategoryPulseSection(
 fun DashboardOverviewSection(
     daysUntilNext: Int?,
     priorityCounts: Map<String, Int>,
-    remindersDaysBefore: Int = 3,
-    onScanNewClick: () -> Unit
+    remindersDaysBefore: Int = 3
 ) {
     val configuration = LocalConfiguration.current
-    val dashboardHeight = configuration.screenHeightDp.dp / 3.2f
+    val dashboardHeight = configuration.screenHeightDp.dp / 4.0f // More compact now
     val cardBackground = Color.White.copy(alpha = 0.15f)
     val cardBorder = Color.White.copy(alpha = 0.2f)
 
@@ -180,73 +262,49 @@ fun DashboardOverviewSection(
             Column(
                 modifier = Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween
+                verticalArrangement = Arrangement.Center
             ) {
                 Text(
                     text = "Next Deadline",
-                    fontSize = 15.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color.White,
+                    color = Color.White.copy(alpha = 0.7f),
                     letterSpacing = 0.5.sp
                 )
+                
+                Spacer(modifier = Modifier.height(8.dp))
 
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.weight(1f).fillMaxWidth()
-                ) {
-                    if (daysUntilNext != null) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = if (daysUntilNext < 0) "!" else daysUntilNext.toString(),
-                                fontSize = 48.sp,
-                                fontWeight = FontWeight.Black,
-                                color = when {
-                                    daysUntilNext <= 1 -> Color(0xFFF43F5E) // Red-pink
-                                    daysUntilNext <= remindersDaysBefore -> Color(0xFFF3AB55) // Orange based on user setting
-                                    else -> Color.White
-                                }
-                            )
-                            Text(
-                                text = when {
-                                    daysUntilNext < 0 -> "Overdue"
-                                    daysUntilNext == 0 -> "Today"
-                                    daysUntilNext == 1 -> "Day Left"
-                                    else -> "Days Left"
-                                },
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White.copy(alpha = 0.8f)
-                            )
-                        }
-                    } else {
+                if (daysUntilNext != null) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = "N/A",
-                            fontSize = 24.sp,
+                            text = if (daysUntilNext < 0) "!" else daysUntilNext.toString(),
+                            fontSize = 42.sp,
+                            fontWeight = FontWeight.Black,
+                            color = when {
+                                daysUntilNext <= 1 -> Color(0xFFF43F5E) // Red-pink
+                                daysUntilNext <= remindersDaysBefore -> Color(0xFFF3AB55) // Orange based on user setting
+                                else -> Color.White
+                            }
+                        )
+                        Text(
+                            text = when {
+                                daysUntilNext < 0 -> "Overdue"
+                                daysUntilNext == 0 -> "Today"
+                                daysUntilNext == 1 -> "Day Left"
+                                else -> "Days Left"
+                            },
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White.copy(alpha = 0.3f)
+                            color = Color.White.copy(alpha = 0.8f)
                         )
                     }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(38.dp)
-                        .clip(RoundedCornerShape(19.dp))
-                        .clickable { onScanNewClick() },
-                    color = Color(0xFF339DA5),
-                    shadowElevation = 4.dp
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = "Scan New",
-                            color = Color.White,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
+                } else {
+                    Text(
+                        text = "N/A",
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White.copy(alpha = 0.3f)
+                    )
                 }
             }
         }
@@ -266,22 +324,24 @@ fun DashboardOverviewSection(
             Column(
                 modifier = Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween
+                verticalArrangement = Arrangement.Center
             ) {
                 Text(
                     text = "Priority",
-                    fontSize = 15.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color.White,
+                    color = Color.White.copy(alpha = 0.7f),
                     letterSpacing = 0.5.sp
                 )
+                
+                Spacer(modifier = Modifier.height(12.dp))
 
                 Box(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     contentAlignment = Alignment.Center
                 ) {
                     if (totalPriorityItems > 0) {
-                        Canvas(modifier = Modifier.size(90.dp)) {
+                        Canvas(modifier = Modifier.size(70.dp)) {
                             var startAngle = -90f
                             val hRatio = priorityCounts["H"]?.toFloat() ?: 0f
                             val mRatio = priorityCounts["M"]?.toFloat() ?: 0f

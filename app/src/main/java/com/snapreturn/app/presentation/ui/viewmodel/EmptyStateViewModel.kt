@@ -258,6 +258,51 @@ class EmptyStateViewModel @Inject constructor(
         }
     }
 
+    fun createManualEntry(
+        itemName: String,
+        merchantName: String,
+        price: Double,
+        deadlineDate: java.time.LocalDate,
+        category: String
+    ) {
+        viewModelScope.launch {
+            val receipt = com.snapreturn.app.domain.model.Receipt(
+                id = "${System.currentTimeMillis()}",
+                merchantName = merchantName,
+                merchantAddress = null,
+                purchaseDate = java.time.LocalDate.now(),
+                totalAmount = price,
+                items = emptyList(),
+                imageUri = null,
+                rawOcrText = "Manual Entry",
+                returnPolicy = "Manual Entry"
+            )
+
+            val item = ReceiptItem(
+                id = "0",
+                receiptId = receipt.id,
+                itemName = itemName,
+                description = null,
+                quantity = 1,
+                unitPrice = price,
+                totalPrice = price,
+                returnDeadlineDate = deadlineDate,
+                returnPolicyDays = java.time.temporal.ChronoUnit.DAYS.between(
+                    java.time.LocalDate.now(),
+                    deadlineDate
+                ).toInt(),
+                category = category,
+                merchantName = merchantName,
+                notes = "Added manually"
+            )
+
+            val result = repository.scanReceipt(receipt.copy(items = listOf(item)))
+            if (result.isSuccess) {
+                refreshData()
+            }
+        }
+    }
+
     fun onScanActionClicked() {
         // Future implementation: navigate to camera/scan screen
     }

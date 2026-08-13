@@ -8,6 +8,7 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,8 +38,11 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.snapreturn.app.domain.model.ReceiptItem
 import com.snapreturn.app.presentation.ui.components.BottomNavigationBar
+import com.snapreturn.app.domain.model.Receipt
 import com.snapreturn.app.presentation.ui.components.FinancialImpactCard
 import com.snapreturn.app.presentation.ui.components.CategoryPulseSection
+import com.snapreturn.app.presentation.ui.components.QuickActionsRow
+import androidx.compose.material.icons.filled.CalendarToday
 import com.snapreturn.app.presentation.ui.components.DashboardOverviewSection
 import com.snapreturn.app.presentation.ui.components.TaskDetailEditCard
 import com.snapreturn.app.presentation.ui.components.TaskDetailViewCard
@@ -97,6 +101,7 @@ fun HomeScreen(
 
     val currentTab = selectedNavItem?.id ?: "home"
     var showAddCategoryDialog by remember { mutableStateOf(false) }
+    var showManualEntryDialog by remember { mutableStateOf(false) }
 
     val scanNavItem = remember {
         NavigationItem(
@@ -311,13 +316,23 @@ fun HomeScreen(
                                                 recoveredValue = recoveredValue
                                             )
                                             
+                                            QuickActionsRow(
+                                                onScanClick = {
+                                                    viewModel.updateSelectedNavItem(scanNavItem)
+                                                },
+                                                onManualClick = {
+                                                    showManualEntryDialog = true
+                                                },
+                                                onImportClick = {
+                                                    viewModel.updateSelectedNavItem(scanNavItem)
+                                                    viewModel.triggerAutoOpenGallery()
+                                                }
+                                            )
+
                                             DashboardOverviewSection(
                                                 daysUntilNext = daysUntilNext,
                                                 priorityCounts = priorityCounts,
-                                                remindersDaysBefore = remindersDaysBefore,
-                                                onScanNewClick = {
-                                                    viewModel.updateSelectedNavItem(scanNavItem)
-                                                }
+                                                remindersDaysBefore = remindersDaysBefore
                                             )
 
                                             CategoryPulseSection(categoryCounts = categoryCounts)
@@ -474,6 +489,170 @@ fun HomeScreen(
                     viewModel.updateSelectedNavItem(item)
                 }
             )
+        }
+    }
+
+    if (showManualEntryDialog) {
+        ManualEntryDialog(
+            onDismiss = { showManualEntryDialog = false },
+            onConfirm = { itemName, merchant, price, deadline, category ->
+                viewModel.createManualEntry(itemName, merchant, price, deadline, category)
+                showManualEntryDialog = false
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ManualEntryDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (itemName: String, merchant: String, price: Double, deadline: java.time.LocalDate, category: String) -> Unit
+) {
+    var itemName by remember { mutableStateOf("") }
+    var merchant by remember { mutableStateOf("") }
+    var price by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("Other") }
+    var deadline by remember { mutableStateOf(java.time.LocalDate.now().plusDays(30)) }
+    var showDatePicker by remember { mutableStateOf(false) }
+
+    val categories = listOf("Clothing", "Electronics", "Jewelry", "Accessories", "Home", "Groceries", "Other")
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Manual Return Entry", fontWeight = FontWeight.ExtraBold, color = Color(0xFF1E6068)) },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (itemName.isNotBlank() && merchant.isNotBlank()) {
+                        onConfirm(itemName, merchant, price.toDoubleOrNull() ?: 0.0, deadline, category)
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF339DA5))
+            ) {
+                Text("Add Item", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = Color.Gray)
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = itemName,
+                    onValueChange = { itemName = it },
+                    label = { Text("Item Name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
+                OutlinedTextField(
+                    value = merchant,
+                    onValueChange = { merchant = it },
+                    label = { Text("Merchant / Store") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = price,
+                        onValueChange = { price = it },
+                        label = { Text("Price ($)") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    
+                    Box(
+                        modifier = Modifier
+                            .weight(1.2f)
+                            .height(56.dp)
+                            .padding(top = 8.dp)
+                            .background(Color.Black.copy(alpha = 0.05f), RoundedCornerShape(12.dp))
+                            .border(1.dp, Color.Gray.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
+                            .clickable { showDatePicker = true }
+                            .padding(horizontal = 12.dp),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.CalendarToday,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = Color(0xFF1E6068)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = deadline.format(java.time.format.DateTimeFormatter.ofPattern("MMM dd")),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF1E293B)
+                            )
+                        }
+                    }
+                }
+                
+                var expanded by remember { mutableStateOf(false) }
+                ExposedDropdownMenuBox(
+                    expanded = expanded,
+                    onExpandedChange = { expanded = !expanded }
+                ) {
+                    OutlinedTextField(
+                        value = category,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Category") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                        modifier = Modifier.menuAnchor().fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    ExposedDropdownMenu(
+                        expanded = expanded,
+                        onDismissRequest = { expanded = false }
+                    ) {
+                        categories.forEach { cat ->
+                            DropdownMenuItem(
+                                text = { Text(cat) },
+                                onClick = {
+                                    category = cat
+                                    expanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    )
+
+    if (showDatePicker) {
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = deadline.atStartOfDay(java.time.ZoneId.of("UTC")).toInstant().toEpochMilli()
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    datePickerState.selectedDateMillis?.let {
+                        deadline = java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.of("UTC")).toLocalDate()
+                    }
+                    showDatePicker = false
+                }) { Text("OK", fontWeight = FontWeight.Bold, color = Color(0xFF339DA5)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text("Cancel", color = Color.Gray)
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
         }
     }
 }
