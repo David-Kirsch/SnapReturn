@@ -1,10 +1,8 @@
 package com.snapreturn.app.presentation.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.*
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -78,20 +76,20 @@ fun TaskListSection(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .wrapContentHeight(),
+                    .wrapContentHeight()
+                    .animateContentSize(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 displayTasks.forEach { task ->
-                    key(task.id) {
-                        SwipeableTaskItem(
-                            onEdit = { onTaskEdit(task) },
-                            onDelete = { onTaskDelete(task) }
-                        ) {
-                            TaskListItem(
-                                task = task.toUiModel(currentDate),
-                                onTaskClick = { onTaskClick(task) }
-                            )
-                        }
+                    SwipeableTaskItem(
+                        key = task.id,
+                        onEdit = { onTaskEdit(task) },
+                        onDelete = { onTaskDelete(task) }
+                    ) {
+                        TaskListItem(
+                            task = task.toUiModel(currentDate),
+                            onTaskClick = { onTaskClick(task) }
+                        )
                     }
                 }
             }
@@ -176,13 +174,13 @@ val PLACEHOLDER_TASKS = listOf(
 
 @Composable
 fun SwipeableTaskItem(
+    key: Any,
     onEdit: () -> Unit = {},
     onDelete: () -> Unit,
     content: @Composable () -> Unit
 ) {
-    var isDeleted by remember { mutableStateOf(false) }
-    var showDeleteConfirm by remember { mutableStateOf(false) }
-    val offsetX = remember { Animatable(0f) }
+    var showDeleteConfirm by remember(key) { mutableStateOf(false) }
+    val offsetX = remember(key) { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val deleteThreshold = -200f // Swipe 200dp left to trigger delete
     val editThreshold = 200f   // Swipe 200dp right to trigger edit
@@ -202,11 +200,12 @@ fun SwipeableTaskItem(
                     onClick = {
                         showDeleteConfirm = false
                         scope.launch {
+                            // First animate off screen for a smooth visual exit
                             offsetX.animateTo(
-                                targetValue = -2000f, // Off screen
-                                animationSpec = tween(durationMillis = 200)
+                                targetValue = -1200f, 
+                                animationSpec = tween(durationMillis = 300)
                             )
-                            isDeleted = true
+                            // Then trigger the actual data removal
                             onDelete()
                         }
                     },
@@ -228,90 +227,81 @@ fun SwipeableTaskItem(
         )
     }
 
-    AnimatedVisibility(
-        visible = !isDeleted,
-        exit = shrinkVertically(animationSpec = tween(300)) + fadeOut(animationSpec = tween(300))
+    Box(
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Box(
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            // Backgrounds based on swipe direction
-            if (offsetX.value < 0) {
-                // Red delete background
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .matchParentSize()
-                        .background(Color(0xFFD32F2F), shape = RoundedCornerShape(18.dp))
-                        .padding(horizontal = 24.dp),
-                    contentAlignment = Alignment.CenterEnd
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Delete,
-                        contentDescription = "Delete",
-                        tint = Color.White,
-                        modifier = Modifier.size(32.dp)
-                    )
-                }
-            } else if (offsetX.value > 0) {
-                // Teal edit background
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .matchParentSize()
-                        .background(Color(0xFF287983), shape = RoundedCornerShape(18.dp))
-                        .padding(horizontal = 24.dp),
-                    contentAlignment = Alignment.CenterStart
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Edit,
-                        contentDescription = "Edit",
-                        tint = Color.White,
-                        modifier = Modifier.size(32.dp)
-                    )
-                }
-            }
-            
-            // Swipeable content
+        // Backgrounds based on swipe direction
+        if (offsetX.value < 0) {
+            // Red delete background
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .offset { IntOffset(offsetX.value.roundToInt(), 0) }
-                    .pointerInput(Unit) {
-                        detectHorizontalDragGestures(
-                            onDragEnd = {
-                                scope.launch {
-                                    if (offsetX.value < deleteThreshold) {
-                                        // Trigger delete confirm instead of immediate delete
-                                        showDeleteConfirm = true
-                                    } else if (offsetX.value > editThreshold) {
-                                        // Swipe past edit threshold
-                                        offsetX.animateTo(
-                                            targetValue = 0f,
-                                            animationSpec = tween(durationMillis = 200)
-                                        )
-                                        onEdit()
-                                    } else {
-                                        // Snap back
-                                        offsetX.animateTo(
-                                            targetValue = 0f,
-                                            animationSpec = tween(durationMillis = 200)
-                                        )
-                                    }
-                                }
-                            },
-                            onHorizontalDrag = { change, dragAmount ->
-                                change.consume()
-                                scope.launch {
-                                    val newOffset = offsetX.value + dragAmount
-                                    offsetX.snapTo(newOffset)
+                    .matchParentSize()
+                    .background(Color(0xFFD32F2F), shape = RoundedCornerShape(18.dp))
+                    .padding(horizontal = 24.dp),
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = "Delete",
+                    tint = Color.White,
+                    modifier = Modifier.size(32.dp)
+                )
+            }
+        } else if (offsetX.value > 0) {
+            // Teal edit background
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .matchParentSize()
+                    .background(Color(0xFF287983), shape = RoundedCornerShape(18.dp))
+                    .padding(horizontal = 24.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Edit,
+                    contentDescription = "Edit",
+                    tint = Color.White,
+                    modifier = Modifier.size(32.dp)
+                )
+            }
+        }
+        
+        // Swipeable content
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .offset { IntOffset(offsetX.value.roundToInt(), 0) }
+                .pointerInput(key) {
+                    detectHorizontalDragGestures(
+                        onDragCancel = {
+                            scope.launch { offsetX.animateTo(0f) }
+                        },
+                        onDragEnd = {
+                            scope.launch {
+                                if (offsetX.value < deleteThreshold) {
+                                    // Trigger dialog but start snapping back so it's not "stuck"
+                                    showDeleteConfirm = true
+                                    offsetX.animateTo(0f, tween(200))
+                                } else if (offsetX.value > editThreshold) {
+                                    offsetX.animateTo(0f, tween(200))
+                                    onEdit()
+                                } else {
+                                    offsetX.animateTo(0f, tween(200))
                                 }
                             }
-                        )
-                    }
-            ) {
-                content()
-            }
+                        },
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            // Use snapTo to update immediately
+                            scope.launch {
+                                offsetX.snapTo(offsetX.value + dragAmount)
+                            }
+                        }
+                    )
+                }
+        ) {
+            content()
         }
     }
 }

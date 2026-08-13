@@ -332,6 +332,7 @@ fun CategorySection(
                             }
                     ) {
                         SwipeableTaskItem(
+                            key = item.id,
                             onEdit = { onTaskEdit(item) },
                             onDelete = { onTaskDelete(item) }
                         ) {
