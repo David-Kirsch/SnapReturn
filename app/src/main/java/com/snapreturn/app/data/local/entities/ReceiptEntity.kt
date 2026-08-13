@@ -15,6 +15,8 @@ data class ReceiptEntity(
     val purchaseDate: Long,
     val totalAmount: Double = 0.0,
     val imageUri: String? = null,
+    val barcodeValue: String? = null,
+    val barcodeFormat: String? = null,
     val rawOcrText: String? = null,
     val returnPolicy: String? = null,
     val createdAt: Long = System.currentTimeMillis(),

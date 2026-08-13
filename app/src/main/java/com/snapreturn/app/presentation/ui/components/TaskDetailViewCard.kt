@@ -18,7 +18,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -26,6 +30,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.snapreturn.app.domain.model.ReceiptItem
+import com.snapreturn.app.presentation.utils.BarcodeManager
 import java.time.format.DateTimeFormatter
 
 @Composable
@@ -33,10 +38,18 @@ fun TaskDetailViewCard(
     task: ReceiptItem,
     onClose: () -> Unit,
     onMarkAsReturned: (ReceiptItem) -> Unit = {},
-    onRevertReturn: (ReceiptItem) -> Unit = {}
+    onRevertReturn: (ReceiptItem) -> Unit = {},
+    barcodeManager: BarcodeManager
 ) {
     val cardShape = RoundedCornerShape(32.dp)
     var showFullImage by remember { mutableStateOf(false) }
+    var showFullBarcode by remember { mutableStateOf(false) }
+
+    val barcodeBitmap = remember(task.barcodeValue, task.barcodeFormat) {
+        task.barcodeValue?.let { value ->
+            barcodeManager.generateCleanBarcode(value, task.barcodeFormat)
+        }
+    }
 
     // Brushed Steel Plate Gradient for Main Feature Card
     val BrushedSteelCardGradient = Brush.verticalGradient(
@@ -165,7 +178,7 @@ fun TaskDetailViewCard(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(200.dp)
+                        .height(160.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(Color.White.copy(alpha = 0.4f))
                         .border(1.dp, Color(0xFF8A909A), RoundedCornerShape(12.dp))
@@ -177,6 +190,46 @@ fun TaskDetailViewCard(
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop
                     )
+                }
+            }
+
+            // Barcode Section
+            barcodeBitmap?.let { bitmap ->
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Store Barcode",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF4A505A)
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.White)
+                        .border(1.dp, Color(0xFF8A909A), RoundedCornerShape(12.dp))
+                        .clickable { showFullBarcode = true }
+                        .padding(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    androidx.compose.foundation.Image(
+                        bitmap = bitmap.asImageBitmap(),
+                        contentDescription = "Barcode",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(60.dp),
+                        contentScale = ContentScale.FillBounds,
+                        filterQuality = FilterQuality.None
+                    )
+                    task.barcodeValue?.let {
+                        Text(
+                            text = it,
+                            fontSize = 12.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = Color.Black,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
                 }
             }
             
@@ -303,6 +356,15 @@ fun TaskDetailViewCard(
                 }
             }
         }
+    }
+
+    // Full Barcode Viewer Dialog
+    if (showFullBarcode && barcodeBitmap != null && task.barcodeValue != null) {
+        BarcodeViewerDialog(
+            barcodeBitmap = barcodeBitmap,
+            barcodeValue = task.barcodeValue,
+            onDismiss = { showFullBarcode = false }
+        )
     }
 }
 

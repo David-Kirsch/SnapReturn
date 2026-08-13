@@ -7,6 +7,7 @@ import com.snapreturn.app.domain.model.Receipt
 import com.snapreturn.app.domain.usecase.ScanReceiptUseCase
 import com.snapreturn.app.domain.usecase.SaveReceiptWithSelectedItemsUseCase
 import com.snapreturn.app.presentation.utils.ReceiptImageManager
+import com.snapreturn.app.presentation.utils.BarcodeManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,7 +34,8 @@ sealed class ScanState {
 class ScanViewModel @Inject constructor(
     private val scanReceiptUseCase: ScanReceiptUseCase,
     private val saveReceiptUseCase: SaveReceiptWithSelectedItemsUseCase,
-    private val imageManager: ReceiptImageManager
+    private val imageManager: ReceiptImageManager,
+    private val barcodeManager: BarcodeManager
 ) : ViewModel() {
 
     private val _scanState = MutableStateFlow<ScanState>(ScanState.Idle)
@@ -58,13 +60,24 @@ class ScanViewModel @Inject constructor(
                 // Save image to local storage first
                 val imageUri = imageManager.saveReceiptImage(bitmap)
 
+                // Try to extract barcode data
+                val barcodeData = barcodeManager.extractBarcode(bitmap)
+
                 val result = scanReceiptUseCase.execute(bitmap)
 
                 if (result.isSuccess) {
                     val receipt = result.getOrNull()!!
-                    // Add image URI to the receipt object
-                    val receiptWithImage = receipt.copy(imageUri = imageUri)
-                    _scanState.value = ScanState.SelectItems(receiptWithImage)
+                    // Prioritize ML Kit barcode, fallback to Gemini's OCR extraction
+                    val finalBarcodeValue = barcodeData?.first ?: receipt.barcodeValue
+                    val finalBarcodeFormat = barcodeData?.second ?: receipt.barcodeFormat
+                    
+                    // Add image URI and finalized barcode data to the receipt object
+                    val receiptWithDetails = receipt.copy(
+                        imageUri = imageUri,
+                        barcodeValue = finalBarcodeValue,
+                        barcodeFormat = finalBarcodeFormat
+                    )
+                    _scanState.value = ScanState.SelectItems(receiptWithDetails)
                 } else {
                     val error = result.exceptionOrNull()?.message ?: "Unknown error"
                     _scanState.value = ScanState.ScanError(error)
@@ -95,10 +108,12 @@ class ScanViewModel @Inject constructor(
                 val selectedItems = currentState.receipt.items.filterIndexed { index, _ ->
                     selectedItemIndices.contains(index)
                 }.map { item ->
-                    // Update merchant name and include receipt image URI for each item
+                    // Update merchant name and include receipt image URI and barcode for each item
                     item.copy(
                         merchantName = merchantName,
-                        imageUri = currentState.receipt.imageUri
+                        imageUri = currentState.receipt.imageUri,
+                        barcodeValue = currentState.receipt.barcodeValue,
+                        barcodeFormat = currentState.receipt.barcodeFormat
                     )
                 }
 

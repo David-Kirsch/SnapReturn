@@ -14,6 +14,8 @@ data class Receipt(
     val totalAmount: Double,
     val items: List<ReceiptItem> = emptyList(),
     val imageUri: String?,
+    val barcodeValue: String? = null,
+    val barcodeFormat: String? = null,
     val rawOcrText: String?,
     val returnPolicy: String?,
     val createdAt: Long = System.currentTimeMillis(),

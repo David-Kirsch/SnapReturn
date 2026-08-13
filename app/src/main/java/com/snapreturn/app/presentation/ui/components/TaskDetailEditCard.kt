@@ -19,7 +19,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -27,6 +30,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.snapreturn.app.domain.model.ReceiptItem
+import com.snapreturn.app.presentation.utils.BarcodeManager
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -35,7 +39,8 @@ import java.time.format.DateTimeFormatter
 fun TaskDetailEditCard(
     task: ReceiptItem,
     onSaveTask: (ReceiptItem) -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    barcodeManager: BarcodeManager
 ) {
     var title by remember(task) { mutableStateOf(task.itemName) }
     var priceText by remember(task) { mutableStateOf(String.format("%.2f", task.totalPrice)) }
@@ -43,6 +48,13 @@ fun TaskDetailEditCard(
     var selectedDate by remember(task) { mutableStateOf(task.returnDeadlineDate) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showFullImage by remember { mutableStateOf(false) }
+    var showFullBarcode by remember { mutableStateOf(false) }
+
+    val barcodeBitmap = remember(task.barcodeValue, task.barcodeFormat) {
+        task.barcodeValue?.let { value ->
+            barcodeManager.generateCleanBarcode(value, task.barcodeFormat)
+        }
+    }
 
     val cardShape = RoundedCornerShape(32.dp)
 
@@ -240,6 +252,46 @@ fun TaskDetailEditCard(
                 }
             }
 
+            // Barcode Section
+            barcodeBitmap?.let { bitmap ->
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Store Barcode",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF4A505A)
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.White)
+                        .border(1.dp, Color(0xFF8A909A), RoundedCornerShape(12.dp))
+                        .clickable { showFullBarcode = true }
+                        .padding(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    androidx.compose.foundation.Image(
+                        bitmap = bitmap.asImageBitmap(),
+                        contentDescription = "Barcode",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(60.dp),
+                        contentScale = ContentScale.FillBounds,
+                        filterQuality = FilterQuality.None
+                    )
+                    task.barcodeValue?.let {
+                        Text(
+                            text = it,
+                            fontSize = 12.sp,
+                            fontFamily = FontFamily.Monospace,
+                            color = Color.Black,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(4.dp))
 
             // Metallic Save Button
@@ -351,5 +403,14 @@ fun TaskDetailEditCard(
                 }
             }
         }
+    }
+
+    // Full Barcode Viewer Dialog
+    if (showFullBarcode && barcodeBitmap != null && task.barcodeValue != null) {
+        BarcodeViewerDialog(
+            barcodeBitmap = barcodeBitmap,
+            barcodeValue = task.barcodeValue,
+            onDismiss = { showFullBarcode = false }
+        )
     }
 }

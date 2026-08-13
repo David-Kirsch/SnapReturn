@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.snapreturn.app.data.repository.ReceiptRepository
 import com.snapreturn.app.domain.model.ReceiptItem
+import com.snapreturn.app.presentation.utils.BarcodeManager
 import com.snapreturn.app.domain.usecase.GetUpcomingDeadlinesUseCase
 import com.snapreturn.app.domain.usecase.UpdateReceiptItemUseCase
 import com.snapreturn.app.domain.usecase.DeleteReceiptItemUseCase
@@ -33,7 +34,8 @@ class EmptyStateViewModel @Inject constructor(
     private val calendarSync: CalendarSyncManager,
     private val deleteReceiptItemUseCase: DeleteReceiptItemUseCase,
     private val markItemAsReturnedUseCase: MarkItemAsReturnedUseCase,
-    private val repository: ReceiptRepository
+    private val repository: ReceiptRepository,
+    val barcodeManager: BarcodeManager
 ) : ViewModel() {
 
     private val _selectedNavigationItem = MutableStateFlow<NavigationItem?>(

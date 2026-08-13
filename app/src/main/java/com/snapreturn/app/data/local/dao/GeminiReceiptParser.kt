@@ -23,6 +23,8 @@ class GeminiReceiptParser @Inject constructor(
         val purchase_date: String? = null,
         val total_amount: Double? = null,
         val return_policy_days: Int = 30,
+        val barcode_value: String? = null,
+        val barcode_format: String? = null,
         val items: List<ParsedItem> = emptyList()
     )
 
@@ -74,6 +76,8 @@ class GeminiReceiptParser @Inject constructor(
 
     3. STORE DEFAULT: Set "return_policy_days" to the merchant's base return window (e.g., 90 for Target, 15 for Best Buy, 30 for Whole Foods).
 
+    4. BARCODE EXTRACTION: Look for any barcodes on the receipt. If a barcode string is printed beneath or above the barcode lines, extract it into "barcode_value". Identify its type (e.g., CODE_128, UPC_A, QR_CODE) and set "barcode_format".
+
                 CATEGORY INSTRUCTIONS:
                 Assign each item to one of these specific categories based on its type:
                 - "Clothing" (Apparel, shoes, etc.)
@@ -96,6 +100,8 @@ class GeminiReceiptParser @Inject constructor(
                   "purchase_date": "YYYY-MM-DD",
                   "total_amount": 13.16,
                   "return_policy_days": 30,
+                  "barcode_value": "092049182390",
+                  "barcode_format": "CODE_128",
                   "items": [
                     {
                       "name": "SUNST FLV BMB CHERRY TOM",
@@ -180,6 +186,8 @@ class GeminiReceiptParser @Inject constructor(
             totalAmount = calculatedTotal,
             items = domainItems,
             imageUri = null,
+            barcodeValue = barcode_value,
+            barcodeFormat = barcode_format,
             rawOcrText = "",
             returnPolicy = "Return within $return_policy_days days",
             createdAt = System.currentTimeMillis()

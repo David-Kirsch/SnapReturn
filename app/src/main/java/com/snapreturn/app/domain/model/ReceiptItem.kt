@@ -20,6 +20,8 @@ data class ReceiptItem(
     val originalCategory: String? = null,
     val notes: String?,
     val imageUri: String? = null,
+    val barcodeValue: String? = null,
+    val barcodeFormat: String? = null,
     val merchantName: String = "",
     val calendarEventId: Long? = null,
     val isReturned: Boolean = false,

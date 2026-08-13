@@ -145,6 +145,10 @@ dependencies {
     // Coil - Image Loading
     implementation(libs.coil.compose)
 
+    // Barcode Support
+    implementation(libs.zxing.core)
+    implementation(libs.mlkit.barcode.scanning)
+
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.0")
 
     // Testing

@@ -233,7 +233,8 @@ fun HomeScreen(
                                         },
                                         onClose = {
                                             viewModel.selectTaskForEdit(null)
-                                        }
+                                        },
+                                        barcodeManager = viewModel.barcodeManager
                                     )
                                 }
                             }
@@ -257,7 +258,8 @@ fun HomeScreen(
                                         onRevertReturn = {
                                             viewModel.revertReturnedItem(it)
                                             viewModel.selectTaskForView(null)
-                                        }
+                                        },
+                                        barcodeManager = viewModel.barcodeManager
                                     )
                                 }
                             }
