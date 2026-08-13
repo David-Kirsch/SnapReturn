@@ -4,6 +4,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -14,7 +16,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.snapreturn.app.data.local.PreferenceManager
 import com.snapreturn.app.presentation.ui.screens.HomeScreen
-import com.snapreturn.app.presentation.ui.screens.ScanScreen
+import com.snapreturn.app.presentation.ui.screens.NavigationItem
 import com.snapreturn.app.presentation.ui.screens.onboarding.*
 import com.snapreturn.app.presentation.ui.viewmodel.EmptyStateViewModel
 import com.snapreturn.app.presentation.ui.viewmodel.ScanViewModel
@@ -69,16 +71,27 @@ fun AppNavigation(startDestination: String, preferenceManager: PreferenceManager
             )
         }
         composable("onboarding_4") {
+            val scanNavItem = remember {
+                NavigationItem(
+                    id = "scan",
+                    label = "Scan",
+                    icon = Icons.Filled.DocumentScanner,
+                    contentDescription = "Scan"
+                )
+            }
             OnboardingScreenFour(
                 onScanReceiptClick = {
                     preferenceManager.onboardingCompleted = true
-                    navController.navigate("scan") {
+                    homeViewModel.updateSelectedNavItem(scanNavItem)
+                    navController.navigate("home") {
                         popUpTo("onboarding_1") { inclusive = true }
                     }
                 },
                 onUploadFromLibraryClick = {
                     preferenceManager.onboardingCompleted = true
-                    navController.navigate("scan") {
+                    homeViewModel.updateSelectedNavItem(scanNavItem)
+                    homeViewModel.triggerAutoOpenGallery()
+                    navController.navigate("home") {
                         popUpTo("onboarding_1") { inclusive = true }
                     }
                 },
@@ -95,16 +108,6 @@ fun AppNavigation(startDestination: String, preferenceManager: PreferenceManager
         composable("home") {
             HomeScreen(
                 viewModel = homeViewModel
-            )
-        }
-        composable("scan") {
-            ScanScreen(
-                onReceiptScanned = { _ ->
-                    navController.popBackStack("home", inclusive = false)
-                },
-                onBack = {
-                    navController.popBackStack()
-                }
             )
         }
     }

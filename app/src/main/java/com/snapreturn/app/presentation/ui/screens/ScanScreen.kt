@@ -26,7 +26,9 @@ import com.snapreturn.app.presentation.ui.viewmodel.ScanViewModel
 @Composable
 fun ScanScreen(
     onReceiptScanned: (Receipt) -> Unit = { Log.d("ScanScreen", "Default onReceiptScanned called") },
-    onBack: () -> Unit = { Log.d("ScanScreen", "Default onBack called") }
+    onBack: () -> Unit = { Log.d("ScanScreen", "Default onBack called") },
+    autoOpenGallery: Boolean = false,
+    onGalleryOpened: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -55,10 +57,24 @@ fun ScanScreen(
         }
     }
 
+    LaunchedEffect(autoOpenGallery) {
+        if (autoOpenGallery) {
+            photoPickerLauncher.launch(
+                androidx.activity.result.PickVisualMediaRequest(
+                    ActivityResultContracts.PickVisualMedia.ImageOnly
+                )
+            )
+            onGalleryOpened()
+        }
+    }
+
     LaunchedEffect(Unit) {
         Log.d("ScanScreen", "Entering ScanScreen, resetting ViewModel.")
         viewModel.reset()
-        cameraPermissionState.launchPermissionRequest()
+        // Only auto-request camera permission if we aren't about to open the gallery
+        if (!autoOpenGallery) {
+            cameraPermissionState.launchPermissionRequest()
+        }
     }
 
     // Listen for successful item selection and saving
@@ -78,62 +94,62 @@ fun ScanScreen(
             .background(Color(0xFF0F0F0F))
     ) {
         val permissionStatus = cameraPermissionState.status
-        when {
-            permissionStatus is com.google.accompanist.permissions.PermissionStatus.Granted -> {
-                when (scanState) {
-                    is ScanState.SelectItems -> {
-                        ItemSelectionScreen(
-                            receipt = (scanState as ScanState.SelectItems).receipt,
-                            onConfirm = { selectedIndices, merchantName ->
-                                viewModel.confirmItemSelection(selectedIndices, merchantName)
-                            },
-                            onCancel = {
-                                viewModel.cancelItemSelection()
-                            }
-                        )
-                    }
-                    is ScanState.SavingItems -> {
-                        ScanProcessingView(scanState = scanState)
-                    }
-                    is ScanState.ScanSuccess -> {
-                        // We handle this via LaunchedEffect above to go straight to Home
-                        ScanProcessingView(scanState = scanState)
-                    }
-                    is ScanState.ScanError -> {
-                        ScanErrorView(
-                            error = (scanState as ScanState.ScanError).message,
-                            onRetry = { viewModel.reset() },
-                            onBack = onBack
-                        )
-                    }
-                    is ScanState.ProcessingImage, is ScanState.ExtractingText, is ScanState.ParsingReceipt -> {
-                        ScanProcessingView(scanState = scanState)
-                    }
-                    else -> {
-                        CameraView(
-                            lifecycleOwner = lifecycleOwner,
-                            context = context,
-                            onImageCaptured = { bitmap ->
-                                viewModel.processImage(bitmap)
-                            },
-                            onGallerySelected = {
-                                photoPickerLauncher.launch(
-                                    androidx.activity.result.PickVisualMediaRequest(
-                                        ActivityResultContracts.PickVisualMedia.ImageOnly
-                                    )
+        val isCameraGranted = permissionStatus is com.google.accompanist.permissions.PermissionStatus.Granted
+
+        // Show the main scanning UI if permission is granted OR if we are just using the gallery
+        if (isCameraGranted || autoOpenGallery) {
+            when (scanState) {
+                is ScanState.SelectItems -> {
+                    ItemSelectionScreen(
+                        receipt = (scanState as ScanState.SelectItems).receipt,
+                        onConfirm = { selectedIndices, merchantName ->
+                            viewModel.confirmItemSelection(selectedIndices, merchantName)
+                        },
+                        onCancel = {
+                            viewModel.cancelItemSelection()
+                        }
+                    )
+                }
+                is ScanState.SavingItems -> {
+                    ScanProcessingView(scanState = scanState)
+                }
+                is ScanState.ScanSuccess -> {
+                    // We handle this via LaunchedEffect above to go straight to Home
+                    ScanProcessingView(scanState = scanState)
+                }
+                is ScanState.ScanError -> {
+                    ScanErrorView(
+                        error = (scanState as ScanState.ScanError).message,
+                        onRetry = { viewModel.reset() },
+                        onBack = onBack
+                    )
+                }
+                is ScanState.ProcessingImage, is ScanState.ExtractingText, is ScanState.ParsingReceipt -> {
+                    ScanProcessingView(scanState = scanState)
+                }
+                else -> {
+                    CameraView(
+                        lifecycleOwner = lifecycleOwner,
+                        context = context,
+                        onImageCaptured = { bitmap ->
+                            viewModel.processImage(bitmap)
+                        },
+                        onGallerySelected = {
+                            photoPickerLauncher.launch(
+                                androidx.activity.result.PickVisualMediaRequest(
+                                    ActivityResultContracts.PickVisualMedia.ImageOnly
                                 )
-                            },
-                            onBack = onBack
-                        )
-                    }
+                            )
+                        },
+                        onBack = onBack
+                    )
                 }
             }
-            else -> {
-                PermissionDeniedView(
-                    onRequestPermission = { cameraPermissionState.launchPermissionRequest() },
-                    onBack = onBack
-                )
-            }
+        } else {
+            PermissionDeniedView(
+                onRequestPermission = { cameraPermissionState.launchPermissionRequest() },
+                onBack = onBack
+            )
         }
     }
 }

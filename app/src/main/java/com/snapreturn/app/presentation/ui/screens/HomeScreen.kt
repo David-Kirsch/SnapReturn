@@ -378,7 +378,10 @@ fun HomeScreen(
                     }
 
                     "scan" -> {
+                        val autoOpenGallery by viewModel.autoOpenGallery.collectAsState()
                         ScanScreen(
+                            autoOpenGallery = autoOpenGallery,
+                            onGalleryOpened = { viewModel.resetAutoOpenGallery() },
                             onReceiptScanned = {
                                 viewModel.updateSelectedNavItem(
                                     NavigationItem("home", "Home", Icons.Default.Home, "Home")
