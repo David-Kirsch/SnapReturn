@@ -14,8 +14,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -182,11 +181,53 @@ fun SwipeableTaskItem(
     content: @Composable () -> Unit
 ) {
     var isDeleted by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
     val offsetX = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val deleteThreshold = -200f // Swipe 200dp left to trigger delete
     val editThreshold = 200f   // Swipe 200dp right to trigger edit
     
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { 
+                showDeleteConfirm = false
+                scope.launch {
+                    offsetX.animateTo(0f, tween(200))
+                }
+            },
+            title = { Text("Delete Item") },
+            text = { Text("Are you sure you want to delete this item and its receipt? This action cannot be undone.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteConfirm = false
+                        scope.launch {
+                            offsetX.animateTo(
+                                targetValue = -2000f, // Off screen
+                                animationSpec = tween(durationMillis = 200)
+                            )
+                            isDeleted = true
+                            onDelete()
+                        }
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFD32F2F))
+                ) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { 
+                    showDeleteConfirm = false
+                    scope.launch {
+                        offsetX.animateTo(0f, tween(200))
+                    }
+                }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
     AnimatedVisibility(
         visible = !isDeleted,
         exit = shrinkVertically(animationSpec = tween(300)) + fadeOut(animationSpec = tween(300))
@@ -241,13 +282,8 @@ fun SwipeableTaskItem(
                             onDragEnd = {
                                 scope.launch {
                                     if (offsetX.value < deleteThreshold) {
-                                        // Swipe past delete threshold
-                                        offsetX.animateTo(
-                                            targetValue = -size.width.toFloat(),
-                                            animationSpec = tween(durationMillis = 200)
-                                        )
-                                        isDeleted = true
-                                        onDelete()
+                                        // Trigger delete confirm instead of immediate delete
+                                        showDeleteConfirm = true
                                     } else if (offsetX.value > editThreshold) {
                                         // Swipe past edit threshold
                                         offsetX.animateTo(
