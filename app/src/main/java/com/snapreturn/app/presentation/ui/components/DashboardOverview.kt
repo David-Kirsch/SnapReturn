@@ -146,17 +146,17 @@ fun CategoryPulseSection(
 }
 
 /**
- * Top Overview Section containing the Total Pending Tasks ring graph
- * and the Task Priority Overview pie chart.
+ * Top Overview Section containing the Next Deadline Countdown
+ * and the Price-based Priority pie chart.
  */
 @Composable
 fun DashboardOverviewSection(
-    totalTaskCount: Int,
-    urgentTaskCount: Int,
+    daysUntilNext: Int?,
+    priorityCounts: Map<String, Int>,
     onScanNewClick: () -> Unit
 ) {
     val configuration = LocalConfiguration.current
-    val dashboardHeight = configuration.screenHeightDp.dp / 3.2f // Slightly more compact
+    val dashboardHeight = configuration.screenHeightDp.dp / 3.2f
     val cardBackground = Color.White.copy(alpha = 0.15f)
     val cardBorder = Color.White.copy(alpha = 0.2f)
 
@@ -164,9 +164,9 @@ fun DashboardOverviewSection(
         modifier = Modifier
             .fillMaxWidth()
             .height(dashboardHeight),
-        horizontalArrangement = Arrangement.spacedBy(16.dp) // More breathing room
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Card 1: Total Pending Tasks
+        // Card 1: Next Deadline Countdown
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -182,7 +182,7 @@ fun DashboardOverviewSection(
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Status",
+                    text = "Next Deadline",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = Color.White,
@@ -193,55 +193,36 @@ fun DashboardOverviewSection(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier.weight(1f).fillMaxWidth()
                 ) {
-                    val urgentRatio = if (totalTaskCount > 0) {
-                        urgentTaskCount.toFloat() / totalTaskCount.toFloat()
-                    } else 0f
-                    
-                    Canvas(modifier = Modifier.size(100.dp)) {
-                        // Background Track
-                        drawArc(
-                            color = Color.White.copy(alpha = 0.1f),
-                            startAngle = 135f,
-                            sweepAngle = 270f,
-                            useCenter = false,
-                            style = Stroke(width = 10.dp.toPx(), cap = StrokeCap.Round)
-                        )
-                        
-                        // Total Progress (Full length if > 0)
-                        if (totalTaskCount > 0) {
-                            drawArc(
-                                color = Color(0xFF339DA5).copy(alpha = 0.6f),
-                                startAngle = 135f,
-                                sweepAngle = 270f,
-                                useCenter = false,
-                                style = Stroke(width = 10.dp.toPx(), cap = StrokeCap.Round)
+                    if (daysUntilNext != null) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = if (daysUntilNext < 0) "!" else daysUntilNext.toString(),
+                                fontSize = 48.sp,
+                                fontWeight = FontWeight.Black,
+                                color = when {
+                                    daysUntilNext <= 1 -> Color(0xFFF43F5E) // Red-pink
+                                    daysUntilNext <= 3 -> Color(0xFFF3AB55) // Orange
+                                    else -> Color.White
+                                }
+                            )
+                            Text(
+                                text = when {
+                                    daysUntilNext < 0 -> "Overdue"
+                                    daysUntilNext == 0 -> "Today"
+                                    daysUntilNext == 1 -> "Day Left"
+                                    else -> "Days Left"
+                                },
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White.copy(alpha = 0.8f)
                             )
                         }
-
-                        // Urgent Highlight
-                        if (urgentTaskCount > 0) {
-                            drawArc(
-                                color = Color(0xFFF3AB55),
-                                startAngle = 135f,
-                                sweepAngle = 270f * urgentRatio,
-                                useCenter = false,
-                                style = Stroke(width = 10.dp.toPx(), cap = StrokeCap.Round)
-                            )
-                        }
-                    }
-                    
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    } else {
                         Text(
-                            text = "$urgentTaskCount",
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color(0xFFF3AB55)
-                        )
-                        Text(
-                            text = "/ $totalTaskCount",
-                            fontSize = 13.sp,
+                            text = "N/A",
+                            fontSize = 24.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White.copy(alpha = 0.8f)
+                            color = Color.White.copy(alpha = 0.3f)
                         )
                     }
                 }
@@ -269,7 +250,7 @@ fun DashboardOverviewSection(
             }
         }
 
-        // Card 2: Task Priority Overview
+        // Card 2: Price-based Priority Breakdown
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -279,6 +260,8 @@ fun DashboardOverviewSection(
                 .border(1.dp, cardBorder, RoundedCornerShape(24.dp))
                 .padding(16.dp)
         ) {
+            val totalPriorityItems = priorityCounts.values.sum()
+
             Column(
                 modifier = Modifier.fillMaxSize(),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -296,10 +279,36 @@ fun DashboardOverviewSection(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     contentAlignment = Alignment.Center
                 ) {
-                    Canvas(modifier = Modifier.size(90.dp)) {
-                        drawArc(PieColor1, startAngle = 0f, sweepAngle = 210f, useCenter = true)
-                        drawArc(PieColor2, startAngle = 210f, sweepAngle = 90f, useCenter = true)
-                        drawArc(PieColor3, startAngle = 300f, sweepAngle = 60f, useCenter = true)
+                    if (totalPriorityItems > 0) {
+                        Canvas(modifier = Modifier.size(90.dp)) {
+                            var startAngle = -90f
+                            val hRatio = priorityCounts["H"]?.toFloat() ?: 0f
+                            val mRatio = priorityCounts["M"]?.toFloat() ?: 0f
+                            val lRatio = priorityCounts["L"]?.toFloat() ?: 0f
+                            
+                            val hSweep = (hRatio / totalPriorityItems) * 360f
+                            val mSweep = (mRatio / totalPriorityItems) * 360f
+                            val lSweep = (lRatio / totalPriorityItems) * 360f
+
+                            if (hSweep > 0) {
+                                drawArc(PieColor1, startAngle, hSweep, useCenter = true)
+                                startAngle += hSweep
+                            }
+                            if (mSweep > 0) {
+                                drawArc(PieColor2, startAngle, mSweep, useCenter = true)
+                                startAngle += mSweep
+                            }
+                            if (lSweep > 0) {
+                                drawArc(PieColor3, startAngle, lSweep, useCenter = true)
+                            }
+                        }
+                    } else {
+                        Text(
+                            text = "No Items",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White.copy(alpha = 0.3f)
+                        )
                     }
                 }
 

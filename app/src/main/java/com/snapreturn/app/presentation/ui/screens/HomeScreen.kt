@@ -279,13 +279,20 @@ fun HomeScreen(
                                             tasks.filter { it.isReturned }
                                         }
                                         
-                                        val totalActiveCount = activeTasks.size
-                                        val urgentTasksCount = activeTasks.count { item ->
-                                            val daysUntil = ChronoUnit.DAYS.between(
-                                                currentDate,
-                                                item.returnDeadlineDate
-                                            )
-                                            daysUntil <= 3
+                                        val daysUntilNext = remember(activeTasks, currentDate) {
+                                            activeTasks.map { item ->
+                                                ChronoUnit.DAYS.between(currentDate, item.returnDeadlineDate).toInt()
+                                            }.minOrNull()
+                                        }
+
+                                        val priorityCounts = remember(activeTasks) {
+                                            activeTasks.groupBy { item ->
+                                                when {
+                                                    item.totalPrice >= 100.0 -> "H"
+                                                    item.totalPrice >= 25.0 -> "M"
+                                                    else -> "L"
+                                                }
+                                            }.mapValues { it.value.size }
                                         }
 
                                         val recoveredValue = returnedTasks.sumOf { it.totalPrice }
@@ -302,8 +309,8 @@ fun HomeScreen(
                                             )
                                             
                                             DashboardOverviewSection(
-                                                totalTaskCount = totalActiveCount,
-                                                urgentTaskCount = urgentTasksCount,
+                                                daysUntilNext = daysUntilNext,
+                                                priorityCounts = priorityCounts,
                                                 onScanNewClick = {
                                                     viewModel.updateSelectedNavItem(scanNavItem)
                                                 }
