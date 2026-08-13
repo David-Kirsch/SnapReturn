@@ -20,6 +20,8 @@ class PreferenceManager @Inject constructor(
     companion object {
         const val KEY_REMINDERS_ENABLED = "reminders_enabled"
         const val KEY_REMINDERS_DAYS_BEFORE = "reminders_days_before"
+        const val KEY_REMINDER_HOUR = "reminder_hour"
+        const val KEY_REMINDER_MINUTE = "reminder_minute"
     }
 
     val remindersEnabledFlow: Flow<Boolean> = callbackFlow {
@@ -42,6 +44,26 @@ class PreferenceManager @Inject constructor(
         awaitClose { sharedPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
     }.onStart { emit(remindersDaysBefore) }
 
+    val reminderHourFlow: Flow<Int> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+            if (key == KEY_REMINDER_HOUR) {
+                trySend(prefs.getInt(KEY_REMINDER_HOUR, 9))
+            }
+        }
+        sharedPreferences.registerOnSharedPreferenceChangeListener(listener)
+        awaitClose { sharedPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.onStart { emit(reminderHour) }
+
+    val reminderMinuteFlow: Flow<Int> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+            if (key == KEY_REMINDER_MINUTE) {
+                trySend(prefs.getInt(KEY_REMINDER_MINUTE, 0))
+            }
+        }
+        sharedPreferences.registerOnSharedPreferenceChangeListener(listener)
+        awaitClose { sharedPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.onStart { emit(reminderMinute) }
+
     var remindersEnabled: Boolean
         get() = sharedPreferences.getBoolean(KEY_REMINDERS_ENABLED, true)
         set(value) = sharedPreferences.edit().putBoolean(KEY_REMINDERS_ENABLED, value).apply()
@@ -49,4 +71,12 @@ class PreferenceManager @Inject constructor(
     var remindersDaysBefore: Int
         get() = sharedPreferences.getInt(KEY_REMINDERS_DAYS_BEFORE, 1)
         set(value) = sharedPreferences.edit().putInt(KEY_REMINDERS_DAYS_BEFORE, value).apply()
+
+    var reminderHour: Int
+        get() = sharedPreferences.getInt(KEY_REMINDER_HOUR, 9)
+        set(value) = sharedPreferences.edit().putInt(KEY_REMINDER_HOUR, value).apply()
+
+    var reminderMinute: Int
+        get() = sharedPreferences.getInt(KEY_REMINDER_MINUTE, 0)
+        set(value) = sharedPreferences.edit().putInt(KEY_REMINDER_MINUTE, value).apply()
 }

@@ -3,6 +3,7 @@ package com.snapreturn.app
 import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
+import com.snapreturn.app.data.local.PreferenceManager
 import com.snapreturn.app.presentation.utils.DeadlineReminderWorker
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
@@ -16,6 +17,9 @@ class SnapReturnApplication : Application(), Configuration.Provider {
     @Inject
     lateinit var workerFactory: HiltWorkerFactory
 
+    @Inject
+    lateinit var preferenceManager: PreferenceManager
+
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
             .setWorkerFactory(workerFactory)
@@ -23,7 +27,11 @@ class SnapReturnApplication : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
-        // Schedule daily check for expiring return deadlines at 9:00 AM
-        DeadlineReminderWorker.scheduleDaily(this, 8, 0)
+        // Schedule daily check for expiring return deadlines based on user preference
+        DeadlineReminderWorker.scheduleDaily(
+            this, 
+            preferenceManager.reminderHour, 
+            preferenceManager.reminderMinute
+        )
     }
 }

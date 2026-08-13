@@ -1,9 +1,12 @@
 package com.snapreturn.app.presentation.ui.viewmodel
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.snapreturn.app.data.local.PreferenceManager
+import com.snapreturn.app.presentation.utils.DeadlineReminderWorker
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -11,7 +14,8 @@ import javax.inject.Inject
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
-    private val preferenceManager: PreferenceManager
+    private val preferenceManager: PreferenceManager,
+    @ApplicationContext private val context: Context
 ) : ViewModel() {
 
     val remindersEnabled: StateFlow<Boolean> = preferenceManager.remindersEnabledFlow
@@ -20,11 +24,38 @@ class SettingsViewModel @Inject constructor(
     val remindersDaysBefore: StateFlow<Int> = preferenceManager.remindersDaysBeforeFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preferenceManager.remindersDaysBefore)
 
+    val reminderHour: StateFlow<Int> = preferenceManager.reminderHourFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preferenceManager.reminderHour)
+
+    val reminderMinute: StateFlow<Int> = preferenceManager.reminderMinuteFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preferenceManager.reminderMinute)
+
     fun toggleReminders(enabled: Boolean) {
         preferenceManager.remindersEnabled = enabled
+        if (enabled) {
+            scheduleReminder()
+        } else {
+            // Optional: cancel work if disabled
+        }
     }
 
     fun setRemindersDaysBefore(days: Int) {
         preferenceManager.remindersDaysBefore = days
+    }
+
+    fun setReminderTime(hour: Int, minute: Int) {
+        preferenceManager.reminderHour = hour
+        preferenceManager.reminderMinute = minute
+        if (preferenceManager.remindersEnabled) {
+            scheduleReminder()
+        }
+    }
+
+    private fun scheduleReminder() {
+        DeadlineReminderWorker.scheduleDaily(
+            context,
+            preferenceManager.reminderHour,
+            preferenceManager.reminderMinute
+        )
     }
 }

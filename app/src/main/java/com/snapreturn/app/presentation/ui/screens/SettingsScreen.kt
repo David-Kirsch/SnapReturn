@@ -33,7 +33,10 @@ fun SettingsScreen(
     val context = LocalContext.current
     val remindersEnabled by viewModel.remindersEnabled.collectAsState()
     val remindersDaysBefore by viewModel.remindersDaysBefore.collectAsState()
+    val reminderHour by viewModel.reminderHour.collectAsState()
+    val reminderMinute by viewModel.reminderMinute.collectAsState()
     
+    var showTimePicker by remember { mutableStateOf(false) }
     var showTriggerButton by remember { mutableStateOf(false) }
 
     // Shake detection for debug mode
@@ -114,6 +117,42 @@ fun SettingsScreen(
                             activeTrackColor = Color(0xFF287983),
                             inactiveTrackColor = Color.White.copy(alpha = 0.5f)
                         )
+                    )
+                }
+                
+                HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = Color.White.copy(alpha = 0.3f))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showTimePicker = true }
+                        .padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = "Reminder Time",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = TextDark
+                        )
+                        Text(
+                            text = remember(reminderHour, reminderMinute) {
+                                val hour = if (reminderHour % 12 == 0) 12 else reminderHour % 12
+                                val amPm = if (reminderHour < 12) "AM" else "PM"
+                                String.format("%d:%02d %s", hour, reminderMinute, amPm)
+                            },
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF287983)
+                        )
+                    }
+                    Text(
+                        text = "Edit",
+                        fontSize = 14.sp,
+                        color = Color(0xFF287983),
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }
@@ -202,6 +241,35 @@ fun SettingsScreen(
             }
             Spacer(modifier = Modifier.height(100.dp)) // Bottom Nav spacing
         }
+    }
+
+    if (showTimePicker) {
+        val timePickerState = rememberTimePickerState(
+            initialHour = reminderHour,
+            initialMinute = reminderMinute
+        )
+        
+        AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.setReminderTime(timePickerState.hour, timePickerState.minute)
+                    showTimePicker = false
+                }) {
+                    Text("OK", color = Color(0xFF287983))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTimePicker = false }) {
+                    Text("Cancel", color = Color.Gray)
+                }
+            },
+            text = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    TimePicker(state = timePickerState)
+                }
+            }
+        )
     }
 }
 
