@@ -177,8 +177,8 @@ fun CategoriesScreen(
                 ) {
                     Text(
                         text = "No items scanned yet.\nScan a receipt to see categories!",
-                        color = Color.White.copy(alpha = 0.9f),
-                        fontWeight = FontWeight.Medium,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                 }

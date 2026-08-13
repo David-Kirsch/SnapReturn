@@ -13,7 +13,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -49,21 +48,18 @@ fun QuickActionsRow(
             label = "Scan",
             icon = Icons.Default.DocumentScanner,
             onClick = onScanClick,
-            containerColor = Color(0xFF339DA5),
             modifier = Modifier.weight(1f)
         )
         QuickActionButton(
             label = "Manual",
             icon = Icons.Default.Add,
             onClick = onManualClick,
-            containerColor = Color.White.copy(alpha = 0.12f),
             modifier = Modifier.weight(1f)
         )
         QuickActionButton(
             label = "Import",
             icon = Icons.Default.PhotoLibrary,
             onClick = onImportClick,
-            containerColor = Color.White.copy(alpha = 0.12f),
             modifier = Modifier.weight(1f)
         )
     }
@@ -74,19 +70,16 @@ private fun QuickActionButton(
     label: String,
     icon: ImageVector,
     onClick: () -> Unit,
-    containerColor: Color,
     modifier: Modifier = Modifier
 ) {
-    Surface(
+    Box(
         modifier = modifier
-            .height(52.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .height(54.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color.White.copy(alpha = 0.08f))
+            .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(18.dp))
             .clickable { onClick() },
-        color = containerColor,
-        border = if (containerColor != Color(0xFF339DA5)) 
-                 androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.15f)) 
-                 else null,
-        shadowElevation = 4.dp
+        contentAlignment = Alignment.Center
     ) {
         Row(
             modifier = Modifier.fillMaxSize(),
@@ -97,14 +90,15 @@ private fun QuickActionButton(
                 imageVector = icon,
                 contentDescription = label,
                 tint = Color.White,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(22.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = label,
                 color = Color.White,
                 fontSize = 14.sp,
-                fontWeight = FontWeight.ExtraBold
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 0.5.sp
             )
         }
     }

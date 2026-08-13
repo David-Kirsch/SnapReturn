@@ -679,24 +679,26 @@ fun SearchSection(
         ) {
             val chipColors = FilterChipDefaults.filterChipColors(
                 selectedContainerColor = Color.White,
-                selectedLabelColor = Color(0xFF1E6068),
-                containerColor = Color.White.copy(alpha = 0.1f),
-                labelColor = Color.White.copy(alpha = 0.8f)
+                selectedLabelColor = Color(0xFF0F3D42),
+                containerColor = Color.White.copy(alpha = 0.15f),
+                labelColor = Color.White.copy(alpha = 0.9f)
             )
             
             FilterChip(
                 selected = searchType == SearchType.ITEM,
                 onClick = { onSearchTypeChange(SearchType.ITEM) },
-                label = { Text("Item Name", fontWeight = FontWeight.ExtraBold) },
+                label = { Text("Item Name", fontSize = 14.sp) },
                 colors = chipColors,
-                border = null
+                border = null,
+                modifier = Modifier.height(40.dp)
             )
             FilterChip(
                 selected = searchType == SearchType.MERCHANT,
                 onClick = { onSearchTypeChange(SearchType.MERCHANT) },
-                label = { Text("Merchant", fontWeight = FontWeight.ExtraBold) },
+                label = { Text("Merchant", fontSize = 14.sp) },
                 colors = chipColors,
-                border = null
+                border = null,
+                modifier = Modifier.height(40.dp)
             )
         }
 

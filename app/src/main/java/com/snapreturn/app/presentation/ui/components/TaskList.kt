@@ -68,11 +68,11 @@ fun TaskListSection(
             ) {
                 Text(
                     text = "No upcoming return deadlines.\nScan a receipt to get started!",
-                    color = Color.White.copy(alpha = 0.7f),
-                    fontSize = 14.sp,
+                    color = Color.White,
+                    fontSize = 15.sp,
                     textAlign = TextAlign.Center,
-                    lineHeight = 20.sp,
-                    fontWeight = FontWeight.Medium
+                    lineHeight = 22.sp,
+                    fontWeight = FontWeight.Bold
                 )
             }
         } else {
