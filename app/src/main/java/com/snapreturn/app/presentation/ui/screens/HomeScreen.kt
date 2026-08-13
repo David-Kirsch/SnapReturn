@@ -37,6 +37,8 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.snapreturn.app.domain.model.ReceiptItem
 import com.snapreturn.app.presentation.ui.components.BottomNavigationBar
+import com.snapreturn.app.presentation.ui.components.FinancialImpactCard
+import com.snapreturn.app.presentation.ui.components.CategoryPulseSection
 import com.snapreturn.app.presentation.ui.components.DashboardOverviewSection
 import com.snapreturn.app.presentation.ui.components.TaskDetailEditCard
 import com.snapreturn.app.presentation.ui.components.TaskDetailViewCard
@@ -273,6 +275,10 @@ fun HomeScreen(
                                         val activeTasks = remember(tasks, currentDate) {
                                             tasks.filter { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) }
                                         }
+                                        val returnedTasks = remember(tasks) {
+                                            tasks.filter { it.isReturned }
+                                        }
+                                        
                                         val totalActiveCount = activeTasks.size
                                         val urgentTasksCount = activeTasks.count { item ->
                                             val daysUntil = ChronoUnit.DAYS.between(
@@ -281,14 +287,30 @@ fun HomeScreen(
                                             )
                                             daysUntil <= 3
                                         }
+
+                                        val recoveredValue = returnedTasks.sumOf { it.totalPrice }
+                                        val activeValue = activeTasks.sumOf { it.totalPrice }
                                         
-                                        DashboardOverviewSection(
-                                            totalTaskCount = totalActiveCount,
-                                            urgentTaskCount = urgentTasksCount,
-                                            onScanNewClick = {
-                                                viewModel.updateSelectedNavItem(scanNavItem)
-                                            }
-                                        )
+                                        val categoryCounts = activeTasks.groupBy { it.category }
+                                            .mapValues { it.value.size }
+                                            .toSortedMap()
+
+                                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                            FinancialImpactCard(
+                                                activeValue = activeValue,
+                                                recoveredValue = recoveredValue
+                                            )
+                                            
+                                            DashboardOverviewSection(
+                                                totalTaskCount = totalActiveCount,
+                                                urgentTaskCount = urgentTasksCount,
+                                                onScanNewClick = {
+                                                    viewModel.updateSelectedNavItem(scanNavItem)
+                                                }
+                                            )
+
+                                            CategoryPulseSection(categoryCounts = categoryCounts)
+                                        }
                                     }
                                     "tasks" -> {
                                         SearchSection(
