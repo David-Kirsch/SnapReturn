@@ -153,6 +153,7 @@ fun CategoryPulseSection(
 fun DashboardOverviewSection(
     daysUntilNext: Int?,
     priorityCounts: Map<String, Int>,
+    remindersDaysBefore: Int = 3,
     onScanNewClick: () -> Unit
 ) {
     val configuration = LocalConfiguration.current
@@ -201,7 +202,7 @@ fun DashboardOverviewSection(
                                 fontWeight = FontWeight.Black,
                                 color = when {
                                     daysUntilNext <= 1 -> Color(0xFFF43F5E) // Red-pink
-                                    daysUntilNext <= 3 -> Color(0xFFF3AB55) // Orange
+                                    daysUntilNext <= remindersDaysBefore -> Color(0xFFF3AB55) // Orange based on user setting
                                     else -> Color.White
                                 }
                             )

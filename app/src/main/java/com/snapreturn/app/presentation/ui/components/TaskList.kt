@@ -44,6 +44,7 @@ fun TaskListSection(
     tasks: List<ReceiptItem> = emptyList(),
     limit: Int? = null,
     currentDate: LocalDate = LocalDate.now(),
+    remindersDaysBefore: Int = 3,
     onTaskClick: (ReceiptItem) -> Unit = {},
     onTaskEdit: (ReceiptItem) -> Unit = {},
     onTaskDelete: (ReceiptItem) -> Unit = {}
@@ -89,7 +90,7 @@ fun TaskListSection(
                         onDelete = { onTaskDelete(task) }
                     ) {
                         TaskListItem(
-                            task = task.toUiModel(currentDate),
+                            task = task.toUiModel(currentDate, remindersDaysBefore),
                             onTaskClick = { onTaskClick(task) }
                         )
                     }
@@ -99,7 +100,7 @@ fun TaskListSection(
     }
 }
 
-private fun ReceiptItem.toUiModel(currentDate: LocalDate): TaskListItemData {
+private fun ReceiptItem.toUiModel(currentDate: LocalDate, remindersDaysBefore: Int = 3): TaskListItemData {
     val daysUntil = ChronoUnit.DAYS.between(currentDate, this.returnDeadlineDate)
     val status = when {
         this.isReturned -> "Returned"
@@ -133,7 +134,7 @@ private fun ReceiptItem.toUiModel(currentDate: LocalDate): TaskListItemData {
         status = status,
         amount = formattedPrice,
         notificationCount = if (daysUntil <= 1 && !this.isReturned) 1 else 0,
-        isOverdue = daysUntil <= 3 && !this.isReturned
+        isOverdue = daysUntil <= remindersDaysBefore && !this.isReturned
     )
 }
 

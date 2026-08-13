@@ -30,6 +30,12 @@ class SettingsViewModel @Inject constructor(
     val reminderMinute: StateFlow<Int> = preferenceManager.reminderMinuteFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preferenceManager.reminderMinute)
 
+    val priorityHighThreshold: StateFlow<Int> = preferenceManager.priorityHighThresholdFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preferenceManager.priorityHighThreshold)
+
+    val priorityMediumThreshold: StateFlow<Int> = preferenceManager.priorityMediumThresholdFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preferenceManager.priorityMediumThreshold)
+
     fun toggleReminders(enabled: Boolean) {
         preferenceManager.remindersEnabled = enabled
         if (enabled) {
@@ -41,6 +47,14 @@ class SettingsViewModel @Inject constructor(
 
     fun setRemindersDaysBefore(days: Int) {
         preferenceManager.remindersDaysBefore = days
+    }
+
+    fun setPriorityHighThreshold(amount: Int) {
+        preferenceManager.priorityHighThreshold = amount
+    }
+
+    fun setPriorityMediumThreshold(amount: Int) {
+        preferenceManager.priorityMediumThreshold = amount
     }
 
     fun setReminderTime(hour: Int, minute: Int) {

@@ -35,6 +35,8 @@ fun SettingsScreen(
     val remindersDaysBefore by viewModel.remindersDaysBefore.collectAsState()
     val reminderHour by viewModel.reminderHour.collectAsState()
     val reminderMinute by viewModel.reminderMinute.collectAsState()
+    val priorityHighThreshold by viewModel.priorityHighThreshold.collectAsState()
+    val priorityMediumThreshold by viewModel.priorityMediumThreshold.collectAsState()
     
     var showTimePicker by remember { mutableStateOf(false) }
     var showTriggerButton by remember { mutableStateOf(false) }
@@ -155,6 +157,80 @@ fun SettingsScreen(
                         fontWeight = FontWeight.Bold
                     )
                 }
+            }
+        }
+
+        // Priority Thresholds Card
+        SettingsCard(title = "Priority Thresholds") {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text(
+                    text = "Define your priority levels based on item price.",
+                    fontSize = 12.sp,
+                    color = TextMuted
+                )
+                
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "High (H) ≥",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextDark
+                        )
+                        OutlinedTextField(
+                            value = priorityHighThreshold.toString(),
+                            onValueChange = { 
+                                it.toIntOrNull()?.let { amount -> viewModel.setPriorityHighThreshold(amount) }
+                            },
+                            prefix = { Text("$") },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            singleLine = true,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = Color(0xFF287983),
+                                unfocusedBorderColor = Color.White.copy(alpha = 0.5f),
+                                focusedContainerColor = Color.White.copy(alpha = 0.3f),
+                                unfocusedContainerColor = Color.White.copy(alpha = 0.3f)
+                            )
+                        )
+                    }
+                    
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Medium (M) ≥",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextDark
+                        )
+                        OutlinedTextField(
+                            value = priorityMediumThreshold.toString(),
+                            onValueChange = { 
+                                it.toIntOrNull()?.let { amount -> viewModel.setPriorityMediumThreshold(amount) }
+                            },
+                            prefix = { Text("$") },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            singleLine = true,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = Color(0xFF287983),
+                                unfocusedBorderColor = Color.White.copy(alpha = 0.5f),
+                                focusedContainerColor = Color.White.copy(alpha = 0.3f),
+                                unfocusedContainerColor = Color.White.copy(alpha = 0.3f)
+                            )
+                        )
+                    }
+                }
+                
+                Text(
+                    text = "Items below $$priorityMediumThreshold will be marked as Low (L).",
+                    fontSize = 11.sp,
+                    color = TextMuted,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
             }
         }
 

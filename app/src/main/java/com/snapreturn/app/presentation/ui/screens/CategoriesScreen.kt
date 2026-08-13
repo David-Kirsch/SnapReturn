@@ -89,6 +89,7 @@ class DragAndDropState(
 fun CategoriesScreen(
     viewModel: EmptyStateViewModel,
     currentDate: LocalDate = LocalDate.now(),
+    remindersDaysBefore: Int = 3,
     showAddCategoryDialog: Boolean = false,
     onDismissAddCategoryDialog: () -> Unit = {},
     onTaskClick: (ReceiptItem) -> Unit,
@@ -201,7 +202,8 @@ fun CategoriesScreen(
                                 rootCoordinates = rootCoordinates,
                                 onTaskClick = onTaskClick,
                                 onTaskEdit = onTaskEdit,
-                                onTaskDelete = { viewModel.deleteTask(it) }
+                                onTaskDelete = { viewModel.deleteTask(it) },
+                                remindersDaysBefore = remindersDaysBefore
                             )
                         }
                     }
@@ -228,7 +230,7 @@ fun CategoriesScreen(
                     }
             ) {
                 TaskListItem(
-                    task = item.toUiModel(currentDate),
+                    task = item.toUiModel(currentDate, remindersDaysBefore),
                     onTaskClick = {}
                 )
             }
@@ -245,7 +247,8 @@ fun CategorySection(
     rootCoordinates: LayoutCoordinates?,
     onTaskClick: (ReceiptItem) -> Unit,
     onTaskEdit: (ReceiptItem) -> Unit,
-    onTaskDelete: (ReceiptItem) -> Unit
+    onTaskDelete: (ReceiptItem) -> Unit,
+    remindersDaysBefore: Int = 3
 ) {
     var expanded by remember { mutableStateOf(category != "Expired Items") }
     val isTarget = dragAndDropState.currentTargetCategory == category
@@ -361,7 +364,7 @@ fun CategorySection(
                             onDelete = { onTaskDelete(item) }
                         ) {
                             TaskListItem(
-                                task = item.toUiModel(currentDate),
+                                task = item.toUiModel(currentDate, remindersDaysBefore),
                                 onTaskClick = { onTaskClick(item) }
                             )
                         }
@@ -372,7 +375,7 @@ fun CategorySection(
     }
 }
 
-private fun ReceiptItem.toUiModel(currentDate: LocalDate): com.snapreturn.app.presentation.ui.components.TaskListItemData {
+private fun ReceiptItem.toUiModel(currentDate: LocalDate, remindersDaysBefore: Int = 3): com.snapreturn.app.presentation.ui.components.TaskListItemData {
     val daysUntil = ChronoUnit.DAYS.between(currentDate, this.returnDeadlineDate)
     val status = when {
         this.isReturned -> "Returned"
@@ -405,6 +408,6 @@ private fun ReceiptItem.toUiModel(currentDate: LocalDate): com.snapreturn.app.pr
         status = status,
         amount = formattedPrice,
         notificationCount = if (daysUntil <= 1 && !this.isReturned) 1 else 0,
-        isOverdue = daysUntil <= 3 && !this.isReturned
+        isOverdue = daysUntil <= remindersDaysBefore && !this.isReturned
     )
 }

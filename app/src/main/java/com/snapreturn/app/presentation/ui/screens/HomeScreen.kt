@@ -70,6 +70,9 @@ fun HomeScreen(
     val selectedTaskForView by viewModel.selectedTaskForView.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val searchType by viewModel.searchType.collectAsState()
+    val remindersDaysBefore by settingsViewModel.remindersDaysBefore.collectAsState()
+    val priorityHighThreshold by settingsViewModel.priorityHighThreshold.collectAsState()
+    val priorityMediumThreshold by settingsViewModel.priorityMediumThreshold.collectAsState()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -285,11 +288,11 @@ fun HomeScreen(
                                             }.minOrNull()
                                         }
 
-                                        val priorityCounts = remember(activeTasks) {
+                                        val priorityCounts = remember(activeTasks, priorityHighThreshold, priorityMediumThreshold) {
                                             activeTasks.groupBy { item ->
                                                 when {
-                                                    item.totalPrice >= 100.0 -> "H"
-                                                    item.totalPrice >= 25.0 -> "M"
+                                                    item.totalPrice >= priorityHighThreshold.toDouble() -> "H"
+                                                    item.totalPrice >= priorityMediumThreshold.toDouble() -> "M"
                                                     else -> "L"
                                                 }
                                             }.mapValues { it.value.size }
@@ -311,6 +314,7 @@ fun HomeScreen(
                                             DashboardOverviewSection(
                                                 daysUntilNext = daysUntilNext,
                                                 priorityCounts = priorityCounts,
+                                                remindersDaysBefore = remindersDaysBefore,
                                                 onScanNewClick = {
                                                     viewModel.updateSelectedNavItem(scanNavItem)
                                                 }
@@ -351,13 +355,13 @@ fun HomeScreen(
                                         color = Color.White
                                     )
 
-                                    val filteredTasks = remember(tasks, currentTab, currentDate, searchQuery, searchType) {
+                                    val filteredTasks = remember(tasks, currentTab, currentDate, searchQuery, searchType, remindersDaysBefore) {
                                         val baseList = if (currentTab == "home") {
                                             tasks.filter { item ->
                                                 !item.isReturned && ChronoUnit.DAYS.between(
                                                     currentDate,
                                                     item.returnDeadlineDate
-                                                ) in 0..3
+                                                ) in 0..remindersDaysBefore
                                             }
                                         } else {
                                             // "All Items" tab - filter out expired ones as they live in Categories
@@ -382,6 +386,7 @@ fun HomeScreen(
                                         tasks = filteredTasks,
                                         limit = null,
                                         currentDate = currentDate,
+                                        remindersDaysBefore = remindersDaysBefore,
                                         onTaskClick = { task ->
                                             viewModel.updateSelectedNavItem(tasksNavItem, resetOverlays = false)
                                             viewModel.selectTaskForView(task)
@@ -435,6 +440,7 @@ fun HomeScreen(
                         CategoriesScreen(
                             viewModel = viewModel,
                             currentDate = currentDate,
+                            remindersDaysBefore = remindersDaysBefore,
                             showAddCategoryDialog = showAddCategoryDialog,
                             onDismissAddCategoryDialog = { showAddCategoryDialog = false },
                             onTaskClick = { task ->

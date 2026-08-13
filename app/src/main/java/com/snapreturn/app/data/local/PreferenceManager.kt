@@ -23,6 +23,8 @@ class PreferenceManager @Inject constructor(
         const val KEY_REMINDER_HOUR = "reminder_hour"
         const val KEY_REMINDER_MINUTE = "reminder_minute"
         const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
+        const val KEY_PRIORITY_HIGH_THRESHOLD = "priority_high_threshold"
+        const val KEY_PRIORITY_MEDIUM_THRESHOLD = "priority_medium_threshold"
     }
 
     val remindersEnabledFlow: Flow<Boolean> = callbackFlow {
@@ -65,6 +67,26 @@ class PreferenceManager @Inject constructor(
         awaitClose { sharedPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
     }.onStart { emit(reminderMinute) }
 
+    val priorityHighThresholdFlow: Flow<Int> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+            if (key == KEY_PRIORITY_HIGH_THRESHOLD) {
+                trySend(prefs.getInt(KEY_PRIORITY_HIGH_THRESHOLD, 100))
+            }
+        }
+        sharedPreferences.registerOnSharedPreferenceChangeListener(listener)
+        awaitClose { sharedPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.onStart { emit(priorityHighThreshold) }
+
+    val priorityMediumThresholdFlow: Flow<Int> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+            if (key == KEY_PRIORITY_MEDIUM_THRESHOLD) {
+                trySend(prefs.getInt(KEY_PRIORITY_MEDIUM_THRESHOLD, 25))
+            }
+        }
+        sharedPreferences.registerOnSharedPreferenceChangeListener(listener)
+        awaitClose { sharedPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.onStart { emit(priorityMediumThreshold) }
+
     var remindersEnabled: Boolean
         get() = sharedPreferences.getBoolean(KEY_REMINDERS_ENABLED, true)
         set(value) = sharedPreferences.edit().putBoolean(KEY_REMINDERS_ENABLED, value).apply()
@@ -84,4 +106,12 @@ class PreferenceManager @Inject constructor(
     var onboardingCompleted: Boolean
         get() = sharedPreferences.getBoolean(KEY_ONBOARDING_COMPLETED, false)
         set(value) = sharedPreferences.edit().putBoolean(KEY_ONBOARDING_COMPLETED, value).apply()
+
+    var priorityHighThreshold: Int
+        get() = sharedPreferences.getInt(KEY_PRIORITY_HIGH_THRESHOLD, 100)
+        set(value) = sharedPreferences.edit().putInt(KEY_PRIORITY_HIGH_THRESHOLD, value).apply()
+
+    var priorityMediumThreshold: Int
+        get() = sharedPreferences.getInt(KEY_PRIORITY_MEDIUM_THRESHOLD, 25)
+        set(value) = sharedPreferences.edit().putInt(KEY_PRIORITY_MEDIUM_THRESHOLD, value).apply()
 }
