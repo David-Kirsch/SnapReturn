@@ -378,7 +378,7 @@ private fun ViewField(
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Text(
             text = label,
@@ -386,38 +386,28 @@ private fun ViewField(
             fontWeight = FontWeight.SemiBold,
             color = Color(0xFF4A505A)
         )
-        Box(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(if (isMultiLine) Modifier.heightIn(min = 56.dp) else Modifier.height(56.dp))
-                .background(
-                    color = Color.White.copy(alpha = 0.4f),
-                    shape = RoundedCornerShape(8.dp)
-                )
-                .border(1.dp, Color(0xFF8A909A), RoundedCornerShape(8.dp))
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            contentAlignment = Alignment.CenterStart
+                .padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (icon != null) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                        tint = Color(0xFF4A505A)
-                    )
-                }
-                Text(
-                    text = value,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = Color(0xFF0F1115),
-                    maxLines = if (isMultiLine) 4 else 1
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = Color(0xFF287983)
                 )
             }
+            Text(
+                text = value,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF0F1115),
+                maxLines = if (isMultiLine) 10 else 1
+            )
         }
     }
 }
