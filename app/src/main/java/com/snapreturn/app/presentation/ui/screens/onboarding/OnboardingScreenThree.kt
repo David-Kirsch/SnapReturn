@@ -183,8 +183,7 @@ fun OnboardingScreenThree(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .fillMaxHeight()
-                                    .clickable { onRequestPermissionsClick() },
+                                    .fillMaxHeight(),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
@@ -200,8 +199,7 @@ fun OnboardingScreenThree(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .fillMaxHeight()
-                                    .clickable { onRequestPermissionsClick() },
+                                    .fillMaxHeight(),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
