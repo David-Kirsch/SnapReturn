@@ -44,6 +44,7 @@ fun TaskDetailViewCard(
     val cardShape = RoundedCornerShape(32.dp)
     var showFullImage by remember { mutableStateOf(false) }
     var showFullBarcode by remember { mutableStateOf(false) }
+    var showDeadlineNotice by remember { mutableStateOf(false) }
 
     val barcodeBitmap = remember(task.barcodeValue, task.barcodeFormat) {
         task.barcodeValue?.let { value ->
@@ -136,12 +137,22 @@ fun TaskDetailViewCard(
                     modifier = Modifier.weight(1f)
                 )
 
+                val deadlineColor = when {
+                    task.isDeadlineManuallyEdited -> Color(0xFF0F1115) // Black
+                    task.confidence == "high" -> Color(0xFF2E7D32) // Green
+                    task.confidence == "low" -> Color(0xFFF57C00) // Amber/Orange
+                    else -> Color(0xFF0F1115)
+                }
+
                 ViewField(
                     label = "Deadline",
                     value = task.returnDeadlineDate.format(
                         DateTimeFormatter.ofPattern("MMM dd, yyyy")
                     ),
                     icon = Icons.Default.CalendarToday,
+                    valueColor = deadlineColor,
+                    trailingIcon = if (!task.isDeadlineManuallyEdited) Icons.Default.Info else null,
+                    onTrailingIconClick = { showDeadlineNotice = true },
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -366,6 +377,24 @@ fun TaskDetailViewCard(
             onDismiss = { showFullBarcode = false }
         )
     }
+
+    // Deadline Notice Dialog
+    if (showDeadlineNotice) {
+        AlertDialog(
+            onDismissRequest = { showDeadlineNotice = false },
+            confirmButton = {
+                TextButton(onClick = { showDeadlineNotice = false }) {
+                    Text("Got it")
+                }
+            },
+            title = { Text("Return Deadline Notice") },
+            text = {
+                Text(
+                    "This return date is an AI-generated estimate calculated from the scanned merchant and item category. Policies can vary based on payment method or store discretion. Always cross-check with your physical or original store receipt."
+                )
+            }
+        )
+    }
 }
 
 @Composable
@@ -374,6 +403,9 @@ private fun ViewField(
     value: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     isMultiLine: Boolean = false,
+    valueColor: Color = Color(0xFF0F1115),
+    trailingIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    onTrailingIconClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -405,9 +437,23 @@ private fun ViewField(
                 text = value,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color(0xFF0F1115),
-                maxLines = if (isMultiLine) 10 else 1
+                color = valueColor,
+                maxLines = if (isMultiLine) 10 else 1,
+                modifier = Modifier.weight(1f, fill = false)
             )
+            if (trailingIcon != null) {
+                IconButton(
+                    onClick = onTrailingIconClick,
+                    modifier = Modifier.size(24.dp)
+                ) {
+                    Icon(
+                        imageVector = trailingIcon,
+                        contentDescription = "More Info",
+                        modifier = Modifier.size(16.dp),
+                        tint = Color.Gray
+                    )
+                }
+            }
         }
     }
 }

@@ -126,7 +126,8 @@ class ScanViewModel @Inject constructor(
                             barcodeFormat = currentState.receipt.barcodeFormat,
                             returnPolicyDays = returnDays,
                             returnDeadlineDate = currentState.receipt.purchaseDate.plusDays(returnDays.toLong()),
-                            notes = policyResult.notes
+                            notes = policyResult.notes,
+                            confidence = policyResult.confidence
                         )
                     }
                 }.awaitAll()

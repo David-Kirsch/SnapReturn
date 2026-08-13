@@ -41,7 +41,8 @@ class GeminiReceiptParser @Inject constructor(
 
     data class PolicyResult(
         val returnDays: Int,
-        val notes: String?
+        val notes: String?,
+        val confidence: String?
     )
 
     /**
@@ -178,12 +179,13 @@ class GeminiReceiptParser @Inject constructor(
             }
             
             val notes = result?.get("notes") as? String
+            val confidence = result?.get("confidence") as? String
             
-            Log.d("GeminiReceiptParser", "Policy search for $itemName at $merchantName: $days days, notes: $notes")
-            PolicyResult(days, notes)
+            Log.d("GeminiReceiptParser", "Policy search for $itemName at $merchantName: $days days, notes: $notes, confidence: $confidence")
+            PolicyResult(days, notes, confidence)
         } catch (e: Exception) {
             Log.w("GeminiReceiptParser", "Failed to fetch return policy for $itemName, defaulting to 30", e)
-            PolicyResult(30, null)
+            PolicyResult(30, null, "low")
         }
     }
 

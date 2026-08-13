@@ -36,6 +36,8 @@ data class ReceiptItemEntity(
     val imageUri: String? = null,
     val barcodeValue: String? = null,
     val barcodeFormat: String? = null,
+    val confidence: String? = null,
+    val isDeadlineManuallyEdited: Boolean = false,
     val merchantName: String = "",
     val isReturned: Boolean = false,
     val returnedAt: Long? = null,

@@ -46,6 +46,7 @@ fun TaskDetailEditCard(
     var priceText by remember(task) { mutableStateOf(String.format("%.2f", task.totalPrice)) }
     var notesText by remember(task) { mutableStateOf(task.notes ?: "") }
     var selectedDate by remember(task) { mutableStateOf(task.returnDeadlineDate) }
+    var isDeadlineEdited by remember(task) { mutableStateOf(task.isDeadlineManuallyEdited) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showFullImage by remember { mutableStateOf(false) }
     var showFullBarcode by remember { mutableStateOf(false) }
@@ -312,7 +313,8 @@ fun TaskDetailEditCard(
                             itemName = title,
                             totalPrice = parsedPrice,
                             notes = notesText.ifBlank { null },
-                            returnDeadlineDate = selectedDate
+                            returnDeadlineDate = selectedDate,
+                            isDeadlineManuallyEdited = isDeadlineEdited
                         )
                         onSaveTask(updatedTask)
                     },
@@ -353,7 +355,10 @@ fun TaskDetailEditCard(
                         val newDate = java.time.Instant.ofEpochMilli(millis)
                             .atZone(java.time.ZoneId.of("UTC"))
                             .toLocalDate()
-                        selectedDate = newDate
+                        if (newDate != selectedDate) {
+                            selectedDate = newDate
+                            isDeadlineEdited = true
+                        }
                     }
                     showDatePicker = false
                 }) {

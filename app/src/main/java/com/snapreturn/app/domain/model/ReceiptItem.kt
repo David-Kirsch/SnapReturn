@@ -22,6 +22,8 @@ data class ReceiptItem(
     val imageUri: String? = null,
     val barcodeValue: String? = null,
     val barcodeFormat: String? = null,
+    val confidence: String? = null,
+    val isDeadlineManuallyEdited: Boolean = false,
     val merchantName: String = "",
     val calendarEventId: Long? = null,
     val isReturned: Boolean = false,
