@@ -32,7 +32,8 @@ import java.time.format.DateTimeFormatter
 fun TaskDetailViewCard(
     task: ReceiptItem,
     onClose: () -> Unit,
-    onMarkAsReturned: (ReceiptItem) -> Unit = {}
+    onMarkAsReturned: (ReceiptItem) -> Unit = {},
+    onRevertReturn: (ReceiptItem) -> Unit = {}
 ) {
     val cardShape = RoundedCornerShape(32.dp)
     var showFullImage by remember { mutableStateOf(false) }
@@ -182,17 +183,17 @@ fun TaskDetailViewCard(
             Spacer(modifier = Modifier.height(8.dp))
 
             // Returned Button
-            if (!task.isReturned) {
-                val buttonShape = RoundedCornerShape(16.dp)
-                val SteelPlateGradient = Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFFF2F4F7),
-                        Color(0xFFDCDFE5),
-                        Color(0xFFBCC1CA),
-                        Color(0xFFA0A5B0)
-                    )
+            val buttonShape = RoundedCornerShape(16.dp)
+            val SteelPlateGradient = Brush.verticalGradient(
+                colors = listOf(
+                    Color(0xFFF2F4F7),
+                    Color(0xFFDCDFE5),
+                    Color(0xFFBCC1CA),
+                    Color(0xFFA0A5B0)
                 )
+            )
 
+            if (!task.isReturned) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -222,6 +223,42 @@ fun TaskDetailViewCard(
                         Icon(
                             imageVector = Icons.Default.Check,
                             contentDescription = "Returned",
+                            modifier = Modifier.size(20.dp),
+                            tint = Color(0xFF0C0D10)
+                        )
+                    }
+                }
+            } else {
+                // Undo Return Button
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .shadow(elevation = 4.dp, shape = buttonShape)
+                        .clip(buttonShape)
+                        .border(1.5.dp, Color(0xFF5E646E), buttonShape)
+                        .background(brush = SteelPlateGradient)
+                        .padding(1.dp)
+                        .border(1.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(15.dp))
+                        .clickable {
+                            onRevertReturn(task)
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Undo Return Status",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF0C0D10)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Icon(
+                            imageVector = Icons.Default.Close, // Using Close for "Undo"
+                            contentDescription = "Undo",
                             modifier = Modifier.size(20.dp),
                             tint = Color(0xFF0C0D10)
                         )

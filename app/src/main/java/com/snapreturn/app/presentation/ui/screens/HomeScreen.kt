@@ -257,6 +257,10 @@ fun HomeScreen(
                                         onMarkAsReturned = {
                                             viewModel.markAsReturned(it)
                                             viewModel.selectTaskForView(null)
+                                        },
+                                        onRevertReturn = {
+                                            viewModel.revertReturnedItem(it)
+                                            viewModel.selectTaskForView(null)
                                         }
                                     )
                                 }

@@ -73,6 +73,11 @@ interface ReceiptRepository {
     suspend fun markItemAsReturned(itemId: Long): Result<Unit>
 
     /**
+     * Revert a returned item back to active state.
+     */
+    suspend fun unmarkItemAsReturned(itemId: Long): Result<Unit>
+
+    /**
      * Delete an item and its associated resources.
      */
     suspend fun deleteReceiptItem(itemId: Long): Result<Unit>

@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.snapreturn.app.data.repository.ReceiptRepository
 import com.snapreturn.app.domain.model.ReceiptItem
 import com.snapreturn.app.domain.usecase.GetUpcomingDeadlinesUseCase
 import com.snapreturn.app.domain.usecase.UpdateReceiptItemUseCase
@@ -31,7 +32,8 @@ class EmptyStateViewModel @Inject constructor(
     private val updateReceiptItemUseCase: UpdateReceiptItemUseCase,
     private val calendarSync: CalendarSyncManager,
     private val deleteReceiptItemUseCase: DeleteReceiptItemUseCase,
-    private val markItemAsReturnedUseCase: MarkItemAsReturnedUseCase
+    private val markItemAsReturnedUseCase: MarkItemAsReturnedUseCase,
+    private val repository: ReceiptRepository
 ) : ViewModel() {
 
     private val _selectedNavigationItem = MutableStateFlow<NavigationItem?>(
@@ -161,8 +163,8 @@ class EmptyStateViewModel @Inject constructor(
             try {
                 isSyncInProgress = true
                 
-                // Get absolute latest items from the StateFlow
-                val currentItems = tasks.value
+                // Fetch absolute latest unreturned items from repository to avoid stale state
+                val currentItems = repository.getAllUnreturnedItems().first()
                 val toSync = currentItems.filter { 
                     it.calendarEventId == null && (force || !attemptedSyncIds.contains(it.id)) 
                 }
@@ -220,6 +222,20 @@ class EmptyStateViewModel @Inject constructor(
             }
             
             markItemAsReturnedUseCase.execute(receiptId, itemId)
+        }
+    }
+
+    /**
+     * Revert a returned item back to active
+     */
+    fun revertReturnedItem(task: ReceiptItem) {
+        viewModelScope.launch {
+            val itemId = task.id.toLongOrNull() ?: 0L
+            attemptedSyncIds.remove(task.id)
+            repository.unmarkItemAsReturned(itemId)
+            // After reverting, the calendarEventId is null in DB, 
+            // so syncMissingCalendarEvents will pick it up
+            syncMissingCalendarEvents()
         }
     }
 

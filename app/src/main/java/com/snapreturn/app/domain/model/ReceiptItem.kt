@@ -17,6 +17,7 @@ data class ReceiptItem(
     val returnDeadlineDate: LocalDate,
     val returnPolicyDays: Int,
     val category: String = "Other",
+    val originalCategory: String? = null,
     val notes: String?,
     val imageUri: String? = null,
     val merchantName: String = "",

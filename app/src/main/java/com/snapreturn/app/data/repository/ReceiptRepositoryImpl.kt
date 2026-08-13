@@ -8,7 +8,6 @@ import com.snapreturn.app.domain.model.ReceiptItem
 import com.snapreturn.app.presentation.utils.ReceiptImageManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -152,7 +151,9 @@ class ReceiptRepositoryImpl @Inject constructor(
                 val updated = entity.copy(
                     isReturned = true,
                     returnedAt = System.currentTimeMillis(),
-                    category = "Returned Items"
+                    originalCategory = entity.category,
+                    category = "Returned Items",
+                    calendarEventId = null
                 )
                 receiptDao.updateReceiptItem(updated)
             }
@@ -170,7 +171,9 @@ class ReceiptRepositoryImpl @Inject constructor(
                     val updated = entity.copy(
                         isReturned = true,
                         returnedAt = System.currentTimeMillis(),
-                        category = "Returned Items"
+                        originalCategory = entity.category,
+                        category = "Returned Items",
+                        calendarEventId = null
                     )
                     receiptDao.updateReceiptItem(updated)
                 }
@@ -179,6 +182,24 @@ class ReceiptRepositoryImpl @Inject constructor(
                 Result.failure(e)
             }
         }
+
+    override suspend fun unmarkItemAsReturned(itemId: Long): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val entity = receiptDao.getReceiptItemById(itemId).firstOrNull()
+            if (entity != null) {
+                val updated = entity.copy(
+                    isReturned = false,
+                    returnedAt = null,
+                    category = entity.originalCategory ?: "Other",
+                    originalCategory = null
+                )
+                receiptDao.updateReceiptItem(updated)
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
 
     override fun getUpcomingItems(): Flow<List<ReceiptItem>> {
         // Use start of today (midnight) for date comparison, not current time
@@ -274,6 +295,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             returnDeadlineDate = this.returnDeadlineDate.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(),
             returnPolicyDays = this.returnPolicyDays,
             category = this.category,
+            originalCategory = this.originalCategory,
             notes = this.notes,
             imageUri = this.imageUri,
             merchantName = this.merchantName,
@@ -295,6 +317,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             returnDeadlineDate = java.time.Instant.ofEpochMilli(this.returnDeadlineDate).atZone(java.time.ZoneId.systemDefault()).toLocalDate(),
             returnPolicyDays = this.returnPolicyDays,
             category = this.category,
+            originalCategory = this.originalCategory,
             notes = this.notes,
             imageUri = this.imageUri,
             merchantName = this.merchantName,
