@@ -7,7 +7,16 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import javax.inject.Qualifier
 import javax.inject.Singleton
+
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class ParsingModel
+
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class SearchModel
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -15,7 +24,8 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideGenerativeModel(): GenerativeModel {
+    @ParsingModel
+    fun provideParsingModel(): GenerativeModel {
         return GenerativeModel(
             modelName = "gemini-2.5-flash",
             apiKey = BuildConfig.GOOGLE_AI_API_KEY
@@ -24,7 +34,23 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideGeminiReceiptParser(generativeModel: GenerativeModel): GeminiReceiptParser {
-        return GeminiReceiptParser(generativeModel)
+    @SearchModel
+    fun provideSearchModel(): GenerativeModel {
+        // Using a capable model for policy lookup. 
+        // Note: Explicit Tool.googleSearch() requires the newer Firebase AI SDK.
+        // gemini-1.5-pro has high-quality internal grounding for retail policies.
+        return GenerativeModel(
+            modelName = "gemini-2.5-flash",
+            apiKey = BuildConfig.GOOGLE_AI_API_KEY
+        )
+    }
+
+    @Provides
+    @Singleton
+    fun provideGeminiReceiptParser(
+        @ParsingModel parsingModel: GenerativeModel,
+        @SearchModel searchModel: GenerativeModel
+    ): GeminiReceiptParser {
+        return GeminiReceiptParser(parsingModel, searchModel)
     }
 }

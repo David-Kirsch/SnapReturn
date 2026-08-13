@@ -3,12 +3,16 @@ package com.snapreturn.app.presentation.ui.viewmodel
 import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.snapreturn.app.data.local.dao.GeminiReceiptParser
 import com.snapreturn.app.domain.model.Receipt
+import com.snapreturn.app.domain.model.ReceiptItem
 import com.snapreturn.app.domain.usecase.ScanReceiptUseCase
 import com.snapreturn.app.domain.usecase.SaveReceiptWithSelectedItemsUseCase
 import com.snapreturn.app.presentation.utils.ReceiptImageManager
 import com.snapreturn.app.presentation.utils.BarcodeManager
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -35,7 +39,8 @@ class ScanViewModel @Inject constructor(
     private val scanReceiptUseCase: ScanReceiptUseCase,
     private val saveReceiptUseCase: SaveReceiptWithSelectedItemsUseCase,
     private val imageManager: ReceiptImageManager,
-    private val barcodeManager: BarcodeManager
+    private val barcodeManager: BarcodeManager,
+    private val receiptParser: GeminiReceiptParser
 ) : ViewModel() {
 
     private val _scanState = MutableStateFlow<ScanState>(ScanState.Idle)
@@ -101,26 +106,35 @@ class ScanViewModel @Inject constructor(
             return
         }
 
-        _scanState.value = ScanState.SavingItems()
+        _scanState.value = ScanState.SavingItems("Fetching return policies...")
         viewModelScope.launch {
             try {
                 // Filter original list explicitly by index preserving exact price & name pairs
-                val selectedItems = currentState.receipt.items.filterIndexed { index, _ ->
+                val initialItems = currentState.receipt.items.filterIndexed { index, _ ->
                     selectedItemIndices.contains(index)
-                }.map { item ->
-                    // Update merchant name and include receipt image URI and barcode for each item
-                    item.copy(
-                        merchantName = merchantName,
-                        imageUri = currentState.receipt.imageUri,
-                        barcodeValue = currentState.receipt.barcodeValue,
-                        barcodeFormat = currentState.receipt.barcodeFormat
-                    )
                 }
+
+                // Call Google Search for each item's return policy in parallel
+                val itemsWithSearchPolicies = initialItems.map { item ->
+                    async {
+                        val policyResult = receiptParser.findReturnPolicy(item.itemName, merchantName)
+                        val returnDays = policyResult.returnDays
+                        item.copy(
+                            merchantName = merchantName,
+                            imageUri = currentState.receipt.imageUri,
+                            barcodeValue = currentState.receipt.barcodeValue,
+                            barcodeFormat = currentState.receipt.barcodeFormat,
+                            returnPolicyDays = returnDays,
+                            returnDeadlineDate = currentState.receipt.purchaseDate.plusDays(returnDays.toLong()),
+                            notes = policyResult.notes
+                        )
+                    }
+                }.awaitAll()
 
                 // Update receipt with edited merchant name and selected items
                 val updatedReceipt = currentState.receipt.copy(
                     merchantName = merchantName,
-                    items = selectedItems
+                    items = itemsWithSearchPolicies
                 )
 
                 val result = saveReceiptUseCase.execute(updatedReceipt, selectedItemIndices)

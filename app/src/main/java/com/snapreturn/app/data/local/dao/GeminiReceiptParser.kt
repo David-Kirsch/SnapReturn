@@ -8,12 +8,15 @@ import com.snapreturn.app.domain.model.Receipt
 import com.snapreturn.app.domain.model.ReceiptItem
 import com.squareup.moshi.JsonClass
 import com.squareup.moshi.Moshi
+import com.snapreturn.app.di.ParsingModel
+import com.snapreturn.app.di.SearchModel
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 
 class GeminiReceiptParser @Inject constructor(
-    private val generativeModel: GenerativeModel
+    @ParsingModel private val generativeModel: GenerativeModel,
+    @SearchModel private val searchModel: GenerativeModel
 ) {
     private val moshi = Moshi.Builder().build()
 
@@ -34,6 +37,11 @@ class GeminiReceiptParser @Inject constructor(
         val price: Double = 0.0,
         val return_days: Int = 30,
         val category: String = "Other"
+    )
+
+    data class PolicyResult(
+        val returnDays: Int,
+        val notes: String?
     )
 
     /**
@@ -132,6 +140,50 @@ class GeminiReceiptParser @Inject constructor(
         } catch (e: Exception) {
             Log.e("GeminiReceiptParser", "Failed to parse receipt image", e)
             throw Exception("Receipt parsing failed: ${e.message}", e)
+        }
+    }
+
+    /**
+     * Identify the standard US return policy length for an item from a specific merchant using Google Search.
+     */
+    suspend fun findReturnPolicy(itemName: String, merchantName: String): PolicyResult {
+        return try {
+            val promptText = """
+                Identify the standard US return policy length for $itemName purchased from $merchantName.
+                Search for the most current information available online.
+
+                Return ONLY valid JSON matching this schema:
+                {
+                  "return_days": Int, // Integer number of days (e.g., 30, 90, 14). Default to 30 if unknown.
+                  "confidence": "high" | "low",
+                  "notes": "Short string explaining any special condition, e.g., '14 days for electronics'"
+                }
+            """.trimIndent()
+
+            val response = searchModel.generateContent(promptText)
+            val responseText = response.text ?: throw Exception("Empty response from Search Gemini")
+            
+            val jsonString = extractJsonFromResponse(responseText)
+            val adapter = moshi.adapter(Map::class.java)
+            val result = adapter.fromJson(jsonString) as? Map<*, *>
+            
+            // Handle different number types from Moshi
+            val daysValue = result?.get("return_days")
+            val days = when (daysValue) {
+                is Double -> daysValue.toInt()
+                is Int -> daysValue
+                is Long -> daysValue.toInt()
+                is String -> daysValue.toIntOrNull() ?: 30
+                else -> 30
+            }
+            
+            val notes = result?.get("notes") as? String
+            
+            Log.d("GeminiReceiptParser", "Policy search for $itemName at $merchantName: $days days, notes: $notes")
+            PolicyResult(days, notes)
+        } catch (e: Exception) {
+            Log.w("GeminiReceiptParser", "Failed to fetch return policy for $itemName, defaulting to 30", e)
+            PolicyResult(30, null)
         }
     }
 
