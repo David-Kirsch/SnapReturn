@@ -61,8 +61,8 @@ class DragAndDropState(
         // Check middle of the dragged item for target category
         val checkPoint = dragOffset + Offset(itemWidth / 2f, 40f)
         val target = categoryBounds.entries.find { it.value.contains(checkPoint) }?.key
-        // Do not allow "Expired Items" as a drop target
-        currentTargetCategory = if (target == "Expired Items") null else target
+        // Do not allow "Expired Items" or "Returned Items" as a drop target
+        currentTargetCategory = if (target == "Expired Items" || target == "Returned Items") null else target
     }
 
     fun stopDragging() {
@@ -291,14 +291,14 @@ fun CategorySection(
                 items.forEach { item ->
                     var itemCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
                     
-                    val isExpired = category == "Expired Items"
+                    val isLocked = category == "Expired Items" || category == "Returned Items"
                     
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .onGloballyPositioned { itemCoordinates = it }
                             .then(
-                                if (!isExpired) {
+                                if (!isLocked) {
                                     Modifier.pointerInput(item) {
                                         detectDragGesturesAfterLongPress(
                                             onDragStart = { _ ->
