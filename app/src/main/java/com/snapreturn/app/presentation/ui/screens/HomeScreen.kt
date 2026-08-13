@@ -279,7 +279,7 @@ fun HomeScreen(
                                 when (targetTab) {
                                     "home" -> {
                                         val activeTasks = remember(tasks, currentDate) {
-                                            tasks.filter { !it.returnDeadlineDate.isBefore(currentDate) }
+                                            tasks.filter { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) }
                                         }
                                         val totalActiveCount = activeTasks.size
                                         val urgentTasksCount = activeTasks.count { item ->
