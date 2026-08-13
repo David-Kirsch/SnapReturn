@@ -233,10 +233,6 @@ fun HomeScreen(
                                         },
                                         onClose = {
                                             viewModel.selectTaskForEdit(null)
-                                        },
-                                        onDelete = {
-                                            viewModel.deleteTask(task)
-                                            viewModel.selectTaskForEdit(null)
                                         }
                                     )
                                 }
