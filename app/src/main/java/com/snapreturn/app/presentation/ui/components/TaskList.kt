@@ -102,7 +102,7 @@ fun TaskListSection(
     }
 }
 
-private fun ReceiptItem.toUiModel(currentDate: LocalDate, remindersDaysBefore: Int = 3): TaskListItemData {
+fun ReceiptItem.toUiModel(currentDate: LocalDate, remindersDaysBefore: Int = 3): TaskListItemData {
     val daysUntil = ChronoUnit.DAYS.between(currentDate, this.returnDeadlineDate)
     val status = when {
         this.isReturned -> "Returned"

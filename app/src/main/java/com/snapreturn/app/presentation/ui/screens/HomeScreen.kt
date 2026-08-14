@@ -487,33 +487,10 @@ fun ActiveDashboardContent(
         if (lastChance.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 lastChance.forEach { item ->
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                        modifier = Modifier.fillMaxWidth().clickable { onTaskClick(item) }
-                    ) {
-                        Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(LightCanvas), contentAlignment = Alignment.Center) {
-                                val icon = when(item.category.lowercase()) {
-                                    "clothing" -> Icons.Default.Checkroom
-                                    "electronics" -> Icons.Default.Devices
-                                    "jewelry" -> Icons.Default.Diamond
-                                    "accessories" -> Icons.Default.Watch
-                                    "home" -> Icons.Default.Home
-                                    "groceries" -> Icons.Default.LocalGroceryStore
-                                    else -> Icons.Default.ShoppingCart
-                                }
-                                Icon(icon, null, tint = DarkTeal, modifier = Modifier.size(20.dp))
-                            }
-                            Spacer(modifier = Modifier.width(14.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(item.itemName, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey, maxLines = 1)
-                                Text("Due in " + ChronoUnit.DAYS.between(currentDate, item.returnDeadlineDate) + " days", fontSize = 12.sp, color = Color(0xFFD32F2F), fontWeight = FontWeight.Medium)
-                            }
-                            Text("$" + String.format(Locale.US, "%.2f", item.totalPrice), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
-                        }
-                    }
+                    TaskListItem(
+                        task = item.toUiModel(currentDate, remindersDaysBefore),
+                        onTaskClick = { onTaskClick(item) }
+                    )
                 }
                 Spacer(modifier = Modifier.height(4.dp))
             }
