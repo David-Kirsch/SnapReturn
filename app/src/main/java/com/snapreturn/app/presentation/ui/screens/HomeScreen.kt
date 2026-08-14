@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -275,19 +276,26 @@ fun HomeScreen(
                                     }
                                     else -> {
                                         if (currentTab == "home") {
-                                            HomeDashboardContent(
-                                                tasks = tasks,
-                                                currentDate = currentDate,
-                                                remindersDaysBefore = remindersDaysBefore,
-                                                priorityHighThreshold = priorityHighThreshold,
-                                                priorityMediumThreshold = priorityMediumThreshold,
-                                                onManualClick = { showManualEntryDialog = true },
-                                                onImportClick = {
-                                                    viewModel.updateSelectedNavItem(scanNavItem)
-                                                    viewModel.triggerAutoOpenGallery()
-                                                },
-                                                onTaskClick = { viewModel.selectTaskForView(it) }
-                                            )
+                                            val activeTasks = tasks.filter { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) }
+                                            if (activeTasks.isEmpty()) {
+                                                EmptyStateContent(
+                                                    onScanReceiptClick = { viewModel.updateSelectedNavItem(scanNavItem) }
+                                                )
+                                            } else {
+                                                ActiveDashboardContent(
+                                                    tasks = tasks,
+                                                    currentDate = currentDate,
+                                                    remindersDaysBefore = remindersDaysBefore,
+                                                    priorityHighThreshold = priorityHighThreshold,
+                                                    priorityMediumThreshold = priorityMediumThreshold,
+                                                    onManualClick = { showManualEntryDialog = true },
+                                                    onImportClick = {
+                                                        viewModel.updateSelectedNavItem(scanNavItem)
+                                                        viewModel.triggerAutoOpenGallery()
+                                                    },
+                                                    onTaskClick = { viewModel.selectTaskForView(it) }
+                                                )
+                                            }
                                         } else {
                                             SearchSection(
                                                 query = searchQuery,
@@ -365,7 +373,7 @@ fun HomeScreen(
 }
 
 @Composable
-fun HomeDashboardContent(
+fun ActiveDashboardContent(
     tasks: List<ReceiptItem>,
     currentDate: LocalDate,
     remindersDaysBefore: Int,
@@ -511,6 +519,125 @@ fun HomeDashboardContent(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun EmptyStateContent(
+    onScanReceiptClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(24.dp)
+    ) {
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Hero Illustration / Icon
+        Box(
+            modifier = Modifier
+                .size(100.dp)
+                .background(MintAccent.copy(alpha = 0.2f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(70.dp)
+                    .background(DarkTeal, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ReceiptLong,
+                    contentDescription = null,
+                    tint = MintAccent,
+                    modifier = Modifier.size(36.dp)
+                )
+            }
+        }
+
+        // Headline & Subtitle
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "No Receipts Tracked Yet",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = DarkTeal,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = "Snap a photo of your latest store receipt. We'll automatically detect items, parse return policies, and set deadline reminders.",
+                fontSize = 14.sp,
+                color = TextMutedGrey,
+                textAlign = TextAlign.Center,
+                lineHeight = 20.sp,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+        }
+
+        // 3-Step Quick Guide Card
+        Card(
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color.Black.copy(alpha = 0.05f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                GuideStep(icon = "📸", title = "Snap", description = "Capture a paper receipt or upload an e-receipt")
+                GuideStep(icon = "⏳", title = "Track", description = "AI extracts items and sets return calendar alerts")
+                GuideStep(icon = "💰", title = "Save", description = "Never miss a return deadline or lose money")
+            }
+        }
+
+        // Primary CTA Button
+        Button(
+            onClick = onScanReceiptClick,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
+            shape = RoundedCornerShape(24.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = DarkTeal)
+        ) {
+            Icon(Icons.Default.PhotoCamera, contentDescription = null)
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = "Scan Your First Receipt",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.White
+            )
+        }
+        
+        Spacer(modifier = Modifier.height(20.dp))
+    }
+}
+
+@Composable
+private fun GuideStep(icon: String, title: String, description: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Text(text = icon, fontSize = 24.sp)
+        Column {
+            Text(
+                text = title,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextDarkGrey
+            )
+            Text(
+                text = description,
+                fontSize = 13.sp,
+                color = TextMutedGrey
+            )
         }
     }
 }
@@ -745,6 +872,50 @@ fun ManualEntryDialog(
             }
         ) {
             DatePicker(state = datePickerState)
+        }
+    }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true)
+@Composable
+fun PreviewEmptyState() {
+    SnapReturnTheme {
+        Box(modifier = Modifier.background(LightCanvas).padding(20.dp)) {
+            EmptyStateContent(onScanReceiptClick = {})
+        }
+    }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true)
+@Composable
+fun PreviewActiveDashboard() {
+    SnapReturnTheme {
+        Box(modifier = Modifier.background(LightCanvas).padding(20.dp)) {
+            ActiveDashboardContent(
+                tasks = listOf(
+                    com.snapreturn.app.domain.model.ReceiptItem(
+                        id = "1",
+                        receiptId = "r1",
+                        itemName = "MacBook Pro",
+                        description = null,
+                        quantity = 1,
+                        unitPrice = 2499.0,
+                        totalPrice = 2499.0,
+                        returnDeadlineDate = LocalDate.now().plusDays(5),
+                        returnPolicyDays = 14,
+                        category = "Electronics",
+                        merchantName = "Apple",
+                        notes = "Standard return policy applied."
+                    )
+                ),
+                currentDate = LocalDate.now(),
+                remindersDaysBefore = 3,
+                priorityHighThreshold = 500,
+                priorityMediumThreshold = 100,
+                onManualClick = {},
+                onImportClick = {},
+                onTaskClick = {}
+            )
         }
     }
 }
