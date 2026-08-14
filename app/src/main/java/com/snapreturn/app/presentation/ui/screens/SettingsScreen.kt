@@ -37,6 +37,21 @@ fun SettingsScreen(
     val priorityHighThreshold by viewModel.priorityHighThreshold.collectAsState()
     val priorityMediumThreshold by viewModel.priorityMediumThreshold.collectAsState()
     
+    var highThresholdText by remember { mutableStateOf(priorityHighThreshold.toString()) }
+    var mediumThresholdText by remember { mutableStateOf(priorityMediumThreshold.toString()) }
+
+    // Synchronize local text state with ViewModel changes (e.g. from preference loading)
+    LaunchedEffect(priorityHighThreshold) {
+        if (priorityHighThreshold.toString() != highThresholdText) {
+            highThresholdText = priorityHighThreshold.toString()
+        }
+    }
+    LaunchedEffect(priorityMediumThreshold) {
+        if (priorityMediumThreshold.toString() != mediumThresholdText) {
+            mediumThresholdText = priorityMediumThreshold.toString()
+        }
+    }
+    
     var showTimePicker by remember { mutableStateOf(false) }
     var showTriggerButton by remember { mutableStateOf(false) }
 
@@ -134,8 +149,11 @@ fun SettingsScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("High (H) ≥", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
                         OutlinedTextField(
-                            value = priorityHighThreshold.toString(),
-                            onValueChange = { it.toIntOrNull()?.let { amt -> viewModel.setPriorityHighThreshold(amt) } },
+                            value = highThresholdText,
+                            onValueChange = { 
+                                highThresholdText = it
+                                it.toIntOrNull()?.let { amt -> viewModel.setPriorityHighThreshold(amt) }
+                            },
                             prefix = { Text("$") },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
@@ -146,8 +164,11 @@ fun SettingsScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Medium (M) ≥", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
                         OutlinedTextField(
-                            value = priorityMediumThreshold.toString(),
-                            onValueChange = { it.toIntOrNull()?.let { amt -> viewModel.setPriorityMediumThreshold(amt) } },
+                            value = mediumThresholdText,
+                            onValueChange = { 
+                                mediumThresholdText = it
+                                it.toIntOrNull()?.let { amt -> viewModel.setPriorityMediumThreshold(amt) }
+                            },
                             prefix = { Text("$") },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
