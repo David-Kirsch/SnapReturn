@@ -526,7 +526,7 @@ fun ActiveDashboardContent(
                 Card(
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = MintAccent.copy(alpha = 0.1f)),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MintAccent.copy(alpha = 0.2f)),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, DarkTeal.copy(alpha = 0.12f)),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
