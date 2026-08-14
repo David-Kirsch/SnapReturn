@@ -114,21 +114,31 @@ class ScanViewModel @Inject constructor(
                     selectedItemIndices.contains(index)
                 }
 
-                // Call Google Search for each item's return policy in parallel
+                // Call Google Search for each item's return policy in parallel ONLY if not already found in initial scan
                 val itemsWithSearchPolicies = initialItems.map { item ->
                     async {
-                        val policyResult = receiptParser.findReturnPolicy(item.itemName, merchantName)
-                        val returnDays = policyResult.returnDays
-                        item.copy(
+                        // Ensure all items inherit the receipt's global metadata (image, barcode)
+                        val baseItem = item.copy(
                             merchantName = merchantName,
                             imageUri = currentState.receipt.imageUri,
                             barcodeValue = currentState.receipt.barcodeValue,
-                            barcodeFormat = currentState.receipt.barcodeFormat,
-                            returnPolicyDays = returnDays,
-                            returnDeadlineDate = currentState.receipt.purchaseDate.plusDays(returnDays.toLong()),
-                            notes = policyResult.notes,
-                            confidence = policyResult.confidence
+                            barcodeFormat = currentState.receipt.barcodeFormat
                         )
+
+                        if (item.returnPolicyDays >= 0) {
+                            // Return policy was already explicitly printed on the receipt and extracted
+                            baseItem
+                        } else {
+                            // No policy found on receipt, perform follow-up AI search
+                            val policyResult = receiptParser.findReturnPolicy(item.itemName, merchantName)
+                            val returnDays = policyResult.returnDays
+                            baseItem.copy(
+                                returnPolicyDays = returnDays,
+                                returnDeadlineDate = currentState.receipt.purchaseDate.plusDays(returnDays.toLong()),
+                                notes = policyResult.notes,
+                                confidence = policyResult.confidence
+                            )
+                        }
                     }
                 }.awaitAll()
 

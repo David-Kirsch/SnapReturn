@@ -102,9 +102,7 @@ fun ItemSelectionScreen(
         ) {
             itemsIndexed(receipt.items) { index, item ->
                 ItemSelectionRow(
-                    itemName = item.itemName,
-                    category = item.category,
-                    returnDeadline = item.returnDeadlineDate,
+                    item = item,
                     isSelected = selectedIndices.contains(index),
                     onSelectionChanged = { isSelected ->
                         selectedIndices = if (isSelected) {
@@ -175,9 +173,7 @@ fun ItemSelectionScreen(
 
 @Composable
 private fun ItemSelectionRow(
-    itemName: String,
-    category: String,
-    returnDeadline: java.time.LocalDate,
+    item: com.snapreturn.app.domain.model.ReceiptItem,
     isSelected: Boolean,
     onSelectionChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier
@@ -209,7 +205,7 @@ private fun ItemSelectionRow(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = itemName,
+                    text = item.itemName,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color(0xFF333333),
@@ -221,7 +217,7 @@ private fun ItemSelectionRow(
                     shape = RoundedCornerShape(4.dp)
                 ) {
                     Text(
-                        text = category,
+                        text = item.category,
                         fontSize = 10.sp,
                         color = Color(0xFF287983),
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -231,10 +227,17 @@ private fun ItemSelectionRow(
 
             Spacer(modifier = Modifier.height(4.dp))
 
+            val deadlineText = if (item.returnPolicyDays >= 0) {
+                "Return by: ${item.returnDeadlineDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}"
+            } else {
+                "Policy will be fetched after selection"
+            }
+
             Text(
-                text = "Return by: ${returnDeadline.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}",
+                text = deadlineText,
                 fontSize = 12.sp,
-                color = Color(0xFF999999)
+                color = if (item.returnPolicyDays >= 0) Color(0xFF999999) else Color(0xFF287983),
+                fontWeight = if (item.returnPolicyDays >= 0) FontWeight.Normal else FontWeight.Medium
             )
         }
     }

@@ -25,7 +25,7 @@ class GeminiReceiptParser @Inject constructor(
         val merchant: String? = null,
         val purchase_date: String? = null,
         val total_amount: Double? = null,
-        val return_policy_days: Int = 30,
+        val return_policy_days: Int? = null,
         val barcode_value: String? = null,
         val barcode_format: String? = null,
         val items: List<ParsedItem> = emptyList()
@@ -35,7 +35,7 @@ class GeminiReceiptParser @Inject constructor(
     data class ParsedItem(
         val name: String,
         val price: Double = 0.0,
-        val return_days: Int = 30,
+        val return_days: Int? = null,
         val category: String = "Other"
     )
 
@@ -53,39 +53,10 @@ class GeminiReceiptParser @Inject constructor(
             val promptText = """
                 Extract purchasable items from this receipt image into strict JSON format.
                 
-               DYNAMIC MERCHANT & ITEM-CATEGORY RETURN RULES:
-    1. PRINTED RECEIPT OVERRIDE: Check if an explicit "Return by" date or category return window is printed directly on or below the line item on the receipt image. Use that exact value if present.
-    
-    2. MERCHANT & CATEGORY LOOKUP (if no date is printed on the receipt):
-       Identify the merchant and evaluate the specific item category using standard retail policies:
-       
-       A. TARGET:
-          - Apple / Beats Products / Mobile Phones: Set "return_days" to 14.
-          - General Electronics (TVs, Laptops, Audio, Cameras, Consoles): Set "return_days" to 30.
-          - Target Owned / Private Label Brands (e.g., Cat & Jack, Good & Gather): Set "return_days" to 365.
-          - Standard Merchandise / Clothing / General Household: Set "return_days" to 90.
-          
-       B. BEST BUY:
-          - Cellular / Activatable Devices (Phones, Tablets with cellular): Set "return_days" to 14.
-          - Standard Electronics / Computers / Appliances: Set "return_days" to 15.
-          
-       C. WALMART:
-          - Mobile / Contract Phones: Set "return_days" to 14.
-          - Major Electronics (TVs, Laptops, Computers): Set "return_days" to 30.
-          - General Merchandise: Set "return_days" to 90.
-          
-       D. APPLE STORE / ZARA:
-          - All Products: Set "return_days" to 14 for Apple Store, 30 for Zara.
-          
-       E. OTHER MERCHANTS (Default Category Heuristics):
-          - Mobile / Carrier Phones: Set "return_days" to 14.
-          - Computers / Laptops / TVs / Major Electronics: Set "return_days" to 30.
-          - Perishables / Groceries: Set "return_days" to 14.
-          - Standard Apparel / Accessories / Home Goods: Set "return_days" to 30.
-
-    3. STORE DEFAULT: Set "return_policy_days" to the merchant's base return window (e.g., 90 for Target, 15 for Best Buy, 30 for Whole Foods).
-
-    4. BARCODE EXTRACTION: Look for any barcodes on the receipt. If a barcode string is printed beneath or above the barcode lines, extract it into "barcode_value". Identify its type (e.g., CODE_128, UPC_A, QR_CODE) and set "barcode_format".
+               RETURN POLICY EXTRACTION RULES:
+    1. PRINTED RECEIPT ONLY: Extract the "return_days" or "return_policy_days" ONLY if a specific return window or "Return by" date is explicitly printed on the receipt (either for the whole receipt or for individual items).
+    2. NO GUESSING: If there is no return policy or return window printed on the receipt, set "return_days" and "return_policy_days" to null. DO NOT assume or guess based on the merchant name.
+    3. BARCODE EXTRACTION: Look for any barcodes on the receipt. If a barcode string is printed beneath or above the barcode lines, extract it into "barcode_value". Identify its type (e.g., CODE_128, UPC_A, QR_CODE) and set "barcode_format".
 
                 CATEGORY INSTRUCTIONS:
                 Assign each item to one of these specific categories based on its type:
@@ -213,6 +184,9 @@ class GeminiReceiptParser @Inject constructor(
         val merchantNameValue = merchant.takeUnless { it.isNullOrBlank() } ?: "Whole Foods Market"
 
         val domainItems = items.filter { it.price > 0.0 }.map { item ->
+            // Use -1 as sentinel for "unknown policy" to skip follow-up call if known (>= 0)
+            val itemReturnDays = item.return_days ?: -1
+            
             ReceiptItem(
                 id = "${System.nanoTime()}",
                 receiptId = "${System.currentTimeMillis()}",
@@ -221,8 +195,9 @@ class GeminiReceiptParser @Inject constructor(
                 quantity = 1,
                 unitPrice = item.price,
                 totalPrice = item.price,
-                returnDeadlineDate = purchaseDate.plusDays(item.return_days.toLong()),
-                returnPolicyDays = item.return_days,
+                // If unknown, use a dummy date (yesterday) which won't be seen by user if we handle UI
+                returnDeadlineDate = if (itemReturnDays >= 0) purchaseDate.plusDays(itemReturnDays.toLong()) else purchaseDate.minusDays(1),
+                returnPolicyDays = itemReturnDays,
                 category = item.category,
                 notes = null,
                 merchantName = merchantNameValue,
@@ -231,6 +206,7 @@ class GeminiReceiptParser @Inject constructor(
         }
 
         val calculatedTotal = total_amount ?: domainItems.sumOf { it.totalPrice }
+        val finalReturnPolicy = if (return_policy_days != null) "Return within $return_policy_days days" else "Unknown policy"
 
         return Receipt(
             id = "${System.currentTimeMillis()}",
@@ -243,7 +219,7 @@ class GeminiReceiptParser @Inject constructor(
             barcodeValue = barcode_value,
             barcodeFormat = barcode_format,
             rawOcrText = "",
-            returnPolicy = "Return within $return_policy_days days",
+            returnPolicy = finalReturnPolicy,
             createdAt = System.currentTimeMillis()
         )
     }
