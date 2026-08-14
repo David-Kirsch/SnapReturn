@@ -249,20 +249,22 @@ fun DashboardOverviewSection(
             ) {
                 Text(
                     text = "Next Deadline",
-                    color = Color.White.copy(alpha = 0.7f),
-                    fontSize = 12.sp
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White.copy(alpha = 0.7f)
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = daysUntilNext?.toString() ?: "--",
-                    color = if ((daysUntilNext ?: 99) <= remindersDaysBefore) Color(0xFFFFB74D) else Color.White,
+                    color = if ((daysUntilNext ?: 99) <= remindersDaysBefore) Color(0xFFE11D48) else Color.White,
                     fontSize = 36.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = "Days Left",
-                    color = Color.White.copy(alpha = 0.9f),
-                    fontSize = 13.sp
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
                 )
             }
         }
