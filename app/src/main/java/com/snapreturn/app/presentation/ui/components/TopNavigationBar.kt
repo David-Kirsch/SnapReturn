@@ -23,11 +23,11 @@ import com.snapreturn.app.ui.theme.TealBackgroundEnd
 @Composable
 fun SnapReturnText(
     modifier: Modifier = Modifier,
-    isDark: Boolean = false
+    addShadow: Boolean = false
 ) {
-    val snapColor = if (isDark) Color.White else Color(0xFF1E2022)
+    val snapColor = Color(0xFF1E2022)
     // Use a slightly more vibrant teal on dark backgrounds for legibility
-    val returnColor = if (isDark) Color(0xFF4DB6AC) else TealBackgroundEnd
+    val returnColor = TealBackgroundEnd
 
     val annotatedString = buildAnnotatedString {
         withStyle(style = SpanStyle(color = snapColor)) {
@@ -40,10 +40,10 @@ fun SnapReturnText(
 
     Text(
         text = annotatedString,
-        fontSize = 28.sp, // Slightly adjusted for navigation bar scale
+        fontSize = if (addShadow) 32.sp else 24.sp, // Slightly adjusted for navigation bar scale
         fontWeight = FontWeight.ExtraBold,
         style = TextStyle(
-            shadow = if (isDark) Shadow(
+            shadow = if (addShadow) Shadow(
                 color = Color.Black.copy(alpha = 0.5f),
                 offset = Offset(2f, 2f),
                 blurRadius = 4f

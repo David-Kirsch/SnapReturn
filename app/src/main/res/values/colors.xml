@@ -9,4 +9,6 @@
     <color name="white">#FFFFFFFF</color>
     <color name="light_canvas">#F6F8F7</color>
     <color name="splash_background">#154E56</color>
+    <color name="card_surface_color">#BDE0E2</color>
+    <color name="task_tile_background">#FFEBF3F5</color>
 </resources>

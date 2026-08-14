@@ -38,16 +38,15 @@ fun OnboardingScreenOne(
                 modifier = Modifier
                     .fillMaxSize()
                     .weight(1.2f)
-                    .background(TaskTileBackground),
+                    .background(TealBackgroundEnd),
                 contentAlignment = Alignment.BottomCenter
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.onboarding_hook),
                     contentDescription = "Frustrated shopper missing a return deadline",
-                    contentScale = ContentScale.FillWidth,
+                    contentScale = ContentScale.FillHeight,
                     modifier = Modifier
-                        .fillMaxWidth(0.85f)
-                        .padding(top = 24.dp)
+                        .fillMaxSize(1f)
                 )
             }
 

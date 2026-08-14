@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.snapreturn.app.R
 import com.snapreturn.app.presentation.ui.components.SnapReturnText
-import com.snapreturn.app.ui.theme.DarkTeal
+import com.snapreturn.app.ui.theme.CardSurfaceColor
 import kotlinx.coroutines.delay
 
 @Composable
@@ -61,7 +61,7 @@ fun SplashScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(DarkTeal),
+            .background(CardSurfaceColor),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -69,7 +69,7 @@ fun SplashScreen(
             verticalArrangement = Arrangement.Center
         ) {
             Image(
-                painter = painterResource(id = R.drawable.inverse_shield),
+                painter = painterResource(id = R.drawable.shield_logo),
                 contentDescription = "SnapReturn Logo",
                 modifier = Modifier
                     .size(180.dp)
@@ -84,7 +84,7 @@ fun SplashScreen(
                     .offset { IntOffset(0, textTranslationY.roundToPx()) }
                     .alpha(textAlpha)
             ) {
-                SnapReturnText(isDark = true)
+                SnapReturnText(addShadow = true)
             }
         }
     }
