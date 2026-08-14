@@ -176,6 +176,13 @@ class ScanViewModel @Inject constructor(
     }
 
     /**
+     * Set explicit error state
+     */
+    fun setError(message: String) {
+        _scanState.value = ScanState.ScanError(message)
+    }
+
+    /**
      * Dismiss error and return to idle
      */
     fun dismissError() {

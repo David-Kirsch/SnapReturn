@@ -148,6 +148,9 @@ dependencies {
     // Splash Screen
     implementation(libs.androidx.core.splashscreen)
 
+    // Document Scanner
+    implementation(libs.play.services.mlkit.document.scanner)
+
     // Barcode Support
     implementation(libs.zxing.core)
     implementation(libs.mlkit.barcode.scanning)
