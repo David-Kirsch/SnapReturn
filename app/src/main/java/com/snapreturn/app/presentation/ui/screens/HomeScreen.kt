@@ -136,93 +136,95 @@ fun HomeScreen(
     Scaffold(
         containerColor = LightCanvas,
         topBar = {
-            if (currentTab != "scan") {
-                TopNavigationBar(
-                    onBackClick = if (selectedTaskForEdit != null || selectedTaskForView != null) {
-                        {
+            TopNavigationBar(
+                onBackClick = if (currentTab == "scan" || selectedTaskForEdit != null || selectedTaskForView != null) {
+                    {
+                        if (currentTab == "scan") {
+                            viewModel.updateSelectedNavItem(homeNavItem)
+                        } else {
                             viewModel.selectTaskForEdit(null)
                             viewModel.selectTaskForView(null)
                         }
-                    } else null,
-                    onSearchClick = if (currentTab != "tasks") {
-                        { viewModel.updateSelectedNavItem(tasksNavItem) }
-                    } else null,
-                    trailingAction = if (currentTab == "categories") {
-                        {
-                            IconButton(onClick = { showAddCategoryDialog = true }) {
-                                Icon(Icons.Default.Add, contentDescription = "Add Category", tint = DarkTeal)
-                            }
+                    }
+                } else null,
+                onSearchClick = if (currentTab != "tasks" && currentTab != "scan") {
+                    { viewModel.updateSelectedNavItem(tasksNavItem) }
+                } else null,
+                trailingAction = if (currentTab == "categories") {
+                    {
+                        IconButton(onClick = { showAddCategoryDialog = true }) {
+                            Icon(Icons.Default.Add, contentDescription = "Add Category", tint = DarkTeal)
                         }
-                    } else null
-                )
-            }
+                    }
+                } else null
+            )
         },
-        floatingActionButton = {
-            if (currentTab != "scan") {
-                FloatingActionButton(
-                    onClick = { viewModel.updateSelectedNavItem(scanNavItem) },
-                    containerColor = DarkTeal,
-                    contentColor = Color.White,
-                    shape = CircleShape,
-                    modifier = Modifier.size(64.dp)
-                ) {
-                    Icon(Icons.Default.PhotoCamera, contentDescription = "Scan Receipt", modifier = Modifier.size(30.dp))
-                }
-            }
-        },
-        floatingActionButtonPosition = FabPosition.Center,
         bottomBar = {
-            if (currentTab != "scan") {
-                NavigationBar(
-                    containerColor = Color.White,
-                    tonalElevation = 8.dp
-                ) {
-                    NavigationBarItem(
-                        selected = currentTab == "home",
-                        onClick = { viewModel.updateSelectedNavItem(homeNavItem) },
-                        icon = { Icon(if (currentTab == "home") Icons.Filled.Home else Icons.Outlined.Home, null) },
-                        label = { Text("Home") },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = DarkTeal,
-                            selectedTextColor = DarkTeal,
-                            indicatorColor = MintAccent.copy(alpha = 0.3f)
-                        )
-                    )
-                    NavigationBarItem(
-                        selected = currentTab == "categories",
-                        onClick = { viewModel.updateSelectedNavItem(categoriesNavItem) },
-                        icon = { Icon(if (currentTab == "categories") Icons.Filled.Category else Icons.Outlined.Category, null) },
-                        label = { Text("Categories") },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = DarkTeal,
-                            selectedTextColor = DarkTeal,
-                            indicatorColor = MintAccent.copy(alpha = 0.3f)
-                        )
-                    )
-                    Spacer(modifier = Modifier.weight(1f))
-                    NavigationBarItem(
-                        selected = currentTab == "tasks",
-                        onClick = { viewModel.updateSelectedNavItem(tasksNavItem) },
-                        icon = { Icon(if (currentTab == "tasks") Icons.AutoMirrored.Filled.ReceiptLong else Icons.AutoMirrored.Outlined.ReceiptLong, null) },
-                        label = { Text("Returns") },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = DarkTeal,
-                            selectedTextColor = DarkTeal,
-                            indicatorColor = MintAccent.copy(alpha = 0.3f)
-                        )
-                    )
-                    NavigationBarItem(
-                        selected = currentTab == "settings",
-                        onClick = { viewModel.updateSelectedNavItem(settingsNavItem) },
-                        icon = { Icon(if (currentTab == "settings") Icons.Filled.Settings else Icons.Outlined.Settings, null) },
-                        label = { Text("Settings") },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = DarkTeal,
-                            selectedTextColor = DarkTeal,
-                            indicatorColor = MintAccent.copy(alpha = 0.3f)
-                        )
-                    )
-                }
+            NavigationBar(
+                containerColor = Color.White,
+                tonalElevation = 8.dp
+            ) {
+                val navigationItemColors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = DarkTeal,
+                    selectedTextColor = DarkTeal,
+                    indicatorColor = MintAccent.copy(alpha = 0.3f),
+                    unselectedIconColor = TextMutedGrey,
+                    unselectedTextColor = TextMutedGrey
+                )
+
+                NavigationBarItem(
+                    selected = currentTab == "home",
+                    onClick = { viewModel.updateSelectedNavItem(homeNavItem) },
+                    icon = { Icon(if (currentTab == "home") Icons.Filled.Home else Icons.Outlined.Home, null) },
+                    label = { Text("Home") },
+                    colors = navigationItemColors
+                )
+                NavigationBarItem(
+                    selected = currentTab == "categories",
+                    onClick = { viewModel.updateSelectedNavItem(categoriesNavItem) },
+                    icon = { Icon(if (currentTab == "categories") Icons.Filled.Category else Icons.Outlined.Category, null) },
+                    label = { Text("Categories") },
+                    colors = navigationItemColors
+                )
+                
+                // Inline Scan Action
+                NavigationBarItem(
+                    selected = currentTab == "scan",
+                    onClick = { viewModel.updateSelectedNavItem(scanNavItem) },
+                    icon = { 
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(DarkTeal),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Default.PhotoCamera, 
+                                contentDescription = "Scan",
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    },
+                    label = { Text("Scan") },
+                    colors = navigationItemColors
+                )
+
+                NavigationBarItem(
+                    selected = currentTab == "tasks",
+                    onClick = { viewModel.updateSelectedNavItem(tasksNavItem) },
+                    icon = { Icon(if (currentTab == "tasks") Icons.AutoMirrored.Filled.ReceiptLong else Icons.AutoMirrored.Outlined.ReceiptLong, null) },
+                    label = { Text("Returns") },
+                    colors = navigationItemColors
+                )
+                NavigationBarItem(
+                    selected = currentTab == "settings",
+                    onClick = { viewModel.updateSelectedNavItem(settingsNavItem) },
+                    icon = { Icon(if (currentTab == "settings") Icons.Filled.Settings else Icons.Outlined.Settings, null) },
+                    label = { Text("Settings") },
+                    colors = navigationItemColors
+                )
             }
         }
     ) { innerPadding ->
@@ -355,178 +357,6 @@ fun HomeScreen(
                 showManualEntryDialog = false
             }
         )
-    }
-}
-
-@Composable
-fun HomeDashboardContent(
-    tasks: List<ReceiptItem>,
-    currentDate: LocalDate,
-    remindersDaysBefore: Int,
-    priorityHighThreshold: Int,
-    priorityMediumThreshold: Int,
-    onManualClick: () -> Unit,
-    onImportClick: () -> Unit,
-    onTaskClick: (ReceiptItem) -> Unit
-) {
-    val activeTasks = tasks.filter { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) }
-    val returnedTasks = tasks.filter { it.isReturned }
-    
-    val pendingValue = activeTasks.sumOf { it.totalPrice }
-    val recoveredValue = returnedTasks.sumOf { it.totalPrice }
-    
-    val daysUntilNext = activeTasks.map { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate).toInt() }.minOrNull()
-    
-    val priorityCounts = activeTasks.groupBy { 
-        when {
-            it.totalPrice >= priorityHighThreshold.toDouble() -> "High"
-            it.totalPrice >= priorityMediumThreshold.toDouble() -> "Medium"
-            else -> "Low"
-        }
-    }.mapValues { it.value.size }
-
-    // 1. Hero Financial Summary Card
-    Card(
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = DarkTeal),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(24.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text("Pending Returns", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                Text("$${String.format(Locale.US, "%.2f", pendingValue)}", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            }
-            Box(modifier = Modifier.width(1.dp).height(40.dp).background(Color.White.copy(alpha = 0.2f)))
-            Column(horizontalAlignment = Alignment.End) {
-                Text("Money Recovered", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                Text("$${String.format(Locale.US, "%.2f", recoveredValue)}", color = MintAccent, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-    }
-
-    // 2. Quick Action Buttons
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlinedButton(
-            onClick = onManualClick,
-            modifier = Modifier.weight(1f).height(48.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkTeal),
-            border = androidx.compose.foundation.BorderStroke(1.dp, DarkTeal.copy(alpha = 0.2f))
-        ) {
-            Icon(Icons.Default.Add, null, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.width(6.dp))
-            Text("Manual", fontWeight = FontWeight.SemiBold)
-        }
-        OutlinedButton(
-            onClick = onImportClick,
-            modifier = Modifier.weight(1f).height(48.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkTeal),
-            border = androidx.compose.foundation.BorderStroke(1.dp, DarkTeal.copy(alpha = 0.2f))
-        ) {
-            Icon(Icons.Default.FileDownload, null, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.width(6.dp))
-            Text("Import", fontWeight = FontWeight.SemiBold)
-        }
-    }
-
-    // 3. Status Grid
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Card(modifier = Modifier.weight(1f), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = CardBgDark)) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text("Next Deadline", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = daysUntilNext?.toString() ?: "--",
-                    color = if ((daysUntilNext ?: 99) <= remindersDaysBefore) Color(0xFFFFB74D) else Color.White,
-                    fontSize = 36.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text("Days Left", color = Color.White.copy(alpha = 0.9f), fontSize = 13.sp)
-            }
-        }
-        Card(modifier = Modifier.weight(1f), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = CardBgDark)) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text("Priority", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
-                Spacer(modifier = Modifier.height(12.dp))
-                val highCount = priorityCounts["High"] ?: 0
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(if (highCount > 0) Color(0xFFEF5350) else Color.White.copy(alpha = 0.2f)))
-                    Text("High ($highCount)", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-    }
-
-    // 4. Categories Row
-    val categories = activeTasks.groupBy { it.category }.mapValues { it.value.size }.toList().sortedByDescending { it.second }
-    if (categories.isNotEmpty()) {
-        Column {
-            Text("Categories", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
-            Spacer(modifier = Modifier.height(10.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(categories) { (name, count) ->
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color.White,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.Black.copy(alpha = 0.05f)),
-                        modifier = Modifier.height(40.dp)
-                    ) {
-                        Row(modifier = Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(text = name, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(text = "($count)", fontSize = 13.sp, color = TextMutedGrey)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // 5. Last Chance Returns
-    val lastChance = activeTasks.filter { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate) <= remindersDaysBefore }
-        .sortedBy { it.returnDeadlineDate }
-    
-    if (lastChance.isNotEmpty()) {
-        Column {
-            Text("Last Chance Returns", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
-            Spacer(modifier = Modifier.height(12.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                lastChance.take(3).forEach { item ->
-                    Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-                        modifier = Modifier.fillMaxWidth().clickable { onTaskClick(item) }
-                    ) {
-                        Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(LightCanvas), contentAlignment = Alignment.Center) {
-                                val icon = when(item.category.lowercase()) {
-                                    "clothing" -> Icons.Default.Checkroom
-                                    "electronics" -> Icons.Default.Devices
-                                    "jewelry" -> Icons.Default.Diamond
-                                    "accessories" -> Icons.Default.Watch
-                                    "home" -> Icons.Default.Home
-                                    "groceries" -> Icons.Default.LocalGroceryStore
-                                    else -> Icons.Default.ShoppingCart
-                                }
-                                Icon(icon, null, tint = DarkTeal, modifier = Modifier.size(20.dp))
-                            }
-                            Spacer(modifier = Modifier.width(14.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(item.itemName, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey, maxLines = 1)
-                                Text("Due in ${ChronoUnit.DAYS.between(currentDate, item.returnDeadlineDate)} days", fontSize = 12.sp, color = Color(0xFFD32F2F), fontWeight = FontWeight.Medium)
-                            }
-                            Text("$${String.format(Locale.US, "%.2f", item.totalPrice)}", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -757,6 +587,178 @@ fun ManualEntryDialog(
             }
         ) {
             DatePicker(state = datePickerState)
+        }
+    }
+}
+
+@Composable
+fun HomeDashboardContent(
+    tasks: List<ReceiptItem>,
+    currentDate: LocalDate,
+    remindersDaysBefore: Int,
+    priorityHighThreshold: Int,
+    priorityMediumThreshold: Int,
+    onManualClick: () -> Unit,
+    onImportClick: () -> Unit,
+    onTaskClick: (ReceiptItem) -> Unit
+) {
+    val activeTasks = tasks.filter { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) }
+    val returnedTasks = tasks.filter { it.isReturned }
+    
+    val pendingValue = activeTasks.sumOf { it.totalPrice }
+    val recoveredValue = returnedTasks.sumOf { it.totalPrice }
+    
+    val daysUntilNext = activeTasks.map { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate).toInt() }.minOrNull()
+    
+    val priorityCounts = activeTasks.groupBy { 
+        when {
+            it.totalPrice >= priorityHighThreshold.toDouble() -> "High"
+            it.totalPrice >= priorityMediumThreshold.toDouble() -> "Medium"
+            else -> "Low"
+        }
+    }.mapValues { it.value.size }
+
+    // 1. Hero Financial Summary Card
+    Card(
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = DarkTeal),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(24.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text("Pending Returns", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Text("$${String.format(Locale.US, "%.2f", pendingValue)}", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            }
+            Box(modifier = Modifier.width(1.dp).height(40.dp).background(Color.White.copy(alpha = 0.2f)))
+            Column(horizontalAlignment = Alignment.End) {
+                Text("Money Recovered", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Text("$${String.format(Locale.US, "%.2f", recoveredValue)}", color = MintAccent, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+
+    // 2. Quick Action Buttons
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedButton(
+            onClick = onManualClick,
+            modifier = Modifier.weight(1f).height(48.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkTeal),
+            border = androidx.compose.foundation.BorderStroke(1.dp, DarkTeal.copy(alpha = 0.2f))
+        ) {
+            Icon(Icons.Default.Add, null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            Text("Manual", fontWeight = FontWeight.SemiBold)
+        }
+        OutlinedButton(
+            onClick = onImportClick,
+            modifier = Modifier.weight(1f).height(48.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkTeal),
+            border = androidx.compose.foundation.BorderStroke(1.dp, DarkTeal.copy(alpha = 0.2f))
+        ) {
+            Icon(Icons.Default.FileDownload, null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            Text("Import", fontWeight = FontWeight.SemiBold)
+        }
+    }
+
+    // 3. Status Grid
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Card(modifier = Modifier.weight(1f), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = CardBgDark)) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("Next Deadline", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = daysUntilNext?.toString() ?: "--",
+                    color = if ((daysUntilNext ?: 99) <= remindersDaysBefore) Color(0xFFFFB74D) else Color.White,
+                    fontSize = 36.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text("Days Left", color = Color.White.copy(alpha = 0.9f), fontSize = 13.sp)
+            }
+        }
+        Card(modifier = Modifier.weight(1f), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = CardBgDark)) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("Priority", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+                Spacer(modifier = Modifier.height(12.dp))
+                val highCount = priorityCounts["High"] ?: 0
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(if (highCount > 0) Color(0xFFEF5350) else Color.White.copy(alpha = 0.2f)))
+                    Text("High ($highCount)", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+
+    // 4. Categories Row
+    val categories = activeTasks.groupBy { it.category }.mapValues { it.value.size }.toList().sortedByDescending { it.second }
+    if (categories.isNotEmpty()) {
+        Column {
+            Text("Categories", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
+            Spacer(modifier = Modifier.height(10.dp))
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(categories) { (name, count) ->
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color.White,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.Black.copy(alpha = 0.05f)),
+                        modifier = Modifier.height(40.dp)
+                    ) {
+                        Row(modifier = Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(text = name, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(text = "($count)", fontSize = 13.sp, color = TextMutedGrey)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 5. Last Chance Returns
+    val lastChance = activeTasks.filter { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate) <= remindersDaysBefore }
+        .sortedBy { it.returnDeadlineDate }
+    
+    if (lastChance.isNotEmpty()) {
+        Column {
+            Text("Last Chance Returns", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
+            Spacer(modifier = Modifier.height(12.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                lastChance.take(3).forEach { item ->
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                        modifier = Modifier.fillMaxWidth().clickable { onTaskClick(item) }
+                    ) {
+                        Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(LightCanvas), contentAlignment = Alignment.Center) {
+                                val icon = when(item.category.lowercase()) {
+                                    "clothing" -> Icons.Default.Checkroom
+                                    "electronics" -> Icons.Default.Devices
+                                    "jewelry" -> Icons.Default.Diamond
+                                    "accessories" -> Icons.Default.Watch
+                                    "home" -> Icons.Default.Home
+                                    "groceries" -> Icons.Default.LocalGroceryStore
+                                    else -> Icons.Default.ShoppingCart
+                                }
+                                Icon(icon, null, tint = DarkTeal, modifier = Modifier.size(20.dp))
+                            }
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(item.itemName, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey, maxLines = 1)
+                                Text("Due in ${ChronoUnit.DAYS.between(currentDate, item.returnDeadlineDate)} days", fontSize = 12.sp, color = Color(0xFFD32F2F), fontWeight = FontWeight.Medium)
+                            }
+                            Text("$${String.format(Locale.US, "%.2f", item.totalPrice)}", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
+                        }
+                    }
+                }
+            }
         }
     }
 }
