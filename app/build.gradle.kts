@@ -145,6 +145,9 @@ dependencies {
     // Coil - Image Loading
     implementation(libs.coil.compose)
 
+    // Splash Screen
+    implementation(libs.androidx.core.splashscreen)
+
     // Barcode Support
     implementation(libs.zxing.core)
     implementation(libs.mlkit.barcode.scanning)

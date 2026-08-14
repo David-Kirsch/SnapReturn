@@ -1,5 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.SnapReturn" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.SnapReturn" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/light_canvas</item>
+        <item name="android:statusBarColor">@color/light_canvas</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Theme.SnapReturn.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+        <item name="postSplashScreenTheme">@style/Theme.SnapReturn</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
 </resources>

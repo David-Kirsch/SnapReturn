@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.runtime.Composable
@@ -17,6 +18,7 @@ import androidx.navigation.compose.rememberNavController
 import com.snapreturn.app.data.local.PreferenceManager
 import com.snapreturn.app.presentation.ui.screens.HomeScreen
 import com.snapreturn.app.presentation.ui.screens.NavigationItem
+import com.snapreturn.app.presentation.ui.screens.SplashScreen
 import com.snapreturn.app.presentation.ui.screens.onboarding.*
 import com.snapreturn.app.presentation.ui.viewmodel.EmptyStateViewModel
 import com.snapreturn.app.presentation.ui.viewmodel.ScanViewModel
@@ -31,25 +33,34 @@ class MainActivity : ComponentActivity() {
     lateinit var preferenceManager: PreferenceManager
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         
-        val startDestination = if (preferenceManager.onboardingCompleted) "home" else "onboarding_1"
-
         setContent {
             SnapReturnTheme {
-                AppNavigation(startDestination, preferenceManager)
+                AppNavigation(preferenceManager)
             }
         }
     }
 }
 
 @Composable
-fun AppNavigation(startDestination: String, preferenceManager: PreferenceManager) {
+fun AppNavigation(preferenceManager: PreferenceManager) {
     val navController = rememberNavController()
     val homeViewModel: EmptyStateViewModel = hiltViewModel()
     
-    NavHost(navController = navController, startDestination = startDestination) {
+    NavHost(navController = navController, startDestination = "splash") {
+        composable("splash") {
+            SplashScreen(
+                onTimeout = {
+                    val nextDestination = if (preferenceManager.onboardingCompleted) "home" else "onboarding_1"
+                    navController.navigate(nextDestination) {
+                        popUpTo("splash") { inclusive = true }
+                    }
+                }
+            )
+        }
         // Onboarding Flow
         composable("onboarding_1") {
             OnboardingScreenOne(

@@ -7,8 +7,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
@@ -18,12 +21,19 @@ import com.snapreturn.app.ui.theme.DarkTeal
 import com.snapreturn.app.ui.theme.TealBackgroundEnd
 
 @Composable
-fun SnapReturnText(modifier: Modifier = Modifier) {
+fun SnapReturnText(
+    modifier: Modifier = Modifier,
+    isDark: Boolean = false
+) {
+    val snapColor = if (isDark) Color.White else Color(0xFF1E2022)
+    // Use a slightly more vibrant teal on dark backgrounds for legibility
+    val returnColor = if (isDark) Color(0xFF4DB6AC) else TealBackgroundEnd
+
     val annotatedString = buildAnnotatedString {
-        withStyle(style = SpanStyle(color = Color(0xFF1E2022))) {
+        withStyle(style = SpanStyle(color = snapColor)) {
             append("Snap")
         }
-        withStyle(style = SpanStyle(color = TealBackgroundEnd)) {
+        withStyle(style = SpanStyle(color = returnColor)) {
             append("Return")
         }
     }
@@ -32,6 +42,13 @@ fun SnapReturnText(modifier: Modifier = Modifier) {
         text = annotatedString,
         fontSize = 28.sp, // Slightly adjusted for navigation bar scale
         fontWeight = FontWeight.ExtraBold,
+        style = TextStyle(
+            shadow = if (isDark) Shadow(
+                color = Color.Black.copy(alpha = 0.5f),
+                offset = Offset(2f, 2f),
+                blurRadius = 4f
+            ) else null
+        ),
         modifier = modifier
     )
 }
