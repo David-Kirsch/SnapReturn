@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.glance.layout.Spacer
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -485,7 +486,7 @@ fun ActiveDashboardContent(
         
         if (lastChance.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                lastChance.take(3).forEach { item ->
+                lastChance.forEach { item ->
                     Card(
                         shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -514,6 +515,7 @@ fun ActiveDashboardContent(
                         }
                     }
                 }
+                Spacer(modifier = Modifier.height(4.dp))
             }
         } else {
             // Placeholder for when all windows are comfortable
