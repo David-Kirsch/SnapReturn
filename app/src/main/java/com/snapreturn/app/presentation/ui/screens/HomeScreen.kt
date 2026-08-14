@@ -418,8 +418,9 @@ fun ActiveDashboardContent(
     val recoveredValue = returnedTasks.sumOf { it.totalPrice }
     
     val daysUntilNext = activeTasks.map { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate).toInt() }.minOrNull()
-    
-    val priorityCounts = activeTasks.groupBy { 
+
+    val lastChanceWindow = maxOf(3, remindersDaysBefore)
+    val priorityCounts = activeTasks.groupBy {
         when {
             it.totalPrice >= priorityHighThreshold.toDouble() -> "H"
             it.totalPrice >= priorityMediumThreshold.toDouble() -> "M"
@@ -443,7 +444,7 @@ fun ActiveDashboardContent(
     DashboardOverviewSection(
         daysUntilNext = daysUntilNext,
         priorityCounts = priorityCounts,
-        remindersDaysBefore = remindersDaysBefore
+        remindersDaysBefore = lastChanceWindow
     )
 
     // 4. Categories Row
@@ -472,7 +473,6 @@ fun ActiveDashboardContent(
     }
 
     // 5. Last Chance Returns / Placeholder
-    val lastChanceWindow = maxOf(3, remindersDaysBefore)
     val lastChance = activeTasks.filter { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate) <= lastChanceWindow }
         .sortedBy { it.returnDeadlineDate }
     

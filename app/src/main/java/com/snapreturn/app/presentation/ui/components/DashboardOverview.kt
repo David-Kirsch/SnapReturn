@@ -257,7 +257,7 @@ fun DashboardOverviewSection(
                 Text(
                     text = daysUntilNext?.toString() ?: "--",
                     color = if ((daysUntilNext ?: 99) <= remindersDaysBefore) Color(0xFFE11D48) else Color.White,
-                    fontSize = 36.sp,
+                    fontSize = 48.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
