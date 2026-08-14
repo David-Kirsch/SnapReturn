@@ -472,7 +472,8 @@ fun ActiveDashboardContent(
     }
 
     // 5. Last Chance Returns / Placeholder
-    val lastChance = activeTasks.filter { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate) <= remindersDaysBefore }
+    val lastChanceWindow = maxOf(3, remindersDaysBefore)
+    val lastChance = activeTasks.filter { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate) <= lastChanceWindow }
         .sortedBy { it.returnDeadlineDate }
     
     Column {
@@ -488,7 +489,7 @@ fun ActiveDashboardContent(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 lastChance.forEach { item ->
                     TaskListItem(
-                        task = item.toUiModel(currentDate, remindersDaysBefore),
+                        task = item.toUiModel(currentDate, lastChanceWindow),
                         onTaskClick = { onTaskClick(item) }
                     )
                 }
