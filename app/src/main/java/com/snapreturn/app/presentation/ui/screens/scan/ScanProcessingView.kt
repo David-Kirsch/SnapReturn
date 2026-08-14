@@ -11,6 +11,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.snapreturn.app.presentation.ui.viewmodel.ScanState
+import com.snapreturn.app.ui.theme.DarkTeal
 
 @Composable
 fun ScanProcessingView(scanState: ScanState) {
@@ -26,7 +27,7 @@ fun ScanProcessingView(scanState: ScanState) {
         ) {
             CircularProgressIndicator(
                 modifier = Modifier.size(48.dp),
-                color = Color(0xFFFF4E00),
+                color = DarkTeal,
                 strokeWidth = 4.dp
             )
 
@@ -39,8 +40,8 @@ fun ScanProcessingView(scanState: ScanState) {
                     else -> "Processing..."
                 },
                 fontSize = 16.sp,
-                fontWeight = FontWeight.Medium,
-                color = Color.White
+                fontWeight = FontWeight.Bold,
+                color = DarkTeal
             )
         }
     }

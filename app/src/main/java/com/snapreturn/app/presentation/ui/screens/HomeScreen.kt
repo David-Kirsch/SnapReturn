@@ -277,11 +277,9 @@ fun HomeScreen(
                                     else -> {
                                         if (currentTab == "home") {
                                             val activeTasks = tasks.filter { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) }
-                                            if (activeTasks.isEmpty()) {
-                                                EmptyStateContent(
-                                                    onScanReceiptClick = { viewModel.updateSelectedNavItem(scanNavItem) }
-                                                )
-                                            } else {
+                                            val returnedTasks = tasks.filter { it.isReturned }
+                                            
+                                            if (activeTasks.isNotEmpty()) {
                                                 ActiveDashboardContent(
                                                     tasks = tasks,
                                                     currentDate = currentDate,
@@ -295,6 +293,30 @@ fun HomeScreen(
                                                     },
                                                     onTaskClick = { viewModel.selectTaskForView(it) }
                                                 )
+                                            } else {
+                                                Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                                                    if (returnedTasks.isNotEmpty()) {
+                                                        val pendingValue = activeTasks.sumOf { it.totalPrice }
+                                                        val recoveredValue = returnedTasks.sumOf { it.totalPrice }
+                                                        
+                                                        FinancialSummaryHero(
+                                                            pendingValue = pendingValue,
+                                                            recoveredValue = recoveredValue
+                                                        )
+
+                                                        DashboardQuickActions(
+                                                            onManualClick = { showManualEntryDialog = true },
+                                                            onImportClick = {
+                                                                viewModel.updateSelectedNavItem(scanNavItem)
+                                                                viewModel.triggerAutoOpenGallery()
+                                                            }
+                                                        )
+                                                    }
+                                                    
+                                                    EmptyStateContent(
+                                                        onScanReceiptClick = { viewModel.updateSelectedNavItem(scanNavItem) }
+                                                    )
+                                                }
                                             }
                                         } else {
                                             SearchSection(
@@ -400,53 +422,16 @@ fun ActiveDashboardContent(
     }.mapValues { it.value.size }
 
     // 1. Hero Financial Summary Card
-    Card(
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = DarkTeal),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(24.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text("Pending Returns", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                Text("$" + String.format(Locale.US, "%.2f", pendingValue), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            }
-            Box(modifier = Modifier.width(1.dp).height(40.dp).background(Color.White.copy(alpha = 0.2f)))
-            Column(horizontalAlignment = Alignment.End) {
-                Text("Money Recovered", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                Text("$" + String.format(Locale.US, "%.2f", recoveredValue), color = MintAccent, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-    }
+    FinancialSummaryHero(
+        pendingValue = pendingValue,
+        recoveredValue = recoveredValue
+    )
 
     // 2. Quick Action Buttons
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlinedButton(
-            onClick = onManualClick,
-            modifier = Modifier.weight(1f).height(48.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkTeal),
-            border = androidx.compose.foundation.BorderStroke(1.dp, DarkTeal.copy(alpha = 0.2f))
-        ) {
-            Icon(Icons.Default.Add, null, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.width(6.dp))
-            Text("Manual", fontWeight = FontWeight.SemiBold)
-        }
-        OutlinedButton(
-            onClick = onImportClick,
-            modifier = Modifier.weight(1f).height(48.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkTeal),
-            border = androidx.compose.foundation.BorderStroke(1.dp, DarkTeal.copy(alpha = 0.2f))
-        ) {
-            Icon(Icons.Default.FileDownload, null, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.width(6.dp))
-            Text("Import", fontWeight = FontWeight.SemiBold)
-        }
-    }
+    DashboardQuickActions(
+        onManualClick = onManualClick,
+        onImportClick = onImportClick
+    )
 
     // 3. Status Grid
     DashboardOverviewSection(
@@ -518,6 +503,67 @@ fun ActiveDashboardContent(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+fun DashboardQuickActions(
+    onManualClick: () -> Unit,
+    onImportClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedButton(
+            onClick = onManualClick,
+            modifier = Modifier.weight(1f).height(48.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkTeal),
+            border = androidx.compose.foundation.BorderStroke(1.dp, DarkTeal.copy(alpha = 0.2f))
+        ) {
+            Icon(Icons.Default.Add, null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            Text("Manual", fontWeight = FontWeight.SemiBold)
+        }
+        OutlinedButton(
+            onClick = onImportClick,
+            modifier = Modifier.weight(1f).height(48.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkTeal),
+            border = androidx.compose.foundation.BorderStroke(1.dp, DarkTeal.copy(alpha = 0.2f))
+        ) {
+            Icon(Icons.Default.FileDownload, null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            Text("Import", fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+fun FinancialSummaryHero(
+    pendingValue: Double,
+    recoveredValue: Double,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = DarkTeal),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(24.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text("Pending Returns", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Text("$" + String.format(Locale.US, "%.2f", pendingValue), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            }
+            Box(modifier = Modifier.width(1.dp).height(40.dp).background(Color.White.copy(alpha = 0.2f)))
+            Column(horizontalAlignment = Alignment.End) {
+                Text("Money Recovered", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Text("$" + String.format(Locale.US, "%.2f", recoveredValue), color = MintAccent, fontSize = 28.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -882,6 +928,20 @@ fun PreviewEmptyState() {
     SnapReturnTheme {
         Box(modifier = Modifier.background(LightCanvas).padding(20.dp)) {
             EmptyStateContent(onScanReceiptClick = {})
+        }
+    }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true)
+@Composable
+fun PreviewEmptyStateWithReturned() {
+    SnapReturnTheme {
+        Box(modifier = Modifier.background(LightCanvas).padding(20.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                FinancialSummaryHero(pendingValue = 0.0, recoveredValue = 124.50)
+                DashboardQuickActions(onManualClick = {}, onImportClick = {})
+                EmptyStateContent(onScanReceiptClick = {})
+            }
         }
     }
 }

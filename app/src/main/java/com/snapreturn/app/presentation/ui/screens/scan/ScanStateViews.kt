@@ -14,6 +14,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.snapreturn.app.ui.theme.DarkTeal
+import com.snapreturn.app.ui.theme.LightCanvas
 
 @Composable
 fun ScanErrorView(
@@ -24,7 +26,7 @@ fun ScanErrorView(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0F0F0F)),
+            .background(LightCanvas),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -37,7 +39,7 @@ fun ScanErrorView(
             Icon(
                 imageVector = Icons.Default.Close,
                 contentDescription = "Error",
-                tint = Color(0xFFCC0000),
+                tint = Color(0xFFE11D48),
                 modifier = Modifier.size(48.dp)
             )
 
@@ -45,13 +47,13 @@ fun ScanErrorView(
                 text = "Scan Failed",
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color.White
+                color = DarkTeal
             )
 
             Text(
                 text = error,
                 fontSize = 14.sp,
-                color = Color(0xFF999999),
+                color = Color.Gray,
                 textAlign = TextAlign.Center
             )
 
@@ -62,21 +64,17 @@ fun ScanErrorView(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF4E00)),
-                shape = RoundedCornerShape(8.dp)
+                colors = ButtonDefaults.buttonColors(containerColor = DarkTeal),
+                shape = RoundedCornerShape(12.dp)
             ) {
-                Text("Retry", color = Color.White)
+                Text("Retry", color = Color.White, fontWeight = FontWeight.Bold)
             }
 
-            Button(
+            TextButton(
                 onClick = onBack,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF333333)),
-                shape = RoundedCornerShape(8.dp)
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Back", color = Color.White)
+                Text("Cancel", color = Color.Gray)
             }
         }
     }
@@ -90,7 +88,7 @@ fun PermissionDeniedView(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0F0F0F)),
+            .background(LightCanvas),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -103,7 +101,7 @@ fun PermissionDeniedView(
             Icon(
                 imageVector = Icons.Default.Close,
                 contentDescription = "Permission",
-                tint = Color(0xFFCC0000),
+                tint = Color(0xFFE11D48),
                 modifier = Modifier.size(48.dp)
             )
 
@@ -111,14 +109,14 @@ fun PermissionDeniedView(
                 text = "Camera Permission Required",
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color.White,
+                color = DarkTeal,
                 textAlign = TextAlign.Center
             )
 
             Text(
                 text = "This app needs camera access to scan receipts.",
                 fontSize = 14.sp,
-                color = Color(0xFF999999),
+                color = Color.Gray,
                 textAlign = TextAlign.Center
             )
 
@@ -129,21 +127,17 @@ fun PermissionDeniedView(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF4E00)),
-                shape = RoundedCornerShape(8.dp)
+                colors = ButtonDefaults.buttonColors(containerColor = DarkTeal),
+                shape = RoundedCornerShape(12.dp)
             ) {
-                Text("Grant Permission", color = Color.White)
+                Text("Grant Permission", color = Color.White, fontWeight = FontWeight.Bold)
             }
 
-            Button(
+            TextButton(
                 onClick = onBack,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF333333)),
-                shape = RoundedCornerShape(8.dp)
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Back", color = Color.White)
+                Text("Go Back", color = Color.Gray)
             }
         }
     }
