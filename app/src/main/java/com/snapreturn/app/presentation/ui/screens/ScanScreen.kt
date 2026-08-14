@@ -54,6 +54,7 @@ fun ScanScreen(
             .setScannerMode(SCANNER_MODE_FULL)
             .setResultFormats(RESULT_FORMAT_JPEG)
             .setGalleryImportAllowed(false) 
+            .setPageLimit(1) // Limit to 1 receipt scan at a time
             .build()
     }
     val scanner = remember { GmsDocumentScanning.getClient(options) }
