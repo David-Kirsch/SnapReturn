@@ -182,19 +182,20 @@ fun HomeScreen(
                     selected = currentTab == "scan",
                     onClick = { viewModel.updateSelectedNavItem(scanNavItem) },
                     icon = { 
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(DarkTeal),
-                            contentAlignment = Alignment.Center
+                        Surface(
+                            modifier = Modifier.size(44.dp),
+                            shape = CircleShape,
+                            color = DarkTeal,
+                            shadowElevation = 6.dp
                         ) {
-                            Icon(
-                                Icons.Default.PhotoCamera, 
-                                contentDescription = "Scan",
-                                tint = Color.White,
-                                modifier = Modifier.size(20.dp)
-                            )
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Default.PhotoCamera, 
+                                    contentDescription = "Scan",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
                         }
                     },
                     label = { Text("Scan") },
