@@ -536,7 +536,8 @@ fun ActiveDashboardContent(
                             withStyle(bodyStyle) { append("You’re all set with a ") }
                             withStyle(highlightStyle) { append("comfortable return window") }
                             withStyle(bodyStyle) { append(". We’ll remind you ") }
-                            withStyle(highlightStyle) { append("$remindersDaysBefore days") }
+                            val dayLabel = if (remindersDaysBefore == 1) "day" else "days"
+                            withStyle(highlightStyle) { append("$remindersDaysBefore $dayLabel") }
                             withStyle(bodyStyle) { append(" before your return window closes on ") }
                             withStyle(highlightStyle) { append(deadlineDate) }
                             withStyle(bodyStyle) { append(".") }

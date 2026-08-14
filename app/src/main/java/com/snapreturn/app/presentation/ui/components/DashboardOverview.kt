@@ -261,7 +261,7 @@ fun DashboardOverviewSection(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Days Left",
+                    text = if (daysUntilNext == 1) "Day Left" else "Days Left",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White
