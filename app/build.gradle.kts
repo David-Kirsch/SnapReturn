@@ -4,16 +4,17 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.hilt.android)
 }
 
 android {
-    namespace = "com.receipt2task.app"
+    namespace = "com.snapreturn.app"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.receipt2task.app"
+        applicationId = "com.snapreturn.app"
         minSdk = 26
-        targetSdk = 37
+        targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
 
@@ -71,8 +72,6 @@ android {
         jniLibs {
             useLegacyPackaging = false
         }
-        pickFirst("lib/arm64-v8a/libandroidx.graphics.path.so")
-        pickFirst("lib/arm64-v8a/libimage_processing_util_jni.so")
     }
 
     ndkVersion = "27.0.12077973"
@@ -91,6 +90,7 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.navigation.compose)
+    implementation(libs.hilt.navigation.compose)
 
     // Core Android
     implementation(libs.androidx.core.ktx)
@@ -100,6 +100,7 @@ dependencies {
     implementation(libs.hilt.android)
     ksp(libs.hilt.android.compiler)
     implementation(libs.hilt.work)
+    ksp(libs.hilt.compiler.ext)
 
     // Room - Local Database
     implementation(libs.androidx.room.runtime)
@@ -140,6 +141,13 @@ dependencies {
     implementation(libs.moshi)
     implementation(libs.moshi.kotlin)
     ksp(libs.moshi.codegen)
+
+    // Coil - Image Loading
+    implementation(libs.coil.compose)
+
+    // Barcode Support
+    implementation(libs.zxing.core)
+    implementation(libs.mlkit.barcode.scanning)
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.0")
 

@@ -1,0 +1,239 @@
+package com.snapreturn.app.presentation.ui.screens
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.snapreturn.app.presentation.ui.viewmodel.SettingsViewModel
+import com.snapreturn.app.ui.theme.*
+import com.snapreturn.app.BuildConfig
+import com.snapreturn.app.presentation.utils.DeadlineReminderWorker
+import com.snapreturn.app.presentation.utils.ShakeDetector
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(
+    viewModel: SettingsViewModel
+) {
+    val context = LocalContext.current
+    val remindersEnabled by viewModel.remindersEnabled.collectAsState()
+    val remindersDaysBefore by viewModel.remindersDaysBefore.collectAsState()
+    val reminderHour by viewModel.reminderHour.collectAsState()
+    val reminderMinute by viewModel.reminderMinute.collectAsState()
+    val priorityHighThreshold by viewModel.priorityHighThreshold.collectAsState()
+    val priorityMediumThreshold by viewModel.priorityMediumThreshold.collectAsState()
+    
+    var highThresholdText by remember { mutableStateOf(priorityHighThreshold.toString()) }
+    var mediumThresholdText by remember { mutableStateOf(priorityMediumThreshold.toString()) }
+
+    // Synchronize local text state with ViewModel changes (e.g. from preference loading)
+    LaunchedEffect(priorityHighThreshold) {
+        if (priorityHighThreshold.toString() != highThresholdText) {
+            highThresholdText = priorityHighThreshold.toString()
+        }
+    }
+    LaunchedEffect(priorityMediumThreshold) {
+        if (priorityMediumThreshold.toString() != mediumThresholdText) {
+            mediumThresholdText = priorityMediumThreshold.toString()
+        }
+    }
+    
+    var showTimePicker by remember { mutableStateOf(false) }
+    var showTriggerButton by remember { mutableStateOf(false) }
+
+    if (BuildConfig.DEBUG) {
+        DisposableEffect(Unit) {
+            val detector = ShakeDetector(context) { showTriggerButton = true }
+            detector.start()
+            onDispose { detector.stop() }
+        }
+    }
+
+    val appVersion = remember {
+        try {
+            val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
+            packageInfo.versionName ?: "1.0.0"
+        } catch (e: Exception) { "1.0.0" }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(start = 20.dp, end = 20.dp, top = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        // Notification Settings
+        SettingsCard(title = "Reminders") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Enable Notifications", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = TextDarkGrey)
+                    Text("Receive alerts before return deadlines", fontSize = 12.sp, color = TextMutedGrey)
+                }
+                Switch(
+                    checked = remindersEnabled,
+                    onCheckedChange = { viewModel.toggleReminders(it) },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = DarkTeal
+                    )
+                )
+            }
+
+            if (remindersEnabled) {
+                HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = Color.Black.copy(alpha = 0.05f))
+                
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Notify me $remindersDaysBefore ${if (remindersDaysBefore == 1) "day" else "days"} before", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = TextDarkGrey)
+                    Slider(
+                        value = remindersDaysBefore.toFloat(),
+                        onValueChange = { viewModel.setRemindersDaysBefore(it.toInt()) },
+                        valueRange = 1f..14f,
+                        steps = 13,
+                        colors = SliderDefaults.colors(
+                            thumbColor = DarkTeal,
+                            activeTrackColor = DarkTeal,
+                            inactiveTrackColor = LightCanvas
+                        )
+                    )
+                }
+                
+                HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = Color.Black.copy(alpha = 0.05f))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable { showTimePicker = true }.padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text("Reminder Time", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = TextDarkGrey)
+                        Text(
+                            text = remember(reminderHour, reminderMinute) {
+                                val hour = if (reminderHour % 12 == 0) 12 else reminderHour % 12
+                                val amPm = if (reminderHour < 12) "AM" else "PM"
+                                String.format(java.util.Locale.US, "%d:%02d %s", hour, reminderMinute, amPm)
+                            },
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = DarkTeal
+                        )
+                    }
+                    Text("Edit", fontSize = 14.sp, color = DarkTeal, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        // Priority Thresholds
+        SettingsCard(title = "Priority Thresholds") {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text("Define your priority levels based on item price.", fontSize = 12.sp, color = TextMutedGrey)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("High (H) ≥", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
+                        OutlinedTextField(
+                            value = highThresholdText,
+                            onValueChange = { 
+                                highThresholdText = it
+                                it.toIntOrNull()?.let { amt -> viewModel.setPriorityHighThreshold(amt) }
+                            },
+                            prefix = { Text("$") },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            singleLine = true,
+                            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = DarkTeal, unfocusedBorderColor = LightCanvas)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Medium (M) ≥", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
+                        OutlinedTextField(
+                            value = mediumThresholdText,
+                            onValueChange = { 
+                                mediumThresholdText = it
+                                it.toIntOrNull()?.let { amt -> viewModel.setPriorityMediumThreshold(amt) }
+                            },
+                            prefix = { Text("$") },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            singleLine = true,
+                            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = DarkTeal, unfocusedBorderColor = LightCanvas)
+                        )
+                    }
+                }
+            }
+        }
+
+        // App Info
+        SettingsCard(title = "App Info") {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Version", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = TextDarkGrey)
+                Text(appVersion, fontSize = 16.sp, color = TextMutedGrey)
+            }
+        }
+
+        if (showTriggerButton) {
+            SettingsCard(title = "Debug Tools") {
+                Button(onClick = { DeadlineReminderWorker.runOnceNow(context) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = DarkTeal)) {
+                    Text("Trigger Test Notification")
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.weight(1f))
+
+        // Credits
+        val instagramUrl = "https://www.instagram.com/davidkirsch_nyc/"
+        val onInstagramClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(instagramUrl))) }
+        Column(modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Made with ❤️ in NYC by:", fontSize = 14.sp, color = TextMutedGrey)
+            Column(modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onInstagramClick() }, horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("David Kirsch", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
+                Text("@davidkirsch_nyc", fontSize = 14.sp, color = DarkTeal)
+            }
+        }
+    }
+
+    if (showTimePicker) {
+        val timePickerState = rememberTimePickerState(initialHour = reminderHour, initialMinute = reminderMinute)
+        AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            containerColor = Color.White,
+            tonalElevation = 0.dp,
+            confirmButton = { TextButton(onClick = { viewModel.setReminderTime(timePickerState.hour, timePickerState.minute); showTimePicker = false }) { Text("OK", color = DarkTeal) } },
+            dismissButton = { TextButton(onClick = { showTimePicker = false }) { Text("Cancel", color = TextMutedGrey) } },
+            text = { Column(horizontalAlignment = Alignment.CenterHorizontally) { TimePicker(state = timePickerState) } }
+        )
+    }
+}
+
+@Composable
+fun SettingsCard(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(text = title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = DarkTeal, modifier = Modifier.padding(start = 4.dp))
+        Card(
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(20.dp), content = content)
+        }
+    }
+}

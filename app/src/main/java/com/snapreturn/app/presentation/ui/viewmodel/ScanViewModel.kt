@@ -1,0 +1,185 @@
+package com.snapreturn.app.presentation.ui.viewmodel
+
+import android.graphics.Bitmap
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.snapreturn.app.data.local.dao.GeminiReceiptParser
+import com.snapreturn.app.domain.model.Receipt
+import com.snapreturn.app.domain.model.ReceiptItem
+import com.snapreturn.app.domain.usecase.ScanReceiptUseCase
+import com.snapreturn.app.domain.usecase.SaveReceiptWithSelectedItemsUseCase
+import com.snapreturn.app.presentation.utils.ReceiptImageManager
+import com.snapreturn.app.presentation.utils.BarcodeManager
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+sealed class ScanState {
+    object Idle : ScanState()
+    object CameraReady : ScanState()
+    object ProcessingImage : ScanState()
+    object ExtractingText : ScanState()
+    object ParsingReceipt : ScanState()
+    data class SelectItems(val receipt: Receipt) : ScanState()
+    data class SavingItems(val message: String = "Saving selected items...") : ScanState()
+    data class ScanSuccess(val receipt: Receipt) : ScanState()
+    data class ScanError(val message: String) : ScanState()
+}
+
+/**
+ * ScanViewModel - Manages the receipt scanning state machine
+ * Coordinates CameraX capture, ML Kit OCR, Gemini parsing, and item selection
+ */
+@HiltViewModel
+class ScanViewModel @Inject constructor(
+    private val scanReceiptUseCase: ScanReceiptUseCase,
+    private val saveReceiptUseCase: SaveReceiptWithSelectedItemsUseCase,
+    private val imageManager: ReceiptImageManager,
+    private val barcodeManager: BarcodeManager,
+    private val receiptParser: GeminiReceiptParser
+) : ViewModel() {
+
+    private val _scanState = MutableStateFlow<ScanState>(ScanState.Idle)
+    val scanState: StateFlow<ScanState> = _scanState
+
+    private val _scannedBitmap = MutableStateFlow<Bitmap?>(null)
+    val scannedBitmap: StateFlow<Bitmap?> = _scannedBitmap
+
+    /**
+     * Process captured image through OCR and Gemini pipeline
+     * Shows item selection screen instead of auto-saving
+     * @param bitmap Image from CameraX
+     */
+    fun processImage(bitmap: Bitmap) {
+        _scannedBitmap.value = bitmap
+        _scanState.value = ScanState.ProcessingImage
+
+        viewModelScope.launch {
+            try {
+                _scanState.value = ScanState.ExtractingText
+
+                // Save image to local storage first
+                val imageUri = imageManager.saveReceiptImage(bitmap)
+
+                // Try to extract barcode data
+                val barcodeData = barcodeManager.extractBarcode(bitmap)
+
+                val result = scanReceiptUseCase.execute(bitmap)
+
+                if (result.isSuccess) {
+                    val receipt = result.getOrNull()!!
+                    // Prioritize ML Kit barcode, fallback to Gemini's OCR extraction
+                    val finalBarcodeValue = barcodeData?.first ?: receipt.barcodeValue
+                    val finalBarcodeFormat = barcodeData?.second ?: receipt.barcodeFormat
+                    
+                    // Add image URI and finalized barcode data to the receipt object
+                    val receiptWithDetails = receipt.copy(
+                        imageUri = imageUri,
+                        barcodeValue = finalBarcodeValue,
+                        barcodeFormat = finalBarcodeFormat
+                    )
+                    _scanState.value = ScanState.SelectItems(receiptWithDetails)
+                } else {
+                    val error = result.exceptionOrNull()?.message ?: "Unknown error"
+                    _scanState.value = ScanState.ScanError(error)
+                }
+            } catch (e: Exception) {
+                _scanState.value = ScanState.ScanError(e.message ?: "Failed to process image")
+            }
+        }
+    }
+
+    /**
+     * Save receipt with only selected items
+     * @param selectedItemIndices Set of 0-based indices of items to save
+     * @param merchantName Updated merchant name from user
+     */
+    fun confirmItemSelection(selectedItemIndices: Set<Int>, merchantName: String) {
+        val currentState = _scanState.value
+        if (currentState !is ScanState.SelectItems) return
+        if (selectedItemIndices.isEmpty()) {
+            _scanState.value = ScanState.ScanError("Please select at least one item")
+            return
+        }
+
+        _scanState.value = ScanState.SavingItems("Fetching return policies...")
+        viewModelScope.launch {
+            try {
+                // Filter original list explicitly by index preserving exact price & name pairs
+                val initialItems = currentState.receipt.items.filterIndexed { index, _ ->
+                    selectedItemIndices.contains(index)
+                }
+
+                // Call Google Search for each item's return policy in parallel
+                val itemsWithSearchPolicies = initialItems.map { item ->
+                    async {
+                        val policyResult = receiptParser.findReturnPolicy(item.itemName, merchantName)
+                        val returnDays = policyResult.returnDays
+                        item.copy(
+                            merchantName = merchantName,
+                            imageUri = currentState.receipt.imageUri,
+                            barcodeValue = currentState.receipt.barcodeValue,
+                            barcodeFormat = currentState.receipt.barcodeFormat,
+                            returnPolicyDays = returnDays,
+                            returnDeadlineDate = currentState.receipt.purchaseDate.plusDays(returnDays.toLong()),
+                            notes = policyResult.notes,
+                            confidence = policyResult.confidence
+                        )
+                    }
+                }.awaitAll()
+
+                // Update receipt with edited merchant name and selected items
+                val updatedReceipt = currentState.receipt.copy(
+                    merchantName = merchantName,
+                    items = itemsWithSearchPolicies
+                )
+
+                val result = saveReceiptUseCase.execute(updatedReceipt, selectedItemIndices)
+                if (result.isSuccess) {
+                    _scanState.value = ScanState.ScanSuccess(result.getOrNull()!!)
+                } else {
+                    _scanState.value = ScanState.ScanError("Failed to save selected items")
+                }
+            } catch (e: Exception) {
+                _scanState.value = ScanState.ScanError(e.message ?: "Failed to save items")
+            }
+        }
+    }
+
+    /**
+     * Cancel item selection and go back to camera
+     */
+    fun cancelItemSelection() {
+        _scanState.value = ScanState.Idle
+    }
+
+    /**
+     * Reset scanner to idle state for another scan
+     */
+    fun reset() {
+        _scanState.value = ScanState.Idle
+        _scannedBitmap.value = null
+    }
+
+    /**
+     * Dismiss error and return to idle
+     */
+    fun dismissError() {
+        if (_scanState.value is ScanState.ScanError) {
+            _scanState.value = ScanState.Idle
+        }
+    }
+
+    /**
+     * Mark camera as ready for capture
+     */
+    fun onCameraReady() {
+        if (_scanState.value == ScanState.Idle) {
+            _scanState.value = ScanState.CameraReady
+        }
+    }
+}

@@ -1,0 +1,77 @@
+package com.snapreturn.app.data.local.dao
+
+import androidx.room.*
+import com.snapreturn.app.data.local.entities.ReceiptEntity
+import com.snapreturn.app.data.local.entities.ReceiptItemEntity
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * Room DAO for Receipt and ReceiptItem entities.
+ */
+@Dao
+interface ReceiptDao {
+
+    // ===== Receipt Operations =====
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertReceipt(receipt: ReceiptEntity): Long
+
+    @Query("SELECT * FROM receipts WHERE id = :receiptId")
+    fun getReceiptById(receiptId: Long): Flow<ReceiptEntity?>
+
+    @Query("SELECT * FROM receipts ORDER BY createdAt DESC")
+    fun getAllReceipts(): Flow<List<ReceiptEntity>>
+
+    @Update
+    suspend fun updateReceipt(receipt: ReceiptEntity)
+
+    @Delete
+    suspend fun deleteReceipt(receipt: ReceiptEntity)
+
+    @Query("DELETE FROM receipts")
+    suspend fun deleteAllReceipts()
+
+    @Query("SELECT COUNT(*) FROM receipts")
+    fun getReceiptCount(): Flow<Int>
+
+    // ===== Receipt Item Operations =====
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertReceiptItem(item: ReceiptItemEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertReceiptItems(items: List<ReceiptItemEntity>): List<Long>
+
+    @Query("SELECT * FROM receipt_items WHERE receiptId = :receiptId ORDER BY createdAt DESC")
+    fun getItemsByReceiptId(receiptId: Long): Flow<List<ReceiptItemEntity>>
+
+    @Query("SELECT * FROM receipt_items WHERE id = :itemId")
+    fun getReceiptItemById(itemId: Long): Flow<ReceiptItemEntity?>
+
+    @Update
+    suspend fun updateReceiptItem(item: ReceiptItemEntity)
+
+    @Delete
+    suspend fun deleteReceiptItem(item: ReceiptItemEntity)
+
+    @Query("SELECT * FROM receipt_items WHERE returnDeadlineDate >= :nowMs AND isReturned = 0 ORDER BY returnDeadlineDate ASC")
+    fun getUpcomingItems(nowMs: Long): Flow<List<ReceiptItemEntity>>
+
+    @Query("SELECT * FROM receipt_items WHERE returnDeadlineDate >= :startMs AND returnDeadlineDate <= :endMs AND isReturned = 0")
+    suspend fun getItemsExpiringBetween(startMs: Long, endMs: Long): List<ReceiptItemEntity>
+
+    @Query("SELECT * FROM receipt_items WHERE returnDeadlineDate < :nowMs AND isReturned = 0 ORDER BY returnDeadlineDate DESC")
+    fun getExpiredItems(nowMs: Long): Flow<List<ReceiptItemEntity>>
+
+    @Query("SELECT * FROM receipt_items WHERE isReturned = 0 ORDER BY returnDeadlineDate ASC")
+    fun getAllUnreturnedItems(): Flow<List<ReceiptItemEntity>>
+
+    @Query("SELECT * FROM receipt_items ORDER BY returnDeadlineDate ASC")
+    fun getAllItems(): Flow<List<ReceiptItemEntity>>
+
+    @Query("SELECT * FROM receipt_items WHERE receiptId = :receiptId AND isReturned = 0 ORDER BY returnDeadlineDate ASC")
+    fun getUnreturnedItemsByReceipt(receiptId: Long): Flow<List<ReceiptItemEntity>>
+
+    @Query("SELECT COUNT(*) FROM receipt_items WHERE imageUri = :imageUri")
+    suspend fun countItemsWithImageUri(imageUri: String): Int
+}
