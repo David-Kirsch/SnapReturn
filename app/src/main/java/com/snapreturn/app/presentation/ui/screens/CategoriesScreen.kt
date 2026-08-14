@@ -305,46 +305,42 @@ fun CategorySection(
                         var itemCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
                         val isLocked = category == "Expired Items" || category == "Returned Items"
                         
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .onGloballyPositioned { itemCoordinates = it }
-                                .then(
-                                    if (!isLocked) {
-                                        Modifier.pointerInput(item) {
-                                            detectDragGesturesAfterLongPress(
-                                                onDragStart = { _ ->
-                                                    itemCoordinates?.let { coords ->
-                                                        rootCoordinates?.let { root ->
-                                                            val positionInRoot = root.localPositionOf(coords, Offset.Zero)
-                                                            dragAndDropState.startDragging(item, positionInRoot, coords.size.width)
-                                                        }
-                                                    }
-                                                },
-                                                onDrag = { change, dragAmount ->
-                                                    change.consume()
-                                                    dragAndDropState.updateDrag(dragAmount)
-                                                },
-                                                onDragEnd = { dragAndDropState.stopDragging() },
-                                                onDragCancel = { dragAndDropState.stopDragging() }
-                                            )
-                                        }
-                                    } else Modifier
-                                )
-                                .graphicsLayer {
-                                    alpha = if (dragAndDropState.draggingItem?.id == item.id) 0.3f else 1f
-                                }
+                        SwipeableTaskItem(
+                            key = item.id,
+                            onEdit = { onTaskEdit(item) },
+                            onDelete = { onTaskDelete(item) }
                         ) {
-                            SwipeableTaskItem(
-                                key = item.id,
-                                onEdit = { onTaskEdit(item) },
-                                onDelete = { onTaskDelete(item) }
-                            ) {
-                                TaskListItem(
-                                    task = item.toUiModel(currentDate, remindersDaysBefore),
-                                    onTaskClick = { onTaskClick(item) }
-                                )
-                            }
+                            TaskListItem(
+                                task = item.toUiModel(currentDate, remindersDaysBefore),
+                                onTaskClick = { onTaskClick(item) },
+                                modifier = Modifier
+                                    .onGloballyPositioned { itemCoordinates = it }
+                                    .then(
+                                        if (!isLocked) {
+                                            Modifier.pointerInput(item) {
+                                                detectDragGesturesAfterLongPress(
+                                                    onDragStart = { _ ->
+                                                        itemCoordinates?.let { coords ->
+                                                            rootCoordinates?.let { root ->
+                                                                val positionInRoot = root.localPositionOf(coords, Offset.Zero)
+                                                                dragAndDropState.startDragging(item, positionInRoot, coords.size.width)
+                                                            }
+                                                        }
+                                                    },
+                                                    onDrag = { change, dragAmount ->
+                                                        change.consume()
+                                                        dragAndDropState.updateDrag(dragAmount)
+                                                    },
+                                                    onDragEnd = { dragAndDropState.stopDragging() },
+                                                    onDragCancel = { dragAndDropState.stopDragging() }
+                                                )
+                                            }
+                                        } else Modifier
+                                    )
+                                    .graphicsLayer {
+                                        alpha = if (dragAndDropState.draggingItem?.id == item.id) 0.3f else 1f
+                                    }
+                            )
                         }
                     }
                 }

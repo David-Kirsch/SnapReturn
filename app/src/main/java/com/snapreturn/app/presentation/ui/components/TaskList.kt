@@ -324,12 +324,13 @@ fun SwipeableTaskItem(
 @Composable
 fun TaskListItem(
     task: TaskListItemData,
-    onTaskClick: () -> Unit = {}
+    onTaskClick: () -> Unit = {},
+    modifier: Modifier = Modifier
 ) {
     val cardShape = RoundedCornerShape(20.dp) // More modern rounded look
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(cardShape)
             .background(Color.White.copy(alpha = 0.9f))

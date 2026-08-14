@@ -137,16 +137,6 @@ fun HomeScreen(
         containerColor = LightCanvas,
         topBar = {
             TopNavigationBar(
-                onBackClick = if (currentTab == "scan" || selectedTaskForEdit != null || selectedTaskForView != null) {
-                    {
-                        if (currentTab == "scan") {
-                            viewModel.updateSelectedNavItem(homeNavItem)
-                        } else {
-                            viewModel.selectTaskForEdit(null)
-                            viewModel.selectTaskForView(null)
-                        }
-                    }
-                } else null,
                 onSearchClick = if (currentTab != "tasks" && currentTab != "scan") {
                     { viewModel.updateSelectedNavItem(tasksNavItem) }
                 } else null,
@@ -338,8 +328,16 @@ fun HomeScreen(
                         remindersDaysBefore = remindersDaysBefore,
                         showAddCategoryDialog = showAddCategoryDialog,
                         onDismissAddCategoryDialog = { showAddCategoryDialog = false },
-                        onTaskClick = { viewModel.selectTaskForView(it) },
-                        onTaskEdit = { viewModel.selectTaskForEdit(it) }
+                        onTaskClick = { task ->
+                            viewModel.updateSelectedNavItem(tasksNavItem, resetOverlays = false)
+                            viewModel.selectTaskForView(task)
+                            viewModel.selectTaskForEdit(null)
+                        },
+                        onTaskEdit = { task ->
+                            viewModel.updateSelectedNavItem(tasksNavItem, resetOverlays = false)
+                            viewModel.selectTaskForEdit(task)
+                            viewModel.selectTaskForView(null)
+                        }
                     )
                 }
                 "settings" -> {

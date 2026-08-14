@@ -2,7 +2,6 @@ package com.snapreturn.app.presentation.ui.components
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -39,7 +38,6 @@ fun SnapReturnText(modifier: Modifier = Modifier) {
 
 @Composable
 fun TopNavigationBar(
-    onBackClick: (() -> Unit)? = null,
     onSearchClick: (() -> Unit)? = null,
     trailingAction: (@Composable () -> Unit)? = null
 ) {
@@ -58,37 +56,20 @@ fun TopNavigationBar(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(modifier = Modifier.width(32.dp)) {
-                    if (onBackClick != null) {
-                        IconButton(onClick = onBackClick, modifier = Modifier.size(32.dp)) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Back",
-                                tint = DarkTeal
-                            )
-                        }
-                    }
+                if (trailingAction != null) {
+                    trailingAction()
+                    Spacer(modifier = Modifier.width(8.dp))
                 }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (trailingAction != null) {
-                        trailingAction()
-                        Spacer(modifier = Modifier.width(8.dp))
-                    }
-                    if (onSearchClick != null) {
-                        IconButton(onClick = onSearchClick) {
-                            Icon(
-                                imageVector = Icons.Default.Search,
-                                contentDescription = "Search",
-                                tint = DarkTeal
-                            )
-                        }
-                    } else {
-                        // Spacer to keep layout balanced if no search or trailing action
-                        Spacer(modifier = Modifier.width(32.dp))
+                if (onSearchClick != null) {
+                    IconButton(onClick = onSearchClick) {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = "Search",
+                            tint = DarkTeal
+                        )
                     }
                 }
             }
