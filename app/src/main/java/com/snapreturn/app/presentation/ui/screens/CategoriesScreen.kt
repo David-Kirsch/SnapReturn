@@ -118,6 +118,8 @@ fun CategoriesScreen(
         var newCategoryName by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = onDismissAddCategoryDialog,
+            containerColor = Color.White,
+            tonalElevation = 0.dp,
             title = { Text("New Category", fontWeight = FontWeight.Bold, color = DarkTeal) },
             text = {
                 OutlinedTextField(

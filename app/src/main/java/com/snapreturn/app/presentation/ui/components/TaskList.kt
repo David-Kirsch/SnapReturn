@@ -206,6 +206,8 @@ fun SwipeableTaskItem(
                     offsetX.animateTo(0f, tween(200))
                 }
             },
+            containerColor = Color.White,
+            tonalElevation = 0.dp,
             title = { Text("Delete Item") },
             text = { Text("Are you sure you want to delete this item and its receipt? This action cannot be undone.") },
             confirmButton = {

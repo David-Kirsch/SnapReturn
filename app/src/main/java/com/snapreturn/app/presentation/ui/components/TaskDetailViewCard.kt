@@ -401,6 +401,8 @@ fun TaskDetailViewCard(
     if (showDeadlineNotice) {
         AlertDialog(
             onDismissRequest = { showDeadlineNotice = false },
+            containerColor = Color.White,
+            tonalElevation = 0.dp,
             confirmButton = {
                 TextButton(onClick = { showDeadlineNotice = false }) {
                     Text("Got it")
@@ -419,6 +421,8 @@ fun TaskDetailViewCard(
     if (showAIScanNotice) {
         AlertDialog(
             onDismissRequest = { showAIScanNotice = false },
+            containerColor = Color.White,
+            tonalElevation = 0.dp,
             confirmButton = {
                 TextButton(onClick = { showAIScanNotice = false }) {
                     Text("Got it")

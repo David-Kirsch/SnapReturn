@@ -195,6 +195,8 @@ fun SettingsScreen(
         val timePickerState = rememberTimePickerState(initialHour = reminderHour, initialMinute = reminderMinute)
         AlertDialog(
             onDismissRequest = { showTimePicker = false },
+            containerColor = Color.White,
+            tonalElevation = 0.dp,
             confirmButton = { TextButton(onClick = { viewModel.setReminderTime(timePickerState.hour, timePickerState.minute); showTimePicker = false }) { Text("OK", color = DarkTeal) } },
             dismissButton = { TextButton(onClick = { showTimePicker = false }) { Text("Cancel", color = TextMutedGrey) } },
             text = { Column(horizontalAlignment = Alignment.CenterHorizontally) { TimePicker(state = timePickerState) } }

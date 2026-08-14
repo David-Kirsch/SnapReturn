@@ -454,6 +454,8 @@ fun ManualEntryDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        tonalElevation = 0.dp,
         title = { Text("Manual Return Entry", fontWeight = FontWeight.ExtraBold, color = DarkTeal) },
         confirmButton = {
             Button(
@@ -572,6 +574,7 @@ fun ManualEntryDialog(
         )
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
+            colors = DatePickerDefaults.colors(containerColor = Color.White),
             confirmButton = {
                 TextButton(onClick = {
                     datePickerState.selectedDateMillis?.let {
