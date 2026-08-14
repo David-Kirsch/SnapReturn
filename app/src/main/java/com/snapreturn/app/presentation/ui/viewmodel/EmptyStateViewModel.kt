@@ -293,6 +293,7 @@ class EmptyStateViewModel @Inject constructor(
                 ).toInt(),
                 category = category,
                 merchantName = merchantName,
+                isDeadlineManuallyEdited = true,
                 notes = "Added manually"
             )
 

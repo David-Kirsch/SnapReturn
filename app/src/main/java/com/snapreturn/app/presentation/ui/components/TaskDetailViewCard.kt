@@ -103,16 +103,18 @@ fun TaskDetailViewCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    IconButton(
-                        onClick = { showAIScanNotice = true },
-                        modifier = Modifier.size(28.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Info,
-                            contentDescription = "AI Info",
-                            tint = Color(0xFF1E2022),
-                            modifier = Modifier.size(20.dp)
-                        )
+                    if (task.imageUri != null) {
+                        IconButton(
+                            onClick = { showAIScanNotice = true },
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Info,
+                                contentDescription = "AI Info",
+                                tint = Color(0xFF1E2022),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                     Text(
                         text = "Item Details",
@@ -165,8 +167,9 @@ fun TaskDetailViewCard(
                         DateTimeFormatter.ofPattern("MMM dd, yyyy")
                     ),
                     icon = Icons.Default.CalendarToday,
+                    iconColor = Color.Black,
                     valueColor = deadlineColor,
-                    trailingIcon = if (!task.isDeadlineManuallyEdited) Icons.Default.Info else null,
+                    trailingIcon = if (!task.isDeadlineManuallyEdited && task.confidence != null) Icons.Default.Info else null,
                     onTrailingIconClick = { showDeadlineNotice = true },
                     subtitle = confidenceText,
                     modifier = Modifier.weight(1f)
@@ -436,6 +439,7 @@ private fun ViewField(
     label: String,
     value: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    iconColor: Color = Color(0xFF287983),
     isMultiLine: Boolean = false,
     valueColor: Color = Color(0xFF0F1115),
     trailingIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
@@ -462,7 +466,7 @@ private fun ViewField(
                     imageVector = icon,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
-                    tint = Color(0xFF287983)
+                    tint = iconColor
                 )
             }
             Text(
