@@ -42,14 +42,17 @@ fun TopNavigationBar(
     trailingAction: (@Composable () -> Unit)? = null
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = Color.Transparent
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding(), // Move padding to the root Surface of the top bar
+        color = Color.Transparent,
+        tonalElevation = 0.dp
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(horizontal = 20.dp)
+                .height(64.dp), // Fixed height to prevent layout jumps
             contentAlignment = Alignment.CenterStart
         ) {
             SnapReturnText()
@@ -59,12 +62,18 @@ fun TopNavigationBar(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                // Ensure the icons area has a consistent minimum width if needed, 
+                // but centering branding on the left and icons on the right 
+                // should be stable with fixed height Box.
                 if (trailingAction != null) {
                     trailingAction()
                     Spacer(modifier = Modifier.width(8.dp))
                 }
                 if (onSearchClick != null) {
-                    IconButton(onClick = onSearchClick) {
+                    IconButton(
+                        onClick = onSearchClick,
+                        modifier = Modifier.size(48.dp)
+                    ) {
                         Icon(
                             imageVector = Icons.Default.Search,
                             contentDescription = "Search",
