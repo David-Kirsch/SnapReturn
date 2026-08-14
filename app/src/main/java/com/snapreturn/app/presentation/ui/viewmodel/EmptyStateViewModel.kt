@@ -98,7 +98,7 @@ class EmptyStateViewModel @Inject constructor(
         tasks
             .debounce(400) // Gate rapid re-emissions from Room during multi-item updates
             .onEach { items ->
-                if (calendarSync.hasCalendarPermissions() && !isSyncInProgress) {
+                if (calendarSync.hasCalendarPermissions()) {
                     // ONLY sync if the item has a valid return policy (>= 0)
                     // This prevents trying to sync "placeholder" items before they are confirmed
                     val needsSync = items.any { 
@@ -190,16 +190,24 @@ class EmptyStateViewModel @Inject constructor(
         val hasPerms = calendarSync.hasCalendarPermissions()
         android.util.Log.d("EmptyStateViewModel", "Sync triggered. Permissions: $hasPerms, isSyncing: $isSyncInProgress")
         
-        if (!hasPerms || (isSyncInProgress && !force)) return
+        if (!hasPerms) return
+
+        // CAS-like check to prevent multiple launches before the coroutine starts
+        if (!_isSyncing.compareAndSet(false, true) && !force) {
+            android.util.Log.d("EmptyStateViewModel", "Sync already in progress (atomic check), skipping.")
+            return
+        }
 
         viewModelScope.launch {
             // Use tryLock to instantly skip if another sync is already in progress
             if (!syncMutex.tryLock()) {
                 android.util.Log.d("EmptyStateViewModel", "Sync already in progress (mutex locked), skipping.")
+                if (!force) isSyncInProgress = false // Reset atomic flag if we didn't get the lock
                 return@launch
             }
             
             try {
+                // Ensure atomic flag is set (redundant but safe)
                 isSyncInProgress = true
                 
                 // Fetch absolute latest unreturned items from repository to avoid stale state

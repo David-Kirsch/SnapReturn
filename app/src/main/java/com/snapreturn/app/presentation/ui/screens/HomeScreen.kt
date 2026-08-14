@@ -377,7 +377,10 @@ fun HomeScreen(
                     )
                 }
                 "settings" -> {
-                    SettingsScreen(viewModel = settingsViewModel)
+                    SettingsScreen(
+                        viewModel = settingsViewModel,
+                        emptyStateViewModel = viewModel
+                    )
                 }
             }
         }
