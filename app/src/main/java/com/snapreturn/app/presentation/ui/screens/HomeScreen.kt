@@ -229,84 +229,91 @@ fun HomeScreen(
                             .padding(start = 20.dp, end = 20.dp, top = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(20.dp)
                     ) {
-                        // Overlays for Edit/View
-                        AnimatedVisibility(visible = selectedTaskForEdit != null) {
-                            selectedTaskForEdit?.let { task ->
-                                TaskDetailEditCard(
-                                    task = task,
-                                    onSaveTask = { updatedTask ->
-                                        if (viewModel.hasCalendarPermissions()) {
-                                            viewModel.saveTaskEdits(updatedTask)
-                                            viewModel.selectTaskForEdit(null)
+                        AnimatedContent(
+                            targetState = Pair(selectedTaskForEdit, selectedTaskForView),
+                            transitionSpec = {
+                                (fadeIn(animationSpec = tween(220, delayMillis = 90)) + 
+                                 scaleIn(initialScale = 0.95f, animationSpec = tween(220, delayMillis = 90)))
+                                .togetherWith(fadeOut(animationSpec = tween(90)))
+                            },
+                            label = "DetailOverlayTransition"
+                        ) { (editTask, viewTask) ->
+                            Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                                when {
+                                    editTask != null -> {
+                                        TaskDetailEditCard(
+                                            task = editTask,
+                                            onSaveTask = { updatedTask ->
+                                                if (viewModel.hasCalendarPermissions()) {
+                                                    viewModel.saveTaskEdits(updatedTask)
+                                                    viewModel.selectTaskForEdit(null)
+                                                } else {
+                                                    pendingAction = PendingCalendarAction.SaveEdit(updatedTask)
+                                                    calendarPermissionLauncher.launch(
+                                                        arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
+                                                    )
+                                                }
+                                            },
+                                            onClose = { viewModel.selectTaskForEdit(null) },
+                                            barcodeManager = viewModel.barcodeManager
+                                        )
+                                    }
+                                    viewTask != null -> {
+                                        TaskDetailViewCard(
+                                            task = viewTask,
+                                            onClose = { viewModel.selectTaskForView(null) },
+                                            onMarkAsReturned = {
+                                                viewModel.markAsReturned(it)
+                                                viewModel.selectTaskForView(null)
+                                            },
+                                            onRevertReturn = {
+                                                viewModel.revertReturnedItem(it)
+                                                viewModel.selectTaskForView(null)
+                                            },
+                                            barcodeManager = viewModel.barcodeManager
+                                        )
+                                    }
+                                    else -> {
+                                        if (currentTab == "home") {
+                                            HomeDashboardContent(
+                                                tasks = tasks,
+                                                currentDate = currentDate,
+                                                remindersDaysBefore = remindersDaysBefore,
+                                                priorityHighThreshold = priorityHighThreshold,
+                                                priorityMediumThreshold = priorityMediumThreshold,
+                                                onManualClick = { showManualEntryDialog = true },
+                                                onImportClick = {
+                                                    viewModel.updateSelectedNavItem(scanNavItem)
+                                                    viewModel.triggerAutoOpenGallery()
+                                                },
+                                                onTaskClick = { viewModel.selectTaskForView(it) }
+                                            )
                                         } else {
-                                            pendingAction = PendingCalendarAction.SaveEdit(updatedTask)
-                                            calendarPermissionLauncher.launch(
-                                                arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
+                                            SearchSection(
+                                                query = searchQuery,
+                                                onQueryChange = { viewModel.updateSearchQuery(it) },
+                                                searchType = searchType,
+                                                onSearchTypeChange = { viewModel.updateSearchType(it) }
+                                            )
+                                            val filteredTasks = tasks.filter { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) }
+                                                .filter { 
+                                                    if (searchQuery.isBlank()) true 
+                                                    else when(searchType) {
+                                                        SearchType.ITEM -> it.itemName.contains(searchQuery, ignoreCase = true)
+                                                        SearchType.MERCHANT -> it.merchantName.contains(searchQuery, ignoreCase = true)
+                                                    }
+                                                }
+                                            TaskListSection(
+                                                tasks = filteredTasks,
+                                                currentDate = currentDate,
+                                                remindersDaysBefore = remindersDaysBefore,
+                                                onTaskClick = { viewModel.selectTaskForView(it) },
+                                                onTaskEdit = { viewModel.selectTaskForEdit(it) },
+                                                onTaskDelete = { viewModel.deleteTask(it) }
                                             )
                                         }
-                                    },
-                                    onClose = { viewModel.selectTaskForEdit(null) },
-                                    barcodeManager = viewModel.barcodeManager
-                                )
-                            }
-                        }
-
-                        AnimatedVisibility(visible = selectedTaskForView != null) {
-                            selectedTaskForView?.let { task ->
-                                TaskDetailViewCard(
-                                    task = task,
-                                    onClose = { viewModel.selectTaskForView(null) },
-                                    onMarkAsReturned = {
-                                        viewModel.markAsReturned(it)
-                                        viewModel.selectTaskForView(null)
-                                    },
-                                    onRevertReturn = {
-                                        viewModel.revertReturnedItem(it)
-                                        viewModel.selectTaskForView(null)
-                                    },
-                                    barcodeManager = viewModel.barcodeManager
-                                )
-                            }
-                        }
-
-                        if (selectedTaskForEdit == null && selectedTaskForView == null) {
-                            if (currentTab == "home") {
-                                HomeDashboardContent(
-                                    tasks = tasks,
-                                    currentDate = currentDate,
-                                    remindersDaysBefore = remindersDaysBefore,
-                                    priorityHighThreshold = priorityHighThreshold,
-                                    priorityMediumThreshold = priorityMediumThreshold,
-                                    onManualClick = { showManualEntryDialog = true },
-                                    onImportClick = {
-                                        viewModel.updateSelectedNavItem(scanNavItem)
-                                        viewModel.triggerAutoOpenGallery()
-                                    },
-                                    onTaskClick = { viewModel.selectTaskForView(it) }
-                                )
-                            } else {
-                                SearchSection(
-                                    query = searchQuery,
-                                    onQueryChange = { viewModel.updateSearchQuery(it) },
-                                    searchType = searchType,
-                                    onSearchTypeChange = { viewModel.updateSearchType(it) }
-                                )
-                                val filteredTasks = tasks.filter { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) }
-                                    .filter { 
-                                        if (searchQuery.isBlank()) true 
-                                        else when(searchType) {
-                                            SearchType.ITEM -> it.itemName.contains(searchQuery, ignoreCase = true)
-                                            SearchType.MERCHANT -> it.merchantName.contains(searchQuery, ignoreCase = true)
-                                        }
                                     }
-                                TaskListSection(
-                                    tasks = filteredTasks,
-                                    currentDate = currentDate,
-                                    remindersDaysBefore = remindersDaysBefore,
-                                    onTaskClick = { viewModel.selectTaskForView(it) },
-                                    onTaskEdit = { viewModel.selectTaskForEdit(it) },
-                                    onTaskDelete = { viewModel.deleteTask(it) }
-                                )
+                                }
                             }
                         }
                         Spacer(modifier = Modifier.height(100.dp))
