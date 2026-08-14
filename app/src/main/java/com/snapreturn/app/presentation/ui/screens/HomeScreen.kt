@@ -468,14 +468,20 @@ fun ActiveDashboardContent(
         }
     }
 
-    // 5. Last Chance Returns
+    // 5. Last Chance Returns / Placeholder
     val lastChance = activeTasks.filter { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate) <= remindersDaysBefore }
         .sortedBy { it.returnDeadlineDate }
     
-    if (lastChance.isNotEmpty()) {
-        Column {
-            Text("Last Chance Returns", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
-            Spacer(modifier = Modifier.height(12.dp))
+    Column {
+        Text(
+            text = if (lastChance.isNotEmpty()) "Last Chance Returns" else "Status Update",
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = TextDarkGrey
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        
+        if (lastChance.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 lastChance.take(3).forEach { item ->
                     Card(
@@ -504,6 +510,49 @@ fun ActiveDashboardContent(
                             }
                             Text("$" + String.format(Locale.US, "%.2f", item.totalPrice), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
                         }
+                    }
+                }
+            }
+        } else {
+            // Placeholder for when all windows are comfortable
+            val earliestItem = activeTasks.minByOrNull { it.returnDeadlineDate }
+            if (earliestItem != null) {
+                val formatter = java.time.format.DateTimeFormatter.ofPattern("MMM dd, yyyy")
+                val deadlineDate = earliestItem.returnDeadlineDate.format(formatter)
+                
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MintAccent.copy(alpha = 0.1f)),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MintAccent.copy(alpha = 0.2f)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(20.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Surface(
+                            modifier = Modifier.size(40.dp),
+                            shape = CircleShape,
+                            color = MintAccent.copy(alpha = 0.2f)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = null,
+                                    tint = DarkTeal,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            text = "You’re all set with a comfortable return window. We’ll remind you $remindersDaysBefore days before your return window closes on $deadlineDate.",
+                            fontSize = 14.sp,
+                            color = TextDarkGrey,
+                            lineHeight = 20.sp,
+                            fontWeight = FontWeight.Medium
+                        )
                     }
                 }
             }
