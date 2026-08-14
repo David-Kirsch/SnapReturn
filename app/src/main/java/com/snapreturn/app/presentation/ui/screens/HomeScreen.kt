@@ -215,7 +215,7 @@ fun HomeScreen(
                     selected = currentTab == "tasks",
                     onClick = { viewModel.updateSelectedNavItem(tasksNavItem) },
                     icon = { Icon(if (currentTab == "tasks") Icons.AutoMirrored.Filled.ReceiptLong else Icons.AutoMirrored.Outlined.ReceiptLong, null) },
-                    label = { Text("Returns") },
+                    label = { Text("Tracking") },
                     colors = navigationItemColors
                 )
                 NavigationBarItem(
