@@ -1,17 +1,19 @@
 package com.snapreturn.app.presentation.ui.components
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,9 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.snapreturn.app.ui.theme.PieColor1
-import com.snapreturn.app.ui.theme.PieColor2
-import com.snapreturn.app.ui.theme.PieColor3
+import com.snapreturn.app.ui.theme.*
 import java.util.Locale
 
 /**
@@ -113,55 +113,48 @@ fun FinancialImpactCard(
     recoveredValue: Double,
     modifier: Modifier = Modifier
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(Color.White.copy(alpha = 0.12f))
-            .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(24.dp))
-            .padding(20.dp)
+    Card(
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = DarkTeal),
+        modifier = modifier.fillMaxWidth()
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(24.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column {
                 Text(
-                    text = "Money Recovered",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
+                    text = "Pending Returns",
                     color = Color.White.copy(alpha = 0.7f),
-                    letterSpacing = 0.5.sp
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium
                 )
                 Text(
-                    text = "$${String.format(Locale.US, "%.2f", recoveredValue)}",
+                    text = "$" + String.format(Locale.US, "%.2f", activeValue),
+                    color = Color.White,
                     fontSize = 28.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF059669) // Success Green
+                    fontWeight = FontWeight.Bold
                 )
             }
-            
             Box(
                 modifier = Modifier
                     .width(1.dp)
                     .height(40.dp)
-                    .background(Color.White.copy(alpha = 0.1f))
+                    .background(Color.White.copy(alpha = 0.2f))
             )
-
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = "Pending Returns",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
+                    text = "Money Recovered",
                     color = Color.White.copy(alpha = 0.7f),
-                    letterSpacing = 0.5.sp
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium
                 )
                 Text(
-                    text = "$${String.format(Locale.US, "%.2f", activeValue)}",
+                    text = "$" + String.format(Locale.US, "%.2f", recoveredValue),
+                    color = MintAccent,
                     fontSize = 28.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White
+                    fontWeight = FontWeight.Bold
                 )
             }
         }
@@ -224,7 +217,7 @@ fun CategoryPulseSection(
 
 /**
  * Top Overview Section containing the Next Deadline Countdown
- * and the Price-based Priority pie chart.
+ * and the Priority Breakdown summary.
  */
 @Composable
 fun DashboardOverviewSection(
@@ -233,7 +226,7 @@ fun DashboardOverviewSection(
     remindersDaysBefore: Int = 3
 ) {
     val configuration = LocalConfiguration.current
-    val dashboardHeight = configuration.screenHeightDp.dp / 4.0f // More compact now
+    val dashboardHeight = configuration.screenHeightDp.dp / 4.0f
     val cardBackground = Color.White.copy(alpha = 0.15f)
     val cardBorder = Color.White.copy(alpha = 0.2f)
 
@@ -244,139 +237,64 @@ fun DashboardOverviewSection(
         horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         // Card 1: Next Deadline Countdown
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .clip(RoundedCornerShape(24.dp))
-                .background(cardBackground)
-                .border(1.dp, cardBorder, RoundedCornerShape(24.dp))
-                .padding(16.dp)
+        Card(
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = CardBgDark)
         ) {
             Column(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
                 Text(
                     text = "Next Deadline",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.ExtraBold,
                     color = Color.White.copy(alpha = 0.7f),
-                    letterSpacing = 0.5.sp
+                    fontSize = 12.sp
                 )
-                
                 Spacer(modifier = Modifier.height(8.dp))
-
-                if (daysUntilNext != null) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = if (daysUntilNext < 0) "!" else daysUntilNext.toString(),
-                            fontSize = 42.sp,
-                            fontWeight = FontWeight.Black,
-                            color = when {
-                                daysUntilNext <= 1 -> Color(0xFFF43F5E) // Red-pink
-                                daysUntilNext <= remindersDaysBefore -> Color(0xFFF3AB55) // Orange based on user setting
-                                else -> Color.White
-                            }
-                        )
-                        Text(
-                            text = when {
-                                daysUntilNext < 0 -> "Overdue"
-                                daysUntilNext == 0 -> "Today"
-                                daysUntilNext == 1 -> "Day Left"
-                                else -> "Days Left"
-                            },
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White.copy(alpha = 0.8f)
-                        )
-                    }
-                } else {
-                    Text(
-                        text = "N/A",
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White.copy(alpha = 0.3f)
-                    )
-                }
+                Text(
+                    text = daysUntilNext?.toString() ?: "--",
+                    color = if ((daysUntilNext ?: 99) <= remindersDaysBefore) Color(0xFFFFB74D) else Color.White,
+                    fontSize = 36.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Days Left",
+                    color = Color.White.copy(alpha = 0.9f),
+                    fontSize = 13.sp
+                )
             }
         }
 
         // Card 2: Price-based Priority Breakdown
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .clip(RoundedCornerShape(24.dp))
-                .background(cardBackground)
-                .border(1.dp, cardBorder, RoundedCornerShape(24.dp))
-                .padding(16.dp)
+        Card(
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = CardBgDark)
         ) {
-            val totalPriorityItems = priorityCounts.values.sum()
-
             Column(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
                 Text(
-                    text = "Priority",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White.copy(alpha = 0.7f),
-                    letterSpacing = 0.5.sp
+                    text = "Priority Breakdown",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White.copy(alpha = 0.7f)
                 )
                 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
-                Box(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (totalPriorityItems > 0) {
-                        Canvas(modifier = Modifier.size(70.dp)) {
-                            var startAngle = -90f
-                            val hRatio = priorityCounts["H"]?.toFloat() ?: 0f
-                            val mRatio = priorityCounts["M"]?.toFloat() ?: 0f
-                            val lRatio = priorityCounts["L"]?.toFloat() ?: 0f
-                            
-                            val hSweep = (hRatio / totalPriorityItems) * 360f
-                            val mSweep = (mRatio / totalPriorityItems) * 360f
-                            val lSweep = (lRatio / totalPriorityItems) * 360f
-
-                            if (hSweep > 0) {
-                                drawArc(PieColor1, startAngle, hSweep, useCenter = true)
-                                startAngle += hSweep
-                            }
-                            if (mSweep > 0) {
-                                drawArc(PieColor2, startAngle, mSweep, useCenter = true)
-                                startAngle += mSweep
-                            }
-                            if (lSweep > 0) {
-                                drawArc(PieColor3, startAngle, lSweep, useCenter = true)
-                            }
-                        }
-                    } else {
-                        Text(
-                            text = "No Items",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White.copy(alpha = 0.3f)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalAlignment = Alignment.Start
                 ) {
-                    LegendIndicator(PieColor1, "H")
-                    LegendIndicator(PieColor2, "M")
-                    LegendIndicator(PieColor3, "L")
+                    PriorityRow(color = Color(0xFFE11D48), label = "High", count = priorityCounts["H"] ?: 0)
+                    PriorityRow(color = Color(0xFFF59E0B), label = "Medium", count = priorityCounts["M"] ?: 0)
+                    PriorityRow(color = Color.White.copy(alpha = 0.4f), label = "Low", count = priorityCounts["L"] ?: 0)
                 }
             }
         }
@@ -384,17 +302,26 @@ fun DashboardOverviewSection(
 }
 
 @Composable
-private fun LegendIndicator(color: Color, label: String) {
+private fun PriorityRow(color: Color, label: String, count: Int) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-        modifier = Modifier.padding(horizontal = 4.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth()
     ) {
         Box(
             modifier = Modifier
-                .size(8.dp)
-                .background(color, RoundedCornerShape(2.dp))
+                .size(10.dp)
+                .clip(CircleShape)
+                .background(color)
+                .border(1.dp, Color.White.copy(alpha = 0.2f), CircleShape)
         )
-        Text(text = label, fontSize = 11.sp, color = Color.White.copy(alpha = 0.7f), fontWeight = FontWeight.Bold)
+        Text(
+            text = label + " (" + count + ")",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
