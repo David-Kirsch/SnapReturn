@@ -20,8 +20,7 @@ fun ScanProcessingView(scanState: ScanState) {
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth(0.8f)
-                .padding(bottom = 100.dp),
+                .fillMaxWidth(0.8f),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {

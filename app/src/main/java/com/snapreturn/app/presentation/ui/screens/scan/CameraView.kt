@@ -76,7 +76,7 @@ fun CameraView(
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 120.dp),
+                .padding(bottom = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -118,7 +118,7 @@ fun CameraView(
             text = "Align receipt with frame and tap to scan",
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(start = 16.dp, bottom = 190.dp),
+                .padding(start = 16.dp, bottom = 100.dp),
             color = Color.White,
             fontSize = 12.sp
         )
