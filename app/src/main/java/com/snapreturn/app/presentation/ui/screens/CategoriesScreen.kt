@@ -9,17 +9,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Checkroom
-import androidx.compose.material.icons.filled.Devices
-import androidx.compose.material.icons.filled.Diamond
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.LocalGroceryStore
-import androidx.compose.material.icons.filled.ShoppingCart
-import androidx.compose.material.icons.filled.Watch
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,7 +21,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -40,8 +29,7 @@ import com.snapreturn.app.domain.model.ReceiptItem
 import com.snapreturn.app.presentation.ui.components.SwipeableTaskItem
 import com.snapreturn.app.presentation.ui.components.TaskListItem
 import com.snapreturn.app.presentation.ui.viewmodel.EmptyStateViewModel
-import com.snapreturn.app.ui.theme.TextDark
-import com.snapreturn.app.ui.theme.TextMuted
+import com.snapreturn.app.ui.theme.*
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
@@ -65,10 +53,8 @@ class DragAndDropState(
 
     fun updateDrag(delta: Offset) {
         dragOffset += delta
-        // Check middle of the dragged item for target category
         val checkPoint = dragOffset + Offset(itemWidth / 2f, 40f)
         val target = categoryBounds.entries.find { it.value.contains(checkPoint) }?.key
-        // Do not allow "Expired Items" or "Returned Items" as a drop target
         currentTargetCategory = if (target == "Expired Items" || target == "Returned Items") null else target
     }
 
@@ -111,7 +97,6 @@ fun CategoriesScreen(
             }
         }.toMutableMap()
         
-        // Show empty session categories ONLY while dragging, so they can be targets
         if (dragAndDropState.draggingItem != null) {
             sessionCategories.forEach { category ->
                 val formatted = category.lowercase().replaceFirstChar { it.uppercase() }
@@ -133,14 +118,15 @@ fun CategoriesScreen(
         var newCategoryName by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = onDismissAddCategoryDialog,
-            title = { Text("New Category") },
+            title = { Text("New Category", fontWeight = FontWeight.Bold, color = DarkTeal) },
             text = {
                 OutlinedTextField(
                     value = newCategoryName,
                     onValueChange = { newCategoryName = it },
                     label = { Text("Category Name") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
                 )
             },
             confirmButton = {
@@ -151,14 +137,14 @@ fun CategoriesScreen(
                             onDismissAddCategoryDialog()
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF287983))
+                    colors = ButtonDefaults.buttonColors(containerColor = DarkTeal)
                 ) {
                     Text("Create")
                 }
             },
             dismissButton = {
                 TextButton(onClick = onDismissAddCategoryDialog) {
-                    Text("Cancel")
+                    Text("Cancel", color = TextMutedGrey)
                 }
             }
         )
@@ -177,7 +163,7 @@ fun CategoriesScreen(
                 ) {
                     Text(
                         text = "No items scanned yet.\nScan a receipt to see categories!",
-                        color = Color.White,
+                        color = TextMutedGrey,
                         fontWeight = FontWeight.Bold,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
@@ -190,7 +176,7 @@ fun CategoriesScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
-                    contentPadding = PaddingValues(bottom = 100.dp, top = 32.dp)
+                    contentPadding = PaddingValues(bottom = 100.dp, top = 24.dp)
                 ) {
                     groupedTasks.forEach { (category, items) ->
                         item(key = category) {
@@ -221,7 +207,7 @@ fun CategoriesScreen(
                             dragAndDropState.dragOffset.y.roundToInt()
                         )
                     }
-                    .width(androidx.compose.ui.unit.Dp(dragAndDropState.itemWidth.toFloat() / 2.75f)) // Convert px back to dp roughly for the visual scale
+                    .width(androidx.compose.ui.unit.Dp(dragAndDropState.itemWidth.toFloat() / 2.75f))
                     .graphicsLayer {
                         alpha = 0.9f
                         scaleX = 1.05f
@@ -256,117 +242,107 @@ fun CategorySection(
     val categoryColor = when (category) {
         "Expired Items" -> Color(0xFFE11D48)
         "Returned Items" -> Color(0xFF059669)
-        else -> Color(0xFF23767E)
+        else -> DarkTeal
     }
 
-    Column(
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isTarget) categoryColor.copy(alpha = 0.1f) else Color.White
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isTarget) 4.dp else 1.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(if (isTarget) categoryColor.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.12f))
-            .border(
-                width = 1.dp,
-                color = if (isTarget) categoryColor.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.15f),
-                shape = RoundedCornerShape(22.dp)
-            )
             .onGloballyPositioned { coordinates ->
                 rootCoordinates?.let { root ->
                     val rect = root.localBoundingBoxOf(coordinates)
                     dragAndDropState.categoryBounds[category] = rect
                 }
             }
-            .padding(12.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { expanded = !expanded }
-                .padding(12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = category,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Badge(
-                    containerColor = categoryColor,
-                    contentColor = Color.White
-                ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded }
+                    .padding(8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = items.size.toString(),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
+                        text = category,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = TextDarkGrey
                     )
-                }
-            }
-            Icon(
-                imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                contentDescription = if (expanded) "Collapse" else "Expand",
-                tint = Color.White.copy(alpha = 0.7f),
-                modifier = Modifier.size(20.dp)
-            )
-        }
-
-        if (expanded) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items.forEach { item ->
-                    var itemCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-                    
-                    val isLocked = category == "Expired Items" || category == "Returned Items"
-                    
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .onGloballyPositioned { itemCoordinates = it }
-                            .then(
-                                if (!isLocked) {
-                                    Modifier.pointerInput(item) {
-                                        detectDragGesturesAfterLongPress(
-                                            onDragStart = { _ ->
-                                                itemCoordinates?.let { coords ->
-                                                    rootCoordinates?.let { root ->
-                                                        val positionInRoot = root.localPositionOf(coords, Offset.Zero)
-                                                        dragAndDropState.startDragging(
-                                                            item,
-                                                            positionInRoot,
-                                                            coords.size.width
-                                                        )
-                                                    }
-                                                }
-                                            },
-                                            onDrag = { change, dragAmount ->
-                                                change.consume()
-                                                dragAndDropState.updateDrag(dragAmount)
-                                            },
-                                            onDragEnd = {
-                                                dragAndDropState.stopDragging()
-                                            },
-                                            onDragCancel = {
-                                                dragAndDropState.stopDragging()
-                                            }
-                                        )
-                                    }
-                                } else Modifier
-                            )
-                            .graphicsLayer {
-                                alpha = if (dragAndDropState.draggingItem?.id == item.id) 0.3f else 1f
-                            }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Badge(
+                        containerColor = categoryColor.copy(alpha = 0.1f),
+                        contentColor = categoryColor
                     ) {
-                        SwipeableTaskItem(
-                            key = item.id,
-                            onEdit = { onTaskEdit(item) },
-                            onDelete = { onTaskDelete(item) }
+                        Text(
+                            text = items.size.toString(),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                Icon(
+                    imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = TextMutedGrey,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            if (expanded) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items.forEach { item ->
+                        var itemCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+                        val isLocked = category == "Expired Items" || category == "Returned Items"
+                        
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .onGloballyPositioned { itemCoordinates = it }
+                                .then(
+                                    if (!isLocked) {
+                                        Modifier.pointerInput(item) {
+                                            detectDragGesturesAfterLongPress(
+                                                onDragStart = { _ ->
+                                                    itemCoordinates?.let { coords ->
+                                                        rootCoordinates?.let { root ->
+                                                            val positionInRoot = root.localPositionOf(coords, Offset.Zero)
+                                                            dragAndDropState.startDragging(item, positionInRoot, coords.size.width)
+                                                        }
+                                                    }
+                                                },
+                                                onDrag = { change, dragAmount ->
+                                                    change.consume()
+                                                    dragAndDropState.updateDrag(dragAmount)
+                                                },
+                                                onDragEnd = { dragAndDropState.stopDragging() },
+                                                onDragCancel = { dragAndDropState.stopDragging() }
+                                            )
+                                        }
+                                    } else Modifier
+                                )
+                                .graphicsLayer {
+                                    alpha = if (dragAndDropState.draggingItem?.id == item.id) 0.3f else 1f
+                                }
                         ) {
-                            TaskListItem(
-                                task = item.toUiModel(currentDate, remindersDaysBefore),
-                                onTaskClick = { onTaskClick(item) }
-                            )
+                            SwipeableTaskItem(
+                                key = item.id,
+                                onEdit = { onTaskEdit(item) },
+                                onDelete = { onTaskDelete(item) }
+                            ) {
+                                TaskListItem(
+                                    task = item.toUiModel(currentDate, remindersDaysBefore),
+                                    onTaskClick = { onTaskClick(item) }
+                                )
+                            }
                         }
                     }
                 }
@@ -386,7 +362,7 @@ private fun ReceiptItem.toUiModel(currentDate: LocalDate, remindersDaysBefore: I
     }
 
     val formattedPrice = if (this.totalPrice > 0.0) {
-        "$${String.format("%.2f", this.totalPrice)}"
+        "$${String.format(java.util.Locale.US, "%.2f", this.totalPrice)}"
     } else {
         "$0.00"
     }

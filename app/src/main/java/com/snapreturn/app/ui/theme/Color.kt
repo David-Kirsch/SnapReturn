@@ -26,7 +26,13 @@ val NotificationBannerBg = Color(0xFFE5E5EA)
 val DialogBg = Color(0xFFF2F2F7)
 val SystemBlue = Color(0xFF007AFF)
 
-// Material Palette Fallbacks
+// Polished Theme Tokens
+val LightCanvas = Color(0xFFF6F8F7)
+val DarkTeal = Color(0xFF154E56)
+val CardBgDark = Color(0xFF1E5D66)
+val MintAccent = Color(0xFF80E8B8)
+val TextDarkGrey = Color(0xFF111827)
+val TextMutedGrey = Color(0xFF6B7280)
 val Purple80 = Color(0xFFD0BCFF)
 val PurpleGrey80 = Color(0xFFCCC2DC)
 val Pink80 = Color(0xFFEFB8C8)

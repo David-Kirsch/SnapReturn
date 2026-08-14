@@ -10,24 +10,23 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DocumentScanner
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.ListAlt
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.automirrored.filled.*
+import androidx.compose.material.icons.automirrored.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -37,32 +36,20 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.snapreturn.app.domain.model.ReceiptItem
-import com.snapreturn.app.presentation.ui.components.BottomNavigationBar
-import com.snapreturn.app.domain.model.Receipt
-import com.snapreturn.app.presentation.ui.components.FinancialImpactCard
-import com.snapreturn.app.presentation.ui.components.CategoryPulseSection
-import com.snapreturn.app.presentation.ui.components.QuickActionsRow
-import androidx.compose.material.icons.filled.CalendarToday
-import com.snapreturn.app.presentation.ui.components.DashboardOverviewSection
-import com.snapreturn.app.presentation.ui.components.TaskDetailEditCard
-import com.snapreturn.app.presentation.ui.components.TaskDetailViewCard
-import com.snapreturn.app.presentation.ui.components.TaskListSection
-import com.snapreturn.app.presentation.ui.components.TopNavigationBar
+import com.snapreturn.app.presentation.ui.components.*
 import com.snapreturn.app.presentation.ui.viewmodel.EmptyStateViewModel
 import com.snapreturn.app.presentation.ui.viewmodel.SearchType
 import com.snapreturn.app.presentation.ui.viewmodel.SettingsViewModel
+import com.snapreturn.app.ui.theme.*
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
+import java.util.Locale
 
 sealed interface PendingCalendarAction {
     data class SaveEdit(val task: ReceiptItem) : PendingCalendarAction
     data object BackfillAll : PendingCalendarAction
 }
 
-/**
- * HomeScreen - Main dashboard for the app.
- * Features top metric overview cards and urgent task activity section.
- */
 @Composable
 fun HomeScreen(
     viewModel: EmptyStateViewModel,
@@ -77,12 +64,13 @@ fun HomeScreen(
     val remindersDaysBefore by settingsViewModel.remindersDaysBefore.collectAsState()
     val priorityHighThreshold by settingsViewModel.priorityHighThreshold.collectAsState()
     val priorityMediumThreshold by settingsViewModel.priorityMediumThreshold.collectAsState()
+    val autoOpenGallery by viewModel.autoOpenGallery.collectAsState()
+
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
     var currentDate by remember { mutableStateOf(LocalDate.now()) }
 
-    // Refresh today's date when app is resumed
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -104,28 +92,25 @@ fun HomeScreen(
     var showManualEntryDialog by remember { mutableStateOf(false) }
 
     val scanNavItem = remember {
-        NavigationItem(
-            id = "scan",
-            label = "Scan",
-            icon = Icons.Filled.DocumentScanner,
-            contentDescription = "Scan"
-        )
+        NavigationItem("scan", "Scan", Icons.Filled.DocumentScanner, "Scan")
     }
-
     val tasksNavItem = remember {
-        NavigationItem(
-            id = "tasks",
-            label = "Tasks",
-            icon = Icons.Default.ListAlt,
-            contentDescription = "Tasks"
-        )
+        NavigationItem("tasks", "Tasks", Icons.AutoMirrored.Filled.ListAlt, "Tasks")
+    }
+    val homeNavItem = remember {
+        NavigationItem("home", "Home", Icons.Filled.Home, "Home")
+    }
+    val categoriesNavItem = remember {
+        NavigationItem("categories", "Categories", Icons.Filled.Category, "Categories")
+    }
+    val settingsNavItem = remember {
+        NavigationItem("settings", "Settings", Icons.Filled.Settings, "Settings")
     }
 
     val calendarPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
-        val allGranted = results.values.all { it }
-        if (allGranted) {
+        if (results.values.all { it }) {
             when (val action = pendingAction) {
                 is PendingCalendarAction.SaveEdit -> {
                     viewModel.saveTaskEdits(action.task)
@@ -138,12 +123,9 @@ fun HomeScreen(
         pendingAction = null
     }
 
-    // Notification Permission Launcher (Android 13+)
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        permissionsAsked = true
-    }
+    ) { permissionsAsked = true }
 
     LaunchedEffect(Unit) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !permissionsAsked) {
@@ -151,354 +133,476 @@ fun HomeScreen(
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFF1E6068), // Deeper, more sophisticated teal start
-                        Color(0xFF0F3D42)  // Deep Forest Teal end
-                    )
+    Scaffold(
+        containerColor = LightCanvas,
+        topBar = {
+            if (currentTab != "scan") {
+                TopNavigationBar(
+                    onBackClick = if (selectedTaskForEdit != null || selectedTaskForView != null) {
+                        {
+                            viewModel.selectTaskForEdit(null)
+                            viewModel.selectTaskForView(null)
+                        }
+                    } else null,
+                    onSearchClick = if (currentTab != "tasks") {
+                        { viewModel.updateSelectedNavItem(tasksNavItem) }
+                    } else null,
+                    trailingAction = if (currentTab == "categories") {
+                        {
+                            IconButton(onClick = { showAddCategoryDialog = true }) {
+                                Icon(Icons.Default.Add, contentDescription = "Add Category", tint = DarkTeal)
+                            }
+                        }
+                    } else null
                 )
-            )
-    ) {
-        Column(
-            modifier = Modifier.fillMaxSize()
-        ) {
-            TopNavigationBar(
-                onBackClick = null,
-                onSearchClick = if (currentTab != "tasks") {
-                    {
-                        viewModel.updateSelectedNavItem(
-                            NavigationItem("tasks", "Tasks", Icons.Default.ListAlt, "Tasks")
+            }
+        },
+        floatingActionButton = {
+            if (currentTab != "scan") {
+                FloatingActionButton(
+                    onClick = { viewModel.updateSelectedNavItem(scanNavItem) },
+                    containerColor = DarkTeal,
+                    contentColor = Color.White,
+                    shape = CircleShape,
+                    modifier = Modifier.size(64.dp)
+                ) {
+                    Icon(Icons.Default.PhotoCamera, contentDescription = "Scan Receipt", modifier = Modifier.size(30.dp))
+                }
+            }
+        },
+        floatingActionButtonPosition = FabPosition.Center,
+        bottomBar = {
+            if (currentTab != "scan") {
+                NavigationBar(
+                    containerColor = Color.White,
+                    tonalElevation = 8.dp
+                ) {
+                    NavigationBarItem(
+                        selected = currentTab == "home",
+                        onClick = { viewModel.updateSelectedNavItem(homeNavItem) },
+                        icon = { Icon(if (currentTab == "home") Icons.Filled.Home else Icons.Outlined.Home, null) },
+                        label = { Text("Home") },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = DarkTeal,
+                            selectedTextColor = DarkTeal,
+                            indicatorColor = MintAccent.copy(alpha = 0.3f)
                         )
-                    }
-                } else null,
-                trailingAction = if (currentTab == "categories") {
-                    {
-                        IconButton(
-                            onClick = { showAddCategoryDialog = true },
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Add,
-                                contentDescription = "Add Category",
-                                tint = Color(0xFF1E2022),
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                } else null
-            )
-
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-            ) {
-                when (currentTab) {
-                    "home", "tasks" -> {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                                .padding(
-                                    start = 16.dp,
-                                    top = 16.dp,
-                                    end = 16.dp,
-                                    bottom = 100.dp
-                                ),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            // Expandable Task Edit Sheet
-                            AnimatedVisibility(
-                                visible = selectedTaskForEdit != null,
-                                enter = expandVertically() + fadeIn(),
-                                exit = shrinkVertically() + fadeOut()
-                            ) {
-                                selectedTaskForEdit?.let { task ->
-                                    TaskDetailEditCard(
-                                        task = task,
-                                        onSaveTask = { updatedTask ->
-                                            if (viewModel.hasCalendarPermissions()) {
-                                                viewModel.saveTaskEdits(updatedTask)
-                                                viewModel.selectTaskForEdit(null)
-                                            } else {
-                                                pendingAction = PendingCalendarAction.SaveEdit(updatedTask)
-                                                calendarPermissionLauncher.launch(
-                                                    arrayOf(
-                                                        Manifest.permission.READ_CALENDAR,
-                                                        Manifest.permission.WRITE_CALENDAR
-                                                    )
-                                                )
-                                            }
-                                        },
-                                        onClose = {
-                                            viewModel.selectTaskForEdit(null)
-                                        },
-                                        barcodeManager = viewModel.barcodeManager
-                                    )
-                                }
-                            }
-
-                            // Expandable Task View Sheet (Read-Only)
-                            AnimatedVisibility(
-                                visible = selectedTaskForView != null,
-                                enter = expandVertically() + fadeIn(),
-                                exit = shrinkVertically() + fadeOut()
-                            ) {
-                                selectedTaskForView?.let { task ->
-                                    TaskDetailViewCard(
-                                        task = task,
-                                        onClose = {
-                                            viewModel.selectTaskForView(null)
-                                        },
-                                        onMarkAsReturned = {
-                                            viewModel.markAsReturned(it)
-                                            viewModel.selectTaskForView(null)
-                                        },
-                                        onRevertReturn = {
-                                            viewModel.revertReturnedItem(it)
-                                            viewModel.selectTaskForView(null)
-                                        },
-                                        barcodeManager = viewModel.barcodeManager
-                                    )
-                                }
-                            }
-
-                            // Unified Header Section (Dashboard or Search)
-                            AnimatedContent(
-                                targetState = if (selectedTaskForEdit != null || selectedTaskForView != null) "edit" else currentTab,
-                                transitionSpec = {
-                                    (fadeIn(animationSpec = tween(250, delayMillis = 100)) + 
-                                     scaleIn(initialScale = 0.95f, animationSpec = tween(250, delayMillis = 100)))
-                                    .togetherWith(fadeOut(animationSpec = tween(100)))
-                                },
-                                label = "HeaderTransition"
-                            ) { targetTab ->
-                                when (targetTab) {
-                                    "home" -> {
-                                        val activeTasks = remember(tasks, currentDate) {
-                                            tasks.filter { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) }
-                                        }
-                                        val returnedTasks = remember(tasks) {
-                                            tasks.filter { it.isReturned }
-                                        }
-                                        
-                                        val daysUntilNext = remember(activeTasks, currentDate) {
-                                            activeTasks.map { item ->
-                                                ChronoUnit.DAYS.between(currentDate, item.returnDeadlineDate).toInt()
-                                            }.minOrNull()
-                                        }
-
-                                        val priorityCounts = remember(activeTasks, priorityHighThreshold, priorityMediumThreshold) {
-                                            activeTasks.groupBy { item ->
-                                                when {
-                                                    item.totalPrice >= priorityHighThreshold.toDouble() -> "H"
-                                                    item.totalPrice >= priorityMediumThreshold.toDouble() -> "M"
-                                                    else -> "L"
-                                                }
-                                            }.mapValues { it.value.size }
-                                        }
-
-                                        val recoveredValue = returnedTasks.sumOf { it.totalPrice }
-                                        val activeValue = activeTasks.sumOf { it.totalPrice }
-                                        
-                                        val categoryCounts = activeTasks.groupBy { it.category }
-                                            .mapValues { it.value.size }
-                                            .toSortedMap()
-
-                                        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                            FinancialImpactCard(
-                                                activeValue = activeValue,
-                                                recoveredValue = recoveredValue
-                                            )
-                                            
-                                            QuickActionsRow(
-                                                onScanClick = {
-                                                    viewModel.updateSelectedNavItem(scanNavItem)
-                                                },
-                                                onManualClick = {
-                                                    showManualEntryDialog = true
-                                                },
-                                                onImportClick = {
-                                                    viewModel.updateSelectedNavItem(scanNavItem)
-                                                    viewModel.triggerAutoOpenGallery()
-                                                }
-                                            )
-
-                                            DashboardOverviewSection(
-                                                daysUntilNext = daysUntilNext,
-                                                priorityCounts = priorityCounts,
-                                                remindersDaysBefore = remindersDaysBefore
-                                            )
-
-                                            CategoryPulseSection(categoryCounts = categoryCounts)
-                                        }
-                                    }
-                                    "tasks" -> {
-                                        SearchSection(
-                                            query = searchQuery,
-                                            onQueryChange = { viewModel.updateSearchQuery(it) },
-                                            searchType = searchType,
-                                            onSearchTypeChange = { viewModel.updateSearchType(it) }
-                                        )
-                                    }
-                                    else -> {
-                                        // Empty space if editing or on other screens
-                                        Spacer(modifier = Modifier.height(0.dp))
-                                    }
-                                }
-                            }
-
-                            // Glassmorphic Card Container for Recent Expenses
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(24.dp))
-                                    .background(Color.White.copy(alpha = 0.12f))
-                                    .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(24.dp))
-                                    .padding(20.dp)
-                            ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                    Text(
-                                        text = if (currentTab == "home") "Last Chance Returns" else "All Items",
-                                        fontSize = 20.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = Color.White
-                                    )
-
-                                    val filteredTasks = remember(tasks, currentTab, currentDate, searchQuery, searchType, remindersDaysBefore) {
-                                        val baseList = if (currentTab == "home") {
-                                            tasks.filter { item ->
-                                                !item.isReturned && ChronoUnit.DAYS.between(
-                                                    currentDate,
-                                                    item.returnDeadlineDate
-                                                ) in 0..remindersDaysBefore
-                                            }
-                                        } else {
-                                            // "All Items" tab - filter out expired ones as they live in Categories
-                                            tasks.filter { item -> 
-                                                !item.isReturned && !item.returnDeadlineDate.isBefore(currentDate) 
-                                            }
-                                        }
-
-                                        if (searchQuery.isBlank()) {
-                                            baseList
-                                        } else {
-                                            baseList.filter { item ->
-                                                when (searchType) {
-                                                    SearchType.ITEM -> item.itemName.contains(searchQuery, ignoreCase = true)
-                                                    SearchType.MERCHANT -> item.merchantName.contains(searchQuery, ignoreCase = true)
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    TaskListSection(
-                                        tasks = filteredTasks,
-                                        limit = null,
-                                        currentDate = currentDate,
-                                        remindersDaysBefore = remindersDaysBefore,
-                                        onTaskClick = { task ->
-                                            viewModel.updateSelectedNavItem(tasksNavItem, resetOverlays = false)
-                                            viewModel.selectTaskForView(task)
-                                            viewModel.selectTaskForEdit(null)
-                                        },
-                                        onTaskEdit = { task ->
-                                            viewModel.updateSelectedNavItem(tasksNavItem, resetOverlays = false)
-                                            viewModel.selectTaskForEdit(task)
-                                            viewModel.selectTaskForView(null)
-                                        },
-                                        onTaskDelete = { task ->
-                                            viewModel.deleteTask(task)
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    "scan" -> {
-                        val autoOpenGallery by viewModel.autoOpenGallery.collectAsState()
-                        ScanScreen(
-                            autoOpenGallery = autoOpenGallery,
-                            onGalleryOpened = { viewModel.resetAutoOpenGallery() },
-                            onReceiptScanned = {
-                                viewModel.updateSelectedNavItem(
-                                    NavigationItem("home", "Home", Icons.Default.Home, "Home")
-                                )
-                                // We no longer need to manually trigger sync here. 
-                                // The EmptyStateViewModel observes the database and will 
-                                // automatically sync new items as they arrive.
-                                if (!viewModel.hasCalendarPermissions()) {
-                                    pendingAction = PendingCalendarAction.BackfillAll
-                                    calendarPermissionLauncher.launch(
-                                        arrayOf(
-                                            Manifest.permission.READ_CALENDAR,
-                                            Manifest.permission.WRITE_CALENDAR
-                                        )
-                                    )
-                                }
-                            },
-                            onBack = {
-                                viewModel.updateSelectedNavItem(
-                                    NavigationItem("home", "Home", Icons.Default.Home, "Home")
-                                )
-                            }
+                    )
+                    NavigationBarItem(
+                        selected = currentTab == "categories",
+                        onClick = { viewModel.updateSelectedNavItem(categoriesNavItem) },
+                        icon = { Icon(if (currentTab == "categories") Icons.Filled.Category else Icons.Outlined.Category, null) },
+                        label = { Text("Categories") },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = DarkTeal,
+                            selectedTextColor = DarkTeal,
+                            indicatorColor = MintAccent.copy(alpha = 0.3f)
                         )
-                    }
-
-                    "categories" -> {
-                        CategoriesScreen(
-                            viewModel = viewModel,
-                            currentDate = currentDate,
-                            remindersDaysBefore = remindersDaysBefore,
-                            showAddCategoryDialog = showAddCategoryDialog,
-                            onDismissAddCategoryDialog = { showAddCategoryDialog = false },
-                            onTaskClick = { task ->
-                                viewModel.updateSelectedNavItem(tasksNavItem, resetOverlays = false)
-                                viewModel.selectTaskForView(task)
-                            },
-                            onTaskEdit = { task ->
-                                viewModel.updateSelectedNavItem(tasksNavItem, resetOverlays = false)
-                                viewModel.selectTaskForEdit(task)
-                            }
+                    )
+                    Spacer(modifier = Modifier.weight(1f))
+                    NavigationBarItem(
+                        selected = currentTab == "tasks",
+                        onClick = { viewModel.updateSelectedNavItem(tasksNavItem) },
+                        icon = { Icon(if (currentTab == "tasks") Icons.AutoMirrored.Filled.ReceiptLong else Icons.AutoMirrored.Outlined.ReceiptLong, null) },
+                        label = { Text("Returns") },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = DarkTeal,
+                            selectedTextColor = DarkTeal,
+                            indicatorColor = MintAccent.copy(alpha = 0.3f)
                         )
-                    }
-
-                    "settings" -> {
-                        SettingsScreen(
-                            viewModel = settingsViewModel
+                    )
+                    NavigationBarItem(
+                        selected = currentTab == "settings",
+                        onClick = { viewModel.updateSelectedNavItem(settingsNavItem) },
+                        icon = { Icon(if (currentTab == "settings") Icons.Filled.Settings else Icons.Outlined.Settings, null) },
+                        label = { Text("Settings") },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = DarkTeal,
+                            selectedTextColor = DarkTeal,
+                            indicatorColor = MintAccent.copy(alpha = 0.3f)
                         )
-                    }
+                    )
                 }
             }
         }
+    ) { innerPadding ->
+        Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+            when (currentTab) {
+                "home", "tasks" -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(20.dp)
+                    ) {
+                        Spacer(modifier = Modifier.height(8.dp))
 
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-        ) {
-            BottomNavigationBar(
-                selectedItem = selectedNavItem,
-                onNavigationItemClick = { item ->
-                    viewModel.updateSelectedNavItem(item)
+                        // Overlays for Edit/View
+                        AnimatedVisibility(visible = selectedTaskForEdit != null) {
+                            selectedTaskForEdit?.let { task ->
+                                TaskDetailEditCard(
+                                    task = task,
+                                    onSaveTask = { updatedTask ->
+                                        if (viewModel.hasCalendarPermissions()) {
+                                            viewModel.saveTaskEdits(updatedTask)
+                                            viewModel.selectTaskForEdit(null)
+                                        } else {
+                                            pendingAction = PendingCalendarAction.SaveEdit(updatedTask)
+                                            calendarPermissionLauncher.launch(
+                                                arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
+                                            )
+                                        }
+                                    },
+                                    onClose = { viewModel.selectTaskForEdit(null) },
+                                    barcodeManager = viewModel.barcodeManager
+                                )
+                            }
+                        }
+
+                        AnimatedVisibility(visible = selectedTaskForView != null) {
+                            selectedTaskForView?.let { task ->
+                                TaskDetailViewCard(
+                                    task = task,
+                                    onClose = { viewModel.selectTaskForView(null) },
+                                    onMarkAsReturned = {
+                                        viewModel.markAsReturned(it)
+                                        viewModel.selectTaskForView(null)
+                                    },
+                                    onRevertReturn = {
+                                        viewModel.revertReturnedItem(it)
+                                        viewModel.selectTaskForView(null)
+                                    },
+                                    barcodeManager = viewModel.barcodeManager
+                                )
+                            }
+                        }
+
+                        if (selectedTaskForEdit == null && selectedTaskForView == null) {
+                            if (currentTab == "home") {
+                                HomeDashboardContent(
+                                    tasks = tasks,
+                                    currentDate = currentDate,
+                                    remindersDaysBefore = remindersDaysBefore,
+                                    priorityHighThreshold = priorityHighThreshold,
+                                    priorityMediumThreshold = priorityMediumThreshold,
+                                    onManualClick = { showManualEntryDialog = true },
+                                    onImportClick = {
+                                        viewModel.updateSelectedNavItem(scanNavItem)
+                                        viewModel.triggerAutoOpenGallery()
+                                    },
+                                    onTaskClick = { viewModel.selectTaskForView(it) }
+                                )
+                            } else {
+                                SearchSection(
+                                    query = searchQuery,
+                                    onQueryChange = { viewModel.updateSearchQuery(it) },
+                                    searchType = searchType,
+                                    onSearchTypeChange = { viewModel.updateSearchType(it) }
+                                )
+                                val filteredTasks = tasks.filter { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) }
+                                    .filter { 
+                                        if (searchQuery.isBlank()) true 
+                                        else when(searchType) {
+                                            SearchType.ITEM -> it.itemName.contains(searchQuery, ignoreCase = true)
+                                            SearchType.MERCHANT -> it.merchantName.contains(searchQuery, ignoreCase = true)
+                                        }
+                                    }
+                                TaskListSection(
+                                    tasks = filteredTasks,
+                                    currentDate = currentDate,
+                                    remindersDaysBefore = remindersDaysBefore,
+                                    onTaskClick = { viewModel.selectTaskForView(it) },
+                                    onTaskEdit = { viewModel.selectTaskForEdit(it) },
+                                    onTaskDelete = { viewModel.deleteTask(it) }
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(100.dp))
+                    }
                 }
-            )
+                "scan" -> {
+                    ScanScreen(
+                        autoOpenGallery = autoOpenGallery,
+                        onGalleryOpened = { viewModel.resetAutoOpenGallery() },
+                        onReceiptScanned = { viewModel.updateSelectedNavItem(homeNavItem) },
+                        onBack = { viewModel.updateSelectedNavItem(homeNavItem) }
+                    )
+                }
+                "categories" -> {
+                    CategoriesScreen(
+                        viewModel = viewModel,
+                        currentDate = currentDate,
+                        remindersDaysBefore = remindersDaysBefore,
+                        showAddCategoryDialog = showAddCategoryDialog,
+                        onDismissAddCategoryDialog = { showAddCategoryDialog = false },
+                        onTaskClick = { viewModel.selectTaskForView(it) },
+                        onTaskEdit = { viewModel.selectTaskForEdit(it) }
+                    )
+                }
+                "settings" -> {
+                    SettingsScreen(viewModel = settingsViewModel)
+                }
+            }
         }
     }
 
     if (showManualEntryDialog) {
         ManualEntryDialog(
             onDismiss = { showManualEntryDialog = false },
-            onConfirm = { itemName, merchant, price, deadline, category ->
-                viewModel.createManualEntry(itemName, merchant, price, deadline, category)
+            onConfirm = { name, merchant, price, date, cat ->
+                viewModel.createManualEntry(name, merchant, price, date, cat)
                 showManualEntryDialog = false
             }
+        )
+    }
+}
+
+@Composable
+fun HomeDashboardContent(
+    tasks: List<ReceiptItem>,
+    currentDate: LocalDate,
+    remindersDaysBefore: Int,
+    priorityHighThreshold: Int,
+    priorityMediumThreshold: Int,
+    onManualClick: () -> Unit,
+    onImportClick: () -> Unit,
+    onTaskClick: (ReceiptItem) -> Unit
+) {
+    val activeTasks = tasks.filter { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) }
+    val returnedTasks = tasks.filter { it.isReturned }
+    
+    val pendingValue = activeTasks.sumOf { it.totalPrice }
+    val recoveredValue = returnedTasks.sumOf { it.totalPrice }
+    
+    val daysUntilNext = activeTasks.map { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate).toInt() }.minOrNull()
+    
+    val priorityCounts = activeTasks.groupBy { 
+        when {
+            it.totalPrice >= priorityHighThreshold.toDouble() -> "High"
+            it.totalPrice >= priorityMediumThreshold.toDouble() -> "Medium"
+            else -> "Low"
+        }
+    }.mapValues { it.value.size }
+
+    // 1. Hero Financial Summary Card
+    Card(
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = DarkTeal),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(24.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text("Pending Returns", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Text("$${String.format(Locale.US, "%.2f", pendingValue)}", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            }
+            Box(modifier = Modifier.width(1.dp).height(40.dp).background(Color.White.copy(alpha = 0.2f)))
+            Column(horizontalAlignment = Alignment.End) {
+                Text("Money Recovered", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Text("$${String.format(Locale.US, "%.2f", recoveredValue)}", color = MintAccent, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+
+    // 2. Quick Action Buttons
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedButton(
+            onClick = onManualClick,
+            modifier = Modifier.weight(1f).height(48.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkTeal),
+            border = androidx.compose.foundation.BorderStroke(1.dp, DarkTeal.copy(alpha = 0.2f))
+        ) {
+            Icon(Icons.Default.Add, null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            Text("Manual", fontWeight = FontWeight.SemiBold)
+        }
+        OutlinedButton(
+            onClick = onImportClick,
+            modifier = Modifier.weight(1f).height(48.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkTeal),
+            border = androidx.compose.foundation.BorderStroke(1.dp, DarkTeal.copy(alpha = 0.2f))
+        ) {
+            Icon(Icons.Default.FileDownload, null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            Text("Import", fontWeight = FontWeight.SemiBold)
+        }
+    }
+
+    // 3. Status Grid
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Card(modifier = Modifier.weight(1f), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = CardBgDark)) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("Next Deadline", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = daysUntilNext?.toString() ?: "--",
+                    color = if ((daysUntilNext ?: 99) <= remindersDaysBefore) Color(0xFFFFB74D) else Color.White,
+                    fontSize = 36.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text("Days Left", color = Color.White.copy(alpha = 0.9f), fontSize = 13.sp)
+            }
+        }
+        Card(modifier = Modifier.weight(1f), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = CardBgDark)) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("Priority", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp)
+                Spacer(modifier = Modifier.height(12.dp))
+                val highCount = priorityCounts["High"] ?: 0
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(if (highCount > 0) Color(0xFFEF5350) else Color.White.copy(alpha = 0.2f)))
+                    Text("High ($highCount)", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+
+    // 4. Categories Row
+    val categories = activeTasks.groupBy { it.category }.mapValues { it.value.size }.toList().sortedByDescending { it.second }
+    if (categories.isNotEmpty()) {
+        Column {
+            Text("Categories", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
+            Spacer(modifier = Modifier.height(10.dp))
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(categories) { (name, count) ->
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color.White,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.Black.copy(alpha = 0.05f)),
+                        modifier = Modifier.height(40.dp)
+                    ) {
+                        Row(modifier = Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(text = name, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(text = "($count)", fontSize = 13.sp, color = TextMutedGrey)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 5. Last Chance Returns
+    val lastChance = activeTasks.filter { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate) <= remindersDaysBefore }
+        .sortedBy { it.returnDeadlineDate }
+    
+    if (lastChance.isNotEmpty()) {
+        Column {
+            Text("Last Chance Returns", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
+            Spacer(modifier = Modifier.height(12.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                lastChance.take(3).forEach { item ->
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                        modifier = Modifier.fillMaxWidth().clickable { onTaskClick(item) }
+                    ) {
+                        Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(LightCanvas), contentAlignment = Alignment.Center) {
+                                val icon = when(item.category.lowercase()) {
+                                    "clothing" -> Icons.Default.Checkroom
+                                    "electronics" -> Icons.Default.Devices
+                                    "jewelry" -> Icons.Default.Diamond
+                                    "accessories" -> Icons.Default.Watch
+                                    "home" -> Icons.Default.Home
+                                    "groceries" -> Icons.Default.LocalGroceryStore
+                                    else -> Icons.Default.ShoppingCart
+                                }
+                                Icon(icon, null, tint = DarkTeal, modifier = Modifier.size(20.dp))
+                            }
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(item.itemName, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey, maxLines = 1)
+                                Text("Due in ${ChronoUnit.DAYS.between(currentDate, item.returnDeadlineDate)} days", fontSize = 12.sp, color = Color(0xFFD32F2F), fontWeight = FontWeight.Medium)
+                            }
+                            Text("$${String.format(Locale.US, "%.2f", item.totalPrice)}", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SearchSection(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    searchType: SearchType,
+    onSearchTypeChange: (SearchType) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(Color.White)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            val chipColors = FilterChipDefaults.filterChipColors(
+                selectedContainerColor = DarkTeal,
+                selectedLabelColor = Color.White,
+                containerColor = LightCanvas,
+                labelColor = TextMutedGrey
+            )
+            
+            FilterChip(
+                selected = searchType == SearchType.ITEM,
+                onClick = { onSearchTypeChange(SearchType.ITEM) },
+                label = { Text("Item Name", fontSize = 14.sp) },
+                colors = chipColors,
+                border = null,
+                modifier = Modifier.height(40.dp)
+            )
+            FilterChip(
+                selected = searchType == SearchType.MERCHANT,
+                onClick = { onSearchTypeChange(SearchType.MERCHANT) },
+                label = { Text("Merchant", fontSize = 14.sp) },
+                colors = chipColors,
+                border = null,
+                modifier = Modifier.height(40.dp)
+            )
+        }
+
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            placeholder = { Text("Search ${if (searchType == SearchType.ITEM) "items" else "merchants"}...") },
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            singleLine = true,
+            leadingIcon = {
+                Icon(
+                    imageVector = Icons.Default.Search,
+                    contentDescription = null,
+                    tint = DarkTeal
+                )
+            },
+            trailingIcon = {
+                if (query.isNotEmpty()) {
+                    IconButton(onClick = { onQueryChange("") }) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Clear",
+                            tint = TextMutedGrey
+                        )
+                    }
+                }
+            },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = DarkTeal,
+                unfocusedBorderColor = LightCanvas
+            )
         )
     }
 }
@@ -520,7 +624,7 @@ fun ManualEntryDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Manual Return Entry", fontWeight = FontWeight.ExtraBold, color = Color(0xFF1E6068)) },
+        title = { Text("Manual Return Entry", fontWeight = FontWeight.ExtraBold, color = DarkTeal) },
         confirmButton = {
             Button(
                 onClick = {
@@ -528,14 +632,14 @@ fun ManualEntryDialog(
                         onConfirm(itemName, merchant, price.toDoubleOrNull() ?: 0.0, deadline, category)
                     }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF339DA5))
+                colors = ButtonDefaults.buttonColors(containerColor = DarkTeal)
             ) {
                 Text("Add Item", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = Color.Gray)
+                Text("Cancel", color = TextMutedGrey)
             }
         },
         text = {
@@ -575,8 +679,8 @@ fun ManualEntryDialog(
                             .weight(1.2f)
                             .height(56.dp)
                             .padding(top = 8.dp)
-                            .background(Color.Black.copy(alpha = 0.05f), RoundedCornerShape(12.dp))
-                            .border(1.dp, Color.Gray.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
+                            .background(LightCanvas, RoundedCornerShape(12.dp))
+                            .border(1.dp, DarkTeal.copy(alpha = 0.1f), RoundedCornerShape(12.dp))
                             .clickable { showDatePicker = true }
                             .padding(horizontal = 12.dp),
                         contentAlignment = Alignment.CenterStart
@@ -586,14 +690,14 @@ fun ManualEntryDialog(
                                 imageVector = Icons.Default.CalendarToday,
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp),
-                                tint = Color(0xFF1E6068)
+                                tint = DarkTeal
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = deadline.format(java.time.format.DateTimeFormatter.ofPattern("MMM dd")),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF1E293B)
+                                color = TextDarkGrey
                             )
                         }
                     }
@@ -644,98 +748,15 @@ fun ManualEntryDialog(
                         deadline = java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.of("UTC")).toLocalDate()
                     }
                     showDatePicker = false
-                }) { Text("OK", fontWeight = FontWeight.Bold, color = Color(0xFF339DA5)) }
+                }) { Text("OK", fontWeight = FontWeight.Bold, color = DarkTeal) }
             },
             dismissButton = {
                 TextButton(onClick = { showDatePicker = false }) {
-                    Text("Cancel", color = Color.Gray)
+                    Text("Cancel", color = TextMutedGrey)
                 }
             }
         ) {
             DatePicker(state = datePickerState)
         }
-    }
-}
-
-@Composable
-fun SearchSection(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    searchType: SearchType,
-    onSearchTypeChange: (SearchType) -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(Color.White.copy(alpha = 0.15f))
-            .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(24.dp))
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            val chipColors = FilterChipDefaults.filterChipColors(
-                selectedContainerColor = Color.White,
-                selectedLabelColor = Color(0xFF0F3D42),
-                containerColor = Color.White.copy(alpha = 0.15f),
-                labelColor = Color.White.copy(alpha = 0.9f)
-            )
-            
-            FilterChip(
-                selected = searchType == SearchType.ITEM,
-                onClick = { onSearchTypeChange(SearchType.ITEM) },
-                label = { Text("Item Name", fontSize = 14.sp) },
-                colors = chipColors,
-                border = null,
-                modifier = Modifier.height(40.dp)
-            )
-            FilterChip(
-                selected = searchType == SearchType.MERCHANT,
-                onClick = { onSearchTypeChange(SearchType.MERCHANT) },
-                label = { Text("Merchant", fontSize = 14.sp) },
-                colors = chipColors,
-                border = null,
-                modifier = Modifier.height(40.dp)
-            )
-        }
-
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            placeholder = { Text("Search ${if (searchType == SearchType.ITEM) "items" else "merchants"}...", color = Color.White.copy(alpha = 0.6f)) },
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            singleLine = true,
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Default.Search,
-                    contentDescription = null,
-                    tint = Color.White.copy(alpha = 0.7f)
-                )
-            },
-            trailingIcon = {
-                if (query.isNotEmpty()) {
-                    IconButton(onClick = { onQueryChange("") }) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "Clear",
-                            tint = Color.White.copy(alpha = 0.7f)
-                        )
-                    }
-                }
-            },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = Color.White.copy(alpha = 0.5f),
-                unfocusedBorderColor = Color.White.copy(alpha = 0.2f),
-                focusedContainerColor = Color.White.copy(alpha = 0.1f),
-                unfocusedContainerColor = Color.White.copy(alpha = 0.1f),
-                cursorColor = Color.White,
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White
-            )
-        )
     }
 }
