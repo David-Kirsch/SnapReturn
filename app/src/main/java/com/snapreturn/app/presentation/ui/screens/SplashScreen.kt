@@ -8,10 +8,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.snapreturn.app.R
 import com.snapreturn.app.presentation.ui.components.SnapReturnText
 import com.snapreturn.app.ui.theme.DarkTeal
@@ -21,16 +24,37 @@ import kotlinx.coroutines.delay
 fun SplashScreen(
     onTimeout: () -> Unit
 ) {
-    var startAnimation by remember { mutableStateOf(false) }
-    val scale by animateFloatAsState(
-        targetValue = if (startAnimation) 1f else 0.8f,
-        animationSpec = tween(durationMillis = 800, easing = OvershootInterpolator(2f).toEasing()),
+    var startLogoAnimation by remember { mutableStateOf(false) }
+    var startTextAnimation by remember { mutableStateOf(false) }
+
+    // Logo Animation: Scale and Alpha
+    val logoScale by animateFloatAsState(
+        targetValue = if (startLogoAnimation) 1f else 0.4f,
+        animationSpec = tween(durationMillis = 1000, easing = OvershootInterpolator(1.5f).toEasing()),
         label = "LogoScale"
+    )
+    val logoAlpha by animateFloatAsState(
+        targetValue = if (startLogoAnimation) 1f else 0f,
+        animationSpec = tween(durationMillis = 800),
+        label = "LogoAlpha"
+    )
+
+    // Text Animation: Slide up and Alpha
+    val textAlpha by animateFloatAsState(
+        targetValue = if (startTextAnimation) 1f else 0f,
+        animationSpec = tween(durationMillis = 800, delayMillis = 400),
+        label = "TextAlpha"
+    )
+    val textTranslationY by animateDpAsState(
+        targetValue = if (startTextAnimation) 0.dp else 40.dp,
+        animationSpec = tween(durationMillis = 1000, delayMillis = 400, easing = EaseOutQuart),
+        label = "TextTranslation"
     )
 
     LaunchedEffect(Unit) {
-        startAnimation = true
-        delay(2000) // Show splash for 2 seconds
+        startLogoAnimation = true
+        startTextAnimation = true
+        delay(2500) // Slightly longer to appreciate the sequence
         onTimeout()
     }
 
@@ -49,17 +73,24 @@ fun SplashScreen(
                 contentDescription = "SnapReturn Logo",
                 modifier = Modifier
                     .size(180.dp)
-                    .scale(scale)
+                    .scale(logoScale)
+                    .alpha(logoAlpha)
             )
             
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(28.dp))
             
-            SnapReturnText(isDark = true)
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset(0, textTranslationY.roundToPx()) }
+                    .alpha(textAlpha)
+            ) {
+                SnapReturnText(isDark = true)
+            }
         }
     }
 }
 
-// Helper to convert OvershootInterpolator to Easing
+// Helpers for smooth interpolators
 private fun OvershootInterpolator(tension: Float = 2f): android.view.animation.OvershootInterpolator =
     android.view.animation.OvershootInterpolator(tension)
 
