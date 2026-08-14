@@ -966,9 +966,21 @@ fun ManualEntryDialog(
         val datePickerState = rememberDatePickerState(
             initialSelectedDateMillis = deadline.atStartOfDay(java.time.ZoneId.of("UTC")).toInstant().toEpochMilli()
         )
+        val datePickerColors = DatePickerDefaults.colors(
+            containerColor = Color.White,
+            titleContentColor = DarkTeal,
+            headlineContentColor = DarkTeal,
+            todayContentColor = DarkTeal,
+            todayDateBorderColor = DarkTeal,
+            selectedDayContainerColor = DarkTeal,
+            selectedDayContentColor = Color.White,
+            dayContentColor = TextDarkGrey,
+            weekdayContentColor = TextMutedGrey,
+            navigationContentColor = DarkTeal
+        )
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
-            colors = DatePickerDefaults.colors(containerColor = Color.White),
+            colors = datePickerColors,
             confirmButton = {
                 TextButton(onClick = {
                     datePickerState.selectedDateMillis?.let {
@@ -983,7 +995,10 @@ fun ManualEntryDialog(
                 }
             }
         ) {
-            DatePicker(state = datePickerState)
+            DatePicker(
+                state = datePickerState,
+                colors = datePickerColors
+            )
         }
     }
 }

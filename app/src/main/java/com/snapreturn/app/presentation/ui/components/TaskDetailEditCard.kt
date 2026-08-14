@@ -28,6 +28,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.snapreturn.app.ui.theme.DarkTeal
+import com.snapreturn.app.ui.theme.TextDarkGrey
+import com.snapreturn.app.ui.theme.TextMutedGrey
 import coil.compose.AsyncImage
 import com.snapreturn.app.domain.model.ReceiptItem
 import com.snapreturn.app.presentation.utils.BarcodeManager
@@ -347,28 +350,49 @@ fun TaskDetailEditCard(
         val datePickerState = rememberDatePickerState(
             initialSelectedDateMillis = selectedDate.atStartOfDay(java.time.ZoneId.of("UTC")).toInstant().toEpochMilli()
         )
+        val datePickerColors = DatePickerDefaults.colors(
+            containerColor = Color.White,
+            titleContentColor = DarkTeal,
+            headlineContentColor = DarkTeal,
+            todayContentColor = DarkTeal,
+            todayDateBorderColor = DarkTeal,
+            selectedDayContainerColor = DarkTeal,
+            selectedDayContentColor = Color.White,
+            dayContentColor = TextDarkGrey,
+            weekdayContentColor = TextMutedGrey,
+            navigationContentColor = DarkTeal
+        )
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
-            colors = DatePickerDefaults.colors(containerColor = Color.White),
+            colors = datePickerColors,
             confirmButton = {
-                Button(onClick = {
-                    datePickerState.selectedDateMillis?.let { millis ->
-                        val newDate = java.time.Instant.ofEpochMilli(millis)
-                            .atZone(java.time.ZoneId.of("UTC"))
-                            .toLocalDate()
-                        if (newDate != selectedDate) {
-                            selectedDate = newDate
-                            isDeadlineEdited = true
+                Button(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            val newDate = java.time.Instant.ofEpochMilli(millis)
+                                .atZone(java.time.ZoneId.of("UTC"))
+                                .toLocalDate()
+                            if (newDate != selectedDate) {
+                                selectedDate = newDate
+                                isDeadlineEdited = true
+                            }
                         }
-                    }
-                    showDatePicker = false
-                }) {
-                    Text("OK")
+                        showDatePicker = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = DarkTeal)
+                ) {
+                    Text("OK", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text("Cancel", color = TextMutedGrey)
                 }
             }
         ) {
             DatePicker(
                 state = datePickerState,
+                colors = datePickerColors,
                 modifier = Modifier.padding(12.dp)
             )
         }
