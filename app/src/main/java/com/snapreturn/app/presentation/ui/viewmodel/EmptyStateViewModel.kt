@@ -14,10 +14,12 @@ import com.snapreturn.app.domain.usecase.MarkItemAsReturnedUseCase
 import com.snapreturn.app.presentation.ui.screens.NavigationItem
 import com.snapreturn.app.presentation.utils.CalendarSyncManager
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 enum class SearchType {
@@ -69,7 +71,7 @@ class EmptyStateViewModel @Inject constructor(
     private val refreshTrigger = MutableSharedFlow<Unit>(replay = 1).apply { tryEmit(Unit) }
 
     // Observe tasks from the database (including expired items)
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class, kotlinx.coroutines.FlowPreview::class)
     val tasks: StateFlow<List<ReceiptItem>> = refreshTrigger
         .flatMapLatest { 
             getUpcomingDeadlinesUseCase.execute(
@@ -86,18 +88,30 @@ class EmptyStateViewModel @Inject constructor(
 
     private val attemptedSyncIds = mutableSetOf<String>()
     private val syncMutex = Mutex()
-    private var isSyncInProgress = false
+    private val _isSyncing = AtomicBoolean(false)
+    private var isSyncInProgress: Boolean
+        get() = _isSyncing.get()
+        set(value) = _isSyncing.set(value)
 
     init {
         // Auto-sync items to calendar if permissions are already granted
-        tasks.onEach { items ->
-            if (calendarSync.hasCalendarPermissions() && !isSyncInProgress) {
-                val needsSync = items.any { it.calendarEventId == null && !attemptedSyncIds.contains(it.id) }
-                if (needsSync) {
-                    syncMissingCalendarEvents()
+        tasks
+            .debounce(400) // Gate rapid re-emissions from Room during multi-item updates
+            .onEach { items ->
+                if (calendarSync.hasCalendarPermissions() && !isSyncInProgress) {
+                    // ONLY sync if the item has a valid return policy (>= 0)
+                    // This prevents trying to sync "placeholder" items before they are confirmed
+                    val needsSync = items.any { 
+                        it.calendarEventId == null && 
+                        it.returnPolicyDays >= 0 && 
+                        !attemptedSyncIds.contains(it.id) 
+                    }
+                    if (needsSync) {
+                        android.util.Log.d("EmptyStateViewModel", "Auto-sync triggered by task emission")
+                        syncMissingCalendarEvents()
+                    }
                 }
-            }
-        }.launchIn(viewModelScope)
+            }.launchIn(viewModelScope)
     }
 
     fun updateSelectedNavItem(item: NavigationItem, resetOverlays: Boolean = true) {
@@ -173,11 +187,17 @@ class EmptyStateViewModel @Inject constructor(
 
     /** Backfills events for tasks created by the scan flow. Safe to call on every emission. */
     fun syncMissingCalendarEvents(force: Boolean = false) {
-        if (!calendarSync.hasCalendarPermissions()) return
+        val hasPerms = calendarSync.hasCalendarPermissions()
+        android.util.Log.d("EmptyStateViewModel", "Sync triggered. Permissions: $hasPerms, isSyncing: $isSyncInProgress")
+        
+        if (!hasPerms || (isSyncInProgress && !force)) return
 
         viewModelScope.launch {
             // Use tryLock to instantly skip if another sync is already in progress
-            if (!syncMutex.tryLock()) return@launch
+            if (!syncMutex.tryLock()) {
+                android.util.Log.d("EmptyStateViewModel", "Sync already in progress (mutex locked), skipping.")
+                return@launch
+            }
             
             try {
                 isSyncInProgress = true
@@ -185,8 +205,12 @@ class EmptyStateViewModel @Inject constructor(
                 // Fetch absolute latest unreturned items from repository to avoid stale state
                 val currentItems = repository.getAllUnreturnedItems().first()
                 val toSync = currentItems.filter { 
-                    it.calendarEventId == null && (force || !attemptedSyncIds.contains(it.id)) 
+                    it.calendarEventId == null && 
+                    it.returnPolicyDays >= 0 && // Only sync real items
+                    (force || !attemptedSyncIds.contains(it.id)) 
                 }
+                
+                android.util.Log.d("EmptyStateViewModel", "Found ${toSync.size} items to sync out of ${currentItems.size} total unreturned items.")
                 
                 if (toSync.isEmpty()) return@launch
 
@@ -195,20 +219,30 @@ class EmptyStateViewModel @Inject constructor(
 
                 var successCount = 0
                 for (task in toSync) {
+                    android.util.Log.d("EmptyStateViewModel", "Attempting to sync task: ${task.itemName}")
                     val eventId = calendarSync.upsertReturnDeadlineEvent(task)
                     if (eventId != null) {
-                        // Crucially, we update the DB here which will trigger tasks.onEach again
-                        // But our isSyncInProgress flag will prevent recursion
+                        android.util.Log.d("EmptyStateViewModel", "Successfully synced task ${task.itemName} with event ID: $eventId")
+                        // Update the DB here
                         updateReceiptItemUseCase.execute(task.copy(calendarEventId = eventId))
                         successCount++
                     } else {
+                        android.util.Log.e("EmptyStateViewModel", "Failed to sync task: ${task.itemName}")
                         attemptedSyncIds.remove(task.id)
                     }
                 }
                 
                 if (successCount > 0) {
+                    android.util.Log.d("EmptyStateViewModel", "Sync complete. Total success: $successCount. Showing toast.")
+                    // Use a small delay before notifying to ensure DB updates have propagated and UI is ready
+                    kotlinx.coroutines.delay(500)
                     calendarSync.notifyCalendarChanged()
+                } else if (toSync.isNotEmpty()) {
+                    android.util.Log.e("EmptyStateViewModel", "Sync attempted but 0 events were created.")
+                    calendarSync.notifyCalendarChanged("Could not create calendar events. Please ensure a calendar account is signed in.")
                 }
+            } catch (e: Exception) {
+                android.util.Log.e("EmptyStateViewModel", "Error during calendar sync", e)
             } finally {
                 isSyncInProgress = false
                 syncMutex.unlock()
@@ -252,9 +286,8 @@ class EmptyStateViewModel @Inject constructor(
             val itemId = task.id.toLongOrNull() ?: 0L
             attemptedSyncIds.remove(task.id)
             repository.unmarkItemAsReturned(itemId)
-            // After reverting, the calendarEventId is null in DB, 
-            // so syncMissingCalendarEvents will pick it up
-            syncMissingCalendarEvents()
+            // No need to call syncMissingCalendarEvents() here, 
+            // the tasks flow observer in init will pick it up after the DB update
         }
     }
 

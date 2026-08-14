@@ -150,7 +150,9 @@ class ScanViewModel @Inject constructor(
 
                 val result = saveReceiptUseCase.execute(updatedReceipt, selectedItemIndices)
                 if (result.isSuccess) {
-                    _scanState.value = ScanState.ScanSuccess(result.getOrNull()!!)
+                    val saved = result.getOrNull()!!
+                    android.util.Log.d("ScanViewModel", "Successfully saved receipt with ${saved.items.size} items. Transitioning to success.")
+                    _scanState.value = ScanState.ScanSuccess(saved)
                 } else {
                     _scanState.value = ScanState.ScanError("Failed to save selected items")
                 }

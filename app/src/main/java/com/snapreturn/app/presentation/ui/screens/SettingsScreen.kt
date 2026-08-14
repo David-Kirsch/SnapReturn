@@ -1,13 +1,18 @@
 package com.snapreturn.app.presentation.ui.screens
 
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -19,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.snapreturn.app.presentation.ui.viewmodel.SettingsViewModel
+import com.snapreturn.app.presentation.ui.viewmodel.EmptyStateViewModel
 import com.snapreturn.app.ui.theme.*
 import com.snapreturn.app.BuildConfig
 import com.snapreturn.app.presentation.utils.DeadlineReminderWorker
@@ -27,10 +33,12 @@ import com.snapreturn.app.presentation.utils.ShakeDetector
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
-    viewModel: SettingsViewModel
+    viewModel: SettingsViewModel,
+    emptyStateViewModel: EmptyStateViewModel = androidx.hilt.navigation.compose.hiltViewModel()
 ) {
     val context = LocalContext.current
     val remindersEnabled by viewModel.remindersEnabled.collectAsState()
+//...
     val remindersDaysBefore by viewModel.remindersDaysBefore.collectAsState()
     val reminderHour by viewModel.reminderHour.collectAsState()
     val reminderMinute by viewModel.reminderMinute.collectAsState()
@@ -77,6 +85,43 @@ fun SettingsScreen(
             .padding(start = 20.dp, end = 20.dp, top = 16.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
+        val permissionLauncher = rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestMultiplePermissions()
+        ) { results ->
+            if (results.values.all { it }) {
+                emptyStateViewModel.syncMissingCalendarEvents(force = true)
+            }
+        }
+
+        // Calendar Sync Section
+        SettingsCard(title = "Calendar Integration") {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Automatically add return deadlines to your personal calendar.",
+                    fontSize = 12.sp,
+                    color = TextMutedGrey
+                )
+                Button(
+                    onClick = {
+                        if (emptyStateViewModel.hasCalendarPermissions()) {
+                            emptyStateViewModel.syncMissingCalendarEvents(force = true)
+                        } else {
+                            permissionLauncher.launch(
+                                arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = DarkTeal),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text("Sync Now", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
         // Notification Settings
         SettingsCard(title = "Reminders") {
             Row(

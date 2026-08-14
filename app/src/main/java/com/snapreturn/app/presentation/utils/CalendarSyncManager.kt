@@ -101,6 +101,14 @@ class CalendarSyncManager(private val context: Context) {
         val values = eventValues(task).apply {
             put(CalendarContract.Events.CALENDAR_ID, calendarId)
         }
+
+        // Check for an existing event with the same title and start time to prevent duplicates
+        val duplicateId = findDuplicateEvent(values)
+        if (duplicateId != null) {
+            Log.d(TAG, "Found existing duplicate event with ID: $duplicateId, skipping insertion.")
+            return@runCatching duplicateId
+        }
+        
         val uri = context.contentResolver.insert(CalendarContract.Events.CONTENT_URI, values)
         val id = uri?.lastPathSegment?.toLongOrNull()
         
@@ -117,6 +125,29 @@ class CalendarSyncManager(private val context: Context) {
         Log.e(TAG, "Exception creating calendar event", e)
         null
     }
+
+    private fun findDuplicateEvent(values: ContentValues): Long? = runCatching {
+        val title = values.getAsString(CalendarContract.Events.TITLE)
+        val start = values.getAsLong(CalendarContract.Events.DTSTART)
+        val calendarId = values.getAsLong(CalendarContract.Events.CALENDAR_ID)
+
+        val selection = "${CalendarContract.Events.TITLE} = ? AND " +
+                "${CalendarContract.Events.DTSTART} = ? AND " +
+                "${CalendarContract.Events.CALENDAR_ID} = ? AND " +
+                "${CalendarContract.Events.DELETED} != 1"
+        
+        val selectionArgs = arrayOf(title, start.toString(), calendarId.toString())
+
+        context.contentResolver.query(
+            CalendarContract.Events.CONTENT_URI,
+            arrayOf(CalendarContract.Events._ID),
+            selection,
+            selectionArgs,
+            null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getLong(0) else null
+        }
+    }.getOrNull()
 
     private fun updateEvent(eventId: Long, task: ReceiptItem): Long? = runCatching {
         val uri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId)
@@ -146,10 +177,10 @@ class CalendarSyncManager(private val context: Context) {
         }
     }
 
-    /** First calendar the user can actually add events to, preferring their primary. */
+    /** First calendar the user can actually add events to. */
     private fun writableCalendarId(): Long? = runCatching {
-        val selection = "${CalendarContract.Calendars.VISIBLE} = 1 AND " +
-                "${CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL} >= " +
+        // Try to find any calendar where we can contribute
+        val selection = "${CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL} >= " +
                 "${CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR}"
 
         context.contentResolver.query(
@@ -158,21 +189,38 @@ class CalendarSyncManager(private val context: Context) {
                 CalendarContract.Calendars._ID,
                 CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
                 CalendarContract.Calendars.ACCOUNT_NAME,
-                CalendarContract.Calendars.IS_PRIMARY
+                CalendarContract.Calendars.IS_PRIMARY,
+                CalendarContract.Calendars.VISIBLE
             ),
             selection,
             null,
             "${CalendarContract.Calendars.IS_PRIMARY} DESC, ${CalendarContract.Calendars._ID} ASC"
         )?.use { c -> 
             if (c.moveToFirst()) {
-                val id = c.getLong(0)
-                val name = c.getString(1)
-                val account = c.getString(2)
-                val isPrimary = c.getInt(3)
-                Log.d(TAG, "Selected calendar: '$name' (account: $account, ID: $id, primary: $isPrimary)")
-                id
+                // Iterate to find a visible one if possible, but fallback to first available
+                var bestId: Long? = null
+                do {
+                    val id = c.getLong(0)
+                    val name = c.getString(1)
+                    val account = c.getString(2)
+                    val isPrimary = c.getInt(3) == 1
+                    val isVisible = c.getInt(4) == 1
+                    
+                    if (bestId == null) bestId = id
+                    
+                    Log.d(TAG, "Found calendar: '$name' (account: $account, ID: $id, primary: $isPrimary, visible: $isVisible)")
+                    
+                    // If we find a primary visible calendar, that's the absolute best
+                    if (isPrimary && isVisible) {
+                        Log.d(TAG, "Using primary visible calendar: $id")
+                        return@runCatching id
+                    }
+                } while (c.moveToNext())
+                
+                Log.d(TAG, "Using first available writable calendar: $bestId")
+                bestId
             } else {
-                Log.w(TAG, "No writable calendars found with query")
+                Log.w(TAG, "No writable calendars found at all. Check if a Google/system account is signed in.")
                 null
             }
         }
@@ -205,7 +253,7 @@ class CalendarSyncManager(private val context: Context) {
     }
 
     /** Triggers a calendar sync to make events appear faster in calendar apps */
-    fun notifyCalendarChanged() {
+    fun notifyCalendarChanged(errorMessage: String? = null) {
         runCatching {
             // Notify that calendar data has changed - helps some apps refresh faster
             context.contentResolver.notifyChange(CalendarContract.Events.CONTENT_URI, null)
@@ -213,9 +261,10 @@ class CalendarSyncManager(private val context: Context) {
             
             // Show a toast to inform user
             android.os.Handler(android.os.Looper.getMainLooper()).post {
+                val message = errorMessage ?: "Calendar events created! Open your calendar app to view."
                 android.widget.Toast.makeText(
                     context,
-                    "Calendar events created! Open your calendar app to view.",
+                    message,
                     android.widget.Toast.LENGTH_LONG
                 ).show()
             }

@@ -1,9 +1,12 @@
 package com.snapreturn.app
 
+import android.Manifest
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DocumentScanner
@@ -50,6 +53,16 @@ fun AppNavigation(preferenceManager: PreferenceManager) {
     val navController = rememberNavController()
     val homeViewModel: EmptyStateViewModel = hiltViewModel()
     
+    val calendarPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        // Even if denied, we move forward. The app will handle missing perms gracefully.
+        preferenceManager.onboardingCompleted = true
+        navController.navigate("home") {
+            popUpTo("onboarding_1") { inclusive = true }
+        }
+    }
+
     NavHost(navController = navController, startDestination = "splash") {
         composable("splash") {
             SplashScreen(
@@ -75,42 +88,9 @@ fun AppNavigation(preferenceManager: PreferenceManager) {
         composable("onboarding_3") {
             OnboardingScreenThree(
                 onRequestPermissionsClick = { 
-                    // In a real app, you'd trigger system permissions here.
-                    // For now, we'll just move to the next screen.
-                    navController.navigate("onboarding_4") 
-                }
-            )
-        }
-        composable("onboarding_4") {
-            val scanNavItem = remember {
-                NavigationItem(
-                    id = "scan",
-                    label = "Scan",
-                    icon = Icons.Filled.DocumentScanner,
-                    contentDescription = "Scan"
-                )
-            }
-            OnboardingScreenFour(
-                onScanReceiptClick = {
-                    preferenceManager.onboardingCompleted = true
-                    homeViewModel.updateSelectedNavItem(scanNavItem)
-                    navController.navigate("home") {
-                        popUpTo("onboarding_1") { inclusive = true }
-                    }
-                },
-                onUploadFromLibraryClick = {
-                    preferenceManager.onboardingCompleted = true
-                    homeViewModel.updateSelectedNavItem(scanNavItem)
-                    homeViewModel.triggerAutoOpenGallery()
-                    navController.navigate("home") {
-                        popUpTo("onboarding_1") { inclusive = true }
-                    }
-                },
-                onSkipToDashboardClick = {
-                    preferenceManager.onboardingCompleted = true
-                    navController.navigate("home") {
-                        popUpTo("onboarding_1") { inclusive = true }
-                    }
+                    calendarPermissionLauncher.launch(
+                        arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
+                    )
                 }
             )
         }

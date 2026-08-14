@@ -91,12 +91,11 @@ fun OnboardingScreenThree(
                         // App Icon Badge
                         Box(
                             modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(10.dp)),
+                                .size(38.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Image(
-                                painter = painterResource(id = R.drawable.logo_1),
+                                painter = painterResource(id = R.drawable.shield_logo),
                                 contentDescription = "Frustrated shopper missing a return deadline",
                                 contentScale = ContentScale.Fit
                             )
