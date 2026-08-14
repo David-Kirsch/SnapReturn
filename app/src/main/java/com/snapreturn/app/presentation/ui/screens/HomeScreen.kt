@@ -226,11 +226,9 @@ fun HomeScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 20.dp),
+                            .padding(start = 20.dp, end = 20.dp, top = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(20.dp)
                     ) {
-                        Spacer(modifier = Modifier.height(8.dp))
-
                         // Overlays for Edit/View
                         AnimatedVisibility(visible = selectedTaskForEdit != null) {
                             selectedTaskForEdit?.let { task ->
