@@ -26,7 +26,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.snapreturn.app.domain.model.ReceiptItem
@@ -195,15 +197,17 @@ fun SwipeableTaskItem(
     var showDeleteConfirm by remember(key) { mutableStateOf(false) }
     val offsetX = remember(key) { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    val deleteThreshold = -200f // Swipe 200dp left to trigger delete
-    val editThreshold = 200f   // Swipe 200dp right to trigger edit
+    var componentSize by remember { mutableStateOf(IntSize.Zero) }
+    
+    // Thresholds: Swipe 70% of the item width to trigger
+    val triggerThreshold = componentSize.width * 0.7f
     
     if (showDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { 
                 showDeleteConfirm = false
                 scope.launch {
-                    offsetX.animateTo(0f, tween(200))
+                    offsetX.animateTo(0f, tween(250))
                 }
             },
             containerColor = Color.White,
@@ -217,7 +221,7 @@ fun SwipeableTaskItem(
                         scope.launch {
                             // First animate off screen for a smooth visual exit
                             offsetX.animateTo(
-                                targetValue = -1200f, 
+                                targetValue = -componentSize.width.toFloat() * 1.5f, 
                                 animationSpec = tween(durationMillis = 300)
                             )
                             // Then trigger the actual data removal
@@ -233,7 +237,7 @@ fun SwipeableTaskItem(
                 TextButton(onClick = { 
                     showDeleteConfirm = false
                     scope.launch {
-                        offsetX.animateTo(0f, tween(200))
+                        offsetX.animateTo(0f, tween(250))
                     }
                 }) {
                     Text("Cancel")
@@ -243,7 +247,9 @@ fun SwipeableTaskItem(
     }
 
     Box(
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .onSizeChanged { componentSize = it }
     ) {
         // Backgrounds based on swipe direction
         if (offsetX.value < 0) {
@@ -252,7 +258,7 @@ fun SwipeableTaskItem(
                 modifier = Modifier
                     .fillMaxWidth()
                     .matchParentSize()
-                    .background(Color(0xFFD32F2F), shape = RoundedCornerShape(18.dp))
+                    .background(Color(0xFFE11D48), shape = RoundedCornerShape(20.dp))
                     .padding(horizontal = 24.dp),
                 contentAlignment = Alignment.CenterEnd
             ) {
@@ -269,7 +275,7 @@ fun SwipeableTaskItem(
                 modifier = Modifier
                     .fillMaxWidth()
                     .matchParentSize()
-                    .background(Color(0xFF287983), shape = RoundedCornerShape(18.dp))
+                    .background(Color(0xFF154E56), shape = RoundedCornerShape(20.dp))
                     .padding(horizontal = 24.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
@@ -294,23 +300,30 @@ fun SwipeableTaskItem(
                         },
                         onDragEnd = {
                             scope.launch {
-                                if (offsetX.value < deleteThreshold) {
-                                    // Trigger dialog but start snapping back so it's not "stuck"
-                                    showDeleteConfirm = true
-                                    offsetX.animateTo(0f, tween(200))
-                                } else if (offsetX.value > editThreshold) {
-                                    offsetX.animateTo(0f, tween(200))
-                                    onEdit()
-                                } else {
-                                    offsetX.animateTo(0f, tween(200))
+                                when {
+                                    offsetX.value < -triggerThreshold -> {
+                                        // Swipe Left -> Delete
+                                        showDeleteConfirm = true
+                                        offsetX.animateTo(0f, tween(250))
+                                    }
+                                    offsetX.value > triggerThreshold -> {
+                                        // Swipe Right -> Edit
+                                        offsetX.animateTo(0f, tween(250))
+                                        onEdit()
+                                    }
+                                    else -> {
+                                        // Snap back if not swiped far enough
+                                        offsetX.animateTo(0f, tween(250))
+                                    }
                                 }
                             }
                         },
                         onHorizontalDrag = { change, dragAmount ->
                             change.consume()
-                            // Use snapTo to update immediately
                             scope.launch {
-                                offsetX.snapTo(offsetX.value + dragAmount)
+                                // Resist swiping beyond the screen width
+                                val newOffset = offsetX.value + dragAmount
+                                offsetX.snapTo(newOffset)
                             }
                         }
                     )
