@@ -29,8 +29,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -529,7 +532,7 @@ fun ActiveDashboardContent(
                 ) {
                     Row(
                         modifier = Modifier.padding(20.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalAlignment = Alignment.Top,
                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         Surface(
@@ -546,12 +549,24 @@ fun ActiveDashboardContent(
                                 )
                             }
                         }
+                        
+                        val statusText = buildAnnotatedString {
+                            val bodyStyle = SpanStyle(color = Color(0xFF374151))
+                            val highlightStyle = SpanStyle(color = DarkTeal, fontWeight = FontWeight.SemiBold)
+                            
+                            withStyle(bodyStyle) { append("You’re all set with a ") }
+                            withStyle(highlightStyle) { append("comfortable return window") }
+                            withStyle(bodyStyle) { append(". We’ll remind you ") }
+                            withStyle(highlightStyle) { append("$remindersDaysBefore days") }
+                            withStyle(bodyStyle) { append(" before your return window closes on ") }
+                            withStyle(highlightStyle) { append(deadlineDate) }
+                            withStyle(bodyStyle) { append(".") }
+                        }
+
                         Text(
-                            text = "You’re all set with a comfortable return window. We’ll remind you $remindersDaysBefore days before your return window closes on $deadlineDate.",
+                            text = statusText,
                             fontSize = 14.sp,
-                            color = TextDarkGrey,
-                            lineHeight = 20.sp,
-                            fontWeight = FontWeight.Medium
+                            lineHeight = 20.sp
                         )
                     }
                 }
