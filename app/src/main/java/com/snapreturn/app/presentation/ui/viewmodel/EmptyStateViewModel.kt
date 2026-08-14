@@ -205,12 +205,13 @@ class EmptyStateViewModel @Inject constructor(
                 // Fetch absolute latest unreturned items from repository to avoid stale state
                 val currentItems = repository.getAllUnreturnedItems().first()
                 val toSync = currentItems.filter { 
-                    it.calendarEventId == null && 
+                    val isMissing = it.calendarEventId == null
                     it.returnPolicyDays >= 0 && // Only sync real items
+                    (isMissing || force) && // Sync if missing OR if force is requested (repair mode)
                     (force || !attemptedSyncIds.contains(it.id)) 
                 }
                 
-                android.util.Log.d("EmptyStateViewModel", "Found ${toSync.size} items to sync out of ${currentItems.size} total unreturned items.")
+                android.util.Log.d("EmptyStateViewModel", "Found ${toSync.size} items to sync out of ${currentItems.size} total unreturned items (force=$force).")
                 
                 if (toSync.isEmpty()) return@launch
 

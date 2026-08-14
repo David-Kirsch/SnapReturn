@@ -159,8 +159,15 @@ class CalendarSyncManager(private val context: Context) {
     private fun eventExists(eventId: Long): Boolean = runCatching {
         val uri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId)
         context.contentResolver.query(
-            uri, arrayOf(CalendarContract.Events._ID), null, null, null
-        )?.use { it.moveToFirst() } ?: false
+            uri, 
+            arrayOf(CalendarContract.Events._ID, CalendarContract.Events.DELETED), 
+            null, null, null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val isDeleted = cursor.getInt(1) == 1
+                !isDeleted
+            } else false
+        } ?: false
     }.getOrDefault(false)
 
     private fun addReminder(eventId: Long) {
