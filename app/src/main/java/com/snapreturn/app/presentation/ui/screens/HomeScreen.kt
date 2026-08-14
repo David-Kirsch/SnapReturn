@@ -228,7 +228,7 @@ fun HomeScreen(
                 "home", "tasks" -> {
                     Column(
                         modifier = Modifier
-                            .fillMaxSize()
+                            .fillMaxWidth()
                             .verticalScroll(rememberScrollState())
                             .padding(start = 20.dp, end = 20.dp, top = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(20.dp)
@@ -349,7 +349,6 @@ fun HomeScreen(
                                 }
                             }
                         }
-                        Spacer(modifier = Modifier.height(100.dp))
                     }
                 }
                 "scan" -> {

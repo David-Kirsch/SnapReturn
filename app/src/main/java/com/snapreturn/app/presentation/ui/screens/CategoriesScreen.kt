@@ -178,7 +178,7 @@ fun CategoriesScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp),
-                    contentPadding = PaddingValues(bottom = 100.dp, top = 16.dp)
+                    contentPadding = PaddingValues(bottom = 24.dp, top = 16.dp)
                 ) {
                     groupedTasks.forEach { (category, items) ->
                         item(key = category) {
