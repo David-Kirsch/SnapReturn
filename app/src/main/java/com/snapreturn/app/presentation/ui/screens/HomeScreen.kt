@@ -6,10 +6,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -54,6 +56,7 @@ sealed interface PendingCalendarAction {
     data object BackfillAll : PendingCalendarAction
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
     viewModel: EmptyStateViewModel,
@@ -226,249 +229,275 @@ fun HomeScreen(
         }
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            when (currentTab) {
-                "home", "tasks" -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .verticalScroll(rememberScrollState())
-                            .padding(start = 20.dp, end = 20.dp, top = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(20.dp)
-                    ) {
-                        AnimatedContent(
-                            targetState = Pair(selectedTaskForEdit, selectedTaskForView),
-                            transitionSpec = {
-                                (fadeIn(animationSpec = tween(220, delayMillis = 90)) + 
-                                 scaleIn(initialScale = 0.95f, animationSpec = tween(220, delayMillis = 90)))
-                                .togetherWith(fadeOut(animationSpec = tween(90)))
-                            },
-                            label = "DetailOverlayTransition"
-                        ) { (editTask, viewTask) ->
-                            Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                                when {
-                                    editTask != null -> {
-                                        TaskDetailEditCard(
-                                            task = editTask,
-                                            onSaveTask = { updatedTask ->
-                                                if (viewModel.hasCalendarPermissions()) {
-                                                    viewModel.saveTaskEdits(updatedTask)
-                                                    viewModel.selectTaskForEdit(null)
-                                                } else {
-                                                    pendingAction = PendingCalendarAction.SaveEdit(updatedTask)
-                                                    calendarPermissionLauncher.launch(
-                                                        arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
-                                                    )
+            AnimatedContent(
+                targetState = Triple(selectedTaskForEdit, selectedTaskForView, currentTab),
+                transitionSpec = {
+                    (fadeIn(animationSpec = tween(220, delayMillis = 90)) + 
+                     scaleIn(initialScale = 0.95f, animationSpec = tween(220, delayMillis = 90)))
+                    .togetherWith(fadeOut(animationSpec = tween(90)))
+                },
+                label = "MainContentTransition"
+            ) { (editTask, viewTask, tab) ->
+                when {
+                    editTask != null -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(20.dp)
+                        ) {
+                            TaskDetailEditCard(
+                                task = editTask,
+                                onSaveTask = { updatedTask ->
+                                    if (viewModel.hasCalendarPermissions()) {
+                                        viewModel.saveTaskEdits(updatedTask)
+                                        viewModel.selectTaskForEdit(null)
+                                    } else {
+                                        pendingAction = PendingCalendarAction.SaveEdit(updatedTask)
+                                        calendarPermissionLauncher.launch(
+                                            arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
+                                        )
+                                    }
+                                },
+                                onClose = { viewModel.selectTaskForEdit(null) },
+                                barcodeManager = viewModel.barcodeManager
+                            )
+                        }
+                    }
+                    viewTask != null -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(20.dp)
+                        ) {
+                            TaskDetailViewCard(
+                                task = viewTask,
+                                onClose = { viewModel.selectTaskForView(null) },
+                                onMarkAsReturned = {
+                                    viewModel.markAsReturned(it)
+                                    viewModel.selectTaskForView(null)
+                                },
+                                onRevertReturn = {
+                                    viewModel.revertReturnedItem(it)
+                                    viewModel.selectTaskForView(null)
+                                },
+                                barcodeManager = viewModel.barcodeManager
+                            )
+                        }
+                    }
+                    tab == "home" -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(start = 20.dp, end = 20.dp, top = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(20.dp)
+                        ) {
+                            val activeTasks = tasks.filter { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) }
+                            val returnedTasks = tasks.filter { it.isReturned }
+                            
+                            if (activeTasks.isNotEmpty()) {
+                                ActiveDashboardContent(
+                                    tasks = tasks,
+                                    currentDate = currentDate,
+                                    remindersDaysBefore = remindersDaysBefore,
+                                    priorityHighThreshold = priorityHighThreshold,
+                                    priorityMediumThreshold = priorityMediumThreshold,
+                                    onManualClick = { showManualEntryDialog = true },
+                                    onImportClick = {
+                                        viewModel.updateSelectedNavItem(scanNavItem)
+                                        viewModel.triggerAutoOpenGallery()
+                                    },
+                                    onTaskClick = { viewModel.selectTaskForView(it) }
+                                )
+                            } else {
+                                Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                                    if (returnedTasks.isNotEmpty()) {
+                                        val pendingValue = activeTasks.sumOf { it.totalPrice }
+                                        val recoveredValue = returnedTasks.sumOf { it.totalPrice }
+                                        
+                                        FinancialSummaryHero(
+                                            pendingValue = pendingValue,
+                                            recoveredValue = recoveredValue
+                                        )
+
+                                        DashboardQuickActions(
+                                            onManualClick = { showManualEntryDialog = true },
+                                            onImportClick = {
+                                                viewModel.updateSelectedNavItem(scanNavItem)
+                                                viewModel.triggerAutoOpenGallery()
+                                            }
+                                        )
+                                    }
+                                    
+                                    EmptyStateContent(
+                                        onScanReceiptClick = { viewModel.updateSelectedNavItem(scanNavItem) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    tab == "tasks" -> {
+                        var selectedCategory by remember { mutableStateOf("All") }
+                        val categories = remember(tasks) {
+                            listOf("All") + tasks.map { it.category }.distinct().sorted()
+                        }
+                        val filteredTasks = tasks.filter { 
+                                showPastItems || (!it.isReturned && !it.returnDeadlineDate.isBefore(currentDate))
+                            }
+                            .filter { 
+                                val matchesSearch = if (searchQuery.isBlank()) true 
+                                else it.itemName.contains(searchQuery, ignoreCase = true) || 
+                                     it.merchantName.contains(searchQuery, ignoreCase = true)
+                                val matchesCategory = if (selectedCategory == "All") true else it.category == selectedCategory
+                                matchesSearch && matchesCategory
+                            }
+
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                            contentPadding = PaddingValues(bottom = 24.dp)
+                        ) {
+                            stickyHeader {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(LightCanvas)
+                                        .padding(horizontal = 20.dp)
+                                        .padding(top = 16.dp, bottom = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                                ) {
+                                    // Full-width Search Bar
+                                    OutlinedTextField(
+                                        value = searchQuery,
+                                        onValueChange = { viewModel.updateSearchQuery(it) },
+                                        placeholder = { Text("Search by item or merchant...", color = TextMutedGrey) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = RoundedCornerShape(16.dp),
+                                        singleLine = true,
+                                        leadingIcon = { Icon(Icons.Default.Search, null, tint = DarkTeal) },
+                                        trailingIcon = {
+                                            if (searchQuery.isNotEmpty()) {
+                                                IconButton(onClick = { viewModel.updateSearchQuery("") }) {
+                                                    Icon(Icons.Default.Close, null, tint = TextMutedGrey)
                                                 }
-                                            },
-                                            onClose = { viewModel.selectTaskForEdit(null) },
-                                            barcodeManager = viewModel.barcodeManager
+                                            }
+                                        },
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedBorderColor = DarkTeal,
+                                            unfocusedBorderColor = Color.Black.copy(alpha = 0.05f),
+                                            focusedContainerColor = Color.White,
+                                            unfocusedContainerColor = Color.White
                                         )
-                                    }
-                                    viewTask != null -> {
-                                        TaskDetailViewCard(
-                                            task = viewTask,
-                                            onClose = { viewModel.selectTaskForView(null) },
-                                            onMarkAsReturned = {
-                                                viewModel.markAsReturned(it)
-                                                viewModel.selectTaskForView(null)
-                                            },
-                                            onRevertReturn = {
-                                                viewModel.revertReturnedItem(it)
-                                                viewModel.selectTaskForView(null)
-                                            },
-                                            barcodeManager = viewModel.barcodeManager
-                                        )
-                                    }
-                                    else -> {
-                                        if (currentTab == "home") {
-                                            val activeTasks = tasks.filter { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) }
-                                            val returnedTasks = tasks.filter { it.isReturned }
-                                            
-                                            if (activeTasks.isNotEmpty()) {
-                                                ActiveDashboardContent(
-                                                    tasks = tasks,
-                                                    currentDate = currentDate,
-                                                    remindersDaysBefore = remindersDaysBefore,
-                                                    priorityHighThreshold = priorityHighThreshold,
-                                                    priorityMediumThreshold = priorityMediumThreshold,
-                                                    onManualClick = { showManualEntryDialog = true },
-                                                    onImportClick = {
-                                                        viewModel.updateSelectedNavItem(scanNavItem)
-                                                        viewModel.triggerAutoOpenGallery()
-                                                    },
-                                                    onTaskClick = { viewModel.selectTaskForView(it) }
-                                                )
+                                    )
+
+                                    // Horizontal Category Chips
+                                    LazyRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        item {
+                                            FilterChip(
+                                                selected = showPastItems,
+                                                onClick = { viewModel.toggleShowPastItems() },
+                                                label = { Text("Include Past") },
+                                                leadingIcon = {
+                                                    Icon(
+                                                        imageVector = if (showPastItems) Icons.Default.History else Icons.Outlined.History,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                },
+                                                colors = FilterChipDefaults.filterChipColors(
+                                                    selectedContainerColor = DarkTeal.copy(alpha = 0.1f),
+                                                    selectedLabelColor = DarkTeal,
+                                                    selectedLeadingIconColor = DarkTeal,
+                                                    containerColor = Color.White,
+                                                    labelColor = TextMutedGrey,
+                                                    iconColor = TextMutedGrey
+                                                ),
+                                                border = FilterChipDefaults.filterChipBorder(
+                                                    borderColor = if (showPastItems) DarkTeal else Color.Black.copy(alpha = 0.05f),
+                                                    enabled = true,
+                                                    selected = showPastItems,
+                                                    borderWidth = 1.dp
+                                                ),
+                                                shape = RoundedCornerShape(12.dp)
+                                            )
+                                        }
+
+                                        item {
+                                            Box(modifier = Modifier.width(1.dp).height(24.dp).background(Color.Black.copy(alpha = 0.1f)))
+                                        }
+
+                                        items(categories) { category ->
+                                            val count = if (category == "All") {
+                                                tasks.count { (showPastItems || (!it.isReturned && !it.returnDeadlineDate.isBefore(currentDate))) }
                                             } else {
-                                                Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                                                    if (returnedTasks.isNotEmpty()) {
-                                                        val pendingValue = activeTasks.sumOf { it.totalPrice }
-                                                        val recoveredValue = returnedTasks.sumOf { it.totalPrice }
-                                                        
-                                                        FinancialSummaryHero(
-                                                            pendingValue = pendingValue,
-                                                            recoveredValue = recoveredValue
-                                                        )
-
-                                                        DashboardQuickActions(
-                                                            onManualClick = { showManualEntryDialog = true },
-                                                            onImportClick = {
-                                                                viewModel.updateSelectedNavItem(scanNavItem)
-                                                                viewModel.triggerAutoOpenGallery()
-                                                            }
-                                                        )
-                                                    }
-                                                    
-                                                    EmptyStateContent(
-                                                        onScanReceiptClick = { viewModel.updateSelectedNavItem(scanNavItem) }
-                                                    )
-                                                }
+                                                tasks.count { it.category == category && (showPastItems || (!it.isReturned && !it.returnDeadlineDate.isBefore(currentDate))) }
                                             }
-                                        } else {
-                                            var selectedCategory by remember { mutableStateOf("All") }
-                                            val categories = remember(tasks) {
-                                                listOf("All") + tasks.map { it.category }.distinct().sorted()
-                                            }
-
-                                            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                                // Full-width Search Bar
-                                                OutlinedTextField(
-                                                    value = searchQuery,
-                                                    onValueChange = { viewModel.updateSearchQuery(it) },
-                                                    placeholder = { Text("Search by item or merchant...", color = TextMutedGrey) },
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    shape = RoundedCornerShape(16.dp),
-                                                    singleLine = true,
-                                                    leadingIcon = { Icon(Icons.Default.Search, null, tint = DarkTeal) },
-                                                    trailingIcon = {
-                                                        if (searchQuery.isNotEmpty()) {
-                                                            IconButton(onClick = { viewModel.updateSearchQuery("") }) {
-                                                                Icon(Icons.Default.Close, null, tint = TextMutedGrey)
-                                                            }
-                                                        }
-                                                    },
-                                                    colors = OutlinedTextFieldDefaults.colors(
-                                                        focusedBorderColor = DarkTeal,
-                                                        unfocusedBorderColor = Color.Black.copy(alpha = 0.05f),
-                                                        focusedContainerColor = Color.White,
-                                                        unfocusedContainerColor = Color.White
-                                                    )
-                                                )
-
-                                                // Horizontal Category Chips
-                                                LazyRow(
-                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                    contentPadding = PaddingValues(bottom = 8.dp),
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    item {
-                                                        FilterChip(
-                                                            selected = showPastItems,
-                                                            onClick = { viewModel.toggleShowPastItems() },
-                                                            label = { Text("Include Past") },
-                                                            leadingIcon = {
-                                                                Icon(
-                                                                    imageVector = if (showPastItems) Icons.Default.History else Icons.Outlined.History,
-                                                                    contentDescription = null,
-                                                                    modifier = Modifier.size(18.dp)
-                                                                )
-                                                            },
-                                                            colors = FilterChipDefaults.filterChipColors(
-                                                                selectedContainerColor = DarkTeal.copy(alpha = 0.1f),
-                                                                selectedLabelColor = DarkTeal,
-                                                                selectedLeadingIconColor = DarkTeal,
-                                                                containerColor = Color.White,
-                                                                labelColor = TextMutedGrey,
-                                                                iconColor = TextMutedGrey
-                                                            ),
-                                                            border = FilterChipDefaults.filterChipBorder(
-                                                                borderColor = if (showPastItems) DarkTeal else Color.Black.copy(alpha = 0.05f),
-                                                                enabled = true,
-                                                                selected = showPastItems,
-                                                                borderWidth = 1.dp
-                                                            ),
-                                                            shape = RoundedCornerShape(12.dp)
-                                                        )
-                                                    }
-
-                                                    item {
-                                                        Box(modifier = Modifier.width(1.dp).height(24.dp).background(Color.Black.copy(alpha = 0.1f)))
-                                                    }
-
-                                                    items(categories) { category ->
-                                                        val count = if (category == "All") {
-                                                            tasks.count { (showPastItems || (!it.isReturned && !it.returnDeadlineDate.isBefore(currentDate))) }
-                                                        } else {
-                                                            tasks.count { it.category == category && (showPastItems || (!it.isReturned && !it.returnDeadlineDate.isBefore(currentDate))) }
-                                                        }
-                                                        FilterChip(
-                                                            selected = selectedCategory == category,
-                                                            onClick = { selectedCategory = category },
-                                                            label = { Text("$category ($count)") },
-                                                            colors = FilterChipDefaults.filterChipColors(
-                                                                selectedContainerColor = DarkTeal,
-                                                                selectedLabelColor = Color.White,
-                                                                containerColor = Color.White,
-                                                                labelColor = TextMutedGrey
-                                                            ),
-                                                            border = FilterChipDefaults.filterChipBorder(
-                                                                borderColor = if (selectedCategory == category) DarkTeal else Color.Black.copy(alpha = 0.05f),
-                                                                enabled = true,
-                                                                selected = selectedCategory == category,
-                                                                borderWidth = 1.dp
-                                                            ),
-                                                            shape = RoundedCornerShape(12.dp)
-                                                        )
-                                                    }
-                                                }
-                                            }
-
-                                            val filteredTasks = tasks.filter { 
-                                                    showPastItems || (!it.isReturned && !it.returnDeadlineDate.isBefore(currentDate))
-                                                }
-                                                .filter { 
-                                                    val matchesSearch = if (searchQuery.isBlank()) true 
-                                                    else it.itemName.contains(searchQuery, ignoreCase = true) || 
-                                                         it.merchantName.contains(searchQuery, ignoreCase = true)
-                                                    val matchesCategory = if (selectedCategory == "All") true else it.category == selectedCategory
-                                                    matchesSearch && matchesCategory
-                                                }
-                                            
-                                            TaskListSection(
-                                                tasks = filteredTasks,
-                                                currentDate = currentDate,
-                                                remindersDaysBefore = remindersDaysBefore,
-                                                onTaskClick = { viewModel.selectTaskForView(it) },
-                                                onTaskEdit = { viewModel.selectTaskForEdit(it) },
-                                                onTaskDelete = { viewModel.deleteTask(it) }
+                                            FilterChip(
+                                                selected = selectedCategory == category,
+                                                onClick = { selectedCategory = category },
+                                                label = { Text("$category ($count)") },
+                                                colors = FilterChipDefaults.filterChipColors(
+                                                    selectedContainerColor = DarkTeal,
+                                                    selectedLabelColor = Color.White,
+                                                    containerColor = Color.White,
+                                                    labelColor = TextMutedGrey
+                                                ),
+                                                border = FilterChipDefaults.filterChipBorder(
+                                                    borderColor = if (selectedCategory == category) DarkTeal else Color.Black.copy(alpha = 0.05f),
+                                                    enabled = true,
+                                                    selected = selectedCategory == category,
+                                                    borderWidth = 1.dp
+                                                ),
+                                                shape = RoundedCornerShape(12.dp)
                                             )
                                         }
                                     }
                                 }
                             }
+
+                            item {
+                                Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                                    TaskListSection(
+                                        tasks = filteredTasks,
+                                        currentDate = currentDate,
+                                        remindersDaysBefore = remindersDaysBefore,
+                                        onTaskClick = { viewModel.selectTaskForView(it) },
+                                        onTaskEdit = { viewModel.selectTaskForEdit(it) },
+                                        onTaskDelete = { viewModel.deleteTask(it) }
+                                    )
+                                }
+                            }
                         }
                     }
-                }
-                "scan" -> {
-                    ScanScreen(
-                        autoOpenGallery = autoOpenGallery,
-                        onGalleryOpened = { viewModel.resetAutoOpenGallery() },
-                        onReceiptScanned = { viewModel.updateSelectedNavItem(homeNavItem) },
-                        onBack = { viewModel.updateSelectedNavItem(homeNavItem) }
-                    )
-                }
-                "stores" -> {
-                    StorePoliciesScreen(
-                        onScanReceiptForStore = { storeName ->
-                            viewModel.updateSelectedNavItem(scanNavItem)
-                            // Optionally pre-select store in scan view model if implemented
-                        }
-                    )
-                }
-                "settings" -> {
-                    SettingsScreen(
-                        viewModel = settingsViewModel,
-                        emptyStateViewModel = viewModel
-                    )
+                    tab == "scan" -> {
+                        ScanScreen(
+                            autoOpenGallery = autoOpenGallery,
+                            onGalleryOpened = { viewModel.resetAutoOpenGallery() },
+                            onReceiptScanned = { viewModel.updateSelectedNavItem(homeNavItem) },
+                            onBack = { viewModel.updateSelectedNavItem(homeNavItem) }
+                        )
+                    }
+                    tab == "stores" -> {
+                        StorePoliciesScreen(
+                            onScanReceiptForStore = { storeName ->
+                                viewModel.updateSelectedNavItem(scanNavItem)
+                            }
+                        )
+                    }
+                    tab == "settings" -> {
+                        SettingsScreen(
+                            viewModel = settingsViewModel,
+                            emptyStateViewModel = viewModel
+                        )
+                    }
+                    else -> {}
                 }
             }
         }

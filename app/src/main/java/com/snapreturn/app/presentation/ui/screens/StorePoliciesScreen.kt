@@ -43,16 +43,10 @@ fun StorePoliciesScreen(
         // Header
         Spacer(modifier = Modifier.height(16.dp))
         Text(
-            text = "Store Policies",
-            fontSize = 28.sp,
-            fontWeight = FontWeight.Bold,
-            color = DarkTeal
-        )
-        Text(
             text = "Instant return windows & rules before you buy",
-            fontSize = 14.sp,
-            color = TextMutedGrey,
-            modifier = Modifier.padding(top = 4.dp)
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = TextDarkGrey,
         )
 
         Spacer(modifier = Modifier.height(24.dp))
