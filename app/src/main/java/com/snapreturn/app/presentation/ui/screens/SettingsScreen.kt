@@ -146,8 +146,30 @@ fun SettingsScreen(
             if (remindersEnabled) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = Color.Black.copy(alpha = 0.05f))
                 
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Notify me $remindersDaysBefore ${if (remindersDaysBefore == 1) "day" else "days"} before", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = TextDarkGrey)
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Days Before Deadline", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = TextDarkGrey)
+                        
+                        // Dynamic Chip/Badge displaying selected value
+                        Surface(
+                            color = DarkTeal,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.padding(bottom = 4.dp)
+                        ) {
+                            Text(
+                                text = "$remindersDaysBefore ${if (remindersDaysBefore == 1) "Day" else "Days"}",
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
                     Slider(
                         value = remindersDaysBefore.toFloat(),
                         onValueChange = { viewModel.setRemindersDaysBefore(it.toInt()) },
@@ -156,7 +178,7 @@ fun SettingsScreen(
                         colors = SliderDefaults.colors(
                             thumbColor = DarkTeal,
                             activeTrackColor = DarkTeal,
-                            inactiveTrackColor = LightCanvas
+                            inactiveTrackColor = Color.Black.copy(alpha = 0.05f)
                         )
                     )
                 }
@@ -193,32 +215,44 @@ fun SettingsScreen(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("High (H) ≥", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
+                        Spacer(modifier = Modifier.height(4.dp))
                         OutlinedTextField(
                             value = highThresholdText,
                             onValueChange = { 
                                 highThresholdText = it
                                 it.toIntOrNull()?.let { amt -> viewModel.setPriorityHighThreshold(amt) }
                             },
-                            prefix = { Text("$") },
+                            prefix = { Text("$", color = DarkTeal, fontWeight = FontWeight.Bold) },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
                             singleLine = true,
-                            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = DarkTeal, unfocusedBorderColor = LightCanvas)
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = DarkTeal,
+                                unfocusedBorderColor = Color.Black.copy(alpha = 0.1f),
+                                focusedContainerColor = Color.White,
+                                unfocusedContainerColor = Color.White
+                            )
                         )
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Medium (M) ≥", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
+                        Spacer(modifier = Modifier.height(4.dp))
                         OutlinedTextField(
                             value = mediumThresholdText,
                             onValueChange = { 
                                 mediumThresholdText = it
                                 it.toIntOrNull()?.let { amt -> viewModel.setPriorityMediumThreshold(amt) }
                             },
-                            prefix = { Text("$") },
+                            prefix = { Text("$", color = DarkTeal, fontWeight = FontWeight.Bold) },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
                             singleLine = true,
-                            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = DarkTeal, unfocusedBorderColor = LightCanvas)
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = DarkTeal,
+                                unfocusedBorderColor = Color.Black.copy(alpha = 0.1f),
+                                focusedContainerColor = Color.White,
+                                unfocusedContainerColor = Color.White
+                            )
                         )
                     }
                 }
@@ -241,17 +275,15 @@ fun SettingsScreen(
             }
         }
 
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.height(24.dp))
 
         // Credits
-        val instagramUrl = "https://www.instagram.com/davidkirsch_nyc/"
-        val onInstagramClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(instagramUrl))) }
-        Column(modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Made with ❤️ in NYC by:", fontSize = 14.sp, color = TextMutedGrey)
-            Column(modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onInstagramClick() }, horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("David Kirsch", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
-                Text("@davidkirsch_nyc", fontSize = 14.sp, color = DarkTeal)
-            }
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text("Crafted with ❤️ in New York City by David Kirsch", fontSize = 14.sp, color = TextMutedGrey)
         }
     }
 
