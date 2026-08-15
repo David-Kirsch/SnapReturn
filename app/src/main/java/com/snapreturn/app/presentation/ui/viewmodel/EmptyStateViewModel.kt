@@ -350,7 +350,7 @@ class EmptyStateViewModel @Inject constructor(
         when (navigationItemId) {
             "home" -> {}
             "scan" -> onScanActionClicked()
-            "categories" -> {}
+            "stores" -> {}
             "settings" -> {}
         }
     }

@@ -104,8 +104,8 @@ fun HomeScreen(
     val homeNavItem = remember {
         NavigationItem("home", "Home", Icons.Filled.Home, "Home")
     }
-    val categoriesNavItem = remember {
-        NavigationItem("categories", "Categories", Icons.Filled.Category, "Categories")
+    val storesNavItem = remember {
+        NavigationItem("stores", "Stores", Icons.Filled.Storefront, "Stores")
     }
     val settingsNavItem = remember {
         NavigationItem("settings", "Settings", Icons.Filled.Settings, "Settings")
@@ -143,22 +143,16 @@ fun HomeScreen(
             TopNavigationBar(
                 title = when (currentTab) {
                     "home" -> null
-                    "categories" -> "Categories"
+                    "stores" -> "Store Policies"
                     "tasks" -> "Tracking"
                     "settings" -> "Settings"
                     "scan" -> ""
                     else -> null
                 },
-                onSearchClick = if (currentTab != "tasks" && currentTab != "scan") {
+                onSearchClick = if (currentTab != "tasks" && currentTab != "scan" && currentTab != "stores") {
                     { viewModel.updateSelectedNavItem(tasksNavItem) }
                 } else null,
-                trailingAction = if (currentTab == "categories") {
-                    {
-                        IconButton(onClick = { showAddCategoryDialog = true }) {
-                            Icon(Icons.Default.Add, contentDescription = "Add Category", tint = DarkTeal)
-                        }
-                    }
-                } else null
+                trailingAction = null
             )
         },
         bottomBar = {
@@ -182,10 +176,10 @@ fun HomeScreen(
                     colors = navigationItemColors
                 )
                 NavigationBarItem(
-                    selected = currentTab == "categories",
-                    onClick = { viewModel.updateSelectedNavItem(categoriesNavItem) },
-                    icon = { Icon(if (currentTab == "categories") Icons.Filled.Category else Icons.Outlined.Category, null) },
-                    label = { Text("Categories") },
+                    selected = currentTab == "stores",
+                    onClick = { viewModel.updateSelectedNavItem(storesNavItem) },
+                    icon = { Icon(if (currentTab == "stores") Icons.Filled.Storefront else Icons.Outlined.Storefront, null) },
+                    label = { Text("Stores") },
                     colors = navigationItemColors
                 )
                 
@@ -462,22 +456,11 @@ fun HomeScreen(
                         onBack = { viewModel.updateSelectedNavItem(homeNavItem) }
                     )
                 }
-                "categories" -> {
-                    CategoriesScreen(
-                        viewModel = viewModel,
-                        currentDate = currentDate,
-                        remindersDaysBefore = remindersDaysBefore,
-                        showAddCategoryDialog = showAddCategoryDialog,
-                        onDismissAddCategoryDialog = { showAddCategoryDialog = false },
-                        onTaskClick = { task ->
-                            viewModel.updateSelectedNavItem(tasksNavItem, resetOverlays = false)
-                            viewModel.selectTaskForView(task)
-                            viewModel.selectTaskForEdit(null)
-                        },
-                        onTaskEdit = { task ->
-                            viewModel.updateSelectedNavItem(tasksNavItem, resetOverlays = false)
-                            viewModel.selectTaskForEdit(task)
-                            viewModel.selectTaskForView(null)
+                "stores" -> {
+                    StorePoliciesScreen(
+                        onScanReceiptForStore = { storeName ->
+                            viewModel.updateSelectedNavItem(scanNavItem)
+                            // Optionally pre-select store in scan view model if implemented
                         }
                     )
                 }

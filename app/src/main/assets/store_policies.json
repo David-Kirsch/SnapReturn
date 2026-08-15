@@ -1,0 +1,1967 @@
+[
+  {
+    "id": "apple",
+    "storeName": "Apple",
+    "category": "Electronics",
+    "returnWindowDays": 14,
+    "windowDisplay": "14 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": true,
+    "keyRules": [
+      "Original packaging and accessories required",
+      "Full refund to original payment method",
+      "Opened software non-refundable"
+    ],
+    "holidayExtensionNote": "Purchases Nov 1 - Dec 25 returnable until Jan 8"
+  },
+  {
+    "id": "bestbuy",
+    "storeName": "Best Buy",
+    "category": "Electronics",
+    "returnWindowDays": 15,
+    "windowDisplay": "15 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": "15% on select items (drones, DSLR cameras)",
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Must be in like-new condition",
+      "60 days for My Best Buy Plus/Total members"
+    ],
+    "holidayExtensionNote": "Extended through mid-January for holiday purchases"
+  },
+  {
+    "id": "target",
+    "storeName": "Target",
+    "category": "Department Store",
+    "returnWindowDays": 90,
+    "windowDisplay": "90 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": true,
+    "keyRules": [
+      "90 days for most items",
+      "120 days with Target Circle Card",
+      "Target-owned brands returnable within 1 year"
+    ],
+    "holidayExtensionNote": "Circle Card members get extra 30 days"
+  },
+  {
+    "id": "walmart",
+    "storeName": "Walmart",
+    "category": "Department Store",
+    "returnWindowDays": 90,
+    "windowDisplay": "90 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Most electronics have 30-day window",
+      "Cell phones have 14-day window"
+    ],
+    "holidayExtensionNote": "Extended window for items bought Oct 1 - Dec 25"
+  },
+  {
+    "id": "amazon",
+    "storeName": "Amazon",
+    "category": "Department Store",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": false,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": true,
+    "keyRules": [
+      "Item must be in original condition",
+      "Free drop-off at Whole Foods and Kohl's"
+    ],
+    "holidayExtensionNote": "Purchases Nov 1 - Dec 25 returnable until Jan 31"
+  },
+  {
+    "id": "costco",
+    "storeName": "Costco",
+    "category": "Wholesale Club",
+    "returnWindowDays": 90,
+    "windowDisplay": "90 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "90 days for major electronics and appliances",
+      "Generous satisfaction guarantee on general merchandise"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "zara",
+    "storeName": "Zara",
+    "category": "Apparel",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Tags must be attached",
+      "Unworn condition",
+      "Return shipping fee deducted for mail returns"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "hm",
+    "storeName": "H&M",
+    "category": "Apparel",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Must have original tags",
+      "Unworn and unwashed"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "sephora",
+    "storeName": "Sephora",
+    "category": "Beauty",
+    "returnWindowDays": 60,
+    "windowDisplay": "60 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": true,
+    "keyRules": [
+      "1-30 days for refund to original payment",
+      "31-60 days for store credit only",
+      "Gently used or new items accepted"
+    ],
+    "holidayExtensionNote": "Purchases starting Nov 1 returnable until Jan 31"
+  },
+  {
+    "id": "ulta",
+    "storeName": "Ulta",
+    "category": "Beauty",
+    "returnWindowDays": 60,
+    "windowDisplay": "60 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Full refund within 60 days with receipt",
+      "Store credit issued after 60 days"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "nike",
+    "storeName": "Nike",
+    "category": "Apparel",
+    "returnWindowDays": 60,
+    "windowDisplay": "60 Days",
+    "receiptRequired": false,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": true,
+    "keyRules": [
+      "60-day trial wear for Nike members",
+      "Free return shipping for members"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "nordstrom",
+    "storeName": "Nordstrom",
+    "category": "Department Store",
+    "returnWindowDays": 365,
+    "windowDisplay": "No Time Limit",
+    "receiptRequired": false,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": true,
+    "keyRules": [
+      "Handled on a case-by-case basis",
+      "Free returns by mail or in-store"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "lululemon",
+    "storeName": "Lululemon",
+    "category": "Apparel",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": true,
+    "keyRules": [
+      "Unwashed and unworn with tags attached",
+      "Members can return sale items for store credit"
+    ],
+    "holidayExtensionNote": "Extended return window through late January"
+  },
+  {
+    "id": "homedepot",
+    "storeName": "Home Depot",
+    "category": "Home Improvement",
+    "returnWindowDays": 90,
+    "windowDisplay": "90 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "365 days with Home Depot Consumer Credit Card",
+      "30 days for area rugs and major appliances"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "ikea",
+    "storeName": "IKEA",
+    "category": "Home Goods",
+    "returnWindowDays": 365,
+    "windowDisplay": "365 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "365 days for unopened items",
+      "180 days for open items in good condition"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "macys",
+    "storeName": "Macy's",
+    "category": "Department Store",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "30-day standard return window",
+      "Free return shipping for Star Rewards members"
+    ],
+    "holidayExtensionNote": "Extended returns through Jan 31 for holiday purchases"
+  },
+  {
+    "id": "tjmaxx",
+    "storeName": "TJ Maxx",
+    "category": "Department Store",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Full refund within 30 days with receipt",
+      "Store credit issued after 30 days"
+    ],
+    "holidayExtensionNote": "Purchases made Oct-Dec returnable through late Jan"
+  },
+  {
+    "id": "rei",
+    "storeName": "REI",
+    "category": "Sporting Goods",
+    "returnWindowDays": 365,
+    "windowDisplay": "1 Year",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "1 year for REI Co-op Members",
+      "90 days for non-members",
+      "90 days for electronics"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "gap",
+    "storeName": "Gap",
+    "category": "Apparel",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": true,
+    "keyRules": [
+      "Unwashed and unworn",
+      "Free online returns for cardmembers and rewards tiers"
+    ],
+    "holidayExtensionNote": "Holiday purchases extended through January"
+  },
+  {
+    "id": "bloomingdales",
+    "storeName": "Bloomingdale's",
+    "category": "Department Store",
+    "returnWindowDays": 90,
+    "windowDisplay": "90 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": true,
+    "keyRules": [
+      "Free returns for Loyallists",
+      "Final sale items cannot be returned"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "kohls",
+    "storeName": "Kohl's",
+    "category": "Department Store",
+    "returnWindowDays": 180,
+    "windowDisplay": "180 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "180 days for most items",
+      "30 days for premium electronics"
+    ],
+    "holidayExtensionNote": "Electronics bought Nov 1-Dec 25 returnable until Jan 31"
+  },
+  {
+    "id": "microcenter",
+    "storeName": "Micro Center",
+    "category": "Electronics",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": "15% for missing packaging or accessories",
+    "freeReturnShipping": false,
+    "keyRules": [
+      "15 days for laptops, desktops, tablets, and GPUs",
+      "30 days for most other components"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "uniqlo",
+    "storeName": "Uniqlo",
+    "category": "Apparel",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Original tags attached",
+      "Altered items and final sale excluded",
+      "Return shipping fee deducted for mail returns"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "abercrombie",
+    "storeName": "Abercrombie & Fitch",
+    "category": "Apparel",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Tags must remain attached",
+      "Merchandise credit issued after 30 days"
+    ],
+    "holidayExtensionNote": "Holiday purchases extended through January"
+  },
+  {
+    "id": "urbanoutfitters",
+    "storeName": "Urban Outfitters",
+    "category": "Apparel",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Items must be unworn and unwashed",
+      "Store credit issued for returns after 30 days"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "bhphoto",
+    "storeName": "B&H Photo",
+    "category": "Electronics",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Unopened or in original mint condition",
+      "Opened software and consumables non-returnable"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "gamestop",
+    "storeName": "GameStop",
+    "category": "Electronics",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "30 days for new unopened items",
+      "7 days for pre-owned items"
+    ],
+    "holidayExtensionNote": "Extended returns through mid-January for holiday purchases"
+  },
+  {
+    "id": "oldnavy",
+    "storeName": "Old Navy",
+    "category": "Apparel",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": true,
+    "keyRules": [
+      "Must be unwashed and unworn",
+      "Free returns via mail and in-store"
+    ],
+    "holidayExtensionNote": "Holiday purchases eligible for extended return through Jan 31"
+  },
+  {
+    "id": "dicks",
+    "storeName": "Dick's Sporting Goods",
+    "category": "Sporting Goods",
+    "returnWindowDays": 90,
+    "windowDisplay": "90 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Must be in original condition with tags",
+      "Free returns in-store"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "wayfair",
+    "storeName": "Wayfair",
+    "category": "Home Goods",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": false,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Customer pays return shipping fee",
+      "Must be unassembled in original packaging"
+    ],
+    "holidayExtensionNote": "Holiday extension allows returns through Jan 31"
+  },
+  {
+    "id": "lowes",
+    "storeName": "Lowe's",
+    "category": "Home Improvement",
+    "returnWindowDays": 90,
+    "windowDisplay": "90 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "365 days for Lowe's Commercial Account or Advantage Cardholders",
+      "30 days for major appliances and outdoor power equipment"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "samsclub",
+    "storeName": "Sam's Club",
+    "category": "Wholesale Club",
+    "returnWindowDays": 90,
+    "windowDisplay": "90 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": true,
+    "keyRules": [
+      "Satisfaction guarantee on general merchandise",
+      "90 days for electronics",
+      "14 days for cell phones"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "marshalls",
+    "storeName": "Marshalls",
+    "category": "Department Store",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Full refund within 30 days with receipt",
+      "Store credit issued after 30 days"
+    ],
+    "holidayExtensionNote": "Purchases made Oct-Dec returnable through late Jan"
+  },
+  {
+    "id": "homegoods",
+    "storeName": "HomeGoods",
+    "category": "Home Goods",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Must be in original condition with tags",
+      "Store credit issued after 30 days"
+    ],
+    "holidayExtensionNote": "Purchases made Oct-Dec returnable through late Jan"
+  },
+  {
+    "id": "sierra",
+    "storeName": "Sierra",
+    "category": "Sporting Goods",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "30 days for in-store returns",
+      "40 days for online returns",
+      "Return shipping fee applies"
+    ],
+    "holidayExtensionNote": "Extended returns through late January"
+  },
+  {
+    "id": "walgreens",
+    "storeName": "Walgreens",
+    "category": "Pharmacy & Convenience",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Prescription medications non-returnable",
+      "Store credit without receipt with ID"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "cvs",
+    "storeName": "CVS Pharmacy",
+    "category": "Pharmacy & Convenience",
+    "returnWindowDays": 60,
+    "windowDisplay": "60 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "100% money-back guarantee on beauty products (even opened)",
+      "Prescriptions non-returnable"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "kroger",
+    "storeName": "Kroger",
+    "category": "Grocery",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Returns with receipt receive refund to original payment",
+      "Returns without receipt under $10 receive cash, over $10 store credit"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "publix",
+    "storeName": "Publix",
+    "category": "Grocery",
+    "returnWindowDays": 30,
+    "windowDisplay": "Publix Promise",
+    "receiptRequired": false,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Publix Guarantee: full refund if not satisfied",
+      "Receipt preferred but not required"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "albertson",
+    "storeName": "Albertsons",
+    "category": "Grocery",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Perishables returnable with manager approval",
+      "Original receipt required for cash or card refund"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "heb",
+    "storeName": "H-E-B",
+    "category": "Grocery",
+    "returnWindowDays": 90,
+    "windowDisplay": "90 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Own-brand satisfaction guarantee",
+      "Non-perishable general items returnable within 90 days"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "traderjoes",
+    "storeName": "Trader Joe's",
+    "category": "Grocery",
+    "returnWindowDays": 30,
+    "windowDisplay": "No Time Limit",
+    "receiptRequired": false,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "No questions asked return policy",
+      "Full refund even for tried and opened items"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "wholefoods",
+    "storeName": "Whole Foods Market",
+    "category": "Grocery",
+    "returnWindowDays": 90,
+    "windowDisplay": "90 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Refund to original form of payment with receipt",
+      "Store credit issued for returns without receipt up to policy limit"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "aldicom",
+    "storeName": "ALDI",
+    "category": "Grocery",
+    "returnWindowDays": 60,
+    "windowDisplay": "Twice as Nice",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Twice as Nice Guarantee: item replaced and purchase refunded",
+      "Non-food ALDI Finds returnable within 60 days"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "dollargeneral",
+    "storeName": "Dollar General",
+    "category": "Discount Store",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Receipt required for cash refund",
+      "Must be in original packaging"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "dollartree",
+    "storeName": "Dollar Tree",
+    "category": "Discount Store",
+    "returnWindowDays": 30,
+    "windowDisplay": "Exchanges Only",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "All sales final for refunds",
+      "Unopened items can be exchanged for another item with receipt"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "familydollar",
+    "storeName": "Family Dollar",
+    "category": "Discount Store",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Returns with receipt receive original payment refund",
+      "Without receipt exchange or store credit for lowest price in 30 days"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "fivebelow",
+    "storeName": "Five Below",
+    "category": "Discount Store",
+    "returnWindowDays": 365,
+    "windowDisplay": "No Time Limit",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Unopened items returnable anytime with receipt",
+      "Without receipt eligible for exchange"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "biglots",
+    "storeName": "Big Lots",
+    "category": "Discount Store",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": "20% processing fee for delivery returns",
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Must be in new condition with receipt",
+      "Returns without receipt receive 20% less than current price as store credit"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "ollies",
+    "storeName": "Ollie's Bargain Outlet",
+    "category": "Discount Store",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "30-day 'No Bull' guarantee",
+      "Must be in original condition with sales receipt"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "ross",
+    "storeName": "Ross Dress for Less",
+    "category": "Department Store",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Receipt required for refund to original payment",
+      "Returns after 30 days or without receipt receive store credit"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "burlington",
+    "storeName": "Burlington",
+    "category": "Department Store",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Items must be unused with tags attached",
+      "Receipt required for original payment refund; otherwise store credit"
+    ],
+    "holidayExtensionNote": "Extended returns for holiday purchases through late January"
+  },
+  {
+    "id": "jcpenney",
+    "storeName": "JCPenney",
+    "category": "Department Store",
+    "returnWindowDays": 60,
+    "windowDisplay": "60 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "60-day standard window with receipt",
+      "Jewelry and electronics have 30-day window"
+    ],
+    "holidayExtensionNote": "Purchases made Oct 15 - Dec 24 returnable until Jan 31"
+  },
+  {
+    "id": "dillards",
+    "storeName": "Dillard's",
+    "category": "Department Store",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Proof of purchase and original tags required",
+      "Clearance items discounted 65% or more are final sale"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "belk",
+    "storeName": "Belk",
+    "category": "Department Store",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Full refund within 30 days with receipt",
+      "Store credit at lowest sale price between 31 and 90 days"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "boscovs",
+    "storeName": "Boscov's",
+    "category": "Department Store",
+    "returnWindowDays": 90,
+    "windowDisplay": "90 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Full refund within 90 days with receipt",
+      "Returns without receipt receive lowest recent price as credit"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "saksfifthavenue",
+    "storeName": "Saks Fifth Avenue",
+    "category": "Luxury Department Store",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": true,
+    "keyRules": [
+      "Free return shipping if returned within 14 days; fee applied after 14 days",
+      "Must be in original saleable condition with tags and garment bags"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "neimanmarcus",
+    "storeName": "Neiman Marcus",
+    "category": "Luxury Department Store",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": true,
+    "keyRules": [
+      "Free returns if sent within 15 days; $9.95 fee after 15 days",
+      "Special occasion dresses must have security tags intact"
+    ],
+    "holidayExtensionNote": "Extended returns through late January for holiday purchases"
+  },
+  {
+    "id": "staples",
+    "storeName": "Staples",
+    "category": "Office Supplies",
+    "returnWindowDays": 14,
+    "windowDisplay": "14-30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": true,
+    "keyRules": [
+      "14 days for technology and furniture",
+      "30 days for general office supplies",
+      "Opened software non-refundable"
+    ],
+    "holidayExtensionNote": "Extended returns for technology bought Nov-Dec through mid-Jan"
+  },
+  {
+    "id": "officedepot",
+    "storeName": "Office Depot / OfficeMax",
+    "category": "Office Supplies",
+    "returnWindowDays": 14,
+    "windowDisplay": "14-90 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": true,
+    "keyRules": [
+      "14 days for technology and electronics",
+      "90 days for office supplies",
+      "14 days for furniture"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "bathandbodyworks",
+    "storeName": "Bath & Body Works",
+    "category": "Beauty",
+    "returnWindowDays": 90,
+    "windowDisplay": "90 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "90 days for refund to original payment method",
+      "Returns after 90 days or without receipt receive store credit up to $250 in 90 days"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "victoriassecret",
+    "storeName": "Victoria's Secret",
+    "category": "Apparel",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Full refund to original form of payment within 30 days",
+      "Store credit issued for returns within 31-90 days"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "americaneagle",
+    "storeName": "American Eagle",
+    "category": "Apparel",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Full refund with original receipt",
+      "Without receipt eligible for merchandise credit at current price"
+    ],
+    "holidayExtensionNote": "Purchases made late fall eligible through Jan 31"
+  },
+  {
+    "id": "aerie",
+    "storeName": "Aerie",
+    "category": "Apparel",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Free returns in-store or online for Real Rewards tiers",
+      "Swimwear must have hygienic liner intact"
+    ],
+    "holidayExtensionNote": "Extended returns through January for holiday gifts"
+  },
+  {
+    "id": "athleta",
+    "storeName": "Athleta",
+    "category": "Apparel",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": true,
+    "keyRules": [
+      "Give-it-a-Workout Guarantee: test gear and return if unsatisfied",
+      "Free returns and exchanges"
+    ],
+    "holidayExtensionNote": "Purchases Oct 15 - Dec 24 returnable until Jan 15"
+  },
+  {
+    "id": "bananarepublic",
+    "storeName": "Banana Republic",
+    "category": "Apparel",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": true,
+    "keyRules": [
+      "30 days from purchase or delivery date",
+      "Free return shipping for rewards members"
+    ],
+    "holidayExtensionNote": "Purchases Oct 15 - Dec 24 returnable until Jan 15"
+  },
+  {
+    "id": "jcrew",
+    "storeName": "J.Crew",
+    "category": "Apparel",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "$7.50 return fee deducted for mail returns",
+      "Final sale items cannot be returned or exchanged"
+    ],
+    "holidayExtensionNote": "Holiday purchases extended through early January"
+  },
+  {
+    "id": "madewell",
+    "storeName": "Madewell",
+    "category": "Apparel",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": true,
+    "keyRules": [
+      "Free returns for Madewell Insider loyalty members",
+      "Unworn, unwashed with original tags"
+    ],
+    "holidayExtensionNote": "Extended returns through early January"
+  },
+  {
+    "id": "express",
+    "storeName": "Express",
+    "category": "Apparel",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "30 days from purchase date for refund to original payment",
+      "Final sale items cannot be returned"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "forever21",
+    "storeName": "Forever 21",
+    "category": "Apparel",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "In-store returns within 30 days receive original payment refund",
+      "Online mail returns receive refund minus return shipping fee"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "hollister",
+    "storeName": "Hollister Co.",
+    "category": "Apparel",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "30 days for full refund with receipt",
+      "Merchandise credit issued after 30 days"
+    ],
+    "holidayExtensionNote": "Extended returns through January 31"
+  },
+  {
+    "id": "anthropologie",
+    "storeName": "Anthropologie",
+    "category": "Apparel & Home",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Full refund within 30 days of delivery",
+      "Store credit issued for returns after 30 days up to 1 year"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "freepeople",
+    "storeName": "Free People",
+    "category": "Apparel",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "30 days for full refund to original payment",
+      "Store credit issued for returns between 31 and 365 days"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "llbean",
+    "storeName": "L.L.Bean",
+    "category": "Outdoor & Apparel",
+    "returnWindowDays": 365,
+    "windowDisplay": "1 Year",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "1-year satisfaction guarantee with proof of purchase",
+      "Does not cover excessive wear and tear or misuse"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "eddiebauer",
+    "storeName": "Eddie Bauer",
+    "category": "Outdoor & Apparel",
+    "returnWindowDays": 365,
+    "windowDisplay": "1 Year",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "1 year with proof of purchase for full refund",
+      "Without receipt eligible for exchange or store credit at current price"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "columbia",
+    "storeName": "Columbia Sportswear",
+    "category": "Outdoor & Apparel",
+    "returnWindowDays": 60,
+    "windowDisplay": "60 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Must be unworn and unwashed with original tags attached",
+      "$6 return shipping fee deducted for mail returns"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "thenorthface",
+    "storeName": "The North Face",
+    "category": "Outdoor & Apparel",
+    "returnWindowDays": 60,
+    "windowDisplay": "60 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": true,
+    "keyRules": [
+      "60 days for unworn gear with tags",
+      "Free return shipping for XPLR Pass members"
+    ],
+    "holidayExtensionNote": "Purchases made Nov 1 - Dec 31 returnable until Jan 31"
+  },
+  {
+    "id": "patagonia",
+    "storeName": "Patagonia",
+    "category": "Outdoor & Apparel",
+    "returnWindowDays": 365,
+    "windowDisplay": "Ironclad Guarantee",
+    "receiptRequired": false,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Ironclad Guarantee: repairs, replacements, or refunds if unsatisfied",
+      "$5 flat-rate return shipping fee"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "landsend",
+    "storeName": "Lands' End",
+    "category": "Apparel",
+    "returnWindowDays": 90,
+    "windowDisplay": "90 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "90 days for refund to original payment",
+      "Store credit issued for returns after 90 days"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "zappos",
+    "storeName": "Zappos",
+    "category": "Footwear & Apparel",
+    "returnWindowDays": 365,
+    "windowDisplay": "365 Days",
+    "receiptRequired": false,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": true,
+    "keyRules": [
+      "365 days from date of purchase",
+      "Products must be in pristine unworn condition with original packaging",
+      "Free return shipping on all orders"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "footlocker",
+    "storeName": "Foot Locker",
+    "category": "Footwear & Athletic",
+    "returnWindowDays": 45,
+    "windowDisplay": "45 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "45 days in new, unworn condition with tags and original box",
+      "Free in-store returns"
+    ],
+    "holidayExtensionNote": "Purchases Oct 15 - Dec 24 returnable until Jan 31"
+  },
+  {
+    "id": "champs",
+    "storeName": "Champs Sports",
+    "category": "Footwear & Athletic",
+    "returnWindowDays": 45,
+    "windowDisplay": "45 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Unworn condition in original packaging",
+      "Free returns at any store location"
+    ],
+    "holidayExtensionNote": "Extended returns through Jan 31 for holiday purchases"
+  },
+  {
+    "id": "finishline",
+    "storeName": "Finish Line",
+    "category": "Footwear & Athletic",
+    "returnWindowDays": 45,
+    "windowDisplay": "45 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Unworn condition with tags and shoe box",
+      "Returns without receipt receive store credit with ID"
+    ],
+    "holidayExtensionNote": "Holiday extension through late January"
+  },
+  {
+    "id": "jd-sports",
+    "storeName": "JD Sports US",
+    "category": "Footwear & Athletic",
+    "returnWindowDays": 45,
+    "windowDisplay": "45 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Must be in new and unworn condition with original tags and packaging",
+      "Free in-store drop-off returns"
+    ],
+    "holidayExtensionNote": "Extended returns for holiday purchases through Jan 31"
+  },
+  {
+    "id": "famousfootwear",
+    "storeName": "Famous Footwear",
+    "category": "Footwear",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Unworn condition in original box",
+      "Famously You Rewards members get free return shipping"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "dsw",
+    "storeName": "DSW (Designer Brands)",
+    "category": "Footwear",
+    "returnWindowDays": 90,
+    "windowDisplay": "90 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": true,
+    "keyRules": [
+      "90 days for original payment refund",
+      "Must be in unworn, saleable condition with box",
+      "Free returns for VIP members"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "skechers",
+    "storeName": "Skechers",
+    "category": "Footwear",
+    "returnWindowDays": 45,
+    "windowDisplay": "45 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": true,
+    "keyRules": [
+      "Unworn shoes in original packaging",
+      "Free return shipping for Skechers Plus members"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "crocs",
+    "storeName": "Crocs",
+    "category": "Footwear",
+    "returnWindowDays": 45,
+    "windowDisplay": "45 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "45 days from date of purchase",
+      "Unworn and unwashed with original tags and hangers attached"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "vans",
+    "storeName": "Vans",
+    "category": "Footwear & Apparel",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": true,
+    "keyRules": [
+      "30 days from purchase or delivery date",
+      "Must be unworn and unwashed with original tags and shoe box"
+    ],
+    "holidayExtensionNote": "Holiday purchases Nov 1 - Dec 24 returnable through Jan 31"
+  },
+  {
+    "id": "converse",
+    "storeName": "Converse",
+    "category": "Footwear & Apparel",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": false,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": true,
+    "keyRules": [
+      "30 days trial period for Converse account holders",
+      "Free returns by mail or at Converse stores"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "underarmour",
+    "storeName": "Under Armour",
+    "category": "Sporting Goods & Apparel",
+    "returnWindowDays": 60,
+    "windowDisplay": "60 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": true,
+    "keyRules": [
+      "60 days with original proof of purchase",
+      "Must be in original condition with tags attached"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "adidas",
+    "storeName": "Adidas",
+    "category": "Sporting Goods & Apparel",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": true,
+    "keyRules": [
+      "30 days for standard purchases",
+      "Free returns for adiClub members",
+      "Hype/Yeezy drops typically final sale or 14-day window"
+    ],
+    "holidayExtensionNote": "Extended returns through late January"
+  },
+  {
+    "id": "puma",
+    "storeName": "Puma",
+    "category": "Sporting Goods & Apparel",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": true,
+    "keyRules": [
+      "30 days from delivery in unworn condition",
+      "Free returns via prepaid label"
+    ],
+    "holidayExtensionNote": "Extended returns for holiday orders through Jan 31"
+  },
+  {
+    "id": "newbalance",
+    "storeName": "New Balance",
+    "category": "Footwear & Athletic",
+    "returnWindowDays": 45,
+    "windowDisplay": "45 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": true,
+    "keyRules": [
+      "45 days from date of purchase in new condition",
+      "Free return shipping for rewards members"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "academysports",
+    "storeName": "Academy Sports + Outdoors",
+    "category": "Sporting Goods",
+    "returnWindowDays": 60,
+    "windowDisplay": "60 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "60 days with receipt for refund to original payment",
+      "Firearms and ammunition cannot be returned"
+    ],
+    "holidayExtensionNote": "Purchases made Oct 15 - Dec 24 returnable until Jan 31"
+  },
+  {
+    "id": "basspro",
+    "storeName": "Bass Pro Shops / Cabela's",
+    "category": "Sporting Goods",
+    "returnWindowDays": 60,
+    "windowDisplay": "60 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "60 days with receipt for full refund",
+      "Firearms and ammunition are non-returnable"
+    ],
+    "holidayExtensionNote": "Extended holiday returns through Jan 31"
+  },
+  {
+    "id": "hibbett",
+    "storeName": "Hibbett Sports",
+    "category": "Sporting Goods",
+    "returnWindowDays": 60,
+    "windowDisplay": "60 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "60 days with original sales receipt and tags attached",
+      "Online returns can be returned to any Hibbett or City Gear store"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "scheels",
+    "storeName": "SCHEELS",
+    "category": "Sporting Goods",
+    "returnWindowDays": 365,
+    "windowDisplay": "No Time Limit",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": true,
+    "keyRules": [
+      "SCHEELS Guarantee: satisfaction promise with receipt",
+      "Firearms and bows have specialized return policies"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "acehardware",
+    "storeName": "Ace Hardware",
+    "category": "Home Improvement",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "30 days in original condition and packaging with receipt",
+      "Independently operated franchises may have slight variations"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "harborfreight",
+    "storeName": "Harbor Freight Tools",
+    "category": "Home Improvement",
+    "returnWindowDays": 90,
+    "windowDisplay": "90 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": "20% on select items (generators, compressors)",
+    "freeReturnShipping": false,
+    "keyRules": [
+      "90 days for full refund with original receipt",
+      "20% restocking fee applies to open box power tools and generators"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "menards",
+    "storeName": "Menards",
+    "category": "Home Improvement",
+    "returnWindowDays": 90,
+    "windowDisplay": "90 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": "25% on special custom orders",
+    "freeReturnShipping": false,
+    "keyRules": [
+      "90 days with receipt for original form of payment",
+      "Returns after 90 days receive in-store merchandise credit"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "tractorsupply",
+    "storeName": "Tractor Supply Co.",
+    "category": "Farm & Home",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "30 days with receipt for original tender refund",
+      "Neighbor's Club members can look up receipts digitally"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "potterybarn",
+    "storeName": "Pottery Barn",
+    "category": "Home Goods & Furniture",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "30 days with original receipt or gift receipt",
+      "7 days for Quick Ship upholstery",
+      "Custom/monogrammed items non-returnable"
+    ],
+    "holidayExtensionNote": "Purchases made mid-Oct through Dec 24 returnable until Jan 31"
+  },
+  {
+    "id": "westelm",
+    "storeName": "West Elm",
+    "category": "Home Goods & Furniture",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "30 days with proof of purchase",
+      "7 days for Quick Ship upholstery",
+      "Made-to-order furniture is non-refundable"
+    ],
+    "holidayExtensionNote": "Purchases mid-Oct through Dec 24 returnable until Jan 31"
+  },
+  {
+    "id": "williams-sonoma",
+    "storeName": "Williams-Sonoma",
+    "category": "Home Goods",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "30 days with sales receipt",
+      "Cutlery and gourmet food may have special return restrictions"
+    ],
+    "holidayExtensionNote": "Holiday purchases eligible for return through Jan 31"
+  },
+  {
+    "id": "crateandbarrel",
+    "storeName": "Crate & Barrel",
+    "category": "Home Goods & Furniture",
+    "returnWindowDays": 30,
+    "windowDisplay": "30-90 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "30 days for furniture and rugs",
+      "90 days for non-furniture housewares with proof of purchase"
+    ],
+    "holidayExtensionNote": "Non-furniture purchases Oct-Dec returnable through Jan 31"
+  },
+  {
+    "id": "cb2",
+    "storeName": "CB2",
+    "category": "Home Goods & Furniture",
+    "returnWindowDays": 30,
+    "windowDisplay": "30-90 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "30 days for furniture and rugs",
+      "90 days for housewares with proof of purchase"
+    ],
+    "holidayExtensionNote": "Holiday housewares returnable until Jan 31"
+  },
+  {
+    "id": "restorationhardware",
+    "storeName": "RH (Restoration Hardware)",
+    "category": "Home Goods & Furniture",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "30 days of delivery for stock furniture and decor",
+      "Special order items are non-refundable and non-cancelable"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "ethanallen",
+    "storeName": "Ethan Allen",
+    "category": "Home Goods & Furniture",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": "15% to 33% on stock furniture returns",
+    "freeReturnShipping": false,
+    "keyRules": [
+      "30 days for stock accessory items",
+      "Custom orders non-returnable once production starts"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "ashleyfurniture",
+    "storeName": "Ashley Furniture",
+    "category": "Home Goods & Furniture",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Online orders returnable within 30 days in original condition",
+      "72 hours to report damaged delivered goods"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "bedbathandbeyond",
+    "storeName": "Bed Bath & Beyond (Overstock)",
+    "category": "Home Goods",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": false,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "30 days from delivery in new, unopened condition",
+      "Return shipping fees deducted from refund unless store error"
+    ],
+    "holidayExtensionNote": "Holiday purchases Nov 1 - Dec 25 returnable through Jan 31"
+  },
+  {
+    "id": "containerstore",
+    "storeName": "The Container Store",
+    "category": "Home Goods",
+    "returnWindowDays": 120,
+    "windowDisplay": "120 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "120 days with proof of purchase for refund to original payment",
+      "Store credit issued for returns without receipt at lowest price"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "worldmarket",
+    "storeName": "World Market",
+    "category": "Home Goods",
+    "returnWindowDays": 60,
+    "windowDisplay": "60 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "60 days from purchase with original receipt",
+      "Store credit issued after 60 days or with gift receipt"
+    ],
+    "holidayExtensionNote": "Purchases made Nov 1 - Dec 24 returnable through Jan 31"
+  },
+  {
+    "id": "michaels",
+    "storeName": "Michaels",
+    "category": "Crafts & Hobbies",
+    "returnWindowDays": 60,
+    "windowDisplay": "60 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "60 days with original receipt in new condition",
+      "Returns without receipt receive store credit with valid ID"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "hobbylobby",
+    "storeName": "Hobby Lobby",
+    "category": "Crafts & Hobbies",
+    "returnWindowDays": 90,
+    "windowDisplay": "90 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "90 days with receipt for exchange or refund to original tender",
+      "Returns without receipt receive store credit at lowest price in 60 days"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "joann",
+    "storeName": "JOANN Stores",
+    "category": "Crafts & Hobbies",
+    "returnWindowDays": 90,
+    "windowDisplay": "90 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "90 days with receipt for full refund",
+      "Custom-cut fabric and trim may have return restrictions"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "petco",
+    "storeName": "Petco",
+    "category": "Pet Supplies",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "30 days with receipt for full refund to original payment",
+      "Vital Care Core members can track receipts in app"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "petsmart",
+    "storeName": "PetSmart",
+    "category": "Pet Supplies",
+    "returnWindowDays": 60,
+    "windowDisplay": "60 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "60 days with receipt for refund to original tender",
+      "Treats Rewards members receive seamless digital lookup"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "chewy",
+    "storeName": "Chewy",
+    "category": "Pet Supplies",
+    "returnWindowDays": 365,
+    "windowDisplay": "365 Days",
+    "receiptRequired": false,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": true,
+    "keyRules": [
+      "100% Unconditional Satisfaction Guarantee for 365 days",
+      "Free return shipping or customer advised to donate item"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "autozone",
+    "storeName": "AutoZone",
+    "category": "Automotive",
+    "returnWindowDays": 90,
+    "windowDisplay": "90 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "90 days in original condition and packaging with receipt",
+      "Electrical and customized parts may be non-returnable"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "oreilly",
+    "storeName": "O'Reilly Auto Parts",
+    "category": "Automotive",
+    "returnWindowDays": 365,
+    "windowDisplay": "No Time Limit",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "Returnable anytime with receipt if unused and in original packaging",
+      "Installed parts and opened electrical components non-returnable"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "advanceautoparts",
+    "storeName": "Advance Auto Parts",
+    "category": "Automotive",
+    "returnWindowDays": 45,
+    "windowDisplay": "45 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "45 days in original condition and packaging with receipt",
+      "Core returns accepted for refund upon inspection"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "gamestop-direct",
+    "storeName": "Nintendo Store (Official)",
+    "category": "Electronics & Gaming",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": false,
+    "keyRules": [
+      "30 days for hardware and accessories in factory-sealed box",
+      "Digital software and downloads non-refundable"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "lenovo",
+    "storeName": "Lenovo",
+    "category": "Electronics",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": "Up to 15% restocking fee on select returns",
+    "freeReturnShipping": true,
+    "keyRules": [
+      "30 days from invoice date in new condition with all packaging",
+      "Free return shipping on PCs"
+    ],
+    "holidayExtensionNote": "Holiday purchases Nov 1 - Dec 31 returnable until Jan 31"
+  },
+  {
+    "id": "dell",
+    "storeName": "Dell",
+    "category": "Electronics",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": "Up to 15% on non-defective server and enterprise items",
+    "freeReturnShipping": true,
+    "keyRules": [
+      "30 days from date of invoice for consumer purchases",
+      "Free return shipping on consumer PCs and monitors"
+    ],
+    "holidayExtensionNote": "Purchases made Nov 1 - Dec 25 returnable until Jan 15"
+  },
+  {
+    "id": "hp",
+    "storeName": "HP Store",
+    "category": "Electronics",
+    "returnWindowDays": 30,
+    "windowDisplay": "30 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": "Up to 15% for opened items",
+    "freeReturnShipping": true,
+    "keyRules": [
+      "30 days from delivery in original packaging",
+      "Customized built-to-order PCs may incur restocking fee"
+    ],
+    "holidayExtensionNote": "Extended returns through Jan 15 for holiday orders"
+  },
+  {
+    "id": "samsung",
+    "storeName": "Samsung",
+    "category": "Electronics",
+    "returnWindowDays": 15,
+    "windowDisplay": "15 Days",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": true,
+    "keyRules": [
+      "15 days from delivery for phones, tablets, and TVs",
+      "Must be in like-new condition in original manufacturer packaging"
+    ],
+    "holidayExtensionNote": "Holiday orders Nov-Dec extended through mid-January"
+  },
+  {
+    "id": "sonos",
+    "storeName": "Sonos",
+    "category": "Electronics",
+    "returnWindowDays": 45,
+    "windowDisplay": "45-Day Trial",
+    "receiptRequired": false,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": true,
+    "keyRules": [
+      "45-day money-back home trial guarantee",
+      "Free return shipping on all direct purchases"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "bose",
+    "storeName": "Bose",
+    "category": "Electronics",
+    "returnWindowDays": 90,
+    "windowDisplay": "90-Day Trial",
+    "receiptRequired": false,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": true,
+    "keyRules": [
+      "90-day risk-free trial on headphones and speakers",
+      "Free return shipping on all direct orders"
+    ],
+    "holidayExtensionNote": null
+  },
+  {
+    "id": "dyson",
+    "storeName": "Dyson",
+    "category": "Home Appliances & Electronics",
+    "returnWindowDays": 30,
+    "windowDisplay": "30-Day Trial",
+    "receiptRequired": true,
+    "restockingFeeAlert": null,
+    "freeReturnShipping": true,
+    "keyRules": [
+      "30-day money-back guarantee in original packaging",
+      "Free returns by mail or in-store drop-off"
+    ],
+    "holidayExtensionNote": "Holiday purchases Nov 1 - Dec 25 returnable through Jan 31"
+  }
+]
