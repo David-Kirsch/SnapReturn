@@ -1,13 +1,16 @@
 package com.snapreturn.app.presentation.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
@@ -19,25 +22,34 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.snapreturn.app.domain.model.Receipt
+import com.snapreturn.app.ui.theme.DarkTeal
+import com.snapreturn.app.ui.theme.LightCanvas
+import com.snapreturn.app.ui.theme.MintAccent
+import com.snapreturn.app.ui.theme.TextDarkGrey
+import com.snapreturn.app.ui.theme.TextMutedGrey
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 /**
  * ItemSelectionScreen - Allows user to select which receipt items to create tasks for
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ItemSelectionScreen(
     receipt: Receipt,
-    onConfirm: (selectedIndices: Set<Int>, merchantName: String) -> Unit,
+    onConfirm: (selectedIndices: Set<Int>, merchantName: String, purchaseDate: LocalDate) -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var selectedIndices by remember { mutableStateOf(setOf<Int>()) }
     var merchantName by remember { mutableStateOf(receipt.merchantName) }
+    var purchaseDate by remember { mutableStateOf(receipt.purchaseDate) }
+    var showDatePicker by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFFF5F5F5))
+            .background(LightCanvas)
     ) {
         // Header with receipt info
         Surface(
@@ -55,7 +67,7 @@ fun ItemSelectionScreen(
                     text = "Review Receipt Items",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF333333)
+                    color = TextDarkGrey
                 )
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -67,25 +79,53 @@ fun ItemSelectionScreen(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color(0xFF287983),
-                        focusedLabelColor = Color(0xFF287983)
+                        focusedBorderColor = DarkTeal,
+                        focusedLabelColor = DarkTeal
                     )
                 )
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
-                Text(
-                    text = "Purchase Date: ${receipt.purchaseDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}",
-                    fontSize = 12.sp,
-                    color = Color(0xFF888888)
-                )
+                // Editable purchase date
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .background(LightCanvas, RoundedCornerShape(12.dp))
+                        .clickable { showDatePicker = true }
+                        .padding(horizontal = 12.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.CalendarToday,
+                            contentDescription = "Edit Purchase Date",
+                            modifier = Modifier.size(20.dp),
+                            tint = DarkTeal
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = "Purchase Date",
+                                fontSize = 10.sp,
+                                color = TextMutedGrey
+                            )
+                            Text(
+                                text = purchaseDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy")),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = TextDarkGrey
+                            )
+                        }
+                    }
+                }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 Text(
                     text = "Select items you want to create tasks for:",
                     fontSize = 13.sp,
-                    color = Color(0xFF666666),
+                    color = TextMutedGrey,
                     fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
                 )
             }
@@ -133,7 +173,7 @@ fun ItemSelectionScreen(
                         .weight(1f)
                         .height(48.dp),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = Color(0xFF666666)
+                        contentColor = TextMutedGrey
                     )
                 ) {
                     Icon(
@@ -147,13 +187,13 @@ fun ItemSelectionScreen(
                 }
 
                 Button(
-                    onClick = { onConfirm(selectedIndices, merchantName) },
+                    onClick = { onConfirm(selectedIndices, merchantName, purchaseDate) },
                     modifier = Modifier
                         .weight(1f)
                         .height(48.dp),
                     enabled = selectedIndices.isNotEmpty() && merchantName.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF287983)
+                        containerColor = DarkTeal
                     )
                 ) {
                     Icon(
@@ -167,6 +207,46 @@ fun ItemSelectionScreen(
                     Text("Create Tasks (${selectedIndices.size})")
                 }
             }
+        }
+    }
+
+    if (showDatePicker) {
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = purchaseDate.atStartOfDay(java.time.ZoneId.of("UTC")).toInstant().toEpochMilli()
+        )
+        val datePickerColors = DatePickerDefaults.colors(
+            containerColor = Color.White,
+            titleContentColor = DarkTeal,
+            headlineContentColor = DarkTeal,
+            todayContentColor = DarkTeal,
+            todayDateBorderColor = DarkTeal,
+            selectedDayContainerColor = DarkTeal,
+            selectedDayContentColor = Color.White,
+            dayContentColor = TextDarkGrey,
+            weekdayContentColor = TextMutedGrey,
+            navigationContentColor = DarkTeal
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            colors = datePickerColors,
+            confirmButton = {
+                TextButton(onClick = {
+                    datePickerState.selectedDateMillis?.let {
+                        purchaseDate = java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.of("UTC")).toLocalDate()
+                    }
+                    showDatePicker = false
+                }) { Text("OK", fontWeight = FontWeight.Bold, color = DarkTeal) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text("Cancel", color = TextMutedGrey)
+                }
+            }
+        ) {
+            DatePicker(
+                state = datePickerState,
+                colors = datePickerColors
+            )
         }
     }
 }
@@ -190,7 +270,7 @@ private fun ItemSelectionRow(
             onCheckedChange = onSelectionChanged,
             modifier = Modifier.size(24.dp),
             colors = CheckboxDefaults.colors(
-                checkedColor = Color(0xFF287983)
+                checkedColor = DarkTeal
             )
         )
 
@@ -208,18 +288,18 @@ private fun ItemSelectionRow(
                     text = item.itemName,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFF333333),
+                    color = TextDarkGrey,
                     modifier = Modifier.weight(1f)
                 )
                 
                 Surface(
-                    color = Color(0xFFEBF3F5),
+                    color = com.snapreturn.app.ui.theme.TaskTileBackground,
                     shape = RoundedCornerShape(4.dp)
                 ) {
                     Text(
                         text = item.category,
                         fontSize = 10.sp,
-                        color = Color(0xFF287983),
+                        color = DarkTeal,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )
                 }
@@ -236,7 +316,7 @@ private fun ItemSelectionRow(
             Text(
                 text = deadlineText,
                 fontSize = 12.sp,
-                color = if (item.returnPolicyDays >= 0) Color(0xFF999999) else Color(0xFF287983),
+                color = if (item.returnPolicyDays >= 0) TextMutedGrey else DarkTeal,
                 fontWeight = if (item.returnPolicyDays >= 0) FontWeight.Normal else FontWeight.Medium
             )
         }

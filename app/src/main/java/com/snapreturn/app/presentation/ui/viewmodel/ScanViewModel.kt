@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import java.time.LocalDate
 
 sealed class ScanState {
     object Idle : ScanState()
@@ -97,8 +98,10 @@ class ScanViewModel @Inject constructor(
      * Save receipt with only selected items
      * @param selectedItemIndices Set of 0-based indices of items to save
      * @param merchantName Updated merchant name from user
+     * @param purchaseDate Updated purchase date from user
      */
-    fun confirmItemSelection(selectedItemIndices: Set<Int>, merchantName: String) {
+    fun confirmItemSelection(selectedItemIndices: Set<Int>, merchantName: String, purchaseDate: LocalDate) {
+        android.util.Log.d("ScanViewModel", "confirmItemSelection: purchaseDate=$purchaseDate")
         val currentState = _scanState.value
         if (currentState !is ScanState.SelectItems) return
         if (selectedItemIndices.isEmpty()) {
@@ -127,14 +130,17 @@ class ScanViewModel @Inject constructor(
 
                         if (item.returnPolicyDays >= 0) {
                             // Return policy was already explicitly printed on the receipt and extracted
-                            baseItem
+                            // Update deadline based on new purchase date if needed
+                            baseItem.copy(
+                                returnDeadlineDate = purchaseDate.plusDays(item.returnPolicyDays.toLong())
+                            )
                         } else {
                             // No policy found on receipt, perform follow-up AI search
                             val policyResult = receiptParser.findReturnPolicy(item.itemName, merchantName)
                             val returnDays = policyResult.returnDays
                             baseItem.copy(
                                 returnPolicyDays = returnDays,
-                                returnDeadlineDate = currentState.receipt.purchaseDate.plusDays(returnDays.toLong()),
+                                returnDeadlineDate = purchaseDate.plusDays(returnDays.toLong()),
                                 notes = policyResult.notes,
                                 confidence = policyResult.confidence
                             )
@@ -142,9 +148,10 @@ class ScanViewModel @Inject constructor(
                     }
                 }.awaitAll()
 
-                // Update receipt with edited merchant name and selected items
+                // Update receipt with edited merchant name, purchase date and selected items
                 val updatedReceipt = currentState.receipt.copy(
                     merchantName = merchantName,
+                    purchaseDate = purchaseDate,
                     items = itemsWithSearchPolicies
                 )
 
