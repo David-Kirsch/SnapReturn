@@ -61,6 +61,9 @@ class EmptyStateViewModel @Inject constructor(
     private val _autoOpenGallery = MutableStateFlow(false)
     val autoOpenGallery: StateFlow<Boolean> = _autoOpenGallery.asStateFlow()
 
+    private val _showPastItems = MutableStateFlow(false)
+    val showPastItems: StateFlow<Boolean> = _showPastItems.asStateFlow()
+
     private val refreshTrigger = MutableSharedFlow<Unit>(replay = 1).apply { tryEmit(Unit) }
 
     // Observe tasks from the database (including expired items)
@@ -122,6 +125,10 @@ class EmptyStateViewModel @Inject constructor(
 
     fun updateSearchQuery(query: String) {
         _searchQuery.value = query
+    }
+
+    fun toggleShowPastItems() {
+        _showPastItems.value = !_showPastItems.value
     }
 
     fun triggerAutoOpenGallery() {

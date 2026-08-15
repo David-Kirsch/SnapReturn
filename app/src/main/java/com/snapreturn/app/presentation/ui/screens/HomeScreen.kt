@@ -68,6 +68,7 @@ fun HomeScreen(
     val priorityHighThreshold by settingsViewModel.priorityHighThreshold.collectAsState()
     val priorityMediumThreshold by settingsViewModel.priorityMediumThreshold.collectAsState()
     val autoOpenGallery by viewModel.autoOpenGallery.collectAsState()
+    val showPastItems by viewModel.showPastItems.collectAsState()
 
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -362,10 +363,49 @@ fun HomeScreen(
                                                 // Horizontal Category Chips
                                                 LazyRow(
                                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                    contentPadding = PaddingValues(bottom = 8.dp)
+                                                    contentPadding = PaddingValues(bottom = 8.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
                                                 ) {
+                                                    item {
+                                                        FilterChip(
+                                                            selected = showPastItems,
+                                                            onClick = { viewModel.toggleShowPastItems() },
+                                                            label = { Text("Include Past") },
+                                                            leadingIcon = {
+                                                                Icon(
+                                                                    imageVector = if (showPastItems) Icons.Default.History else Icons.Outlined.History,
+                                                                    contentDescription = null,
+                                                                    modifier = Modifier.size(18.dp)
+                                                                )
+                                                            },
+                                                            colors = FilterChipDefaults.filterChipColors(
+                                                                selectedContainerColor = DarkTeal.copy(alpha = 0.1f),
+                                                                selectedLabelColor = DarkTeal,
+                                                                selectedLeadingIconColor = DarkTeal,
+                                                                containerColor = Color.White,
+                                                                labelColor = TextMutedGrey,
+                                                                iconColor = TextMutedGrey
+                                                            ),
+                                                            border = FilterChipDefaults.filterChipBorder(
+                                                                borderColor = if (showPastItems) DarkTeal else Color.Black.copy(alpha = 0.05f),
+                                                                enabled = true,
+                                                                selected = showPastItems,
+                                                                borderWidth = 1.dp
+                                                            ),
+                                                            shape = RoundedCornerShape(12.dp)
+                                                        )
+                                                    }
+
+                                                    item {
+                                                        Box(modifier = Modifier.width(1.dp).height(24.dp).background(Color.Black.copy(alpha = 0.1f)))
+                                                    }
+
                                                     items(categories) { category ->
-                                                        val count = if (category == "All") tasks.count { !it.isReturned } else tasks.count { it.category == category && !it.isReturned }
+                                                        val count = if (category == "All") {
+                                                            tasks.count { (showPastItems || (!it.isReturned && !it.returnDeadlineDate.isBefore(currentDate))) }
+                                                        } else {
+                                                            tasks.count { it.category == category && (showPastItems || (!it.isReturned && !it.returnDeadlineDate.isBefore(currentDate))) }
+                                                        }
                                                         FilterChip(
                                                             selected = selectedCategory == category,
                                                             onClick = { selectedCategory = category },
@@ -388,7 +428,9 @@ fun HomeScreen(
                                                 }
                                             }
 
-                                            val filteredTasks = tasks.filter { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) }
+                                            val filteredTasks = tasks.filter { 
+                                                    showPastItems || (!it.isReturned && !it.returnDeadlineDate.isBefore(currentDate))
+                                                }
                                                 .filter { 
                                                     val matchesSearch = if (searchQuery.isBlank()) true 
                                                     else it.itemName.contains(searchQuery, ignoreCase = true) || 

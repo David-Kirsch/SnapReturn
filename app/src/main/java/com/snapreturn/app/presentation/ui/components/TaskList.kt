@@ -107,7 +107,7 @@ fun ReceiptItem.toUiModel(currentDate: LocalDate, remindersDaysBefore: Int = 3):
     val daysUntil = ChronoUnit.DAYS.between(currentDate, this.returnDeadlineDate)
     val status = when {
         this.isReturned -> "Returned"
-        daysUntil < 0 -> "Overdue"
+        daysUntil < 0 -> "Return window expired"
         daysUntil == 0L -> "Return by Today"
         daysUntil == 1L -> "Return by Tomorrow"
         else -> "Return within $daysUntil Days"
@@ -410,7 +410,9 @@ fun TaskListItem(
                     text = deadlineText,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
-                    color = if (task.isOverdue) Color(0xFFE11D48) else Color(0xFF6B7280)
+                    color = if (task.isOverdue) Color(0xFFE11D48) else if (task.status == "Returned") Color(
+                        0xFF00B259
+                    ) else Color(0xFF6B7280)
                 )
             }
         }
