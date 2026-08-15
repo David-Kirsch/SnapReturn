@@ -55,6 +55,7 @@ fun SnapReturnText(
 
 @Composable
 fun TopNavigationBar(
+    title: String? = null,
     onSearchClick: (() -> Unit)? = null,
     trailingAction: (@Composable () -> Unit)? = null
 ) {
@@ -72,7 +73,16 @@ fun TopNavigationBar(
                 .height(64.dp), // Fixed height to prevent layout jumps
             contentAlignment = Alignment.CenterStart
         ) {
-            SnapReturnText()
+            if (title == null) {
+                SnapReturnText()
+            } else {
+                Text(
+                    text = title,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = DarkTeal
+                )
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),

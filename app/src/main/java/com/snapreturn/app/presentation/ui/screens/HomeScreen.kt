@@ -140,6 +140,14 @@ fun HomeScreen(
         containerColor = LightCanvas,
         topBar = {
             TopNavigationBar(
+                title = when (currentTab) {
+                    "home" -> null
+                    "categories" -> "Categories"
+                    "tasks" -> "Tracking"
+                    "settings" -> "Settings"
+                    "scan" -> ""
+                    else -> null
+                },
                 onSearchClick = if (currentTab != "tasks" && currentTab != "scan") {
                     { viewModel.updateSelectedNavItem(tasksNavItem) }
                 } else null,
