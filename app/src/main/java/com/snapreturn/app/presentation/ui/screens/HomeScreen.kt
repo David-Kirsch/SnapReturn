@@ -176,10 +176,10 @@ fun HomeScreen(
                     colors = navigationItemColors
                 )
                 NavigationBarItem(
-                    selected = currentTab == "stores",
-                    onClick = { viewModel.updateSelectedNavItem(storesNavItem) },
-                    icon = { Icon(if (currentTab == "stores") Icons.Filled.Storefront else Icons.Outlined.Storefront, null) },
-                    label = { Text("Stores") },
+                    selected = currentTab == "tasks",
+                    onClick = { viewModel.updateSelectedNavItem(tasksNavItem) },
+                    icon = { Icon(if (currentTab == "tasks") Icons.AutoMirrored.Filled.ReceiptLong else Icons.AutoMirrored.Outlined.ReceiptLong, null) },
+                    label = { Text("Tracking") },
                     colors = navigationItemColors
                 )
                 
@@ -209,10 +209,10 @@ fun HomeScreen(
                 )
 
                 NavigationBarItem(
-                    selected = currentTab == "tasks",
-                    onClick = { viewModel.updateSelectedNavItem(tasksNavItem) },
-                    icon = { Icon(if (currentTab == "tasks") Icons.AutoMirrored.Filled.ReceiptLong else Icons.AutoMirrored.Outlined.ReceiptLong, null) },
-                    label = { Text("Tracking") },
+                    selected = currentTab == "stores",
+                    onClick = { viewModel.updateSelectedNavItem(storesNavItem) },
+                    icon = { Icon(if (currentTab == "stores") Icons.Filled.Storefront else Icons.Outlined.Storefront, null) },
+                    label = { Text("Stores") },
                     colors = navigationItemColors
                 )
                 NavigationBarItem(
