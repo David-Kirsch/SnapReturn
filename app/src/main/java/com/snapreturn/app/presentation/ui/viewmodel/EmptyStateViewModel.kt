@@ -22,10 +22,6 @@ import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
-enum class SearchType {
-    ITEM, MERCHANT
-}
-
 /**
  * EmptyStateViewModel - ViewModel for managing the empty state screen's state.
  */
@@ -52,9 +48,6 @@ class EmptyStateViewModel @Inject constructor(
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
-
-    private val _searchType = MutableStateFlow(SearchType.ITEM)
-    val searchType: StateFlow<SearchType> = _searchType.asStateFlow()
 
     private val _selectedTaskForEdit = MutableStateFlow<ReceiptItem?>(null)
     val selectedTaskForEdit: StateFlow<ReceiptItem?> = _selectedTaskForEdit.asStateFlow()
@@ -129,10 +122,6 @@ class EmptyStateViewModel @Inject constructor(
 
     fun updateSearchQuery(query: String) {
         _searchQuery.value = query
-    }
-
-    fun updateSearchType(type: SearchType) {
-        _searchType.value = type
     }
 
     fun triggerAutoOpenGallery() {

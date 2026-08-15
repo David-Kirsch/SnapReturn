@@ -43,7 +43,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.snapreturn.app.domain.model.ReceiptItem
 import com.snapreturn.app.presentation.ui.components.*
 import com.snapreturn.app.presentation.ui.viewmodel.EmptyStateViewModel
-import com.snapreturn.app.presentation.ui.viewmodel.SearchType
 import com.snapreturn.app.presentation.ui.viewmodel.SettingsViewModel
 import com.snapreturn.app.ui.theme.*
 import java.time.LocalDate
@@ -65,7 +64,6 @@ fun HomeScreen(
     val selectedTaskForEdit by viewModel.selectedTaskForEdit.collectAsState()
     val selectedTaskForView by viewModel.selectedTaskForView.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
-    val searchType by viewModel.searchType.collectAsState()
     val remindersDaysBefore by settingsViewModel.remindersDaysBefore.collectAsState()
     val priorityHighThreshold by settingsViewModel.priorityHighThreshold.collectAsState()
     val priorityMediumThreshold by settingsViewModel.priorityMediumThreshold.collectAsState()
@@ -323,20 +321,74 @@ fun HomeScreen(
                                                 }
                                             }
                                         } else {
-                                            SearchSection(
-                                                query = searchQuery,
-                                                onQueryChange = { viewModel.updateSearchQuery(it) },
-                                                searchType = searchType,
-                                                onSearchTypeChange = { viewModel.updateSearchType(it) }
-                                            )
-                                            val filteredTasks = tasks.filter { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) }
-                                                .filter { 
-                                                    if (searchQuery.isBlank()) true 
-                                                    else when(searchType) {
-                                                        SearchType.ITEM -> it.itemName.contains(searchQuery, ignoreCase = true)
-                                                        SearchType.MERCHANT -> it.merchantName.contains(searchQuery, ignoreCase = true)
+                                            var selectedCategory by remember { mutableStateOf("All") }
+                                            val categories = remember(tasks) {
+                                                listOf("All") + tasks.map { it.category }.distinct().sorted()
+                                            }
+
+                                            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                                // Full-width Search Bar
+                                                OutlinedTextField(
+                                                    value = searchQuery,
+                                                    onValueChange = { viewModel.updateSearchQuery(it) },
+                                                    placeholder = { Text("Search by item or merchant...", color = TextMutedGrey) },
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    shape = RoundedCornerShape(16.dp),
+                                                    singleLine = true,
+                                                    leadingIcon = { Icon(Icons.Default.Search, null, tint = DarkTeal) },
+                                                    trailingIcon = {
+                                                        if (searchQuery.isNotEmpty()) {
+                                                            IconButton(onClick = { viewModel.updateSearchQuery("") }) {
+                                                                Icon(Icons.Default.Close, null, tint = TextMutedGrey)
+                                                            }
+                                                        }
+                                                    },
+                                                    colors = OutlinedTextFieldDefaults.colors(
+                                                        focusedBorderColor = DarkTeal,
+                                                        unfocusedBorderColor = Color.Black.copy(alpha = 0.05f),
+                                                        focusedContainerColor = Color.White,
+                                                        unfocusedContainerColor = Color.White
+                                                    )
+                                                )
+
+                                                // Horizontal Category Chips
+                                                LazyRow(
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                    contentPadding = PaddingValues(bottom = 8.dp)
+                                                ) {
+                                                    items(categories) { category ->
+                                                        val count = if (category == "All") tasks.count { !it.isReturned } else tasks.count { it.category == category && !it.isReturned }
+                                                        FilterChip(
+                                                            selected = selectedCategory == category,
+                                                            onClick = { selectedCategory = category },
+                                                            label = { Text("$category ($count)") },
+                                                            colors = FilterChipDefaults.filterChipColors(
+                                                                selectedContainerColor = DarkTeal,
+                                                                selectedLabelColor = Color.White,
+                                                                containerColor = Color.White,
+                                                                labelColor = TextMutedGrey
+                                                            ),
+                                                            border = FilterChipDefaults.filterChipBorder(
+                                                                borderColor = if (selectedCategory == category) DarkTeal else Color.Black.copy(alpha = 0.05f),
+                                                                enabled = true,
+                                                                selected = selectedCategory == category,
+                                                                borderWidth = 1.dp
+                                                            ),
+                                                            shape = RoundedCornerShape(12.dp)
+                                                        )
                                                     }
                                                 }
+                                            }
+
+                                            val filteredTasks = tasks.filter { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) }
+                                                .filter { 
+                                                    val matchesSearch = if (searchQuery.isBlank()) true 
+                                                    else it.itemName.contains(searchQuery, ignoreCase = true) || 
+                                                         it.merchantName.contains(searchQuery, ignoreCase = true)
+                                                    val matchesCategory = if (selectedCategory == "All") true else it.category == selectedCategory
+                                                    matchesSearch && matchesCategory
+                                                }
+                                            
                                             TaskListSection(
                                                 tasks = filteredTasks,
                                                 currentDate = currentDate,
@@ -735,82 +787,6 @@ private fun GuideStep(icon: String, title: String, description: String) {
     }
 }
 
-@Composable
-fun SearchSection(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    searchType: SearchType,
-    onSearchTypeChange: (SearchType) -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(Color.White)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            val chipColors = FilterChipDefaults.filterChipColors(
-                selectedContainerColor = DarkTeal,
-                selectedLabelColor = Color.White,
-                containerColor = LightCanvas,
-                labelColor = TextMutedGrey
-            )
-            
-            FilterChip(
-                selected = searchType == SearchType.ITEM,
-                onClick = { onSearchTypeChange(SearchType.ITEM) },
-                label = { Text("Item Name", fontSize = 14.sp) },
-                colors = chipColors,
-                border = null,
-                modifier = Modifier.height(40.dp)
-            )
-            FilterChip(
-                selected = searchType == SearchType.MERCHANT,
-                onClick = { onSearchTypeChange(SearchType.MERCHANT) },
-                label = { Text("Merchant", fontSize = 14.sp) },
-                colors = chipColors,
-                border = null,
-                modifier = Modifier.height(40.dp)
-            )
-        }
-
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            placeholder = { Text("Search " + (if (searchType == SearchType.ITEM) "items" else "merchants") + "...") },
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            singleLine = true,
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Default.Search,
-                    contentDescription = null,
-                    tint = DarkTeal
-                )
-            },
-            trailingIcon = {
-                if (query.isNotEmpty()) {
-                    IconButton(onClick = { onQueryChange("") }) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "Clear",
-                            tint = TextMutedGrey
-                        )
-                    }
-                }
-            },
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = DarkTeal,
-                unfocusedBorderColor = LightCanvas
-            )
-        )
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

@@ -97,6 +97,7 @@ fun TaskListSection(
                         )
                     }
                 }
+                Spacer(modifier = Modifier.height(12.dp))
             }
         }
     }
@@ -112,12 +113,10 @@ fun ReceiptItem.toUiModel(currentDate: LocalDate, remindersDaysBefore: Int = 3):
         else -> "Return within $daysUntil Days"
     }
 
-    // Ensure valid price formatting without precision drift
-    val formattedPrice = if (this.totalPrice > 0.0) {
-        "$${String.format("%.2f", this.totalPrice)}"
-    } else {
-        "$0.00"
-    }
+    val deadlineFormatter = DateTimeFormatter.ofPattern("MMM dd")
+    val dateStr = this.returnDeadlineDate.format(deadlineFormatter)
+
+    val priceText = "$${String.format(java.util.Locale.US, "%.2f", this.totalPrice)}"
 
     val categoryIcon = when (this.category.lowercase()) {
         "clothing" -> Icons.Default.Checkroom
@@ -134,9 +133,11 @@ fun ReceiptItem.toUiModel(currentDate: LocalDate, remindersDaysBefore: Int = 3):
         icon = if (this.isReturned) Icons.Default.CheckCircle else categoryIcon,
         title = this.itemName,
         status = status,
-        amount = formattedPrice,
+        amount = priceText,
         notificationCount = if (daysUntil <= 1 && !this.isReturned) 1 else 0,
-        isOverdue = daysUntil <= remindersDaysBefore && !this.isReturned
+        isOverdue = daysUntil <= remindersDaysBefore && !this.isReturned,
+        merchantName = this.merchantName,
+        deadlineDate = dateStr
     )
 }
 
@@ -156,7 +157,9 @@ data class TaskListItemData(
     val status: String,
     val amount: String,
     val notificationCount: Int,
-    val isOverdue: Boolean = false
+    val isOverdue: Boolean = false,
+    val merchantName: String? = null,
+    val deadlineDate: String? = null
 )
 
 val PLACEHOLDER_TASKS = listOf(
@@ -340,83 +343,76 @@ fun TaskListItem(
     onTaskClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val cardShape = RoundedCornerShape(20.dp) // More modern rounded look
+    val cardShape = RoundedCornerShape(16.dp)
 
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(cardShape)
-            .background(Color.White.copy(alpha = 0.9f))
-            .border(0.5.dp, Color.Black.copy(alpha = 0.05f), cardShape)
-            .clickable(onClick = onTaskClick)
-            .padding(14.dp)
+    Surface(
+        onClick = onTaskClick,
+        shape = cardShape,
+        color = Color.White,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.Black.copy(alpha = 0.05f)),
+        shadowElevation = 1.dp,
+        modifier = modifier.fillMaxWidth()
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Category Icon Box
-            Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .background(Color(0xFFF1F5F9), RoundedCornerShape(14.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = task.icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(22.dp),
-                    tint = if (task.status == "Returned") Color(0xFF287983) else Color(0xFF475569)
-                )
-            }
-
-            Spacer(modifier = Modifier.width(14.dp))
-
-            // Task Name and Due Info
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
                     text = task.title,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF1E293B),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF111827),
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
-                
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (task.isOverdue && task.status != "Returned") {
-                        Icon(
-                            imageVector = Icons.Default.Warning,
-                            contentDescription = null,
-                            tint = Color(0xFFE11D48),
-                            modifier = Modifier.size(12.dp).padding(end = 4.dp)
-                        )
-                    }
-                    Text(
-                        text = task.status,
-                        fontSize = 12.sp,
-                        fontWeight = if (task.isOverdue) FontWeight.Bold else FontWeight.Medium,
-                        color = when {
-                            task.status == "Returned" -> Color(0xFF059669)
-                            task.isOverdue -> Color(0xFFE11D48) // More vibrant professional red
-                            else -> Color(0xFF64748B)
-                        }
-                    )
-                }
+                Text(
+                    text = task.amount,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color(0xFF154E56),
+                    style = MaterialTheme.typography.titleMedium
+                )
             }
-
-            // Price Text
-            Text(
-                text = task.amount,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = Color(0xFF0F172A),
-                modifier = Modifier.padding(start = 8.dp)
-            )
+            
+            Spacer(modifier = Modifier.height(4.dp))
+            
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (task.merchantName != null) {
+                        Surface(
+                            color = Color(0xFF80E8B8).copy(alpha = 0.1f),
+                            shape = RoundedCornerShape(4.dp)
+                        ) {
+                            Text(
+                                text = task.merchantName,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF154E56),
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+                
+                val deadlineText = if (task.deadlineDate != null) {
+                    "${task.status} (${task.deadlineDate})"
+                } else {
+                    task.status
+                }
+                
+                Text(
+                    text = deadlineText,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = if (task.isOverdue) Color(0xFFE11D48) else Color(0xFF6B7280)
+                )
+            }
         }
     }
 }
