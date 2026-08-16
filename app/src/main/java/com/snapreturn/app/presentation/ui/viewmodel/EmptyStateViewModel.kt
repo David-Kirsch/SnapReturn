@@ -51,6 +51,12 @@ class EmptyStateViewModel @Inject constructor(
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
+    private val _selectedTaskTypeFilter = MutableStateFlow("Returns")
+    val selectedTaskTypeFilter: StateFlow<String> = _selectedTaskTypeFilter.asStateFlow()
+
+    private val _selectedCategoryFilter = MutableStateFlow("All")
+    val selectedCategoryFilter: StateFlow<String> = _selectedCategoryFilter.asStateFlow()
+
     private val _selectedTaskForEdit = MutableStateFlow<ReceiptItem?>(null)
     val selectedTaskForEdit: StateFlow<ReceiptItem?> = _selectedTaskForEdit.asStateFlow()
 
@@ -133,6 +139,14 @@ class EmptyStateViewModel @Inject constructor(
             _selectedTaskForView.value = null
             _selectedTaskIdForWarranty.value = null
         }
+    }
+
+    fun updateTaskTypeFilter(filter: String) {
+        _selectedTaskTypeFilter.value = filter
+    }
+
+    fun updateCategoryFilter(category: String) {
+        _selectedCategoryFilter.value = category
     }
 
     fun updateSearchQuery(query: String) {

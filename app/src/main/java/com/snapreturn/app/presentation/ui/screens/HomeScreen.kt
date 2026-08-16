@@ -101,8 +101,22 @@ fun HomeScreen(
     var pendingAction by remember { mutableStateOf<PendingCalendarAction?>(null) }
     var permissionsAsked by rememberSaveable { mutableStateOf(false) }
 
+    val returnsCount = remember(tasks, currentDate) {
+        tasks.count { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) }
+    }
+    val warrantiesCount = remember(tasks, currentDate) {
+        tasks.count {
+            val status = it.determineActiveCoverage(currentDate)
+            status is com.snapreturn.app.domain.model.CoverageStatus.PrimaryStorePlanActive || 
+            status is com.snapreturn.app.domain.model.CoverageStatus.ManufacturerWarrantyActive || 
+            status is com.snapreturn.app.domain.model.CoverageStatus.CreditCardExtendedActive
+        }
+    }
+    val archiveCount = remember(tasks, currentDate) {
+        tasks.count { it.isReturned || it.returnDeadlineDate.isBefore(currentDate) }
+    }
+
     val currentTab = selectedNavItem?.id ?: "home"
-    var showAddCategoryDialog by remember { mutableStateOf(false) }
     var showManualEntryDialog by remember { mutableStateOf(false) }
 
     val scanNavItem = remember {
@@ -174,8 +188,12 @@ fun HomeScreen(
                             else -> null
                         },
                         onSearchClick = if (currentTab != "tasks" && currentTab != "scan" && currentTab != "stores") {
-                            { viewModel.updateSelectedNavItem(tasksNavItem) }
-                        } else null,
+                        { 
+                            viewModel.updateTaskTypeFilter("Returns")
+                            viewModel.updateCategoryFilter("All")
+                            viewModel.updateSelectedNavItem(tasksNavItem) 
+                        }
+                    } else null,
                         trailingAction = null
                     )
                 }
@@ -184,7 +202,13 @@ fun HomeScreen(
         bottomBar = {
             BottomNavigationBar(
                 selectedItem = selectedNavItem,
-                onNavigationItemClick = { viewModel.updateSelectedNavItem(it) }
+                onNavigationItemClick = { 
+                    if (it.id == "tasks") {
+                        viewModel.updateTaskTypeFilter("Returns")
+                        viewModel.updateCategoryFilter("All")
+                    }
+                    viewModel.updateSelectedNavItem(it) 
+                }
             )
         }
     ) { innerPadding ->
@@ -319,6 +343,7 @@ fun HomeScreen(
                                 ActiveDashboardContent(
                                     tasks = tasks,
                                     currentDate = currentDate,
+                                    warrantiesCount = warrantiesCount,
                                     remindersDaysBefore = remindersDaysBefore,
                                     priorityHighThreshold = priorityHighThreshold,
                                     priorityMediumThreshold = priorityMediumThreshold,
@@ -326,6 +351,11 @@ fun HomeScreen(
                                     onImportClick = {
                                         viewModel.updateSelectedNavItem(scanNavItem)
                                         viewModel.triggerAutoOpenGallery()
+                                    },
+                                    onWarrantiesClick = {
+                                        viewModel.updateTaskTypeFilter("Warranties")
+                                        viewModel.updateCategoryFilter("All")
+                                        viewModel.updateSelectedNavItem(tasksNavItem)
                                     },
                                     onTaskClick = { viewModel.selectTaskForView(it) }
                                 )
@@ -357,8 +387,8 @@ fun HomeScreen(
                         }
                     }
                     tab == "tasks" -> {
-                        var selectedCategory by remember { mutableStateOf("All") }
-                        var selectedTypeFilter by remember { mutableStateOf("Returns") } // "Returns", "Warranties", "Archive"
+                        val selectedCategory by viewModel.selectedCategoryFilter.collectAsState()
+                        val selectedTypeFilter by viewModel.selectedTaskTypeFilter.collectAsState()
                         
                         val filteredByTypeTasks = remember(tasks, selectedTypeFilter, currentDate) {
                             tasks.filter {
@@ -432,8 +462,8 @@ fun HomeScreen(
                                         item {
                                             FilterChip(
                                                 selected = selectedTypeFilter == "Returns",
-                                                onClick = { selectedTypeFilter = "Returns"; selectedCategory = "All" },
-                                                label = { Text("⏱️ Returnable") },
+                                                onClick = { viewModel.updateTaskTypeFilter("Returns"); viewModel.updateCategoryFilter("All") },
+                                                label = { Text("⏱️ Returnable ($returnsCount)") },
                                                 colors = FilterChipDefaults.filterChipColors(
                                                     selectedContainerColor = DarkTeal.copy(alpha = 0.1f),
                                                     selectedLabelColor = DarkTeal,
@@ -453,8 +483,8 @@ fun HomeScreen(
                                         item {
                                             FilterChip(
                                                 selected = selectedTypeFilter == "Warranties",
-                                                onClick = { selectedTypeFilter = "Warranties"; selectedCategory = "All" },
-                                                label = { Text("🛡️ Warranties") },
+                                                onClick = { viewModel.updateTaskTypeFilter("Warranties"); viewModel.updateCategoryFilter("All") },
+                                                label = { Text("🛡️ Warranties ($warrantiesCount)") },
                                                 colors = FilterChipDefaults.filterChipColors(
                                                     selectedContainerColor = DarkTeal.copy(alpha = 0.1f),
                                                     selectedLabelColor = DarkTeal,
@@ -474,8 +504,8 @@ fun HomeScreen(
                                         item {
                                             FilterChip(
                                                 selected = selectedTypeFilter == "Archive",
-                                                onClick = { selectedTypeFilter = "Archive"; selectedCategory = "All" },
-                                                label = { Text("📦 Archive") },
+                                                onClick = { viewModel.updateTaskTypeFilter("Archive"); viewModel.updateCategoryFilter("All") },
+                                                label = { Text("📦 Archive ($archiveCount)") },
                                                 colors = FilterChipDefaults.filterChipColors(
                                                     selectedContainerColor = DarkTeal.copy(alpha = 0.1f),
                                                     selectedLabelColor = DarkTeal,
@@ -506,7 +536,7 @@ fun HomeScreen(
                                             
                                             FilterChip(
                                                 selected = selectedCategory == category,
-                                                onClick = { selectedCategory = category },
+                                                onClick = { viewModel.updateCategoryFilter(category) },
                                                 label = { Text("$category ($count)") },
                                                 colors = FilterChipDefaults.filterChipColors(
                                                     selectedContainerColor = DarkTeal,
@@ -584,11 +614,13 @@ fun HomeScreen(
 fun ActiveDashboardContent(
     tasks: List<ReceiptItem>,
     currentDate: LocalDate,
+    warrantiesCount: Int,
     remindersDaysBefore: Int,
     priorityHighThreshold: Int,
     priorityMediumThreshold: Int,
     onManualClick: () -> Unit,
     onImportClick: () -> Unit,
+    onWarrantiesClick: () -> Unit,
     onTaskClick: (ReceiptItem) -> Unit
 ) {
     val activeTasks = tasks.filter { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) }
@@ -617,6 +649,54 @@ fun ActiveDashboardContent(
         onManualClick = onManualClick,
         onImportClick = onImportClick
     )
+
+    if (warrantiesCount > 0) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onWarrantiesClick() },
+            shape = RoundedCornerShape(16.dp),
+            color = DarkTeal.copy(alpha = 0.05f),
+            border = androidx.compose.foundation.BorderStroke(1.dp, DarkTeal.copy(alpha = 0.1f))
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Surface(
+                        shape = CircleShape,
+                        color = DarkTeal.copy(alpha = 0.1f),
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text("🛡️", fontSize = 14.sp)
+                        }
+                    }
+                    Column {
+                        Text(
+                            text = "$warrantiesCount Active Warranties",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = DarkTeal
+                        )
+                        Text(
+                            text = "Long-term protection organized",
+                            fontSize = 11.sp,
+                            color = TextMutedGrey
+                        )
+                    }
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
+                    contentDescription = null,
+                    tint = DarkTeal.copy(alpha = 0.3f),
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+        }
+    }
 
     DashboardOverviewSection(
         daysUntilNext = daysUntilNext,
@@ -1124,11 +1204,13 @@ fun PreviewActiveDashboard() {
                     )
                 ),
                 currentDate = LocalDate.now(),
+                warrantiesCount = 1,
                 remindersDaysBefore = 3,
                 priorityHighThreshold = 500,
                 priorityMediumThreshold = 100,
                 onManualClick = {},
                 onImportClick = {},
+                onWarrantiesClick = {},
                 onTaskClick = {}
             )
         }
