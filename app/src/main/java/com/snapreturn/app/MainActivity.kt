@@ -67,7 +67,9 @@ fun AppNavigation(preferenceManager: PreferenceManager) {
         composable("splash") {
             SplashScreen(
                 onTimeout = {
-                    val nextDestination = if (preferenceManager.onboardingCompleted) "home" else "onboarding_1"
+                    val isCompleted = preferenceManager.onboardingCompleted
+                    android.util.Log.d("MainActivity", "Splash timeout. Onboarding completed flag: $isCompleted")
+                    val nextDestination = if (isCompleted) "home" else "onboarding_1"
                     navController.navigate(nextDestination) {
                         popUpTo("splash") { inclusive = true }
                     }
