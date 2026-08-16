@@ -38,7 +38,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.glance.layout.Spacer
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -107,12 +106,6 @@ fun HomeScreen(
     val homeNavItem = remember {
         NavigationItem("home", "Home", Icons.Filled.Home, "Home")
     }
-    val storesNavItem = remember {
-        NavigationItem("stores", "Stores", Icons.Filled.Storefront, "Stores")
-    }
-    val settingsNavItem = remember {
-        NavigationItem("settings", "Settings", Icons.Filled.Settings, "Settings")
-    }
 
     val calendarPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -159,82 +152,23 @@ fun HomeScreen(
             )
         },
         bottomBar = {
-            NavigationBar(
-                containerColor = Color.White,
-                tonalElevation = 8.dp
-            ) {
-                val navigationItemColors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = DarkTeal,
-                    selectedTextColor = DarkTeal,
-                    indicatorColor = MintAccent.copy(alpha = 0.3f),
-                    unselectedIconColor = TextMutedGrey,
-                    unselectedTextColor = TextMutedGrey
-                )
-
-                NavigationBarItem(
-                    selected = currentTab == "home",
-                    onClick = { viewModel.updateSelectedNavItem(homeNavItem) },
-                    icon = { Icon(if (currentTab == "home") Icons.Filled.Home else Icons.Outlined.Home, null) },
-                    label = { Text("Home") },
-                    colors = navigationItemColors
-                )
-                NavigationBarItem(
-                    selected = currentTab == "tasks",
-                    onClick = { viewModel.updateSelectedNavItem(tasksNavItem) },
-                    icon = { Icon(if (currentTab == "tasks") Icons.AutoMirrored.Filled.ReceiptLong else Icons.AutoMirrored.Outlined.ReceiptLong, null) },
-                    label = { Text("Tracking") },
-                    colors = navigationItemColors
-                )
-                
-                // Inline Scan Action
-                NavigationBarItem(
-                    selected = currentTab == "scan",
-                    onClick = { viewModel.updateSelectedNavItem(scanNavItem) },
-                    icon = { 
-                        Surface(
-                            modifier = Modifier.size(40.dp),
-                            shape = CircleShape,
-                            color = DarkTeal,
-                            shadowElevation = 6.dp
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Default.PhotoCamera, 
-                                    contentDescription = "Scan",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-                    },
-                    label = { Text("Scan") },
-                    colors = navigationItemColors
-                )
-
-                NavigationBarItem(
-                    selected = currentTab == "stores",
-                    onClick = { viewModel.updateSelectedNavItem(storesNavItem) },
-                    icon = { Icon(if (currentTab == "stores") Icons.Filled.Storefront else Icons.Outlined.Storefront, null) },
-                    label = { Text("Stores") },
-                    colors = navigationItemColors
-                )
-                NavigationBarItem(
-                    selected = currentTab == "settings",
-                    onClick = { viewModel.updateSelectedNavItem(settingsNavItem) },
-                    icon = { Icon(if (currentTab == "settings") Icons.Filled.Settings else Icons.Outlined.Settings, null) },
-                    label = { Text("Settings") },
-                    colors = navigationItemColors
-                )
-            }
+            BottomNavigationBar(
+                selectedItem = selectedNavItem,
+                onNavigationItemClick = { viewModel.updateSelectedNavItem(it) }
+            )
         }
     ) { innerPadding ->
-        Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = innerPadding.calculateTopPadding())
+        ) {
             AnimatedContent(
                 targetState = Triple(selectedTaskForEdit, selectedTaskForView, currentTab),
                 transitionSpec = {
-                    (fadeIn(animationSpec = tween(220, delayMillis = 90)) + 
-                     scaleIn(initialScale = 0.95f, animationSpec = tween(220, delayMillis = 90)))
-                    .togetherWith(fadeOut(animationSpec = tween(90)))
+                    (fadeIn(animationSpec = tween(220, delayMillis = 90)) +
+                            scaleIn(initialScale = 0.95f, animationSpec = tween(220, delayMillis = 90)))
+                        .togetherWith(fadeOut(animationSpec = tween(90)))
                 },
                 label = "MainContentTransition"
             ) { (editTask, viewTask, tab) ->
@@ -244,7 +178,7 @@ fun HomeScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .verticalScroll(rememberScrollState())
-                                .padding(20.dp),
+                                .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 96.dp),
                             verticalArrangement = Arrangement.spacedBy(20.dp)
                         ) {
                             TaskDetailEditCard(
@@ -270,7 +204,7 @@ fun HomeScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .verticalScroll(rememberScrollState())
-                                .padding(20.dp),
+                                .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 96.dp),
                             verticalArrangement = Arrangement.spacedBy(20.dp)
                         ) {
                             TaskDetailViewCard(
@@ -293,12 +227,12 @@ fun HomeScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .verticalScroll(rememberScrollState())
-                                .padding(start = 20.dp, end = 20.dp, top = 16.dp),
+                                .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 96.dp),
                             verticalArrangement = Arrangement.spacedBy(20.dp)
                         ) {
                             val activeTasks = tasks.filter { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) }
                             val returnedTasks = tasks.filter { it.isReturned }
-                            
+
                             if (activeTasks.isNotEmpty()) {
                                 ActiveDashboardContent(
                                     tasks = tasks,
@@ -318,7 +252,7 @@ fun HomeScreen(
                                     if (returnedTasks.isNotEmpty()) {
                                         val pendingValue = activeTasks.sumOf { it.totalPrice }
                                         val recoveredValue = returnedTasks.sumOf { it.totalPrice }
-                                        
+
                                         FinancialSummaryHero(
                                             pendingValue = pendingValue,
                                             recoveredValue = recoveredValue
@@ -332,7 +266,7 @@ fun HomeScreen(
                                             }
                                         )
                                     }
-                                    
+
                                     EmptyStateContent(
                                         onScanReceiptClick = { viewModel.updateSelectedNavItem(scanNavItem) }
                                     )
@@ -345,13 +279,13 @@ fun HomeScreen(
                         val categories = remember(tasks) {
                             listOf("All") + tasks.map { it.category }.distinct().sorted()
                         }
-                        val filteredTasks = tasks.filter { 
-                                showPastItems || (!it.isReturned && !it.returnDeadlineDate.isBefore(currentDate))
-                            }
-                            .filter { 
-                                val matchesSearch = if (searchQuery.isBlank()) true 
-                                else it.itemName.contains(searchQuery, ignoreCase = true) || 
-                                     it.merchantName.contains(searchQuery, ignoreCase = true)
+                        val filteredTasks = tasks.filter {
+                            showPastItems || (!it.isReturned && !it.returnDeadlineDate.isBefore(currentDate))
+                        }
+                            .filter {
+                                val matchesSearch = if (searchQuery.isBlank()) true
+                                else it.itemName.contains(searchQuery, ignoreCase = true) ||
+                                        it.merchantName.contains(searchQuery, ignoreCase = true)
                                 val matchesCategory = if (selectedCategory == "All") true else it.category == selectedCategory
                                 matchesSearch && matchesCategory
                             }
@@ -359,7 +293,7 @@ fun HomeScreen(
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
                             verticalArrangement = Arrangement.spacedBy(16.dp),
-                            contentPadding = PaddingValues(bottom = 24.dp)
+                            contentPadding = PaddingValues(bottom = 96.dp)
                         ) {
                             stickyHeader {
                                 Column(
@@ -370,7 +304,6 @@ fun HomeScreen(
                                         .padding(top = 16.dp, bottom = 8.dp),
                                     verticalArrangement = Arrangement.spacedBy(16.dp)
                                 ) {
-                                    // Full-width Search Bar
                                     OutlinedTextField(
                                         value = searchQuery,
                                         onValueChange = { viewModel.updateSearchQuery(it) },
@@ -394,7 +327,6 @@ fun HomeScreen(
                                         )
                                     )
 
-                                    // Horizontal Category Chips
                                     LazyRow(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         verticalAlignment = Alignment.CenterVertically
@@ -527,10 +459,10 @@ fun ActiveDashboardContent(
 ) {
     val activeTasks = tasks.filter { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) }
     val returnedTasks = tasks.filter { it.isReturned }
-    
+
     val pendingValue = activeTasks.sumOf { it.totalPrice }
     val recoveredValue = returnedTasks.sumOf { it.totalPrice }
-    
+
     val daysUntilNext = activeTasks.map { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate).toInt() }.minOrNull()
 
     val lastChanceWindow = maxOf(3, remindersDaysBefore)
@@ -542,26 +474,22 @@ fun ActiveDashboardContent(
         }
     }.mapValues { it.value.size }
 
-    // 1. Hero Financial Summary Card
     FinancialSummaryHero(
         pendingValue = pendingValue,
         recoveredValue = recoveredValue
     )
 
-    // 2. Quick Action Buttons
     DashboardQuickActions(
         onManualClick = onManualClick,
         onImportClick = onImportClick
     )
 
-    // 3. Status Grid
     DashboardOverviewSection(
         daysUntilNext = daysUntilNext,
         priorityCounts = priorityCounts,
         remindersDaysBefore = lastChanceWindow
     )
 
-    // 4. Categories Row
     val categories = activeTasks.groupBy { it.category }.mapValues { it.value.size }.toList().sortedByDescending { it.second }
     if (categories.isNotEmpty()) {
         Column {
@@ -586,10 +514,9 @@ fun ActiveDashboardContent(
         }
     }
 
-    // 5. Last Chance Returns / Placeholder
     val lastChance = activeTasks.filter { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate) <= lastChanceWindow }
         .sortedBy { it.returnDeadlineDate }
-    
+
     Column {
         Text(
             text = if (lastChance.isNotEmpty()) "Last Chance Returns" else "Status Update",
@@ -598,7 +525,7 @@ fun ActiveDashboardContent(
             color = TextDarkGrey
         )
         Spacer(modifier = Modifier.height(12.dp))
-        
+
         if (lastChance.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 lastChance.forEach { item ->
@@ -610,12 +537,11 @@ fun ActiveDashboardContent(
                 Spacer(modifier = Modifier.height(4.dp))
             }
         } else {
-            // Placeholder for when all windows are comfortable
             val earliestItem = activeTasks.minByOrNull { it.returnDeadlineDate }
             if (earliestItem != null) {
                 val formatter = java.time.format.DateTimeFormatter.ofPattern("MMM dd, yyyy")
                 val deadlineDate = earliestItem.returnDeadlineDate.format(formatter)
-                
+
                 Card(
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = MintAccent.copy(alpha = 0.1f)),
@@ -642,11 +568,11 @@ fun ActiveDashboardContent(
                                 )
                             }
                         }
-                        
+
                         val statusText = buildAnnotatedString {
                             val bodyStyle = SpanStyle(color = Color(0xFF374151))
                             val highlightStyle = SpanStyle(color = DarkTeal, fontWeight = FontWeight.SemiBold)
-                            
+
                             withStyle(bodyStyle) { append("You’re all set with a ") }
                             withStyle(highlightStyle) { append("comfortable return window") }
                             withStyle(bodyStyle) { append(". We’ll remind you ") }
@@ -741,7 +667,6 @@ fun EmptyStateContent(
     ) {
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Hero Illustration / Icon
         Box(
             modifier = Modifier
                 .size(100.dp)
@@ -763,7 +688,6 @@ fun EmptyStateContent(
             }
         }
 
-        // Headline & Subtitle
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -785,7 +709,6 @@ fun EmptyStateContent(
             )
         }
 
-        // 3-Step Quick Guide Card
         Card(
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -803,7 +726,6 @@ fun EmptyStateContent(
             }
         }
 
-        // Primary CTA Button
         Button(
             onClick = onScanReceiptClick,
             modifier = Modifier
@@ -821,7 +743,7 @@ fun EmptyStateContent(
                 color = Color.White
             )
         }
-        
+
         Spacer(modifier = Modifier.height(20.dp))
     }
 }
@@ -848,7 +770,6 @@ private fun GuideStep(icon: String, title: String, description: String) {
         }
     }
 }
-
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -918,7 +839,7 @@ fun ManualEntryDialog(
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp)
                     )
-                    
+
                     Box(
                         modifier = Modifier
                             .weight(1.2f)
@@ -947,7 +868,7 @@ fun ManualEntryDialog(
                         }
                     }
                 }
-                
+
                 var expanded by remember { mutableStateOf(false) }
                 ExposedDropdownMenuBox(
                     expanded = expanded,

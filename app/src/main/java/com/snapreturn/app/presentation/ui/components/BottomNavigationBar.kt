@@ -1,113 +1,114 @@
 package com.snapreturn.app.presentation.ui.components
 
-import androidx.compose.foundation.Image
+import android.graphics.BlurMaskFilter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.ListAlt
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.snapreturn.app.R
 import com.snapreturn.app.presentation.ui.screens.NavigationItem
+import com.snapreturn.app.ui.theme.*
 
-// Fixed Bezier Cradle Shape to prevent oval distortion
-class FixedCradleShape(
-    private val cutoutWidthDp: Dp = 84.dp,
-    private val cutoutDepthDp: Dp = 32.dp
+class HalfMoonCradleShape(
+    private val fabRadiusDp: Dp = 35.dp,
+    private val fabCenterYDp: Dp = 3.dp,
+    private val gapDp: Dp = 5.dp,
+    private val cornerRadiusDp: Dp = 6.dp
 ) : Shape {
     override fun createOutline(
         size: Size,
         layoutDirection: LayoutDirection,
         density: Density
     ): Outline {
-        val path = Path().apply {
+        val path = createCradlePath(size, density)
+        return Outline.Generic(path)
+    }
+
+    fun createCradlePath(size: Size, density: Density): Path {
+        return Path().apply {
             reset()
             val centerX = size.width / 2f
-            val widthPx = with(density) { cutoutWidthDp.toPx() }
-            val depthPx = with(density) { cutoutDepthDp.toPx() }
-            val halfW = widthPx / 2f
+            val r = with(density) { (fabRadiusDp + gapDp).toPx() }
+            val cy = with(density) { fabCenterYDp.toPx() }
+            val cr = with(density) { cornerRadiusDp.toPx() }
 
-            // Top-left start
             moveTo(0f, 0f)
-            lineTo(centerX - halfW, 0f)
+            lineTo(centerX - r - cr, 0f)
 
-            // Left shoulder down to trough
-            cubicTo(
-                centerX - (halfW * 0.5f), 0f,
-                centerX - (halfW * 0.5f), depthPx,
-                centerX, depthPx
+            quadraticTo(
+                centerX - r, 0f,
+                centerX - r, cr
             )
 
-            // Right trough up to shoulder
-            cubicTo(
-                centerX + (halfW * 0.5f), depthPx,
-                centerX + (halfW * 0.5f), 0f,
-                centerX + halfW, 0f
+            arcTo(
+                rect = Rect(
+                    left = centerX - r,
+                    top = cy - r,
+                    right = centerX + r,
+                    bottom = cy + r
+                ),
+                startAngleDegrees = 180f,
+                sweepAngleDegrees = -180f,
+                forceMoveTo = false
             )
 
-            // Top-right end
+            quadraticTo(
+                centerX + r, 0f,
+                centerX + r + cr, 0f
+            )
+
             lineTo(size.width, 0f)
             lineTo(size.width, size.height)
             lineTo(0f, size.height)
             close()
         }
-        return Outline.Generic(path)
     }
 }
-
-val MetallicNavGradient = Brush.verticalGradient(
-    colors = listOf(
-        Color(0xFFF1F5F9), // Very light cool gray top
-        Color(0xFFE2E8F0), // Soft slate middle
-        Color(0xFFCBD5E1)  // Clean gray-blue bottom
-    )
-)
 
 @Composable
 fun BottomNavigationBar(
     selectedItem: NavigationItem? = null,
     onNavigationItemClick: (NavigationItem) -> Unit = {}
 ) {
-    // Defined distinct NavigationItem destinations including Tasks for the central badge
-    val homeItem = NavigationItem("home", "Home", Icons.Default.Home, "Home")
-    val scanItem = NavigationItem("scan", "Scan", Icons.Filled.DocumentScanner, "Scan")
-    val tasksItem = NavigationItem("tasks", "Tasks", Icons.Default.ListAlt, "Tasks")
-    val categoriesItem = NavigationItem("categories", "Categories", Icons.Filled.Category, "Categories")
-    val settingsItem = NavigationItem("settings", "Settings", Icons.Default.Settings, "Settings")
+    val homeItem = remember { NavigationItem("home", "Home", Icons.Default.Home, "Home") }
+    val tasksItem = remember { NavigationItem("tasks", "Tracking", Icons.AutoMirrored.Filled.ReceiptLong, "Tracking") }
+    val scanItem = remember { NavigationItem("scan", "Scan", Icons.Default.DocumentScanner, "Scan") }
+    val storesItem = remember { NavigationItem("stores", "Stores", Icons.Default.Storefront, "Stores") }
+    val settingsItem = remember { NavigationItem("settings", "Settings", Icons.Default.Settings, "Settings") }
 
-    val cradleShape = FixedCradleShape(
-        cutoutWidthDp = 130.dp,
-        cutoutDepthDp = 50.dp
-    )
+    val cradleShape = remember {
+        HalfMoonCradleShape(
+            fabRadiusDp = 35.dp,
+            fabCenterYDp = 3.dp,
+            gapDp = 5.dp,
+            cornerRadiusDp = 6.dp
+        )
+    }
 
     Box(
         modifier = Modifier
@@ -115,46 +116,75 @@ fun BottomNavigationBar(
             .wrapContentHeight()
             .background(Color.Transparent)
     ) {
-        // Cradled Dock Bar
+        // Dock Bar with high-contrast ambient drop shadow tracing the exact cradle contour
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 18.dp)
-                .shadow(
-                    elevation = 16.dp,
-                    shape = cradleShape,
-                    ambientColor = Color.Black.copy(alpha = 0.6f),
-                    spotColor = Color.Black.copy(alpha = 0.7f)
-                )
-                .background(brush = MetallicNavGradient, shape = cradleShape)
+                .padding(top = 32.dp)
+                .drawBehind {
+                    val density = this
+                    val path = cradleShape.createCradlePath(size, density).asAndroidPath()
+                    drawIntoCanvas { canvas ->
+                        val paint = android.graphics.Paint().apply {
+                            color = android.graphics.Color.argb(55, 15, 23, 42) // Dark Slate shadow tone
+                            maskFilter = BlurMaskFilter(28f, BlurMaskFilter.Blur.NORMAL) // Strong blur radius
+                        }
+                        // Casts the shadow upward and outward around the cradle
+                        canvas.nativeCanvas.save()
+                        canvas.nativeCanvas.translate(0f, -4f)
+                        canvas.nativeCanvas.drawPath(path, paint)
+                        canvas.nativeCanvas.restore()
+                    }
+                }
+                .background(Color.White, shape = cradleShape)
                 .border(
-                    width = 1.dp,
-                    color = Color.White.copy(alpha = 0.9f),
+                    width = 0.75.dp,
+                    color = Color(0xFFE2E8F0),
                     shape = cradleShape
                 )
                 .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(top = 10.dp, bottom = 8.dp)
+                .padding(top = 4.dp, bottom = 4.dp)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
-                    .padding(horizontal = 8.dp),
+                    .height(58.dp),
                 horizontalArrangement = Arrangement.SpaceAround,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 BottomNavItem(homeItem, selectedItem?.id == "home") {
                     onNavigationItemClick(homeItem)
                 }
-                BottomNavItem(scanItem, selectedItem?.id == "scan") {
-                    onNavigationItemClick(scanItem)
+                BottomNavItem(tasksItem, selectedItem?.id == "tasks") {
+                    onNavigationItemClick(tasksItem)
                 }
 
-                // Middle spacer for cradle notch
-                Spacer(modifier = Modifier.width(98.dp))
+                // Scan label alignment beneath the cutout
+                Column(
+                    modifier = Modifier
+                        .weight(1.15f)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { onNavigationItemClick(scanItem) }
+                        ),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Bottom
+                ) {
+                    Spacer(modifier = Modifier.weight(1f))
+                    Text(
+                        modifier = Modifier.padding(top = 40.dp),
+                        text = "Scan",
+                        fontSize = 11.sp,
+                        fontWeight = if (selectedItem?.id == "scan") FontWeight.Bold else FontWeight.Medium,
+                        color = if (selectedItem?.id == "scan") DarkTeal else TextMutedGrey,
+                        letterSpacing = 0.2.sp
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                }
 
-                BottomNavItem(categoriesItem, selectedItem?.id == "categories") {
-                    onNavigationItemClick(categoriesItem)
+                BottomNavItem(storesItem, selectedItem?.id == "stores") {
+                    onNavigationItemClick(storesItem)
                 }
                 BottomNavItem(settingsItem, selectedItem?.id == "settings") {
                     onNavigationItemClick(settingsItem)
@@ -162,47 +192,31 @@ fun BottomNavigationBar(
             }
         }
 
-        // Center Icon Badge routing directly to the Tasks screen
-        val isTasksSelected = selectedItem?.id == "tasks"
-        val activeColor = Color(0xFF287983)
-
+        // Floating Center FAB
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .offset(y = 2.dp)
-                .size(80.dp)
+                .offset(y = 0.dp)
+                .size(70.dp)
                 .shadow(
-                    elevation = 12.dp,
+                    elevation = 16.dp,
                     shape = CircleShape,
-                    ambientColor = Color.Black.copy(alpha = 0.5f),
-                    spotColor = Color.Black.copy(alpha = 0.6f)
+                    ambientColor = Color.Black.copy(alpha = 0.35f),
+                    spotColor = DarkTeal.copy(alpha = 0.6f)
                 )
-                .background(
-                    brush = Brush.verticalGradient(
-                        listOf(Color(0xFFCBD5E1), Color(0xFF94A3B8))
-                    ),
-                    shape = CircleShape
-                )
-                .padding(2.dp)
-                .background(
-                    Brush.verticalGradient(listOf(Color(0xFFF8FAFB), Color(0xFFE2E8F0))),
-                    CircleShape)
-                .border(
-                    width = 2.dp,
-                    color = if (isTasksSelected) activeColor else Color.White,
-                    shape = CircleShape
-                )
+                .background(DarkTeal, CircleShape)
+                .border(2.5.dp, Color.White, CircleShape)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null
-                ) { onNavigationItemClick(tasksItem) },
+                ) { onNavigationItemClick(scanItem) },
             contentAlignment = Alignment.Center
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.tasks),
-                contentDescription = "Tasks",
-                modifier = Modifier.size(55.dp),
-                colorFilter = if (isTasksSelected) ColorFilter.tint(activeColor) else null
+            Icon(
+                imageVector = Icons.Default.DocumentScanner,
+                contentDescription = "Scan",
+                modifier = Modifier.size(34.dp),
+                tint = Color.White
             )
         }
     }
@@ -214,9 +228,9 @@ fun RowScope.BottomNavItem(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
-    val activeColor = Color(0xFF23767E)
-    val inactiveColor = Color(0xFF64748B)
-    
+    val activeColor = DarkTeal
+    val inactiveColor = TextMutedGrey
+
     Column(
         modifier = Modifier
             .weight(1f)
@@ -237,23 +251,10 @@ fun RowScope.BottomNavItem(
         Spacer(modifier = Modifier.height(3.dp))
         Text(
             text = item.label,
-            fontSize = 10.sp,
-            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold,
+            fontSize = 11.sp,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
             color = if (isSelected) activeColor else inactiveColor,
             letterSpacing = 0.2.sp
         )
-        
-        // Active Indicator Dot
-        if (isSelected) {
-            Box(
-                modifier = Modifier
-                    .padding(top = 4.dp)
-                    .size(4.dp)
-                    .background(activeColor, CircleShape)
-            )
-        } else {
-            // Spacer to keep layout height consistent
-            Spacer(modifier = Modifier.height(8.dp))
-        }
     }
 }
