@@ -164,7 +164,8 @@ fun ItemSelectionScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
+                    .padding(16.dp)
+                    .padding(bottom = 60.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 OutlinedButton(
@@ -208,6 +209,7 @@ fun ItemSelectionScreen(
                 }
             }
         }
+        Spacer(modifier = Modifier.height(45.dp))
     }
 
     if (showDatePicker) {

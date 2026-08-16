@@ -433,6 +433,7 @@ fun HomeScreen(
                 }
             }
         }
+        Spacer(modifier = Modifier.height(50.dp))
     }
 
     if (showManualEntryDialog) {

@@ -285,6 +285,7 @@ fun SettingsScreen(
         ) {
             Text("Crafted with ❤️ in New York City by David Kirsch", fontSize = 14.sp, color = TextMutedGrey)
         }
+        Spacer(modifier = Modifier.height(70.dp))
     }
 
     if (showTimePicker) {
