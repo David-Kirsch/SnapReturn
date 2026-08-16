@@ -4,7 +4,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Warning
@@ -43,12 +45,13 @@ fun OnboardingScreenThree(
                         colors = listOf(LockScreenBgStart, LockScreenBgEnd)
                     )
                 )
+                .verticalScroll(rememberScrollState())
         ) {
             // Top Half: Simulated Lock Screen & Permission Dialog
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1.3f)
+                    .weight(1f)
                     .padding(horizontal = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
@@ -217,10 +220,9 @@ fun OnboardingScreenThree(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(0.9f)
+                    .wrapContentHeight()
                     .padding(horizontal = 28.dp, vertical = 20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -250,6 +252,8 @@ fun OnboardingScreenThree(
                         modifier = Modifier.padding(horizontal = 8.dp)
                     )
                 }
+
+                Spacer(modifier = Modifier.height(32.dp))
 
                 // Primary CTA Button
                 Button(
