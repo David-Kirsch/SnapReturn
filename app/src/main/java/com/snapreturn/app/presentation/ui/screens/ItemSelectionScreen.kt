@@ -243,8 +243,25 @@ fun ItemSelectionScreen(
             colors = datePickerColors,
             confirmButton = {
                 TextButton(onClick = {
-                    datePickerState.selectedDateMillis?.let {
-                        purchaseDate = java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.of("UTC")).toLocalDate()
+                    datePickerState.selectedDateMillis?.let { millis ->
+                        val newDate = java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.of("UTC")).toLocalDate()
+                        purchaseDate = newDate
+                        
+                        // Automatically update all item deadlines/expiries based on the new purchase date
+                        itemsState = itemsState.map { item ->
+                            item.copy(
+                                returnDeadlineDate = if (item.returnPolicyDays >= 0) {
+                                    newDate.plusDays(item.returnPolicyDays.toLong())
+                                } else {
+                                    item.returnDeadlineDate
+                                },
+                                warrantyExpiryDate = if (item.hasWarranty) {
+                                    newDate.plusMonths(item.warrantyMonths.toLong())
+                                } else {
+                                    null
+                                }
+                            )
+                        }
                     }
                     showDatePicker = false
                 }) { Text("OK", fontWeight = FontWeight.Bold, color = DarkTeal) }
