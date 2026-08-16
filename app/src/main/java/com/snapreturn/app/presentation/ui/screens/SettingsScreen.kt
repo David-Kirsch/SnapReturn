@@ -280,10 +280,10 @@ fun SettingsScreen(
         // Credits
         Column(
             modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("Crafted with ❤️ in New York City by David Kirsch", fontSize = 14.sp, color = TextMutedGrey)
+            Text("Crafted with ❤️ in New York City by:", fontSize = 14.sp, color = TextMutedGrey)
+            Text("David Kirsch", fontSize = 14.sp, color = TextMutedGrey)
         }
         Spacer(modifier = Modifier.height(70.dp))
     }
