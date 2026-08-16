@@ -38,7 +38,6 @@ import java.time.temporal.ChronoUnit
 @Composable
 fun TaskDetailViewCard(
     task: ReceiptItem,
-    onClose: () -> Unit,
     onMarkAsReturned: (ReceiptItem) -> Unit = {},
     onRevertReturn: (ReceiptItem) -> Unit = {},
     onViewWarranty: (ReceiptItem) -> Unit = {},
@@ -61,15 +60,7 @@ fun TaskDetailViewCard(
             .padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // 0. Close Header
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End
-        ) {
-            IconButton(onClick = onClose) {
-                Icon(Icons.Default.Close, "Close", tint = TextMutedGrey)
-            }
-        }
+        Spacer(modifier = Modifier.height(8.dp))
 
         // 1. Item Header Summary
         Surface(

@@ -144,26 +144,35 @@ fun HomeScreen(
     Scaffold(
         containerColor = LightCanvas,
         topBar = {
-            if (selectedTaskForWarranty != null) {
-                TopNavigationBar(
-                    title = "Warranty Passport",
-                    onBackClick = { viewModel.selectTaskForWarranty(null) }
-                )
-            } else {
-                TopNavigationBar(
-                    title = when (currentTab) {
-                        "home" -> null
-                        "stores" -> "Store Policies"
-                        "tasks" -> "Tracking"
-                        "settings" -> "Settings"
-                        "scan" -> ""
-                        else -> null
-                    },
-                    onSearchClick = if (currentTab != "tasks" && currentTab != "scan" && currentTab != "stores") {
-                        { viewModel.updateSelectedNavItem(tasksNavItem) }
-                    } else null,
-                    trailingAction = null
-                )
+            when {
+                selectedTaskForWarranty != null -> {
+                    TopNavigationBar(
+                        title = "Warranty Passport",
+                        onBackClick = { viewModel.selectTaskForWarranty(null) }
+                    )
+                }
+                selectedTaskForView != null -> {
+                    TopNavigationBar(
+                        title = "Item Details",
+                        onBackClick = { viewModel.selectTaskForView(null) }
+                    )
+                }
+                else -> {
+                    TopNavigationBar(
+                        title = when (currentTab) {
+                            "home" -> null
+                            "stores" -> "Store Policies"
+                            "tasks" -> "Tracking"
+                            "settings" -> "Settings"
+                            "scan" -> ""
+                            else -> null
+                        },
+                        onSearchClick = if (currentTab != "tasks" && currentTab != "scan" && currentTab != "stores") {
+                            { viewModel.updateSelectedNavItem(tasksNavItem) }
+                        } else null,
+                        trailingAction = null
+                    )
+                }
             }
         },
         bottomBar = {
@@ -271,7 +280,6 @@ fun HomeScreen(
                         ) {
                             TaskDetailViewCard(
                                 task = viewTask,
-                                onClose = { viewModel.selectTaskForView(null) },
                                 onMarkAsReturned = {
                                     viewModel.markAsReturned(it)
                                     viewModel.selectTaskForView(null)
