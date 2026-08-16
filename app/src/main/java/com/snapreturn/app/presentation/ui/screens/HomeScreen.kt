@@ -144,7 +144,12 @@ fun HomeScreen(
     Scaffold(
         containerColor = LightCanvas,
         topBar = {
-            if (selectedTaskForWarranty == null) {
+            if (selectedTaskForWarranty != null) {
+                TopNavigationBar(
+                    title = "Warranty Passport",
+                    onBackClick = { viewModel.selectTaskForWarranty(null) }
+                )
+            } else {
                 TopNavigationBar(
                     title = when (currentTab) {
                         "home" -> null
@@ -224,8 +229,7 @@ fun HomeScreen(
                             onUpdateSerialNumber = { sn ->
                                 viewModel.updateSerialNumber(warrantyTask.id, sn)
                                 // Update local task in state as well if needed, or just let flow handle it
-                            },
-                            onBackClick = { viewModel.selectTaskForWarranty(null) }
+                            }
                         )
                     }
                     editTask != null -> {

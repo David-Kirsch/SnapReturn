@@ -8,7 +8,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
@@ -38,8 +37,7 @@ fun WarrantyDetailScreen(
     onExportReceipt: () -> Unit,
     onOpenSupportUrl: (String) -> Unit,
     onCallPhone: (String) -> Unit,
-    onUpdateSerialNumber: (String) -> Unit,
-    onBackClick: () -> Unit
+    onUpdateSerialNumber: (String) -> Unit
 ) {
     val today = LocalDate.now()
     val expiry = item.warrantyExpiryDate ?: item.purchaseDate.plusMonths(item.warrantyMonths.toLong())
@@ -60,25 +58,9 @@ fun WarrantyDetailScreen(
                 .padding(bottom = 100.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Header
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onBackClick, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = DarkTeal)
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Warranty Passport",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = DarkTeal
-                )
-            }
+            Spacer(modifier = Modifier.height(8.dp))
+            
+            // 1. Status & Coverage Card
 
             // 1. Status & Coverage Card
             Surface(
