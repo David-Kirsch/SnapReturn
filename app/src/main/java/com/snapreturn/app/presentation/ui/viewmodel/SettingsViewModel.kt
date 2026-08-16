@@ -65,6 +65,10 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun resetOnboarding() {
+        preferenceManager.onboardingCompleted = false
+    }
+
     fun hasCalendarPermissions() = preferenceManager.remindersEnabled && preferenceManager.remindersDaysBefore > 0 // Placeholder logic, actual check in UI
 
     private fun scheduleReminder() {

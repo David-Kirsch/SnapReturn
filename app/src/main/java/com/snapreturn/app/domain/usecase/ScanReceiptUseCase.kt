@@ -51,24 +51,6 @@ class ScanReceiptUseCase @Inject constructor(
                                     coveredSummary = warranty.covered_summary,
                                     exclusionsSummary = warranty.exclusions_summary
                                 )
-                                
-                                val additionalLayers = warranty.additional_layers.map { layerRes ->
-                                    val start = if (layerRes.type == "CREDIT_CARD_EXTENDED") mfrExpiry else purchaseDate
-                                    com.snapreturn.app.domain.model.CoverageLayer(
-                                        type = com.snapreturn.app.domain.model.CoverageType.valueOf(layerRes.type),
-                                        providerName = layerRes.provider_name,
-                                        durationMonths = layerRes.duration_months,
-                                        startDate = start,
-                                        expiryDate = start.plusMonths(layerRes.duration_months.toLong()),
-                                        claimPortalUrl = layerRes.claim_url,
-                                        supportPhone = layerRes.support_phone,
-                                        coversAccidental = layerRes.covers_accidental,
-                                        requirements = layerRes.requirements,
-                                        claimSteps = layerRes.claim_steps,
-                                        coveredSummary = layerRes.covered_summary,
-                                        exclusionsSummary = layerRes.exclusions_summary
-                                    )
-                                }
 
                                 val returnLayer = if (item.returnPolicyDays >= 0) {
                                     com.snapreturn.app.domain.model.CoverageLayer(
@@ -97,7 +79,7 @@ class ScanReceiptUseCase @Inject constructor(
                                     whatIsCovered = warranty.covered_summary,
                                     whatIsExcluded = warranty.exclusions_summary,
                                     warrantyExpiryDate = mfrExpiry,
-                                    coverageLayers = listOfNotNull(returnLayer, primaryLayer) + additionalLayers,
+                                    coverageLayers = listOfNotNull(returnLayer, primaryLayer),
                                     notes = if (item.notes.isNullOrBlank()) warranty.covered_summary else "${item.notes}\nWarranty: ${warranty.covered_summary}"
                                 )
                             } else {

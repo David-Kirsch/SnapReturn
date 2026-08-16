@@ -287,6 +287,19 @@ fun SettingsScreen(
                     ) {
                         Text("2. Trigger Test Notification")
                     }
+
+                    Button(
+                        onClick = { 
+                            viewModel.resetOnboarding()
+                            // Close app or suggest restart to see flow
+                            android.widget.Toast.makeText(context, "Onboarding reset! Restart app to see flow.", android.widget.Toast.LENGTH_LONG).show()
+                        }, 
+                        modifier = Modifier.fillMaxWidth(), 
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.Gray),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("3. Reset Onboarding Flag")
+                    }
                     
                     Text(
                         "Tip: Create the item first, then trigger the notification to see the warranty alert.",

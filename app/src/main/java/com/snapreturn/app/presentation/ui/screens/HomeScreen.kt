@@ -229,6 +229,9 @@ fun HomeScreen(
                             onUpdateSerialNumber = { sn ->
                                 viewModel.updateSerialNumber(warrantyTask.id, sn)
                                 // Update local task in state as well if needed, or just let flow handle it
+                            },
+                            onToggleCreditCardCoverage = { hasCoverage ->
+                                viewModel.toggleCreditCardCoverage(warrantyTask.id, hasCoverage)
                             }
                         )
                     }
@@ -345,7 +348,12 @@ fun HomeScreen(
                             tasks.filter {
                                 when (selectedTypeFilter) {
                                     "Returns" -> !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate)
-                                    "Warranties" -> it.hasWarranty && it.warrantyExpiryDate != null && !it.warrantyExpiryDate.isBefore(currentDate)
+                                    "Warranties" -> {
+                                        val status = it.determineActiveCoverage(currentDate)
+                                        status is com.snapreturn.app.domain.model.CoverageStatus.PrimaryStorePlanActive || 
+                                        status is com.snapreturn.app.domain.model.CoverageStatus.ManufacturerWarrantyActive || 
+                                        status is com.snapreturn.app.domain.model.CoverageStatus.CreditCardExtendedActive
+                                    }
                                     "Archive" -> it.isReturned || it.returnDeadlineDate.isBefore(currentDate)
                                     else -> true
                                 }
@@ -409,7 +417,7 @@ fun HomeScreen(
                                             FilterChip(
                                                 selected = selectedTypeFilter == "Returns",
                                                 onClick = { selectedTypeFilter = "Returns"; selectedCategory = "All" },
-                                                label = { Text("⏱️ Active Returns") },
+                                                label = { Text("⏱️ Returnable") },
                                                 colors = FilterChipDefaults.filterChipColors(
                                                     selectedContainerColor = DarkTeal.copy(alpha = 0.1f),
                                                     selectedLabelColor = DarkTeal,

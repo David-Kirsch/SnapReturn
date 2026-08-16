@@ -250,10 +250,11 @@ fun ItemSelectionScreen(
                         // Automatically update all item deadlines/expiries based on the new purchase date
                         itemsState = itemsState.map { item ->
                             item.copy(
+                                purchaseDate = newDate,
                                 returnDeadlineDate = if (item.returnPolicyDays >= 0) {
                                     newDate.plusDays(item.returnPolicyDays.toLong())
                                 } else {
-                                    item.returnDeadlineDate
+                                    newDate.minusDays(1) // Maintain sentinel for "unknown"
                                 },
                                 warrantyExpiryDate = if (item.hasWarranty) {
                                     newDate.plusMonths(item.warrantyMonths.toLong())

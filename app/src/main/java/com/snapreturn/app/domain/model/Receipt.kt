@@ -18,6 +18,7 @@ data class Receipt(
     val barcodeFormat: String? = null,
     val rawOcrText: String?,
     val returnPolicy: String?,
+    val paymentMethod: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )

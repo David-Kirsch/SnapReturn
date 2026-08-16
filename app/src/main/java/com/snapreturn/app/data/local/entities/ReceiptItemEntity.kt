@@ -62,6 +62,7 @@ data class ReceiptItemEntity(
     val coverageLayers: List<CoverageLayer> = emptyList(),
 
     val calendarEventId: Long? = null,
+    val paymentMethod: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )

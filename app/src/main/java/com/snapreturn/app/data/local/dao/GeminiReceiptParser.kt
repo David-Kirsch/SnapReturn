@@ -28,6 +28,7 @@ class GeminiReceiptParser @Inject constructor(
         val return_policy_days: Int? = null,
         val barcode_value: String? = null,
         val barcode_format: String? = null,
+        val payment_method: String? = null, // e.g., "VISA", "MASTERCARD", "CASH", "GIFT_CARD"
         val items: List<ParsedItem> = emptyList()
     )
 
@@ -67,7 +68,7 @@ class GeminiReceiptParser @Inject constructor(
 
     @JsonClass(generateAdapter = true)
     data class CoverageLayerResult(
-        val type: String, // "STORE_PROTECTION_PLAN", "MANUFACTURER_LIMITED", "CREDIT_CARD_EXTENDED", "CREDIT_CARD_PURCHASE_PROTECTION"
+        val type: String, // "STORE_PROTECTION_PLAN", "MANUFACTURER_LIMITED", "CREDIT_CARD_EXTENDED", "CREDIT_CARD_PURCHASE_PROTECTION", "PURCHASE_PROTECTION"
         val provider_name: String,
         val duration_months: Int,
         val claim_url: String?,
@@ -125,6 +126,7 @@ class GeminiReceiptParser @Inject constructor(
                   "return_policy_days": 30,
                   "barcode_value": "092049182390",
                   "barcode_format": "CODE_128",
+                  "payment_method": "VISA" | "MASTERCARD" | "AMEX" | "DISCOVER" | "CASH" | "GIFT_CARD" | "OTHER",
                   "items": [
                     {
                         "name": "Sony WH-1000XM5 Headphones",
@@ -249,7 +251,7 @@ class GeminiReceiptParser @Inject constructor(
             Category: "$category"
 
             Extract accurate and specific claim details from official manufacturer support documentation.
-            Also identify if there are common secondary coverage layers like Credit Card Extended Warranty (typically +1 yr) or Purchase Protection (90 days).
+            Also identify if there are common secondary coverage layers like CREDIT_CARD_EXTENDED (typically +1 yr) or PURCHASE_PROTECTION (90-120 days).
 
             Schema required (respond ONLY with valid JSON):
             {
@@ -272,7 +274,7 @@ class GeminiReceiptParser @Inject constructor(
               "confidence": "high" | "low",
               "additional_layers": [
                 {
-                   "type": "CREDIT_CARD_EXTENDED",
+                   "type": "CREDIT_CARD_EXTENDED" | "PURCHASE_PROTECTION",
                    "provider_name": "Major US Credit Cards (Amex/Chase/Citi)",
                    "duration_months": 12,
                    "claim_url": null,
@@ -372,6 +374,7 @@ class GeminiReceiptParser @Inject constructor(
                 warrantyMonths = finalWarrantyMonths ?: 0,
                 warrantyExpiryDate = if (finalWarrantyMonths != null && finalWarrantyMonths > 0) purchaseDate.plusMonths(finalWarrantyMonths.toLong()) else null,
                 warrantyType = finalWarrantyType,
+                paymentMethod = payment_method,
                 createdAt = System.currentTimeMillis()
             )
         }
@@ -409,6 +412,7 @@ class GeminiReceiptParser @Inject constructor(
                             warrantyMonths = item.warranty_months ?: 0,
                             warrantyExpiryDate = if (item.warranty_months != null && item.warranty_months > 0) purchaseDate.plusMonths(item.warranty_months.toLong()) else null,
                             warrantyType = item.warranty_type,
+                            paymentMethod = payment_method,
                             createdAt = System.currentTimeMillis()
                         )
                     }
@@ -419,6 +423,7 @@ class GeminiReceiptParser @Inject constructor(
             barcodeFormat = barcode_format,
             rawOcrText = "",
             returnPolicy = finalReturnPolicy,
+            paymentMethod = payment_method,
             createdAt = System.currentTimeMillis()
         )
     }

@@ -193,6 +193,41 @@ class EmptyStateViewModel @Inject constructor(
         }
     }
 
+    fun toggleCreditCardCoverage(taskId: String, hasCoverage: Boolean) {
+        viewModelScope.launch {
+            val task = tasks.value.find { it.id == taskId } ?: return@launch
+            
+            val updatedLayers = if (hasCoverage) {
+                if (task.coverageLayers.any { it.type == com.snapreturn.app.domain.model.CoverageType.CREDIT_CARD_EXTENDED }) {
+                    task.coverageLayers
+                } else {
+                    val primaryMonths = maxOf(task.warrantyMonths, 12)
+                    val cardStart = task.purchaseDate.plusMonths(primaryMonths.toLong())
+                    val cardLayer = com.snapreturn.app.domain.model.CoverageLayer(
+                        type = com.snapreturn.app.domain.model.CoverageType.CREDIT_CARD_EXTENDED,
+                        providerName = "Credit Card Extended Protection",
+                        durationMonths = 12,
+                        startDate = cardStart,
+                        expiryDate = cardStart.plusMonths(12),
+                        coversAccidental = false,
+                        requirements = listOf("Itemized Store Receipt", "Monthly Credit Card Statement", "Original Manufacturer Warranty Terms"),
+                        claimSteps = listOf("Obtain manufacturer repair/denial estimate", "Export proof of purchase from SnapReturn", "Submit claim via your card issuer portal"),
+                        coveredSummary = "Extends original OEM warranty by +1 Year",
+                        exclusionsSummary = "Excludes accidental drops, liquid damage, and loss"
+                    )
+                    task.coverageLayers + cardLayer
+                }
+            } else {
+                task.coverageLayers.filter { 
+                    it.type != com.snapreturn.app.domain.model.CoverageType.CREDIT_CARD_EXTENDED && 
+                    it.type != com.snapreturn.app.domain.model.CoverageType.CREDIT_CARD_PURCHASE_PROTECTION 
+                }
+            }
+            
+            updateReceiptItemUseCase.execute(task.copy(coverageLayers = updatedLayers))
+        }
+    }
+
     /** Called from TaskDetailEditCard's save button. */
     fun saveTaskEdits(task: ReceiptItem) {
         viewModelScope.launch {
@@ -227,24 +262,6 @@ class EmptyStateViewModel @Inject constructor(
                             coveredSummary = warranty.covered_summary,
                             exclusionsSummary = warranty.exclusions_summary
                         )
-                        
-                        val additionalLayers = warranty.additional_layers.map { layerRes ->
-                            val start = if (layerRes.type == "CREDIT_CARD_EXTENDED") mfrExpiry else task.purchaseDate
-                            com.snapreturn.app.domain.model.CoverageLayer(
-                                type = com.snapreturn.app.domain.model.CoverageType.valueOf(layerRes.type),
-                                providerName = layerRes.provider_name,
-                                durationMonths = layerRes.duration_months,
-                                startDate = start,
-                                expiryDate = start.plusMonths(layerRes.duration_months.toLong()),
-                                claimPortalUrl = layerRes.claim_url,
-                                supportPhone = layerRes.support_phone,
-                                coversAccidental = layerRes.covers_accidental,
-                                requirements = layerRes.requirements,
-                                claimSteps = layerRes.claim_steps,
-                                coveredSummary = layerRes.covered_summary,
-                                exclusionsSummary = layerRes.exclusions_summary
-                            )
-                        }
 
                         val returnLayer = if (task.returnPolicyDays >= 0) {
                             com.snapreturn.app.domain.model.CoverageLayer(
@@ -273,7 +290,7 @@ class EmptyStateViewModel @Inject constructor(
                             whatIsCovered = warranty.covered_summary,
                             whatIsExcluded = warranty.exclusions_summary,
                             warrantyExpiryDate = mfrExpiry,
-                            coverageLayers = listOfNotNull(returnLayer, primaryLayer) + additionalLayers,
+                            coverageLayers = listOfNotNull(returnLayer, primaryLayer),
                             // CRITICAL: Always preserve the existing serial number during automatic updates.
                             serialNumber = task.serialNumber 
                         )

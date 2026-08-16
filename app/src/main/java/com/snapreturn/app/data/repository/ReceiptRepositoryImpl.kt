@@ -273,6 +273,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             barcodeFormat = this.barcodeFormat,
             rawOcrText = this.rawOcrText,
             returnPolicy = this.returnPolicy,
+            paymentMethod = this.paymentMethod,
             createdAt = this.createdAt
         )
 
@@ -289,6 +290,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             barcodeFormat = this.barcodeFormat,
             rawOcrText = this.rawOcrText,
             returnPolicy = this.returnPolicy,
+            paymentMethod = this.paymentMethod,
             createdAt = this.createdAt
         )
 
@@ -329,6 +331,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             serialNumber = this.serialNumber,
             coverageLayers = this.coverageLayers,
             calendarEventId = this.calendarEventId,
+            paymentMethod = this.paymentMethod,
             createdAt = this.createdAt
         )
 
@@ -369,6 +372,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             serialNumber = this.serialNumber,
             coverageLayers = this.coverageLayers,
             calendarEventId = this.calendarEventId,
+            paymentMethod = this.paymentMethod,
             createdAt = this.createdAt
         )
 }

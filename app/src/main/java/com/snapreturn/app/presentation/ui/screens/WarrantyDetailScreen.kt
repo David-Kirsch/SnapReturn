@@ -9,8 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.filled.Cancel
-import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.*
@@ -37,16 +36,65 @@ fun WarrantyDetailScreen(
     onExportReceipt: () -> Unit,
     onOpenSupportUrl: (String) -> Unit,
     onCallPhone: (String) -> Unit,
-    onUpdateSerialNumber: (String) -> Unit
+    onUpdateSerialNumber: (String) -> Unit,
+    onToggleCreditCardCoverage: ((Boolean) -> Unit)? = null
 ) {
     val today = LocalDate.now()
-    val coverageStatus = item.determineActiveCoverage(today)
     
-    // Find the primary layer for action buttons
+    val isCreditCardPayment = remember(item.paymentMethod) {
+        val method = item.paymentMethod?.uppercase() ?: ""
+        method.contains("VISA") || 
+        method.contains("MASTERCARD") || 
+        method.contains("MASTER CARD") ||
+        method.contains("AMEX") || 
+        method.contains("AMERICAN EXPRESS") ||
+        method.contains("DISCOVER") ||
+        method.contains("CREDIT")
+    }
+
+    val isEligibleCategory = remember(item.category) {
+        item.category.lowercase() in listOf("electronics", "home", "jewelry", "accessories")
+    }
+    
+    val showCreditCardOptIn = isCreditCardPayment && isEligibleCategory
+
+    val hasCardCoverage = remember(item) {
+        item.coverageLayers.any { it.type == CoverageType.CREDIT_CARD_EXTENDED }
+    }
+
+    val displayItem = remember(item, hasCardCoverage) {
+        if (!hasCardCoverage) {
+            item.copy(coverageLayers = item.coverageLayers.filter { it.type != CoverageType.CREDIT_CARD_EXTENDED && it.type != CoverageType.CREDIT_CARD_PURCHASE_PROTECTION })
+        } else if (item.coverageLayers.none { it.type == CoverageType.CREDIT_CARD_EXTENDED }) {
+            val primaryMonths = maxOf(item.warrantyMonths, 12)
+            val cardStart = item.purchaseDate.plusMonths(primaryMonths.toLong())
+            val cardLayer = CoverageLayer(
+                type = CoverageType.CREDIT_CARD_EXTENDED,
+                providerName = "Credit Card Extended Protection",
+                durationMonths = 12,
+                startDate = cardStart,
+                expiryDate = cardStart.plusMonths(12),
+                claimPortalUrl = null,
+                supportPhone = null,
+                coversAccidental = false,
+                requirements = listOf("Itemized Store Receipt", "Monthly Credit Card Statement", "Original Manufacturer Warranty Terms"),
+                claimSteps = listOf("Obtain manufacturer repair/denial estimate", "Export proof of purchase from SnapReturn", "Submit claim via your card issuer portal"),
+                coveredSummary = "Extends original OEM warranty by +1 Year",
+                exclusionsSummary = "Excludes accidental drops, liquid damage, and loss"
+            )
+            item.copy(coverageLayers = item.coverageLayers + cardLayer)
+        } else {
+            item
+        }
+    }
+
+    val calculatedLayers = remember(displayItem) { displayItem.getCalculatedCoverageLayers() }
+    val coverageStatus = remember(displayItem, today) { displayItem.determineActiveCoverage(today) }
+
     val primaryLayer = when (coverageStatus) {
-        is CoverageStatus.PrimaryStorePlanActive -> item.coverageLayers.find { it.type == CoverageType.STORE_PROTECTION_PLAN }
-        is CoverageStatus.ManufacturerWarrantyActive -> item.coverageLayers.find { it.type == CoverageType.MANUFACTURER_LIMITED }
-        is CoverageStatus.CreditCardExtendedActive -> item.coverageLayers.find { it.type == CoverageType.CREDIT_CARD_EXTENDED }
+        is CoverageStatus.PrimaryStorePlanActive -> calculatedLayers.find { it.type == CoverageType.STORE_PROTECTION_PLAN }
+        is CoverageStatus.ManufacturerWarrantyActive -> calculatedLayers.find { it.type == CoverageType.MANUFACTURER_LIMITED }
+        is CoverageStatus.CreditCardExtendedActive -> calculatedLayers.find { it.type == CoverageType.CREDIT_CARD_EXTENDED }
         else -> null
     }
 
@@ -64,7 +112,7 @@ fun WarrantyDetailScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Spacer(modifier = Modifier.height(8.dp))
-            
+
             // 0. Item Header Summary
             Surface(
                 shape = RoundedCornerShape(20.dp),
@@ -73,7 +121,12 @@ fun WarrantyDetailScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
-                    Text(text = item.itemName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = TextDarkGrey)
+                    Text(
+                        text = item.itemName,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = TextDarkGrey
+                    )
                     Text(
                         text = "Purchased: ${item.purchaseDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))} at ${item.merchantName} • $${String.format(java.util.Locale.US, "%.2f", item.totalPrice)}",
                         fontSize = 13.sp,
@@ -96,35 +149,66 @@ fun WarrantyDetailScreen(
                     when (coverageStatus) {
                         is CoverageStatus.StoreReturnWindowActive -> {
                             CoverageHeader("Retailer Return Window", "Active", Color(0xFF047857))
-                            Text("You are still within the standard store return window. Always try a store return/exchange first for instant resolution.", fontSize = 13.sp, color = TextDarkGrey)
+                            Text(
+                                "You are still within the standard store return window. Always try a store return/exchange first for instant resolution.",
+                                fontSize = 13.sp,
+                                color = TextDarkGrey
+                            )
                             Spacer(modifier = Modifier.height(8.dp))
-                            Text("Window Ends: ${coverageStatus.expiry.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = Color(0xFFE11D48))
+                            Text(
+                                "Window Ends: ${coverageStatus.expiry.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                color = Color(0xFFE11D48)
+                            )
                         }
                         is CoverageStatus.PrimaryStorePlanActive -> {
-                            val layer = item.coverageLayers.find { it.type == CoverageType.STORE_PROTECTION_PLAN }
+                            val layer = calculatedLayers.find { it.type == CoverageType.STORE_PROTECTION_PLAN }
                             CoverageHeader(layer?.providerName ?: "Paid Protection Plan", "Active", Color(0xFF047857))
-                            val days = ChronoUnit.DAYS.between(today, coverageStatus.expiry)
-                            Text("Status: Active ($days Days Left • Expires ${coverageStatus.expiry.format(DateTimeFormatter.ofPattern("MMM yyyy"))})", fontSize = 13.sp, color = TextMutedGrey)
-                            
+                            val days = ChronoUnit.DAYS.between(today, coverageStatus.expiry).coerceAtLeast(0)
+                            Text(
+                                "Status: Active ($days Days Left • Expires ${coverageStatus.expiry.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))})",
+                                fontSize = 13.sp,
+                                color = TextMutedGrey
+                            )
                             Spacer(modifier = Modifier.height(12.dp))
                             Text("✓ Covers: Drops, spills, battery, and hardware failure", fontSize = 12.sp, color = Color(0xFF047857), fontWeight = FontWeight.Medium)
                             Text("📍 Claim At: ${item.merchantName} Service Desk or online portal", fontSize = 12.sp, color = TextDarkGrey)
                         }
                         is CoverageStatus.ManufacturerWarrantyActive -> {
-                            val layer = item.coverageLayers.find { it.type == CoverageType.MANUFACTURER_LIMITED }
-                            CoverageHeader(layer?.providerName ?: "Manufacturer Warranty", "Active", Color(0xFF047857))
-                            val days = ChronoUnit.DAYS.between(today, coverageStatus.expiry)
-                            Text("Status: Active ($days Days Left • Expires ${coverageStatus.expiry.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))})", fontSize = 13.sp, color = TextMutedGrey)
-                            
+                            CoverageHeader(coverageStatus.provider, "Active", Color(0xFF047857))
+                            val days = ChronoUnit.DAYS.between(today, coverageStatus.expiry).coerceAtLeast(0)
+                            Text(
+                                "Status: Active ($days Days Left • Expires ${coverageStatus.expiry.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))})",
+                                fontSize = 13.sp,
+                                color = TextMutedGrey
+                            )
                             Spacer(modifier = Modifier.height(12.dp))
-                            Text("✓ Covers: Internal hardware failure, mechanical defects", fontSize = 12.sp, color = Color(0xFF047857), fontWeight = FontWeight.Medium)
-                            Text("✕ Excludes: Accidental damage (drops/spills), cosmetic wear", fontSize = 12.sp, color = Color(0xFFB91C1C))
+                            val currentLayer = calculatedLayers.find { it.type == CoverageType.MANUFACTURER_LIMITED }
+                            val covered = (currentLayer?.coveredSummary ?: item.whatIsCovered ?: "").trim()
+                            val excluded = (currentLayer?.exclusionsSummary ?: item.whatIsExcluded ?: "").trim()
+
+                            if (covered.isNotEmpty()) {
+                                Text("✓ Covers: $covered", fontSize = 12.sp, color = Color(0xFF047857), fontWeight = FontWeight.Medium)
+                            }
+                            if (excluded.isNotEmpty()) {
+                                Text("✕ Excludes: $excluded", fontSize = 12.sp, color = Color(0xFFB91C1C))
+                            }
                         }
                         is CoverageStatus.CreditCardExtendedActive -> {
                             CoverageHeader(coverageStatus.provider, "Active", Color(0xFF047857))
-                            Text("Your credit card's extended warranty is now active. This year-2 protection usually requires proof that the manufacturer warranty has expired.", fontSize = 12.sp, color = TextDarkGrey)
+                            Text(
+                                "Your credit card's extended warranty is now active. This coverage extends the manufacturer warranty and requires proof that the original OEM warranty has expired.",
+                                fontSize = 12.sp,
+                                color = TextDarkGrey
+                            )
                             Spacer(modifier = Modifier.height(8.dp))
-                            Text("Expires: ${coverageStatus.expiry.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = DarkTeal)
+                            Text(
+                                "Expires: ${coverageStatus.expiry.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                color = DarkTeal
+                            )
                         }
                         CoverageStatus.Expired -> {
                             CoverageHeader("Coverage Expired", "Ended", Color.Gray)
@@ -132,35 +216,57 @@ fun WarrantyDetailScreen(
                         }
                     }
 
-                    if (item.coverageLayers.size > 1) {
+                    if (calculatedLayers.size > 1) {
                         HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp), color = Color(0xFFF3F4F6))
                         Text("OTHER COVERAGE LAYERS", fontWeight = FontWeight.ExtraBold, color = TextMutedGrey, fontSize = 11.sp)
                         Spacer(modifier = Modifier.height(12.dp))
-                        
-                        item.coverageLayers.forEach { layer ->
-                            // Don't show the primary layer again
-                            val isPrimary = when(coverageStatus) {
+
+                        calculatedLayers.forEach { layer ->
+                            val isPrimary = when (coverageStatus) {
                                 is CoverageStatus.PrimaryStorePlanActive -> layer.type == CoverageType.STORE_PROTECTION_PLAN
                                 is CoverageStatus.ManufacturerWarrantyActive -> layer.type == CoverageType.MANUFACTURER_LIMITED
                                 is CoverageStatus.CreditCardExtendedActive -> layer.type == CoverageType.CREDIT_CARD_EXTENDED
+                                is CoverageStatus.StoreReturnWindowActive -> layer.type == CoverageType.RETAILER_RETURN
                                 else -> false
                             }
+
                             if (!isPrimary) {
-                                val status = if (today.isBefore(layer.startDate)) "[ Queued ]" 
-                                             else if (today.isAfter(layer.expiryDate)) "[ Expired ]"
-                                             else "[ Overlapped ]"
-                                
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                val status = when {
+                                    today.isBefore(layer.startDate) -> "[ Queued ]"
+                                    today.isAfter(layer.expiryDate) -> "[ Expired ]"
+                                    else -> "[ Overlapped ]"
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text("${layer.durationMonths / 12}-Yr ${layer.providerName}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
-                                        val subtitle = when(layer.type) {
-                                            CoverageType.CREDIT_CARD_EXTENDED -> "(Activates after OEM expires)"
-                                            CoverageType.MANUFACTURER_LIMITED -> "(${item.merchantName} handles repairs faster)"
+                                        val yearLabel = if (layer.durationMonths >= 12) "${layer.durationMonths / 12}-Yr " else ""
+                                        Text(
+                                            "$yearLabel${layer.providerName}",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = TextDarkGrey
+                                        )
+                                        val subtitle = when (layer.type) {
+                                            CoverageType.CREDIT_CARD_EXTENDED -> "Activates ${layer.startDate.format(DateTimeFormatter.ofPattern("MMM yyyy"))}"
+                                            CoverageType.MANUFACTURER_LIMITED -> "${item.merchantName} handles repairs faster"
+                                            CoverageType.CREDIT_CARD_PURCHASE_PROTECTION -> "Covers early damage & theft"
+                                            CoverageType.RETAILER_RETURN -> "Return window ended"
                                             else -> ""
                                         }
-                                        if (subtitle.isNotEmpty()) Text(subtitle, fontSize = 11.sp, color = TextMutedGrey)
+                                        if (subtitle.isNotEmpty()) {
+                                            Text(subtitle, fontSize = 11.sp, color = TextMutedGrey)
+                                        }
                                     }
-                                    Text(status, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (status == "[ Queued ]") DarkTeal else TextMutedGrey)
+                                    Text(
+                                        text = status,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (status == "[ Queued ]") DarkTeal else TextMutedGrey
+                                    )
                                 }
                                 Spacer(modifier = Modifier.height(10.dp))
                             }
@@ -169,7 +275,63 @@ fun WarrantyDetailScreen(
                 }
             }
 
-            // 2. What You Need for the Claim
+            // 2. Optional Credit Card Extension Opt-In Card
+            if (showCreditCardOptIn) {
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.dp, Color(0xFFE5E7EB)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = DarkTeal.copy(alpha = 0.1f),
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.CreditCard, contentDescription = null, tint = DarkTeal, modifier = Modifier.size(20.dp))
+                                }
+                            }
+                            Column {
+                                val cardBrand = remember(item.paymentMethod) {
+                                    val method = item.paymentMethod?.uppercase() ?: ""
+                                    when {
+                                        method.contains("VISA") -> "Visa"
+                                        method.contains("MASTERCARD") -> "Mastercard"
+                                        method.contains("AMEX") -> "Amex"
+                                        method.contains("DISCOVER") -> "Discover"
+                                        else -> "Rewards Card"
+                                    }
+                                }
+                                Text("Paid with $cardBrand?", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
+                                Text("Add +1 Year Extended Warranty", fontSize = 11.sp, color = TextMutedGrey)
+                            }
+                        }
+                        Switch(
+                            checked = hasCardCoverage,
+                            onCheckedChange = { checked ->
+                                onToggleCreditCardCoverage?.invoke(checked)
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = DarkTeal
+                            )
+                        )
+                    }
+                }
+            }
+
+            // 3. What You Need for the Claim
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = Color.White,
@@ -179,7 +341,6 @@ fun WarrantyDetailScreen(
                 Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("What You Need to File", fontWeight = FontWeight.Bold, color = DarkTeal, fontSize = 15.sp)
 
-                    // Serial Number Field
                     Column {
                         Text("1. Device Serial Number", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = TextDarkGrey)
                         Spacer(modifier = Modifier.height(6.dp))
@@ -190,14 +351,13 @@ fun WarrantyDetailScreen(
                                 serialText = it
                                 onUpdateSerialNumber(it)
                             },
-                            placeholder = { Text("e.g. S/N from box or device setting") },
+                            placeholder = { Text("e.g. S/N from box or device settings") },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
                             singleLine = true
                         )
                     }
 
-                    // Export Proof of Purchase Button
                     Column {
                         Text("2. Proof of Purchase", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = TextDarkGrey)
                         Spacer(modifier = Modifier.height(6.dp))
@@ -215,8 +375,8 @@ fun WarrantyDetailScreen(
                 }
             }
 
-            // 3. How to File (Step-by-Step)
-            val currentSteps = primaryLayer?.claimSteps ?: item.claimSteps
+            // 4. How to File (Step-by-Step)
+            val currentSteps = primaryLayer?.claimSteps?.ifEmpty { null } ?: item.claimSteps
             if (currentSteps.isNotEmpty()) {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
@@ -245,10 +405,10 @@ fun WarrantyDetailScreen(
                 }
             }
 
-            // 4. Official Contact Actions
+            // 5. Official Contact Actions
             val portalUrl = primaryLayer?.claimPortalUrl ?: item.claimPortalUrl
             val phone = primaryLayer?.supportPhone ?: item.supportPhone
-            
+
             if (!portalUrl.isNullOrBlank() || !phone.isNullOrBlank()) {
                 Surface(
                     shape = RoundedCornerShape(20.dp),

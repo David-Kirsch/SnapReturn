@@ -131,14 +131,31 @@ fun ReceiptItem.toUiModel(currentDate: LocalDate, remindersDaysBefore: Int = 3):
     var warrantyStatus: String? = null
     var warrantyDateStr: String? = null
     
-    if (this.hasWarranty && this.warrantyExpiryDate != null) {
-        val daysUntilWarranty = ChronoUnit.DAYS.between(currentDate, this.warrantyExpiryDate)
-        warrantyStatus = if (daysUntilWarranty >= 0) {
-            "Active warranty ($daysUntilWarranty days left)"
-        } else {
-            "Expired Warranty"
+    // Extract warranty specific info even if return window is currently primary
+    val layers = getCalculatedCoverageLayers()
+    val activeWarranty = layers.find { 
+        it.type != com.snapreturn.app.domain.model.CoverageType.RETAILER_RETURN && 
+        !currentDate.isBefore(it.startDate) && !currentDate.isAfter(it.expiryDate) 
+    }
+    
+    if (activeWarranty != null) {
+        val daysUntilWarranty = ChronoUnit.DAYS.between(currentDate, activeWarranty.expiryDate)
+        val label = when(activeWarranty.type) {
+            com.snapreturn.app.domain.model.CoverageType.STORE_PROTECTION_PLAN -> "Store Plan"
+            com.snapreturn.app.domain.model.CoverageType.CREDIT_CARD_EXTENDED -> "CC Extension"
+            else -> "Warranty"
         }
-        warrantyDateStr = this.warrantyExpiryDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))
+        warrantyStatus = "Active $label ($daysUntilWarranty days left)"
+        warrantyDateStr = activeWarranty.expiryDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))
+    } else if (this.hasWarranty) {
+        // Fallback for expired or not-yet-started warranties
+        val latestExpiry = layers.filter { it.type != com.snapreturn.app.domain.model.CoverageType.RETAILER_RETURN }
+            .map { it.expiryDate }.maxOrNull()
+        
+        if (latestExpiry != null && currentDate.isAfter(latestExpiry)) {
+            warrantyStatus = "Expired Warranty"
+            warrantyDateStr = latestExpiry.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))
+        }
     }
 
     return TaskListItemData(
