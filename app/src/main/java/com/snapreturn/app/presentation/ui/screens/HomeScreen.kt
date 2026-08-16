@@ -19,10 +19,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.automirrored.outlined.*
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -78,7 +79,6 @@ fun HomeScreen(
     val priorityHighThreshold by settingsViewModel.priorityHighThreshold.collectAsState()
     val priorityMediumThreshold by settingsViewModel.priorityMediumThreshold.collectAsState()
     val autoOpenGallery by viewModel.autoOpenGallery.collectAsState()
-    val showPastItems by viewModel.showPastItems.collectAsState()
 
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -188,12 +188,12 @@ fun HomeScreen(
                             else -> null
                         },
                         onSearchClick = if (currentTab != "tasks" && currentTab != "scan" && currentTab != "stores") {
-                        { 
-                            viewModel.updateTaskTypeFilter("Returns")
-                            viewModel.updateCategoryFilter("All")
-                            viewModel.updateSelectedNavItem(tasksNavItem) 
-                        }
-                    } else null,
+                            { 
+                                viewModel.updateTaskTypeFilter("Returns")
+                                viewModel.updateCategoryFilter("All")
+                                viewModel.updateSelectedNavItem(tasksNavItem) 
+                            }
+                        } else null,
                         trailingAction = null
                     )
                 }
@@ -226,8 +226,6 @@ fun HomeScreen(
                 },
                 label = "MainContentTransition",
                 contentKey = { state ->
-                    // Stable key: only trigger animation when switching between modes or items,
-                    // not when the content of an item (like serial number) changes.
                     val mode = when {
                         state.warrantyTask != null -> "warranty_${state.warrantyTask.id}"
                         state.editTask != null -> "edit_${state.editTask.id}"
@@ -267,7 +265,6 @@ fun HomeScreen(
                             },
                             onUpdateSerialNumber = { sn ->
                                 viewModel.updateSerialNumber(warrantyTask.id, sn)
-                                // Update local task in state as well if needed, or just let flow handle it
                             },
                             onToggleCreditCardCoverage = { hasCoverage ->
                                 viewModel.toggleCreditCardCoverage(warrantyTask.id, hasCoverage)
@@ -329,45 +326,36 @@ fun HomeScreen(
                         }
                     }
                     tab == "home" -> {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                                .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 96.dp),
-                            verticalArrangement = Arrangement.spacedBy(20.dp)
-                        ) {
-                            val activeTasks = tasks.filter { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) }
-                            val returnedTasks = tasks.filter { it.isReturned }
+                        val activeTasks = remember(tasks, currentDate) { tasks.filter { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) } }
+                        val returnedTasks = remember(tasks) { tasks.filter { it.isReturned } }
 
-                            if (activeTasks.isNotEmpty()) {
-                                ActiveDashboardContent(
-                                    tasks = tasks,
-                                    currentDate = currentDate,
-                                    warrantiesCount = warrantiesCount,
-                                    remindersDaysBefore = remindersDaysBefore,
-                                    priorityHighThreshold = priorityHighThreshold,
-                                    priorityMediumThreshold = priorityMediumThreshold,
-                                    onManualClick = { showManualEntryDialog = true },
-                                    onImportClick = {
-                                        viewModel.updateSelectedNavItem(scanNavItem)
-                                        viewModel.triggerAutoOpenGallery()
-                                    },
-                                    onWarrantiesClick = {
-                                        viewModel.updateTaskTypeFilter("Warranties")
-                                        viewModel.updateCategoryFilter("All")
-                                        viewModel.updateSelectedNavItem(tasksNavItem)
-                                    },
-                                    onTaskClick = { viewModel.selectTaskForView(it) }
-                                )
-                            } else {
-                                Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                                    if (returnedTasks.isNotEmpty()) {
-                                        val pendingValue = activeTasks.sumOf { it.totalPrice }
-                                        val recoveredValue = returnedTasks.sumOf { it.totalPrice }
-
+                        if (activeTasks.isEmpty() && returnedTasks.isEmpty()) {
+                            Column(
+                                modifier = Modifier.fillMaxSize().padding(20.dp),
+                                verticalArrangement = Arrangement.spacedBy(24.dp)
+                            ) {
+                                EmptyStateContent(onScanReceiptClick = { viewModel.updateSelectedNavItem(scanNavItem) })
+                            }
+                        } else {
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                // 1. Fixed Header Area
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(LightCanvas)
+                                        .zIndex(1f)
+                                        .padding(bottom = 8.dp)
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 20.dp)
+                                            .padding(top = 16.dp),
+                                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                                    ) {
                                         FinancialSummaryHero(
-                                            pendingValue = pendingValue,
-                                            recoveredValue = recoveredValue
+                                            pendingValue = activeTasks.sumOf { it.totalPrice },
+                                            recoveredValue = returnedTasks.sumOf { it.totalPrice }
                                         )
 
                                         DashboardQuickActions(
@@ -377,11 +365,115 @@ fun HomeScreen(
                                                 viewModel.triggerAutoOpenGallery()
                                             }
                                         )
-                                    }
 
-                                    EmptyStateContent(
-                                        onScanReceiptClick = { viewModel.updateSelectedNavItem(scanNavItem) }
-                                    )
+                                        if (warrantiesCount > 0) {
+                                            WarrantiesSummaryPill(
+                                                count = warrantiesCount,
+                                                onClick = {
+                                                    viewModel.updateTaskTypeFilter("Warranties")
+                                                    viewModel.updateCategoryFilter("All")
+                                                    viewModel.updateSelectedNavItem(tasksNavItem)
+                                                }
+                                            )
+                                        }
+
+                                        val daysUntilNext = activeTasks.map { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate).toInt() }.minOrNull()
+                                        val priorityCounts = activeTasks.groupBy {
+                                            when {
+                                                it.totalPrice >= priorityHighThreshold.toDouble() -> "H"
+                                                it.totalPrice >= priorityMediumThreshold.toDouble() -> "M"
+                                                else -> "L"
+                                            }
+                                        }.mapValues { it.value.size }
+
+                                        DashboardOverviewSection(
+                                            daysUntilNext = daysUntilNext,
+                                            priorityCounts = priorityCounts,
+                                            remindersDaysBefore = maxOf(3, remindersDaysBefore)
+                                        )
+                                    }
+                                }
+
+                                // 2. Scrollable Items
+                                val lastChanceWindow = maxOf(3, remindersDaysBefore)
+                                val lastChance = activeTasks.filter { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate) <= lastChanceWindow }
+                                    .sortedBy { it.returnDeadlineDate }
+
+                                val headerPadding = if (warrantiesCount > 0) 410.dp else 340.dp
+
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxSize(),
+                                    // Use contentPadding top to push items below the fixed header
+                                    contentPadding = PaddingValues(top = headerPadding + 20.dp, bottom = 120.dp),
+                                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                                ) {
+                                    if (activeTasks.isNotEmpty()) {
+                                        item {
+                                            Text(
+                                                text = if (lastChance.isNotEmpty()) "Last Chance Returns" else "Status Update",
+                                                fontSize = 16.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = TextDarkGrey,
+                                                modifier = Modifier.padding(horizontal = 20.dp)
+                                            )
+                                        }
+
+                                        if (lastChance.isNotEmpty()) {
+                                            items(lastChance) { item ->
+                                                Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                                                    TaskListItem(
+                                                        task = item.toUiModel(currentDate, lastChanceWindow),
+                                                        onTaskClick = { viewModel.selectTaskForView(item) }
+                                                    )
+                                                }
+                                            }
+                                        } else {
+                                            item {
+                                                val earliestItem = activeTasks.minByOrNull { it.returnDeadlineDate }
+                                                if (earliestItem != null) {
+                                                    val formatter = java.time.format.DateTimeFormatter.ofPattern("MMM dd, yyyy")
+                                                    val deadlineDate = earliestItem.returnDeadlineDate.format(formatter)
+                                                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                                                        Card(
+                                                            shape = RoundedCornerShape(16.dp),
+                                                            colors = CardDefaults.cardColors(containerColor = MintAccent.copy(alpha = 0.1f)),
+                                                            border = androidx.compose.foundation.BorderStroke(1.dp, DarkTeal.copy(alpha = 0.12f)),
+                                                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                                                            modifier = Modifier.fillMaxWidth()
+                                                        ) {
+                                                            Row(
+                                                                modifier = Modifier.padding(20.dp),
+                                                                verticalAlignment = Alignment.Top,
+                                                                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                                                            ) {
+                                                                Surface(modifier = Modifier.size(40.dp), shape = CircleShape, color = MintAccent.copy(alpha = 0.2f)) {
+                                                                    Box(contentAlignment = Alignment.Center) {
+                                                                        Icon(imageVector = Icons.Default.CheckCircle, contentDescription = null, tint = DarkTeal, modifier = Modifier.size(20.dp))
+                                                                    }
+                                                                }
+                                                                Text(
+                                                                    text = buildAnnotatedString {
+                                                                        val bodyStyle = SpanStyle(color = Color(0xFF374151))
+                                                                        val highlightStyle = SpanStyle(color = DarkTeal, fontWeight = FontWeight.SemiBold)
+                                                                        withStyle(bodyStyle) { append("You’re all set with a ") }
+                                                                        withStyle(highlightStyle) { append("comfortable return window") }
+                                                                        withStyle(bodyStyle) { append(". We’ll remind you ") }
+                                                                        val dayLabel = if (remindersDaysBefore == 1) "day" else "days"
+                                                                        withStyle(highlightStyle) { append("$remindersDaysBefore $dayLabel") }
+                                                                        withStyle(bodyStyle) { append(" before your return window closes on ") }
+                                                                        withStyle(highlightStyle) { append(deadlineDate) }
+                                                                        withStyle(bodyStyle) { append(".") }
+                                                                    },
+                                                                    fontSize = 14.sp,
+                                                                    lineHeight = 20.sp
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -581,7 +673,7 @@ fun HomeScreen(
                     }
                     tab == "stores" -> {
                         StorePoliciesScreen(
-                            onScanReceiptForStore = { storeName ->
+                            onScanReceiptForStore = {
                                 viewModel.updateSelectedNavItem(scanNavItem)
                             }
                         )
@@ -611,200 +703,54 @@ fun HomeScreen(
 }
 
 @Composable
-fun ActiveDashboardContent(
-    tasks: List<ReceiptItem>,
-    currentDate: LocalDate,
-    warrantiesCount: Int,
-    remindersDaysBefore: Int,
-    priorityHighThreshold: Int,
-    priorityMediumThreshold: Int,
-    onManualClick: () -> Unit,
-    onImportClick: () -> Unit,
-    onWarrantiesClick: () -> Unit,
-    onTaskClick: (ReceiptItem) -> Unit
+fun WarrantiesSummaryPill(
+    count: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val activeTasks = tasks.filter { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) }
-    val returnedTasks = tasks.filter { it.isReturned }
-
-    val pendingValue = activeTasks.sumOf { it.totalPrice }
-    val recoveredValue = returnedTasks.sumOf { it.totalPrice }
-
-    val daysUntilNext = activeTasks.map { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate).toInt() }.minOrNull()
-
-    val lastChanceWindow = maxOf(3, remindersDaysBefore)
-    val priorityCounts = activeTasks.groupBy {
-        when {
-            it.totalPrice >= priorityHighThreshold.toDouble() -> "H"
-            it.totalPrice >= priorityMediumThreshold.toDouble() -> "M"
-            else -> "L"
-        }
-    }.mapValues { it.value.size }
-
-    FinancialSummaryHero(
-        pendingValue = pendingValue,
-        recoveredValue = recoveredValue
-    )
-
-    DashboardQuickActions(
-        onManualClick = onManualClick,
-        onImportClick = onImportClick
-    )
-
-    if (warrantiesCount > 0) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onWarrantiesClick() },
-            shape = RoundedCornerShape(16.dp),
-            color = DarkTeal.copy(alpha = 0.05f),
-            border = androidx.compose.foundation.BorderStroke(1.dp, DarkTeal.copy(alpha = 0.1f))
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable { onClick() },
+        shape = RoundedCornerShape(16.dp),
+        color = DarkTeal.copy(alpha = 0.05f),
+        border = androidx.compose.foundation.BorderStroke(1.dp, DarkTeal.copy(alpha = 0.1f))
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Surface(
-                        shape = CircleShape,
-                        color = DarkTeal.copy(alpha = 0.1f),
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text("🛡️", fontSize = 14.sp)
-                        }
-                    }
-                    Column {
-                        Text(
-                            text = "$warrantiesCount Active Warranties",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = DarkTeal
-                        )
-                        Text(
-                            text = "Long-term protection organized",
-                            fontSize = 11.sp,
-                            color = TextMutedGrey
-                        )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Surface(
+                    shape = CircleShape,
+                    color = DarkTeal.copy(alpha = 0.1f),
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("🛡️", fontSize = 14.sp)
                     }
                 }
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
-                    contentDescription = null,
-                    tint = DarkTeal.copy(alpha = 0.3f),
-                    modifier = Modifier.size(14.dp)
-                )
-            }
-        }
-    }
-
-    DashboardOverviewSection(
-        daysUntilNext = daysUntilNext,
-        priorityCounts = priorityCounts,
-        remindersDaysBefore = lastChanceWindow
-    )
-
-    val categories = activeTasks.groupBy { it.category }.mapValues { it.value.size }.toList().sortedByDescending { it.second }
-    if (categories.isNotEmpty()) {
-        Column {
-            Text("Categories", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
-            Spacer(modifier = Modifier.height(10.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(categories) { (name, count) ->
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color.White,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.Black.copy(alpha = 0.05f)),
-                        modifier = Modifier.height(40.dp)
-                    ) {
-                        Row(modifier = Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(text = name, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(text = "(" + count + ")", fontSize = 13.sp, color = TextMutedGrey)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    val lastChance = activeTasks.filter { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate) <= lastChanceWindow }
-        .sortedBy { it.returnDeadlineDate }
-
-    Column {
-        Text(
-            text = if (lastChance.isNotEmpty()) "Last Chance Returns" else "Status Update",
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            color = TextDarkGrey
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-
-        if (lastChance.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                lastChance.forEach { item ->
-                    TaskListItem(
-                        task = item.toUiModel(currentDate, lastChanceWindow),
-                        onTaskClick = { onTaskClick(item) }
+                Column {
+                    Text(
+                        text = "$count Active Warranties",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = DarkTeal
+                    )
+                    Text(
+                        text = "Long-term protection organized",
+                        fontSize = 11.sp,
+                        color = TextMutedGrey
                     )
                 }
-                Spacer(modifier = Modifier.height(4.dp))
             }
-        } else {
-            val earliestItem = activeTasks.minByOrNull { it.returnDeadlineDate }
-            if (earliestItem != null) {
-                val formatter = java.time.format.DateTimeFormatter.ofPattern("MMM dd, yyyy")
-                val deadlineDate = earliestItem.returnDeadlineDate.format(formatter)
-
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MintAccent.copy(alpha = 0.1f)),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, DarkTeal.copy(alpha = 0.12f)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(20.dp),
-                        verticalAlignment = Alignment.Top,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        Surface(
-                            modifier = Modifier.size(40.dp),
-                            shape = CircleShape,
-                            color = MintAccent.copy(alpha = 0.2f)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Default.CheckCircle,
-                                    contentDescription = null,
-                                    tint = DarkTeal,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-
-                        val statusText = buildAnnotatedString {
-                            val bodyStyle = SpanStyle(color = Color(0xFF374151))
-                            val highlightStyle = SpanStyle(color = DarkTeal, fontWeight = FontWeight.SemiBold)
-
-                            withStyle(bodyStyle) { append("You’re all set with a ") }
-                            withStyle(highlightStyle) { append("comfortable return window") }
-                            withStyle(bodyStyle) { append(". We’ll remind you ") }
-                            val dayLabel = if (remindersDaysBefore == 1) "day" else "days"
-                            withStyle(highlightStyle) { append("$remindersDaysBefore $dayLabel") }
-                            withStyle(bodyStyle) { append(" before your return window closes on ") }
-                            withStyle(highlightStyle) { append(deadlineDate) }
-                            withStyle(bodyStyle) { append(".") }
-                        }
-
-                        Text(
-                            text = statusText,
-                            fontSize = 14.sp,
-                            lineHeight = 20.sp
-                        )
-                    }
-                }
-            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
+                contentDescription = null,
+                tint = DarkTeal.copy(alpha = 0.3f),
+                modifier = Modifier.size(14.dp)
+            )
         }
     }
 }
@@ -894,7 +840,7 @@ fun EmptyStateContent(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Default.ReceiptLong,
+                    imageVector = Icons.AutoMirrored.Filled.ReceiptLong,
                     contentDescription = null,
                     tint = MintAccent,
                     modifier = Modifier.size(36.dp)
@@ -989,13 +935,13 @@ private fun GuideStep(icon: String, title: String, description: String) {
 @Composable
 fun ManualEntryDialog(
     onDismiss: () -> Unit,
-    onConfirm: (itemName: String, merchant: String, price: Double, deadline: java.time.LocalDate, category: String) -> Unit
+    onConfirm: (itemName: String, merchant: String, price: Double, deadline: LocalDate, category: String) -> Unit
 ) {
     var itemName by remember { mutableStateOf("") }
     var merchant by remember { mutableStateOf("") }
     var price by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("Other") }
-    var deadline by remember { mutableStateOf(java.time.LocalDate.now().plusDays(30)) }
+    var deadline by remember { mutableStateOf(LocalDate.now().plusDays(30)) }
     var showDatePicker by remember { mutableStateOf(false) }
 
     val categories = listOf("Clothing", "Electronics", "Jewelry", "Accessories", "Home", "Groceries", "Other")
@@ -1177,42 +1123,6 @@ fun PreviewEmptyStateWithReturned() {
                 DashboardQuickActions(onManualClick = {}, onImportClick = {})
                 EmptyStateContent(onScanReceiptClick = {})
             }
-        }
-    }
-}
-
-@androidx.compose.ui.tooling.preview.Preview(showBackground = true)
-@Composable
-fun PreviewActiveDashboard() {
-    SnapReturnTheme {
-        Box(modifier = Modifier.background(LightCanvas).padding(20.dp)) {
-            ActiveDashboardContent(
-                tasks = listOf(
-                    com.snapreturn.app.domain.model.ReceiptItem(
-                        id = "1",
-                        receiptId = "r1",
-                        itemName = "MacBook Pro",
-                        description = null,
-                        quantity = 1,
-                        unitPrice = 2499.0,
-                        totalPrice = 2499.0,
-                        returnDeadlineDate = LocalDate.now().plusDays(5),
-                        returnPolicyDays = 14,
-                        category = "Electronics",
-                        merchantName = "Apple",
-                        notes = "Standard return policy applied."
-                    )
-                ),
-                currentDate = LocalDate.now(),
-                warrantiesCount = 1,
-                remindersDaysBefore = 3,
-                priorityHighThreshold = 500,
-                priorityMediumThreshold = 100,
-                onManualClick = {},
-                onImportClick = {},
-                onWarrantiesClick = {},
-                onTaskClick = {}
-            )
         }
     }
 }

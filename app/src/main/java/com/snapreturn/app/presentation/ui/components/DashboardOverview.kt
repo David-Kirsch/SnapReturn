@@ -225,10 +225,8 @@ fun DashboardOverviewSection(
     priorityCounts: Map<String, Int>,
     remindersDaysBefore: Int = 3
 ) {
-    val configuration = LocalConfiguration.current
-    val dashboardHeight = configuration.screenHeightDp.dp / 4.0f
-    val cardBackground = Color.White.copy(alpha = 0.15f)
-    val cardBorder = Color.White.copy(alpha = 0.2f)
+    // Reduced height from 1/4 to ~120dp for a cleaner look
+    val dashboardHeight = 115.dp
 
     Row(
         modifier = Modifier
@@ -243,29 +241,33 @@ fun DashboardOverviewSection(
             colors = CardDefaults.cardColors(containerColor = CardBgDark)
         ) {
             Column(
-                modifier = Modifier.fillMaxSize().padding(16.dp),
+                modifier = Modifier.fillMaxSize().padding(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
                 Text(
                     text = "Next Deadline",
-                    fontSize = 12.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White.copy(alpha = 0.7f)
+                    color = Color.White.copy(alpha = 0.6f)
                 )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = daysUntilNext?.toString() ?: "--",
-                    color = if ((daysUntilNext ?: 99) <= remindersDaysBefore) Color(0xFFE11D48) else Color.White,
-                    fontSize = 48.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = if (daysUntilNext == 1) "Day Left" else "Days Left",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = daysUntilNext?.toString() ?: "--",
+                        color = if ((daysUntilNext ?: 99) <= remindersDaysBefore) Color(0xFFE11D48) else Color.White,
+                        fontSize = 32.sp,
+                        fontWeight = FontWeight.Black
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = if (daysUntilNext == 1) "day" else "days",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White.copy(alpha = 0.8f),
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                }
             }
         }
 
@@ -276,27 +278,27 @@ fun DashboardOverviewSection(
             colors = CardDefaults.cardColors(containerColor = CardBgDark)
         ) {
             Column(
-                modifier = Modifier.fillMaxSize().padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxSize().padding(12.dp),
+                horizontalAlignment = Alignment.Start,
                 verticalArrangement = Arrangement.Center
             ) {
                 Text(
-                    text = "Priority Breakdown",
-                    fontSize = 12.sp,
+                    text = "Priority",
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White.copy(alpha = 0.7f)
+                    color = Color.White.copy(alpha = 0.6f),
+                    modifier = Modifier.padding(start = 4.dp)
                 )
                 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    horizontalAlignment = Alignment.Start
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     PriorityRow(color = Color(0xFFE11D48), label = "High", count = priorityCounts["H"] ?: 0)
-                    PriorityRow(color = Color(0xFFF59E0B), label = "Medium", count = priorityCounts["M"] ?: 0)
-                    PriorityRow(color = Color.White.copy(alpha = 0.4f), label = "Low", count = priorityCounts["L"] ?: 0)
+                    PriorityRow(color = Color(0xFFF59E0B), label = "Med", count = priorityCounts["M"] ?: 0)
+                    PriorityRow(color = Color.White.copy(alpha = 0.3f), label = "Low", count = priorityCounts["L"] ?: 0)
                 }
             }
         }
