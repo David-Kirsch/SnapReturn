@@ -225,8 +225,8 @@ fun DashboardOverviewSection(
     priorityCounts: Map<String, Int>,
     remindersDaysBefore: Int = 3
 ) {
-    // Reduced height from 1/4 to ~120dp for a cleaner look
-    val dashboardHeight = 115.dp
+    // Increased height slightly to prevent clipping on smaller screens
+    val dashboardHeight = 118.dp
 
     Row(
         modifier = Modifier
@@ -251,54 +251,54 @@ fun DashboardOverviewSection(
                     fontWeight = FontWeight.Bold,
                     color = Color.White.copy(alpha = 0.6f)
                 )
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = daysUntilNext?.toString() ?: "--",
-                        color = if ((daysUntilNext ?: 99) <= remindersDaysBefore) Color(0xFFE11D48) else Color.White,
-                        fontSize = 32.sp,
-                        fontWeight = FontWeight.Black
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = if (daysUntilNext == 1) "day" else "days",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White.copy(alpha = 0.8f),
-                        modifier = Modifier.padding(top = 8.dp)
-                    )
-                }
+                
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Text(
+                    text = daysUntilNext?.toString() ?: "--",
+                    color = if ((daysUntilNext ?: 99) <= remindersDaysBefore) Color(0xFFE11D48) else Color.White,
+                    fontSize = 32.sp,
+                    fontWeight = FontWeight.Black,
+                    lineHeight = 32.sp
+                )
+                
+                Text(
+                    text = (if (daysUntilNext == 1) "day" else "days").uppercase(),
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White.copy(alpha = 0.5f)
+                )
             }
         }
 
-        // Card 2: Price-based Priority Breakdown
+        // Card 2: Price-based Priority Breakdown (Segmented look)
         Card(
-            modifier = Modifier.weight(1f).fillMaxHeight(),
+            modifier = Modifier.weight(1.2f).fillMaxHeight(),
             shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(containerColor = CardBgDark)
         ) {
             Column(
-                modifier = Modifier.fillMaxSize().padding(12.dp),
-                horizontalAlignment = Alignment.Start,
-                verticalArrangement = Arrangement.Center
+                modifier = Modifier.fillMaxSize().padding(vertical = 10.dp, horizontal = 12.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "Priority",
-                    fontSize = 11.sp,
+                    text = "Return Priority",
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White.copy(alpha = 0.6f),
-                    modifier = Modifier.padding(start = 4.dp)
+                    color = Color.White.copy(alpha = 0.4f)
                 )
                 
                 Spacer(modifier = Modifier.height(8.dp))
-
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    PriorityRow(color = Color(0xFFE11D48), label = "High", count = priorityCounts["H"] ?: 0)
-                    PriorityRow(color = Color(0xFFF59E0B), label = "Med", count = priorityCounts["M"] ?: 0)
-                    PriorityRow(color = Color.White.copy(alpha = 0.3f), label = "Low", count = priorityCounts["L"] ?: 0)
+                    PriorityPill(color = Color(0xFFE11D48), label = "High", count = priorityCounts["H"] ?: 0)
+                    PriorityPill(color = Color(0xFFF59E0B), label = "Med", count = priorityCounts["M"] ?: 0)
+                    PriorityPill(color = Color.White.copy(alpha = 0.3f), label = "Low", count = priorityCounts["L"] ?: 0)
                 }
             }
         }
@@ -306,26 +306,30 @@ fun DashboardOverviewSection(
 }
 
 @Composable
-private fun PriorityRow(color: Color, label: String, count: Int) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxWidth()
+private fun PriorityPill(color: Color, label: String, count: Int) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(10.dp)
+                .size(6.dp)
                 .clip(CircleShape)
                 .background(color)
                 .border(1.dp, Color.White.copy(alpha = 0.2f), CircleShape)
         )
         Text(
-            text = label + " (" + count + ")",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
+            text = count.toString(),
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Black,
             color = Color.White,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            lineHeight = 18.sp
+        )
+        Text(
+            text = label.uppercase(),
+            fontSize = 8.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = Color.White.copy(alpha = 0.5f)
         )
     }
 }
