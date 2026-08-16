@@ -157,6 +157,12 @@ fun HomeScreen(
                         onBackClick = { viewModel.selectTaskForView(null) }
                     )
                 }
+                selectedTaskForEdit != null -> {
+                    TopNavigationBar(
+                        title = "Edit Item",
+                        onBackClick = { viewModel.selectTaskForEdit(null) }
+                    )
+                }
                 else -> {
                     TopNavigationBar(
                         title = when (currentTab) {
@@ -265,7 +271,6 @@ fun HomeScreen(
                                         )
                                     }
                                 },
-                                onClose = { viewModel.selectTaskForEdit(null) },
                                 barcodeManager = viewModel.barcodeManager
                             )
                         }
@@ -467,7 +472,7 @@ fun HomeScreen(
                                             FilterChip(
                                                 selected = selectedTypeFilter == "Archive",
                                                 onClick = { selectedTypeFilter = "Archive"; selectedCategory = "All" },
-                                                label = { Text("📦 Archive (Past Items)") },
+                                                label = { Text("📦 Archive") },
                                                 colors = FilterChipDefaults.filterChipColors(
                                                     selectedContainerColor = DarkTeal.copy(alpha = 0.1f),
                                                     selectedLabelColor = DarkTeal,
