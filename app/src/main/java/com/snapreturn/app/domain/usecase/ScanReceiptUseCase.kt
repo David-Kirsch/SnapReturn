@@ -33,6 +33,58 @@ class ScanReceiptUseCase @Inject constructor(
                                 item.category
                             )
                             if (warranty.warranty_months > 0) {
+                                val purchaseDate = parsedReceipt.purchaseDate
+                                val mfrExpiry = purchaseDate.plusMonths(warranty.warranty_months.toLong())
+                                val merchantName = parsedReceipt.merchantName ?: "Unknown"
+                                
+                                val primaryLayer = com.snapreturn.app.domain.model.CoverageLayer(
+                                    type = com.snapreturn.app.domain.model.CoverageType.MANUFACTURER_LIMITED,
+                                    providerName = warranty.provider_name ?: merchantName,
+                                    durationMonths = warranty.warranty_months,
+                                    startDate = purchaseDate,
+                                    expiryDate = mfrExpiry,
+                                    claimPortalUrl = warranty.claim_url,
+                                    supportPhone = warranty.support_phone,
+                                    coversAccidental = false,
+                                    requirements = warranty.requirements,
+                                    claimSteps = warranty.claim_steps,
+                                    coveredSummary = warranty.covered_summary,
+                                    exclusionsSummary = warranty.exclusions_summary
+                                )
+                                
+                                val additionalLayers = warranty.additional_layers.map { layerRes ->
+                                    val start = if (layerRes.type == "CREDIT_CARD_EXTENDED") mfrExpiry else purchaseDate
+                                    com.snapreturn.app.domain.model.CoverageLayer(
+                                        type = com.snapreturn.app.domain.model.CoverageType.valueOf(layerRes.type),
+                                        providerName = layerRes.provider_name,
+                                        durationMonths = layerRes.duration_months,
+                                        startDate = start,
+                                        expiryDate = start.plusMonths(layerRes.duration_months.toLong()),
+                                        claimPortalUrl = layerRes.claim_url,
+                                        supportPhone = layerRes.support_phone,
+                                        coversAccidental = layerRes.covers_accidental,
+                                        requirements = layerRes.requirements,
+                                        claimSteps = layerRes.claim_steps,
+                                        coveredSummary = layerRes.covered_summary,
+                                        exclusionsSummary = layerRes.exclusions_summary
+                                    )
+                                }
+
+                                val returnLayer = if (item.returnPolicyDays >= 0) {
+                                    com.snapreturn.app.domain.model.CoverageLayer(
+                                        type = com.snapreturn.app.domain.model.CoverageType.RETAILER_RETURN,
+                                        providerName = merchantName,
+                                        durationMonths = 0, // N/A for return window
+                                        startDate = purchaseDate,
+                                        expiryDate = item.returnDeadlineDate,
+                                        claimPortalUrl = null,
+                                        supportPhone = null,
+                                        coversAccidental = true, // Returns usually don't care why you return it
+                                        requirements = listOf("Original Receipt", "Original Packaging"),
+                                        claimSteps = listOf("Bring item and receipt to store", "Request full refund or exchange")
+                                    )
+                                } else null
+
                                 item.copy(
                                     hasWarranty = true,
                                     warrantyMonths = warranty.warranty_months,
@@ -44,7 +96,8 @@ class ScanReceiptUseCase @Inject constructor(
                                     claimSteps = warranty.claim_steps,
                                     whatIsCovered = warranty.covered_summary,
                                     whatIsExcluded = warranty.exclusions_summary,
-                                    warrantyExpiryDate = parsedReceipt.purchaseDate.plusMonths(warranty.warranty_months.toLong()),
+                                    warrantyExpiryDate = mfrExpiry,
+                                    coverageLayers = listOfNotNull(returnLayer, primaryLayer) + additionalLayers,
                                     notes = if (item.notes.isNullOrBlank()) warranty.covered_summary else "${item.notes}\nWarranty: ${warranty.covered_summary}"
                                 )
                             } else {
@@ -52,9 +105,42 @@ class ScanReceiptUseCase @Inject constructor(
                             }
                         } else if (item.warrantyType == "STORE_PLAN") {
                             // Already has a store plan from receipt extraction
+                            val purchaseDate = parsedReceipt.purchaseDate
+                            val storeExpiry = purchaseDate.plusMonths(item.warrantyMonths.toLong())
+                            val merchantName = parsedReceipt.merchantName ?: "Unknown"
+
+                            val storeLayer = com.snapreturn.app.domain.model.CoverageLayer(
+                                type = com.snapreturn.app.domain.model.CoverageType.STORE_PROTECTION_PLAN,
+                                providerName = "${merchantName} Protection Plan",
+                                durationMonths = item.warrantyMonths,
+                                startDate = purchaseDate,
+                                expiryDate = storeExpiry,
+                                claimPortalUrl = null,
+                                supportPhone = null,
+                                coversAccidental = true,
+                                requirements = listOf("Receipt", "Plan Agreement Number"),
+                                claimSteps = listOf("Visit store service desk", "Present receipt and protection plan details")
+                            )
+
+                            val returnLayer = if (item.returnPolicyDays >= 0) {
+                                com.snapreturn.app.domain.model.CoverageLayer(
+                                    type = com.snapreturn.app.domain.model.CoverageType.RETAILER_RETURN,
+                                    providerName = merchantName,
+                                    durationMonths = 0,
+                                    startDate = purchaseDate,
+                                    expiryDate = item.returnDeadlineDate,
+                                    claimPortalUrl = null,
+                                    supportPhone = null,
+                                    coversAccidental = true,
+                                    requirements = listOf("Original Receipt", "Original Packaging"),
+                                    claimSteps = listOf("Bring item and receipt to store", "Request full refund or exchange")
+                                )
+                            } else null
+
                             item.copy(
                                 hasWarranty = true,
-                                warrantyExpiryDate = parsedReceipt.purchaseDate.plusMonths(item.warrantyMonths.toLong())
+                                warrantyExpiryDate = storeExpiry,
+                                coverageLayers = listOfNotNull(returnLayer, storeLayer)
                             )
                         } else {
                             item

@@ -3,6 +3,7 @@ package com.snapreturn.app.data.local.entities
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.PrimaryKey
+import com.snapreturn.app.domain.model.CoverageLayer
 
 /**
  * Room entity representing a line item from a receipt.
@@ -56,6 +57,9 @@ data class ReceiptItemEntity(
     val whatIsCovered: String? = null,
     val whatIsExcluded: String? = null,
     val serialNumber: String? = null,
+
+    // --- Overlapping Coverage Hierarchy ---
+    val coverageLayers: List<CoverageLayer> = emptyList(),
 
     val calendarEventId: Long? = null,
     val createdAt: Long = System.currentTimeMillis(),

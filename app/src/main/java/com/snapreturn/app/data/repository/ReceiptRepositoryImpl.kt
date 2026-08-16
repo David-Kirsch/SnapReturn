@@ -327,6 +327,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             whatIsCovered = this.whatIsCovered,
             whatIsExcluded = this.whatIsExcluded,
             serialNumber = this.serialNumber,
+            coverageLayers = this.coverageLayers,
             calendarEventId = this.calendarEventId,
             createdAt = this.createdAt
         )
@@ -366,6 +367,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             whatIsCovered = this.whatIsCovered,
             whatIsExcluded = this.whatIsExcluded,
             serialNumber = this.serialNumber,
+            coverageLayers = this.coverageLayers,
             calendarEventId = this.calendarEventId,
             createdAt = this.createdAt
         )

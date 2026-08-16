@@ -61,7 +61,22 @@ class GeminiReceiptParser @Inject constructor(
         val claim_steps: List<String>, // ["Locate serial number on headband", "Submit proof of purchase online", "Ship with prepaid label"]
         val covered_summary: String?, // "Internal hardware failure, speaker driver defect, charging failure"
         val exclusions_summary: String?, // "Cracked headband from drops, liquid immersion, ear pad foam wear"
-        val confidence: String
+        val confidence: String,
+        val additional_layers: List<CoverageLayerResult> = emptyList()
+    )
+
+    @JsonClass(generateAdapter = true)
+    data class CoverageLayerResult(
+        val type: String, // "STORE_PROTECTION_PLAN", "MANUFACTURER_LIMITED", "CREDIT_CARD_EXTENDED", "CREDIT_CARD_PURCHASE_PROTECTION"
+        val provider_name: String,
+        val duration_months: Int,
+        val claim_url: String?,
+        val support_phone: String?,
+        val covers_accidental: Boolean,
+        val requirements: List<String>,
+        val claim_steps: List<String>,
+        val covered_summary: String?,
+        val exclusions_summary: String?
     )
 
     /**
@@ -228,34 +243,49 @@ class GeminiReceiptParser @Inject constructor(
 
         return try {
             val promptText = """
-                Search for the official US standard manufacturer warranty and claim filing process for:
-                Item: "$itemName"
-                Brand/Merchant: "$brandOrMerchant"
-                Category: "$category"
+            Search for the official US standard manufacturer warranty and claim filing process for:
+            Item: "$itemName"
+            Brand/Merchant: "$brandOrMerchant"
+            Category: "$category"
 
-                Extract accurate and specific claim details from official manufacturer support documentation.
+            Extract accurate and specific claim details from official manufacturer support documentation.
+            Also identify if there are common secondary coverage layers like Credit Card Extended Warranty (typically +1 yr) or Purchase Protection (90 days).
 
-                Schema required (respond ONLY with valid JSON):
+            Schema required (respond ONLY with valid JSON):
+            {
+              "warranty_months": Int, // standard duration (e.g. 12, 24). Default to 12 for electronics if ambiguous.
+              "warranty_type": "MANUFACTURER" | "STORE_PLAN" | "LIFETIME" | "NONE",
+              "provider_name": "Official manufacturer name or brand",
+              "claim_url": "Direct official support URL to register/file a claim or check coverage",
+              "support_phone": "Official US customer support phone number if readily available, else null",
+              "requirements": [
+                "Item 1 needed (e.g. Serial Number on bottom of device)",
+                "Item 2 needed (e.g. Itemized Store Receipt / Invoice)"
+              ],
+              "claim_steps": [
+                "Step 1: Locate the serial number on the unit or packaging",
+                "Step 2: Visit the support portal or call the helpline",
+                "Step 3: Upload your exported proof of purchase receipt"
+              ],
+              "covered_summary": "Specific components and failures covered under standard warranty",
+              "exclusions_summary": "Specific exclusions (e.g., accidental drop, liquid damage, cosmetic wear)",
+              "confidence": "high" | "low",
+              "additional_layers": [
                 {
-                  "warranty_months": Int, // standard duration (e.g. 12, 24). Default to 12 for electronics if ambiguous.
-                  "warranty_type": "MANUFACTURER" | "STORE_PLAN" | "LIFETIME" | "NONE",
-                  "provider_name": "Official manufacturer name or brand",
-                  "claim_url": "Direct official support URL to register/file a claim or check coverage",
-                  "support_phone": "Official US customer support phone number if readily available, else null",
-                  "requirements": [
-                    "Item 1 needed (e.g. Serial Number on bottom of device)",
-                    "Item 2 needed (e.g. Itemized Store Receipt / Invoice)"
-                  ],
-                  "claim_steps": [
-                    "Step 1: Locate the serial number on the unit or packaging",
-                    "Step 2: Visit the support portal or call the helpline",
-                    "Step 3: Upload your exported proof of purchase receipt"
-                  ],
-                  "covered_summary": "Specific components and failures covered under standard warranty",
-                  "exclusions_summary": "Specific exclusions (e.g., accidental drop, liquid damage, cosmetic wear)",
-                  "confidence": "high" | "low"
+                   "type": "CREDIT_CARD_EXTENDED",
+                   "provider_name": "Major US Credit Cards (Amex/Chase/Citi)",
+                   "duration_months": 12,
+                   "claim_url": null,
+                   "support_phone": null,
+                   "covers_accidental": false,
+                   "requirements": ["Original Receipt", "Manufacturer Warranty Statement", "Card Statement showing purchase"],
+                   "claim_steps": ["Wait for manufacturer warranty to expire", "File claim via your card's benefits portal"],
+                   "covered_summary": "Extends manufacturer defect coverage",
+                   "exclusions_summary": "Same as manufacturer exclusions"
                 }
-            """.trimIndent()
+              ]
+            }
+        """.trimIndent()
 
             val response = searchModel.generateContent(promptText)
             val responseText = response.text ?: throw Exception("Empty search response")

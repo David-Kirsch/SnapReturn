@@ -22,7 +22,7 @@ import com.snapreturn.app.data.local.entities.ReceiptItemEntity
  */
 @Database(
     entities = [ReceiptEntity::class, ReceiptItemEntity::class],
-    version = 8, // Incrementing version due to new warranty fields and list storage
+    version = 9, // Incrementing to force schema refresh after complex additions
     exportSchema = true
 )
 @androidx.room.TypeConverters(RoomConverters::class)
