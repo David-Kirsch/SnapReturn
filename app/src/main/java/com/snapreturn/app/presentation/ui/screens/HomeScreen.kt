@@ -233,7 +233,7 @@ fun HomeScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .verticalScroll(rememberScrollState())
-                                .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 96.dp),
+                                .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 150.dp),
                             verticalArrangement = Arrangement.spacedBy(20.dp)
                         ) {
                             TaskDetailEditCard(
@@ -259,7 +259,7 @@ fun HomeScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .verticalScroll(rememberScrollState())
-                                .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 96.dp),
+                                .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 150.dp),
                             verticalArrangement = Arrangement.spacedBy(20.dp)
                         ) {
                             TaskDetailViewCard(
