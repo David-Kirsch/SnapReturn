@@ -40,6 +40,7 @@ fun TaskDetailViewCard(
     onClose: () -> Unit,
     onMarkAsReturned: (ReceiptItem) -> Unit = {},
     onRevertReturn: (ReceiptItem) -> Unit = {},
+    onViewWarranty: (ReceiptItem) -> Unit = {},
     barcodeManager: BarcodeManager
 ) {
     val cardShape = RoundedCornerShape(32.dp)
@@ -265,8 +266,49 @@ fun TaskDetailViewCard(
             
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Returned Button
+            // Warranty Details Button (Added for Warranty Passport)
             val buttonShape = RoundedCornerShape(16.dp)
+            if (task.hasWarranty) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .shadow(elevation = 4.dp, shape = buttonShape)
+                        .clip(buttonShape)
+                        .border(1.5.dp, Color(0xFF154E56), buttonShape)
+                        .background(brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFFE8F8F0),
+                                Color(0xFFD1F2E1),
+                                Color(0xFF80E8B8).copy(alpha = 0.5f),
+                                Color(0xFF80E8B8).copy(alpha = 0.3f)
+                            )
+                        ))
+                        .padding(1.dp)
+                        .border(1.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(15.dp))
+                        .clickable {
+                            onViewWarranty(task)
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("🛡️", fontSize = 18.sp)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Warranty Passport",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF154E56)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+            }
+
+            // Returned Button
             val SteelPlateGradient = Brush.verticalGradient(
                 colors = listOf(
                     Color(0xFFF2F4F7),

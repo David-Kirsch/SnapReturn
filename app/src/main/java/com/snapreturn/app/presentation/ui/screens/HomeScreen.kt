@@ -55,6 +55,13 @@ sealed interface PendingCalendarAction {
     data object BackfillAll : PendingCalendarAction
 }
 
+data class StateContainer(
+    val editTask: ReceiptItem?,
+    val viewTask: ReceiptItem?,
+    val warrantyTask: ReceiptItem?,
+    val tab: String
+)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
@@ -65,6 +72,7 @@ fun HomeScreen(
     val tasks by viewModel.tasks.collectAsState()
     val selectedTaskForEdit by viewModel.selectedTaskForEdit.collectAsState()
     val selectedTaskForView by viewModel.selectedTaskForView.collectAsState()
+    val selectedTaskForWarranty by viewModel.selectedTaskForWarranty.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val remindersDaysBefore by settingsViewModel.remindersDaysBefore.collectAsState()
     val priorityHighThreshold by settingsViewModel.priorityHighThreshold.collectAsState()
@@ -136,20 +144,22 @@ fun HomeScreen(
     Scaffold(
         containerColor = LightCanvas,
         topBar = {
-            TopNavigationBar(
-                title = when (currentTab) {
-                    "home" -> null
-                    "stores" -> "Store Policies"
-                    "tasks" -> "Tracking"
-                    "settings" -> "Settings"
-                    "scan" -> ""
-                    else -> null
-                },
-                onSearchClick = if (currentTab != "tasks" && currentTab != "scan" && currentTab != "stores") {
-                    { viewModel.updateSelectedNavItem(tasksNavItem) }
-                } else null,
-                trailingAction = null
-            )
+            if (selectedTaskForWarranty == null) {
+                TopNavigationBar(
+                    title = when (currentTab) {
+                        "home" -> null
+                        "stores" -> "Store Policies"
+                        "tasks" -> "Tracking"
+                        "settings" -> "Settings"
+                        "scan" -> ""
+                        else -> null
+                    },
+                    onSearchClick = if (currentTab != "tasks" && currentTab != "scan" && currentTab != "stores") {
+                        { viewModel.updateSelectedNavItem(tasksNavItem) }
+                    } else null,
+                    trailingAction = null
+                )
+            }
         },
         bottomBar = {
             BottomNavigationBar(
@@ -164,15 +174,52 @@ fun HomeScreen(
                 .padding(top = innerPadding.calculateTopPadding())
         ) {
             AnimatedContent(
-                targetState = Triple(selectedTaskForEdit, selectedTaskForView, currentTab),
+                targetState = StateContainer(selectedTaskForEdit, selectedTaskForView, selectedTaskForWarranty, currentTab),
                 transitionSpec = {
                     (fadeIn(animationSpec = tween(220, delayMillis = 90)) +
                             scaleIn(initialScale = 0.95f, animationSpec = tween(220, delayMillis = 90)))
                         .togetherWith(fadeOut(animationSpec = tween(90)))
                 },
-                label = "MainContentTransition"
-            ) { (editTask, viewTask, tab) ->
+                label = "MainContentTransition",
+                contentKey = { state ->
+                    // Stable key: only trigger animation when switching between modes or items,
+                    // not when the content of an item (like serial number) changes.
+                    val mode = when {
+                        state.warrantyTask != null -> "warranty_${state.warrantyTask.id}"
+                        state.editTask != null -> "edit_${state.editTask.id}"
+                        state.viewTask != null -> "view_${state.viewTask.id}"
+                        else -> "tab_${state.tab}"
+                    }
+                    mode
+                }
+            ) { state ->
+                val editTask = state.editTask
+                val viewTask = state.viewTask
+                val warrantyTask = state.warrantyTask
+                val tab = state.tab
+
                 when {
+                    warrantyTask != null -> {
+                        WarrantyDetailScreen(
+                            item = warrantyTask,
+                            onExportReceipt = {
+                                com.snapreturn.app.presentation.utils.ShareHelper.shareProofOfPurchase(context, warrantyTask)
+                            },
+                            onOpenSupportUrl = { url ->
+                                try {
+                                    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                                    context.startActivity(intent)
+                                } catch (e: Exception) {
+                                    android.util.Log.e("HomeScreen", "Failed to open support URL", e)
+                                }
+                            },
+                            onUpdateSerialNumber = { sn ->
+                                viewModel.updateSerialNumber(warrantyTask.id, sn)
+                                // Update local task in state as well if needed, or just let flow handle it
+                            },
+                            onBackClick = { viewModel.selectTaskForWarranty(null) }
+                        )
+                    }
                     editTask != null -> {
                         Column(
                             modifier = Modifier
@@ -216,6 +263,10 @@ fun HomeScreen(
                                 },
                                 onRevertReturn = {
                                     viewModel.revertReturnedItem(it)
+                                    viewModel.selectTaskForView(null)
+                                },
+                                onViewWarranty = {
+                                    viewModel.selectTaskForWarranty(it)
                                     viewModel.selectTaskForView(null)
                                 },
                                 barcodeManager = viewModel.barcodeManager
@@ -278,18 +329,22 @@ fun HomeScreen(
                         var selectedCategory by remember { mutableStateOf("All") }
                         var selectedTypeFilter by remember { mutableStateOf("Returns") } // "Returns", "Warranties", "Archive"
                         
-                        val categories = remember(tasks) {
-                            listOf("All") + tasks.map { it.category }.distinct().sorted()
+                        val filteredByTypeTasks = remember(tasks, selectedTypeFilter, currentDate) {
+                            tasks.filter {
+                                when (selectedTypeFilter) {
+                                    "Returns" -> !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate)
+                                    "Warranties" -> it.hasWarranty && it.warrantyExpiryDate != null && !it.warrantyExpiryDate.isBefore(currentDate)
+                                    "Archive" -> it.isReturned || it.returnDeadlineDate.isBefore(currentDate)
+                                    else -> true
+                                }
+                            }
+                        }
+
+                        val categories = remember(filteredByTypeTasks) {
+                            listOf("All") + filteredByTypeTasks.map { it.category }.distinct().sorted()
                         }
                         
-                        val filteredTasks = tasks.filter {
-                            when (selectedTypeFilter) {
-                                "Returns" -> !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate)
-                                "Warranties" -> it.hasWarranty && it.warrantyExpiryDate != null && !it.warrantyExpiryDate.isBefore(currentDate)
-                                "Archive" -> it.isReturned || it.returnDeadlineDate.isBefore(currentDate)
-                                else -> true
-                            }
-                        }.filter {
+                        val filteredTasks = filteredByTypeTasks.filter {
                             val matchesSearch = if (searchQuery.isBlank()) true
                             else it.itemName.contains(searchQuery, ignoreCase = true) ||
                                     it.merchantName.contains(searchQuery, ignoreCase = true)
@@ -384,7 +439,7 @@ fun HomeScreen(
                                             FilterChip(
                                                 selected = selectedTypeFilter == "Archive",
                                                 onClick = { selectedTypeFilter = "Archive"; selectedCategory = "All" },
-                                                label = { Text("📦 Archive") },
+                                                label = { Text("📦 Archive (Past Items)") },
                                                 colors = FilterChipDefaults.filterChipColors(
                                                     selectedContainerColor = DarkTeal.copy(alpha = 0.1f),
                                                     selectedLabelColor = DarkTeal,
@@ -408,23 +463,9 @@ fun HomeScreen(
                                     ) {
                                         items(categories) { category ->
                                             val count = if (category == "All") {
-                                                tasks.count { task ->
-                                                    when (selectedTypeFilter) {
-                                                        "Returns" -> !task.isReturned && !task.returnDeadlineDate.isBefore(currentDate)
-                                                        "Warranties" -> task.hasWarranty && task.warrantyExpiryDate != null && !task.warrantyExpiryDate.isBefore(currentDate)
-                                                        "Archive" -> task.isReturned || task.returnDeadlineDate.isBefore(currentDate)
-                                                        else -> true
-                                                    }
-                                                }
+                                                filteredByTypeTasks.size
                                             } else {
-                                                tasks.count { task ->
-                                                    task.category == category && when (selectedTypeFilter) {
-                                                        "Returns" -> !task.isReturned && !task.returnDeadlineDate.isBefore(currentDate)
-                                                        "Warranties" -> task.hasWarranty && task.warrantyExpiryDate != null && !task.warrantyExpiryDate.isBefore(currentDate)
-                                                        "Archive" -> task.isReturned || task.returnDeadlineDate.isBefore(currentDate)
-                                                        else -> true
-                                                    }
-                                                }
+                                                filteredByTypeTasks.count { it.category == category }
                                             }
                                             
                                             FilterChip(

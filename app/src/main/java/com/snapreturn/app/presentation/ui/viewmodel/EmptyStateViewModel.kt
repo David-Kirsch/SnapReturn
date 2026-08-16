@@ -16,6 +16,7 @@ import com.snapreturn.app.presentation.utils.CalendarSyncManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -54,6 +55,15 @@ class EmptyStateViewModel @Inject constructor(
 
     private val _selectedTaskForView = MutableStateFlow<ReceiptItem?>(null)
     val selectedTaskForView: StateFlow<ReceiptItem?> = _selectedTaskForView.asStateFlow()
+
+    private val _selectedTaskIdForWarranty = MutableStateFlow<String?>(null)
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val selectedTaskForWarranty: StateFlow<ReceiptItem?> = _selectedTaskIdForWarranty
+        .flatMapLatest { id ->
+            if (id == null) flowOf(null)
+            else tasks.map { list -> list.find { it.id == id } }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     private val _sessionCategories = MutableStateFlow<Set<String>>(emptySet())
     val sessionCategories: StateFlow<Set<String>> = _sessionCategories.asStateFlow()
@@ -120,6 +130,7 @@ class EmptyStateViewModel @Inject constructor(
             // Reset detail card states
             _selectedTaskForEdit.value = null
             _selectedTaskForView.value = null
+            _selectedTaskIdForWarranty.value = null
         }
     }
 
@@ -155,6 +166,10 @@ class EmptyStateViewModel @Inject constructor(
         _selectedTaskForView.value = task
     }
 
+    fun selectTaskForWarranty(task: ReceiptItem?) {
+        _selectedTaskIdForWarranty.value = task?.id
+    }
+
     fun moveTaskToCategory(task: ReceiptItem, newCategory: String) {
         viewModelScope.launch {
             val updatedTask = task.copy(category = newCategory)
@@ -165,6 +180,15 @@ class EmptyStateViewModel @Inject constructor(
     fun updateTask(task: ReceiptItem) {
         viewModelScope.launch {
             updateReceiptItemUseCase.execute(task)
+        }
+    }
+
+    fun updateSerialNumber(taskId: String, serialNumber: String) {
+        viewModelScope.launch {
+            val task = tasks.value.find { it.id == taskId }
+            if (task != null) {
+                updateReceiptItemUseCase.execute(task.copy(serialNumber = serialNumber))
+            }
         }
     }
 
@@ -331,6 +355,7 @@ class EmptyStateViewModel @Inject constructor(
                 ).toInt(),
                 category = category,
                 merchantName = merchantName,
+                purchaseDate = java.time.LocalDate.now(),
                 isDeadlineManuallyEdited = true,
                 notes = "Added manually"
             )
@@ -372,6 +397,7 @@ class EmptyStateViewModel @Inject constructor(
                 returnPolicyDays = 14,
                 category = "Electronics",
                 merchantName = receipt.merchantName,
+                purchaseDate = receipt.purchaseDate,
                 hasWarranty = true,
                 warrantyMonths = 12,
                 warrantyType = "MANUFACTURER",

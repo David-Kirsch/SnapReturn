@@ -25,6 +25,7 @@ data class ReceiptItem(
     val confidence: String? = null,
     val isDeadlineManuallyEdited: Boolean = false,
     val merchantName: String = "",
+    val purchaseDate: LocalDate = LocalDate.now(),
     val calendarEventId: Long? = null,
     val isReturned: Boolean = false,
     val returnedAt: Long? = null,
@@ -32,6 +33,10 @@ data class ReceiptItem(
     val warrantyMonths: Int = 0,
     val warrantyExpiryDate: LocalDate? = null,
     val warrantyType: String? = null, // "MANUFACTURER", "STORE_PLAN", "NONE"
+    val warrantyCoverageSummary: String = "Covers hardware failure, mechanical defects, and parts & labor.",
+    val warrantyExclusions: String = "Excludes accidental drops, liquid submersion, and cosmetic wear.",
+    val supportUrl: String? = null,
+    val serialNumber: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )
