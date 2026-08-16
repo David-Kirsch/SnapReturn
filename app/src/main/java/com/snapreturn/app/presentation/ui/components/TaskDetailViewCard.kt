@@ -97,14 +97,41 @@ fun TaskDetailViewCard(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
-                Text("🛡️ ACTIVE PROTECTION", fontWeight = FontWeight.ExtraBold, color = DarkTeal, fontSize = 11.sp)
-                Spacer(modifier = Modifier.height(12.dp))
+                val (statusText, statusColor) = when {
+                    task.isReturned -> "Complete" to Color(0xFF047857)
+                    coverageStatus is CoverageStatus.StoreReturnWindowActive -> {
+                        val days = ChronoUnit.DAYS.between(today, coverageStatus.expiry)
+                        (if (days <= 3) "Expiring Soon" else "Active") to (if (days <= 3) Color(0xFFE11D48) else Color(0xFF047857))
+                    }
+                    coverageStatus is CoverageStatus.PrimaryStorePlanActive -> "Active" to Color(0xFF047857)
+                    coverageStatus is CoverageStatus.ManufacturerWarrantyActive -> "Active" to Color(0xFF047857)
+                    coverageStatus is CoverageStatus.CreditCardExtendedActive -> "Active" to Color(0xFF047857)
+                    else -> "Expired" to Color.Gray
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("🛡️ ACTIVE PROTECTION", fontWeight = FontWeight.ExtraBold, color = DarkTeal, fontSize = 11.sp)
+                    Surface(shape = RoundedCornerShape(6.dp), color = statusColor.copy(alpha = 0.1f)) {
+                        Text(
+                            text = statusText.uppercase(),
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = statusColor
+                        )
+                    }
+                }
+                
+                Spacer(modifier = Modifier.height(16.dp))
 
                 if (task.isReturned) {
                     CoverageRow(
                         title = "Item Returned",
-                        status = "Complete",
-                        color = Color(0xFF047857),
+                        color = statusColor,
                         subtitle = "Returned on ${task.returnedAt?.let { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("MMM dd, yyyy")) } ?: "Unknown"}"
                     )
                 } else {
@@ -113,40 +140,35 @@ fun TaskDetailViewCard(
                             val days = ChronoUnit.DAYS.between(today, coverageStatus.expiry)
                             CoverageRow(
                                 title = "Retailer Return Window",
-                                status = if (days <= 3) "Expiring Soon" else "Active",
-                                color = if (days <= 3) Color(0xFFE11D48) else Color(0xFF047857),
+                                color = statusColor,
                                 subtitle = "Return by ${coverageStatus.expiry.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))} ($days days left)"
                             )
                         }
                         is CoverageStatus.PrimaryStorePlanActive -> {
                             CoverageRow(
                                 title = coverageStatus.provider,
-                                status = "Active",
-                                color = Color(0xFF047857),
+                                color = statusColor,
                                 subtitle = "Protection plan expires ${coverageStatus.expiry.format(DateTimeFormatter.ofPattern("MMM yyyy"))}"
                             )
                         }
                         is CoverageStatus.ManufacturerWarrantyActive -> {
                             CoverageRow(
                                 title = "Manufacturer Warranty",
-                                status = "Active",
-                                color = Color(0xFF047857),
+                                color = statusColor,
                                 subtitle = "OEM coverage until ${coverageStatus.expiry.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}"
                             )
                         }
                         is CoverageStatus.CreditCardExtendedActive -> {
                             CoverageRow(
                                 title = coverageStatus.provider,
-                                status = "Active",
-                                color = Color(0xFF047857),
+                                color = statusColor,
                                 subtitle = "Card extension active until ${coverageStatus.expiry.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}"
                             )
                         }
                         CoverageStatus.Expired -> {
                             CoverageRow(
                                 title = "Coverage Ended",
-                                status = "Expired",
-                                color = Color.Gray,
+                                color = statusColor,
                                 subtitle = "All standard return and warranty windows have passed"
                             )
                         }
@@ -313,20 +335,15 @@ fun TaskDetailViewCard(
 }
 
 @Composable
-private fun CoverageRow(title: String, status: String, color: Color, subtitle: String) {
+private fun CoverageRow(title: String, color: Color, subtitle: String) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Surface(shape = CircleShape, color = color.copy(alpha = 0.1f), modifier = Modifier.size(40.dp)) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(if (status == "Expired") Icons.Default.Info else Icons.Default.Check, null, tint = color, modifier = Modifier.size(20.dp))
+                Icon(if (color == Color.Gray) Icons.Default.Info else Icons.Default.Check, null, tint = color, modifier = Modifier.size(20.dp))
             }
         }
         Column {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(title, fontWeight = FontWeight.Bold, color = TextDarkGrey, fontSize = 15.sp)
-                Surface(shape = RoundedCornerShape(6.dp), color = color.copy(alpha = 0.1f)) {
-                    Text(status.uppercase(), modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = color)
-                }
-            }
+            Text(title, fontWeight = FontWeight.Bold, color = TextDarkGrey, fontSize = 15.sp)
             Text(subtitle, fontSize = 12.sp, color = TextMutedGrey)
         }
     }
