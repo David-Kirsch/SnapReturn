@@ -41,6 +41,10 @@ data class ReceiptItemEntity(
     val merchantName: String = "",
     val isReturned: Boolean = false,
     val returnedAt: Long? = null,
+    val hasWarranty: Boolean = false,
+    val warrantyMonths: Int = 0,
+    val warrantyExpiryDate: Long? = null,
+    val warrantyType: String? = null,
     val calendarEventId: Long? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()

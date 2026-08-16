@@ -31,6 +31,7 @@ import com.snapreturn.app.presentation.ui.components.TaskListItem
 import com.snapreturn.app.presentation.ui.viewmodel.EmptyStateViewModel
 import com.snapreturn.app.ui.theme.*
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
 
@@ -375,6 +376,19 @@ private fun ReceiptItem.toUiModel(currentDate: LocalDate, remindersDaysBefore: I
         else -> Icons.Default.ShoppingCart
     }
 
+    var warrantyStatus: String? = null
+    var warrantyDateStr: String? = null
+    
+    if (this.hasWarranty && this.warrantyExpiryDate != null) {
+        val daysUntilWarranty = ChronoUnit.DAYS.between(currentDate, this.warrantyExpiryDate)
+        warrantyStatus = if (daysUntilWarranty >= 0) {
+            "Active warranty ($daysUntilWarranty days left)"
+        } else {
+            "Expired Warranty"
+        }
+        warrantyDateStr = this.warrantyExpiryDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))
+    }
+
     return com.snapreturn.app.presentation.ui.components.TaskListItemData(
         id = this.id,
         icon = if (this.isReturned) Icons.Default.CheckCircle else categoryIcon,
@@ -382,6 +396,11 @@ private fun ReceiptItem.toUiModel(currentDate: LocalDate, remindersDaysBefore: I
         status = status,
         amount = formattedPrice,
         notificationCount = if (daysUntil <= 1 && !this.isReturned) 1 else 0,
-        isOverdue = daysUntil <= remindersDaysBefore && !this.isReturned
+        isOverdue = daysUntil <= remindersDaysBefore && !this.isReturned,
+        merchantName = this.merchantName,
+        deadlineDate = this.returnDeadlineDate.format(DateTimeFormatter.ofPattern("MMM dd")),
+        hasWarranty = this.hasWarranty,
+        warrantyStatus = warrantyStatus,
+        warrantyDate = warrantyDateStr
     )
 }

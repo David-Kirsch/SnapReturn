@@ -37,11 +37,12 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun ItemSelectionScreen(
     receipt: Receipt,
-    onConfirm: (selectedIndices: Set<Int>, merchantName: String, purchaseDate: LocalDate) -> Unit,
+    onConfirm: (selectedItems: List<com.snapreturn.app.domain.model.ReceiptItem>, merchantName: String, purchaseDate: LocalDate) -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var selectedIndices by remember { mutableStateOf(setOf<Int>()) }
+    var itemsState by remember { mutableStateOf(receipt.items) }
     var merchantName by remember { mutableStateOf(receipt.merchantName) }
     var purchaseDate by remember { mutableStateOf(receipt.purchaseDate) }
     var showDatePicker by remember { mutableStateOf(false) }
@@ -140,15 +141,21 @@ fun ItemSelectionScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(bottom = 16.dp)
         ) {
-            itemsIndexed(receipt.items) { index, item ->
+            itemsIndexed(itemsState) { index, item ->
                 ItemSelectionRow(
                     item = item,
+                    purchaseDate = purchaseDate,
                     isSelected = selectedIndices.contains(index),
                     onSelectionChanged = { isSelected ->
                         selectedIndices = if (isSelected) {
                             selectedIndices + index
                         } else {
                             selectedIndices - index
+                        }
+                    },
+                    onItemUpdated = { updatedItem ->
+                        itemsState = itemsState.toMutableList().apply {
+                            set(index, updatedItem)
                         }
                     }
                 )
@@ -188,7 +195,10 @@ fun ItemSelectionScreen(
                 }
 
                 Button(
-                    onClick = { onConfirm(selectedIndices, merchantName, purchaseDate) },
+                    onClick = { 
+                        val selectedItems = itemsState.filterIndexed { index, _ -> selectedIndices.contains(index) }
+                        onConfirm(selectedItems, merchantName, purchaseDate) 
+                    },
                     modifier = Modifier
                         .weight(1f)
                         .height(48.dp),
@@ -256,71 +266,187 @@ fun ItemSelectionScreen(
 @Composable
 private fun ItemSelectionRow(
     item: com.snapreturn.app.domain.model.ReceiptItem,
+    purchaseDate: LocalDate,
     isSelected: Boolean,
     onSelectionChanged: (Boolean) -> Unit,
+    onItemUpdated: (com.snapreturn.app.domain.model.ReceiptItem) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .background(Color.White, shape = RoundedCornerShape(12.dp))
-            .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(12.dp)
     ) {
-        Checkbox(
-            checked = isSelected,
-            onCheckedChange = onSelectionChanged,
-            modifier = Modifier.size(24.dp),
-            colors = CheckboxDefaults.colors(
-                checkedColor = DarkTeal
-            )
-        )
-
-        Spacer(modifier = Modifier.width(12.dp))
-
-        Column(
-            modifier = Modifier.weight(1f)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = item.itemName,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextDarkGrey,
-                    modifier = Modifier.weight(1f)
+            Checkbox(
+                checked = isSelected,
+                onCheckedChange = onSelectionChanged,
+                modifier = Modifier.size(24.dp),
+                colors = CheckboxDefaults.colors(
+                    checkedColor = DarkTeal
                 )
-                
-                Surface(
-                    color = com.snapreturn.app.ui.theme.TaskTileBackground,
-                    shape = RoundedCornerShape(4.dp)
+            )
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(
+                modifier = Modifier.weight(1f)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = item.category,
-                        fontSize = 10.sp,
-                        color = DarkTeal,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        text = item.itemName,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextDarkGrey,
+                        modifier = Modifier.weight(1f)
                     )
+                    
+                    Surface(
+                        color = com.snapreturn.app.ui.theme.TaskTileBackground,
+                        shape = RoundedCornerShape(4.dp)
+                    ) {
+                        Text(
+                            text = item.category,
+                            fontSize = 10.sp,
+                            color = DarkTeal,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                val deadlineText = if (item.returnPolicyDays >= 0) {
+                    "Return by: ${item.returnDeadlineDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}"
+                } else {
+                    "Policy will be fetched after selection"
+                }
+
+                Text(
+                    text = deadlineText,
+                    fontSize = 12.sp,
+                    color = if (item.returnPolicyDays >= 0) TextMutedGrey else DarkTeal,
+                    fontWeight = if (item.returnPolicyDays >= 0) FontWeight.Normal else FontWeight.Medium
+                )
+            }
+        }
+
+        // Warranty Card
+        val durableCategories = listOf("Electronics", "Home", "Jewelry", "Accessories")
+        if (item.hasWarranty || item.category in durableCategories) {
+            Spacer(modifier = Modifier.height(12.dp))
+            
+            Surface(
+                color = LightCanvas,
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("🛡️", fontSize = 16.sp)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            "Warranty Protection", 
+                            fontSize = 14.sp, 
+                            fontWeight = FontWeight.Bold,
+                            color = TextDarkGrey
+                        )
+                    }
+                    
+                    Spacer(modifier = Modifier.height(8.dp))
+                    
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
+                            checked = item.hasWarranty,
+                            onCheckedChange = { checked ->
+                                onItemUpdated(item.copy(
+                                    hasWarranty = checked,
+                                    warrantyType = if (checked && item.warrantyType == null) "MANUFACTURER" else item.warrantyType,
+                                    warrantyMonths = if (checked && item.warrantyMonths == 0) 12 else item.warrantyMonths,
+                                    warrantyExpiryDate = if (checked) purchaseDate.plusMonths((if (item.warrantyMonths == 0) 12 else item.warrantyMonths).toLong()) else null
+                                ))
+                            },
+                            modifier = Modifier.size(24.dp),
+                            colors = CheckboxDefaults.colors(checkedColor = DarkTeal)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (item.warrantyMonths >= 12) {
+                                val yrs = item.warrantyMonths / 12
+                                "Track $yrs-Year ${item.warrantyType ?: "Manufacturer"} Warranty"
+                            } else {
+                                "Track ${item.warrantyMonths}-Month ${item.warrantyType ?: "Manufacturer"} Warranty"
+                            },
+                            fontSize = 13.sp,
+                            color = TextDarkGrey
+                        )
+                    }
+                    
+                    if (item.hasWarranty) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        
+                        val expiryDate = item.warrantyExpiryDate ?: purchaseDate.plusMonths(item.warrantyMonths.toLong())
+                        Text(
+                            "Expires: ${expiryDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}",
+                            fontSize = 12.sp,
+                            color = TextMutedGrey,
+                            modifier = Modifier.padding(start = 32.dp)
+                        )
+                        
+                        Spacer(modifier = Modifier.height(8.dp))
+                        
+                        Row(
+                            modifier = Modifier.padding(start = 32.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            WarrantyChip("1 Yr", item.warrantyMonths == 12) {
+                                onItemUpdated(item.copy(
+                                    warrantyMonths = 12,
+                                    warrantyExpiryDate = purchaseDate.plusMonths(12)
+                                ))
+                            }
+                            WarrantyChip("2 Yrs", item.warrantyMonths == 24) {
+                                onItemUpdated(item.copy(
+                                    warrantyMonths = 24,
+                                    warrantyExpiryDate = purchaseDate.plusMonths(24)
+                                ))
+                            }
+                            WarrantyChip("Custom", item.warrantyMonths != 12 && item.warrantyMonths != 24) {
+                                onItemUpdated(item.copy(
+                                    warrantyMonths = 36,
+                                    warrantyExpiryDate = purchaseDate.plusMonths(36)
+                                ))
+                            }
+                        }
+                    }
                 }
             }
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            val deadlineText = if (item.returnPolicyDays >= 0) {
-                "Return by: ${item.returnDeadlineDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}"
-            } else {
-                "Policy will be fetched after selection"
-            }
-
-            Text(
-                text = deadlineText,
-                fontSize = 12.sp,
-                color = if (item.returnPolicyDays >= 0) TextMutedGrey else DarkTeal,
-                fontWeight = if (item.returnPolicyDays >= 0) FontWeight.Normal else FontWeight.Medium
-            )
         }
+    }
+}
+
+@Composable
+fun WarrantyChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        color = if (selected) DarkTeal else Color.White,
+        shape = RoundedCornerShape(16.dp),
+        border = if (selected) null else androidx.compose.foundation.BorderStroke(1.dp, Color.Black.copy(alpha = 0.1f)),
+        modifier = Modifier.clickable { onClick() }
+    ) {
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (selected) Color.White else TextMutedGrey,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+        )
     }
 }

@@ -232,6 +232,11 @@ class ReceiptRepositoryImpl @Inject constructor(
             receiptDao.getItemsExpiringBetween(startMs, endMs).map { it.toDomainModel() }
         }
 
+    override suspend fun getItemsWithWarrantyExpiringBetween(startMs: Long, endMs: Long): List<ReceiptItem> =
+        withContext(Dispatchers.IO) {
+            receiptDao.getItemsWithWarrantyExpiringBetween(startMs, endMs).map { it.toDomainModel() }
+        }
+
     override fun getExpiredItems(): Flow<List<ReceiptItem>> {
         // Use start of today (midnight) for date comparison, not current time
         val todayStartMs = java.time.LocalDate.now()
@@ -309,6 +314,10 @@ class ReceiptRepositoryImpl @Inject constructor(
             merchantName = this.merchantName,
             isReturned = this.isReturned,
             returnedAt = this.returnedAt,
+            hasWarranty = this.hasWarranty,
+            warrantyMonths = this.warrantyMonths,
+            warrantyExpiryDate = this.warrantyExpiryDate?.atStartOfDay(java.time.ZoneId.systemDefault())?.toInstant()?.toEpochMilli(),
+            warrantyType = this.warrantyType,
             calendarEventId = this.calendarEventId,
             createdAt = this.createdAt
         )
@@ -335,6 +344,10 @@ class ReceiptRepositoryImpl @Inject constructor(
             merchantName = this.merchantName,
             isReturned = this.isReturned,
             returnedAt = this.returnedAt,
+            hasWarranty = this.hasWarranty,
+            warrantyMonths = this.warrantyMonths,
+            warrantyExpiryDate = this.warrantyExpiryDate?.let { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate() },
+            warrantyType = this.warrantyType,
             calendarEventId = this.calendarEventId,
             createdAt = this.createdAt
         )

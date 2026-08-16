@@ -28,6 +28,10 @@ data class ReceiptItem(
     val calendarEventId: Long? = null,
     val isReturned: Boolean = false,
     val returnedAt: Long? = null,
+    val hasWarranty: Boolean = false,
+    val warrantyMonths: Int = 0,
+    val warrantyExpiryDate: LocalDate? = null,
+    val warrantyType: String? = null, // "MANUFACTURER", "STORE_PLAN", "NONE"
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )

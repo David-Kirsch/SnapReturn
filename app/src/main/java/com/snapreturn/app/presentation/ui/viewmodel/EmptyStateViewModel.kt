@@ -342,6 +342,50 @@ class EmptyStateViewModel @Inject constructor(
         }
     }
 
+    fun createTestWarrantyItem() {
+        viewModelScope.launch {
+            val today = java.time.LocalDate.now()
+            // Setting warranty expiry to exactly 30 days from now to trigger the worker check
+            val expiryDate = today.plusDays(30)
+            
+            val receipt = com.snapreturn.app.domain.model.Receipt(
+                id = "test_${System.currentTimeMillis()}",
+                merchantName = "Test Electronics Store",
+                merchantAddress = null,
+                purchaseDate = today.minusMonths(11), // Purchased 11 months ago
+                totalAmount = 499.99,
+                items = emptyList(),
+                imageUri = null,
+                rawOcrText = "Test Warranty",
+                returnPolicy = "Test"
+            )
+
+            val item = ReceiptItem(
+                id = "0",
+                receiptId = receipt.id,
+                itemName = "Test Headphones (30-day expiry)",
+                description = "This item was created for testing warranty reminders.",
+                quantity = 1,
+                unitPrice = 499.99,
+                totalPrice = 499.99,
+                returnDeadlineDate = today.minusDays(1), // Already expired return policy
+                returnPolicyDays = 14,
+                category = "Electronics",
+                merchantName = receipt.merchantName,
+                hasWarranty = true,
+                warrantyMonths = 12,
+                warrantyType = "MANUFACTURER",
+                warrantyExpiryDate = expiryDate,
+                notes = "Test item for 30-day warranty reminder."
+            )
+
+            val result = repository.scanReceipt(receipt.copy(items = listOf(item)))
+            if (result.isSuccess) {
+                refreshData()
+            }
+        }
+    }
+
     fun onScanActionClicked() {
         // Future implementation: navigate to camera/scan screen
     }

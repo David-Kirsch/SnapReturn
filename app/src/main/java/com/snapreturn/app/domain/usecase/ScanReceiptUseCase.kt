@@ -5,18 +5,58 @@ import com.snapreturn.app.data.local.dao.GeminiReceiptParser
 import com.snapreturn.app.domain.model.Receipt
 import com.snapreturn.app.domain.model.ReceiptItem
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 class ScanReceiptUseCase @Inject constructor(
     private val geminiReceiptParser: GeminiReceiptParser
 ) {
-    suspend fun execute(bitmap: Bitmap): Result<Receipt> {
-        return try {
+    suspend fun execute(bitmap: Bitmap): Result<Receipt> = withContext(Dispatchers.IO) {
+        try {
             // Call parseReceiptImage directly passing the image Bitmap
             val parsedReceipt = geminiReceiptParser.parseReceiptImage(bitmap)
             val cleanItems = filterPurchasedItemsOnly(parsedReceipt.items)
+            
+            val durableCategories = listOf("Electronics", "Home", "Jewelry", "Accessories")
+            
+            val itemsWithWarranty = coroutineScope {
+                cleanItems.map { item ->
+                    async {
+                        if (item.warrantyType == null && item.category in durableCategories) {
+                            val warranty = geminiReceiptParser.findWarrantyInfo(
+                                item.itemName, 
+                                parsedReceipt.merchantName ?: "Unknown", 
+                                item.category
+                            )
+                            if (warranty.warrantyMonths > 0) {
+                                item.copy(
+                                    hasWarranty = true,
+                                    warrantyMonths = warranty.warrantyMonths,
+                                    warrantyType = warranty.warrantyType,
+                                    warrantyExpiryDate = parsedReceipt.purchaseDate.plusMonths(warranty.warrantyMonths.toLong()),
+                                    notes = if (item.notes.isNullOrBlank()) warranty.notes else "${item.notes}\nWarranty: ${warranty.notes}"
+                                )
+                            } else {
+                                item
+                            }
+                        } else if (item.warrantyType == "STORE_PLAN") {
+                            // Already has a store plan from receipt extraction
+                            item.copy(
+                                hasWarranty = true,
+                                warrantyExpiryDate = parsedReceipt.purchaseDate.plusMonths(item.warrantyMonths.toLong())
+                            )
+                        } else {
+                            item
+                        }
+                    }
+                }.awaitAll()
+            }
 
-            Result.success(parsedReceipt.copy(items = cleanItems))
+            Result.success(parsedReceipt.copy(items = itemsWithWarranty))
         } catch (e: Exception) {
             Result.failure(e)
         }

@@ -60,6 +60,9 @@ interface ReceiptDao {
     @Query("SELECT * FROM receipt_items WHERE returnDeadlineDate >= :startMs AND returnDeadlineDate <= :endMs AND isReturned = 0")
     suspend fun getItemsExpiringBetween(startMs: Long, endMs: Long): List<ReceiptItemEntity>
 
+    @Query("SELECT * FROM receipt_items WHERE hasWarranty = 1 AND warrantyExpiryDate >= :startMs AND warrantyExpiryDate <= :endMs")
+    suspend fun getItemsWithWarrantyExpiringBetween(startMs: Long, endMs: Long): List<ReceiptItemEntity>
+
     @Query("SELECT * FROM receipt_items WHERE returnDeadlineDate < :nowMs AND isReturned = 0 ORDER BY returnDeadlineDate DESC")
     fun getExpiredItems(nowMs: Long): Flow<List<ReceiptItemEntity>>
 

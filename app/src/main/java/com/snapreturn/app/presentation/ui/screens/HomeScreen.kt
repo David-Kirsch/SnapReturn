@@ -276,19 +276,26 @@ fun HomeScreen(
                     }
                     tab == "tasks" -> {
                         var selectedCategory by remember { mutableStateOf("All") }
+                        var selectedTypeFilter by remember { mutableStateOf("Returns") } // "Returns", "Warranties", "Archive"
+                        
                         val categories = remember(tasks) {
                             listOf("All") + tasks.map { it.category }.distinct().sorted()
                         }
+                        
                         val filteredTasks = tasks.filter {
-                            showPastItems || (!it.isReturned && !it.returnDeadlineDate.isBefore(currentDate))
-                        }
-                            .filter {
-                                val matchesSearch = if (searchQuery.isBlank()) true
-                                else it.itemName.contains(searchQuery, ignoreCase = true) ||
-                                        it.merchantName.contains(searchQuery, ignoreCase = true)
-                                val matchesCategory = if (selectedCategory == "All") true else it.category == selectedCategory
-                                matchesSearch && matchesCategory
+                            when (selectedTypeFilter) {
+                                "Returns" -> !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate)
+                                "Warranties" -> it.hasWarranty && it.warrantyExpiryDate != null && !it.warrantyExpiryDate.isBefore(currentDate)
+                                "Archive" -> it.isReturned || it.returnDeadlineDate.isBefore(currentDate)
+                                else -> true
                             }
+                        }.filter {
+                            val matchesSearch = if (searchQuery.isBlank()) true
+                            else it.itemName.contains(searchQuery, ignoreCase = true) ||
+                                    it.merchantName.contains(searchQuery, ignoreCase = true)
+                            val matchesCategory = if (selectedCategory == "All") true else it.category == selectedCategory
+                            matchesSearch && matchesCategory
+                        }
 
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
@@ -333,28 +340,19 @@ fun HomeScreen(
                                     ) {
                                         item {
                                             FilterChip(
-                                                selected = showPastItems,
-                                                onClick = { viewModel.toggleShowPastItems() },
-                                                label = { Text("Include Past") },
-                                                leadingIcon = {
-                                                    Icon(
-                                                        imageVector = if (showPastItems) Icons.Default.History else Icons.Outlined.History,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(18.dp)
-                                                    )
-                                                },
+                                                selected = selectedTypeFilter == "Returns",
+                                                onClick = { selectedTypeFilter = "Returns"; selectedCategory = "All" },
+                                                label = { Text("⏱️ Active Returns") },
                                                 colors = FilterChipDefaults.filterChipColors(
                                                     selectedContainerColor = DarkTeal.copy(alpha = 0.1f),
                                                     selectedLabelColor = DarkTeal,
-                                                    selectedLeadingIconColor = DarkTeal,
                                                     containerColor = Color.White,
-                                                    labelColor = TextMutedGrey,
-                                                    iconColor = TextMutedGrey
+                                                    labelColor = TextMutedGrey
                                                 ),
                                                 border = FilterChipDefaults.filterChipBorder(
-                                                    borderColor = if (showPastItems) DarkTeal else Color.Black.copy(alpha = 0.05f),
+                                                    borderColor = if (selectedTypeFilter == "Returns") DarkTeal else Color.Black.copy(alpha = 0.05f),
                                                     enabled = true,
-                                                    selected = showPastItems,
+                                                    selected = selectedTypeFilter == "Returns",
                                                     borderWidth = 1.dp
                                                 ),
                                                 shape = RoundedCornerShape(12.dp)
@@ -362,15 +360,73 @@ fun HomeScreen(
                                         }
 
                                         item {
-                                            Box(modifier = Modifier.width(1.dp).height(24.dp).background(Color.Black.copy(alpha = 0.1f)))
+                                            FilterChip(
+                                                selected = selectedTypeFilter == "Warranties",
+                                                onClick = { selectedTypeFilter = "Warranties"; selectedCategory = "All" },
+                                                label = { Text("🛡️ Warranties") },
+                                                colors = FilterChipDefaults.filterChipColors(
+                                                    selectedContainerColor = DarkTeal.copy(alpha = 0.1f),
+                                                    selectedLabelColor = DarkTeal,
+                                                    containerColor = Color.White,
+                                                    labelColor = TextMutedGrey
+                                                ),
+                                                border = FilterChipDefaults.filterChipBorder(
+                                                    borderColor = if (selectedTypeFilter == "Warranties") DarkTeal else Color.Black.copy(alpha = 0.05f),
+                                                    enabled = true,
+                                                    selected = selectedTypeFilter == "Warranties",
+                                                    borderWidth = 1.dp
+                                                ),
+                                                shape = RoundedCornerShape(12.dp)
+                                            )
                                         }
 
+                                        item {
+                                            FilterChip(
+                                                selected = selectedTypeFilter == "Archive",
+                                                onClick = { selectedTypeFilter = "Archive"; selectedCategory = "All" },
+                                                label = { Text("📦 Archive") },
+                                                colors = FilterChipDefaults.filterChipColors(
+                                                    selectedContainerColor = DarkTeal.copy(alpha = 0.1f),
+                                                    selectedLabelColor = DarkTeal,
+                                                    containerColor = Color.White,
+                                                    labelColor = TextMutedGrey
+                                                ),
+                                                border = FilterChipDefaults.filterChipBorder(
+                                                    borderColor = if (selectedTypeFilter == "Archive") DarkTeal else Color.Black.copy(alpha = 0.05f),
+                                                    enabled = true,
+                                                    selected = selectedTypeFilter == "Archive",
+                                                    borderWidth = 1.dp
+                                                ),
+                                                shape = RoundedCornerShape(12.dp)
+                                            )
+                                        }
+                                    }
+
+                                    LazyRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
                                         items(categories) { category ->
                                             val count = if (category == "All") {
-                                                tasks.count { (showPastItems || (!it.isReturned && !it.returnDeadlineDate.isBefore(currentDate))) }
+                                                tasks.count { task ->
+                                                    when (selectedTypeFilter) {
+                                                        "Returns" -> !task.isReturned && !task.returnDeadlineDate.isBefore(currentDate)
+                                                        "Warranties" -> task.hasWarranty && task.warrantyExpiryDate != null && !task.warrantyExpiryDate.isBefore(currentDate)
+                                                        "Archive" -> task.isReturned || task.returnDeadlineDate.isBefore(currentDate)
+                                                        else -> true
+                                                    }
+                                                }
                                             } else {
-                                                tasks.count { it.category == category && (showPastItems || (!it.isReturned && !it.returnDeadlineDate.isBefore(currentDate))) }
+                                                tasks.count { task ->
+                                                    task.category == category && when (selectedTypeFilter) {
+                                                        "Returns" -> !task.isReturned && !task.returnDeadlineDate.isBefore(currentDate)
+                                                        "Warranties" -> task.hasWarranty && task.warrantyExpiryDate != null && !task.warrantyExpiryDate.isBefore(currentDate)
+                                                        "Archive" -> task.isReturned || task.returnDeadlineDate.isBefore(currentDate)
+                                                        else -> true
+                                                    }
+                                                }
                                             }
+                                            
                                             FilterChip(
                                                 selected = selectedCategory == category,
                                                 onClick = { selectedCategory = category },

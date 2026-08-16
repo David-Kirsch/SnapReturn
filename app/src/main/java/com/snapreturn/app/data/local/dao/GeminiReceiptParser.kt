@@ -36,13 +36,25 @@ class GeminiReceiptParser @Inject constructor(
         val name: String,
         val price: Double = 0.0,
         val return_days: Int? = null,
-        val category: String = "Other"
+        val category: String = "Other",
+        // --- Warranty Additions ---
+        val is_protection_plan: Boolean = false, // true if this line is AppleCare, GeekSquad, etc.
+        val plan_covers_item_name: String? = null, // item name this plan attaches to (if identifiable)
+        val warranty_months: Int? = null, // explicitly stated duration (e.g., 24 for 2-year plan)
+        val warranty_type: String? = null // "STORE_PLAN", "MANUFACTURER", or null
     )
 
     data class PolicyResult(
         val returnDays: Int,
         val notes: String?,
         val confidence: String?
+    )
+
+    data class WarrantyLookupResult(
+        val warrantyMonths: Int,
+        val warrantyType: String, // "MANUFACTURER" | "EXTENDED" | "LIFETIME" | "NONE"
+        val confidence: String, // "high" | "low"
+        val notes: String?
     )
 
     /**
@@ -57,6 +69,15 @@ class GeminiReceiptParser @Inject constructor(
     1. PRINTED RECEIPT ONLY: Extract the "return_days" or "return_policy_days" ONLY if a specific return window or "Return by" date is explicitly printed on the receipt (either for the whole receipt or for individual items).
     2. NO GUESSING: If there is no return policy or return window printed on the receipt, set "return_days" and "return_policy_days" to null. DO NOT assume or guess based on the merchant name.
     3. BARCODE EXTRACTION: Look for any barcodes on the receipt. If a barcode string is printed beneath or above the barcode lines, extract it into "barcode_value". Identify its type (e.g., CODE_128, UPC_A, QR_CODE) and set "barcode_format".
+    
+                WARRANTY & PROTECTION PLAN RULES:
+                1. EXPLICIT PLANS ONLY: Look for standalone purchased protection plans, care packs, or warranty line items (e.g., "AppleCare+", "Geek Squad Protection", "2-Yr Protection Plan", "Allstate Extended Warranty", "Asurion").
+                2. If a line item is a protection plan:
+                - Set "is_protection_plan": true
+                - Extract duration in months into "warranty_months" (e.g., "2-Yr" -> 24, "1 Year" -> 12). If unspecified, set to null.
+                - Set "warranty_type": "STORE_PLAN"
+                - If it clearly associates with an adjacent item on the receipt, set "plan_covers_item_name" to that item's exact name.
+                3. For standard retail items without an extra purchased plan, set "is_protection_plan": false, "warranty_months": null, and "warranty_type": null. DO NOT guess manufacturer warranties from the image.
 
                 CATEGORY INSTRUCTIONS:
                 Assign each item to one of these specific categories based on its type:
@@ -84,11 +105,25 @@ class GeminiReceiptParser @Inject constructor(
                   "barcode_format": "CODE_128",
                   "items": [
                     {
-                      "name": "SUNST FLV BMB CHERRY TOM",
-                      "price": 4.99,
-                      "return_days": 30,
-                      "category": "Groceries"
-                    }
+                        "name": "Sony WH-1000XM5 Headphones",
+                        "price": 299.99,
+                        "return_days": 14,
+                        "category": "Electronics",
+                        "is_protection_plan": false,
+                        "plan_covers_item_name": null,
+                        "warranty_months": null,
+                        "warranty_type": null
+                      },
+                      {
+                        "name": "2-Yr Geek Squad Accidental Protection",
+                        "price": 49.99,
+                        "return_days": 14,
+                        "category": "Other",
+                        "is_protection_plan": true,
+                        "plan_covers_item_name": "Sony WH-1000XM5 Headphones",
+                        "warranty_months": 24,
+                        "warranty_type": "STORE_PLAN"
+                       }
                   ]
                 }
 
@@ -160,6 +195,69 @@ class GeminiReceiptParser @Inject constructor(
         }
     }
 
+    /**
+     * Identify the official US manufacturer warranty for an item using Google Search grounding.
+     */
+    suspend fun findWarrantyInfo(itemName: String, brandOrMerchant: String, category: String): WarrantyLookupResult {
+        // Non-durable categories skip network calls
+        if (category in listOf("Groceries", "Clothing", "Accessories")) {
+            return WarrantyLookupResult(
+                warrantyMonths = 0,
+                warrantyType = "NONE",
+                confidence = "high",
+                notes = "Standard consumable/apparel item - no manufacturer limited warranty."
+            )
+        }
+
+        return try {
+            val promptText = """
+                Search for the official US standard manufacturer limited warranty duration for the following product:
+                Product: "$itemName"
+                Brand/Merchant: "$brandOrMerchant"
+                Category: "$category"
+
+                CRITICAL RULES:
+                1. Search for official manufacturer warranty documentation (e.g., Apple 1-Year Limited, Sony 1-Year, Dyson 2-Year).
+                2. Extract duration in integer MONTHS (e.g., 1 Year = 12, 2 Years = 24, 90 Days = 3, Lifetime = 999).
+                3. If standard limited warranty is not found or ambiguous, default to 12 months for Electronics/Appliances with "low" confidence.
+                4. If no warranty applies, set warranty_months to 0 and warranty_type to "NONE".
+
+                Return ONLY valid JSON matching this schema:
+                {
+                  "warranty_months": Int,
+                  "warranty_type": "MANUFACTURER" | "EXTENDED" | "LIFETIME" | "NONE",
+                  "confidence": "high" | "low",
+                  "notes": "Short summary (e.g., '1-year limited hardware warranty covering parts & labor')"
+                }
+            """.trimIndent()
+
+            val response = searchModel.generateContent(promptText)
+            val responseText = response.text ?: throw Exception("Empty response from Search Gemini")
+
+            val jsonString = extractJsonFromResponse(responseText)
+            val adapter = moshi.adapter(Map::class.java)
+            val result = adapter.fromJson(jsonString) as? Map<*, *>
+
+            val monthsValue = result?.get("warranty_months")
+            val months = when (monthsValue) {
+                is Double -> monthsValue.toInt()
+                is Int -> monthsValue
+                is Long -> monthsValue.toInt()
+                is String -> monthsValue.toIntOrNull() ?: 12
+                else -> 12
+            }
+
+            val type = (result?.get("warranty_type") as? String) ?: "MANUFACTURER"
+            val confidence = (result?.get("confidence") as? String) ?: "low"
+            val notes = result?.get("notes") as? String
+
+            WarrantyLookupResult(months, type, confidence, notes)
+        } catch (e: Exception) {
+            Log.w("GeminiReceiptParser", "Failed to fetch warranty info for $itemName", e)
+            WarrantyLookupResult(12, "MANUFACTURER", "low", "Standard 1-year baseline")
+        }
+    }
+
     private fun extractJsonFromResponse(response: String): String {
         val jsonStart = response.indexOf("{")
         val jsonEnd = response.lastIndexOf("}") + 1
@@ -181,12 +279,25 @@ class GeminiReceiptParser @Inject constructor(
 
     private fun ParsedReceipt.toDomainModel(): Receipt {
         val purchaseDate = parsePurchaseDateOrDefault(purchase_date)
-        val merchantNameValue = merchant.takeUnless { it.isNullOrBlank() } ?: "Whole Foods Market"
+        val merchantNameValue = merchant.takeUnless { it.isNullOrBlank() } ?: "Unknown Merchant"
 
-        val domainItems = items.filter { it.price > 0.0 }.map { item ->
+        // Separate standalone purchased protection plans from actual products
+        val protectionPlans = items.filter { it.is_protection_plan }
+        val productItems = items.filter { !it.is_protection_plan && it.price > 0.0 }
+
+        val domainItems = productItems.map { item ->
             // Use -1 as sentinel for "unknown policy" to skip follow-up call if known (>= 0)
             val itemReturnDays = item.return_days ?: -1
             
+            // Check if an explicit store plan on the receipt belongs to this product
+            val matchingPlan = protectionPlans.firstOrNull { plan ->
+                plan.plan_covers_item_name?.contains(item.name, ignoreCase = true) == true ||
+                item.name.contains(plan.plan_covers_item_name ?: "", ignoreCase = true)
+            }
+
+            val finalWarrantyMonths = matchingPlan?.warranty_months ?: item.warranty_months
+            val finalWarrantyType = matchingPlan?.warranty_type ?: item.warranty_type
+
             ReceiptItem(
                 id = "${System.nanoTime()}",
                 receiptId = "${System.currentTimeMillis()}",
@@ -195,17 +306,20 @@ class GeminiReceiptParser @Inject constructor(
                 quantity = 1,
                 unitPrice = item.price,
                 totalPrice = item.price,
-                // If unknown, use a dummy date (yesterday) which won't be seen by user if we handle UI
                 returnDeadlineDate = if (itemReturnDays >= 0) purchaseDate.plusDays(itemReturnDays.toLong()) else purchaseDate.minusDays(1),
                 returnPolicyDays = itemReturnDays,
                 category = item.category,
-                notes = null,
+                notes = if (matchingPlan != null) "Covered by ${matchingPlan.name}" else null,
                 merchantName = merchantNameValue,
+                hasWarranty = finalWarrantyMonths != null && finalWarrantyMonths > 0,
+                warrantyMonths = finalWarrantyMonths ?: 0,
+                warrantyExpiryDate = if (finalWarrantyMonths != null && finalWarrantyMonths > 0) purchaseDate.plusMonths(finalWarrantyMonths.toLong()) else null,
+                warrantyType = finalWarrantyType,
                 createdAt = System.currentTimeMillis()
             )
         }
 
-        val calculatedTotal = total_amount ?: domainItems.sumOf { it.totalPrice }
+        val calculatedTotal = total_amount ?: items.sumOf { it.price }
         val finalReturnPolicy = if (return_policy_days != null) "Return within $return_policy_days days" else "Unknown policy"
 
         return Receipt(
@@ -214,7 +328,34 @@ class GeminiReceiptParser @Inject constructor(
             merchantAddress = null,
             purchaseDate = purchaseDate,
             totalAmount = calculatedTotal,
-            items = domainItems,
+            items = domainItems.ifEmpty { 
+                // Fallback: if we filtered out everything as protection plans or zero price, 
+                // but items isn't empty, map them all as basic items.
+                if (items.isNotEmpty()) {
+                    items.map { item ->
+                        val itemReturnDays = item.return_days ?: -1
+                        ReceiptItem(
+                            id = "${System.nanoTime()}",
+                            receiptId = "${System.currentTimeMillis()}",
+                            itemName = item.name.trim(),
+                            description = null,
+                            quantity = 1,
+                            unitPrice = item.price,
+                            totalPrice = item.price,
+                            returnDeadlineDate = if (itemReturnDays >= 0) purchaseDate.plusDays(itemReturnDays.toLong()) else purchaseDate.minusDays(1),
+                            returnPolicyDays = itemReturnDays,
+                            category = item.category,
+                            notes = null,
+                            merchantName = merchantNameValue,
+                            hasWarranty = item.warranty_months != null && item.warranty_months > 0,
+                            warrantyMonths = item.warranty_months ?: 0,
+                            warrantyExpiryDate = if (item.warranty_months != null && item.warranty_months > 0) purchaseDate.plusMonths(item.warranty_months.toLong()) else null,
+                            warrantyType = item.warranty_type,
+                            createdAt = System.currentTimeMillis()
+                        )
+                    }
+                } else emptyList()
+            },
             imageUri = null,
             barcodeValue = barcode_value,
             barcodeFormat = barcode_format,
