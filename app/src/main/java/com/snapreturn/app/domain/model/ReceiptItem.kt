@@ -118,23 +118,10 @@ data class ReceiptItem(
             return listOfNotNull(returnLayer, mfrLayer)
         }
 
-        val storePlan = coverageLayers.find { it.type == CoverageType.STORE_PROTECTION_PLAN }
         val mfrPlan = coverageLayers.find { it.type == CoverageType.MANUFACTURER_LIMITED }
-        
-        // Use the highest duration among legacy fields and structured layers to ensure sync
-        val effectivePrimaryMonths = maxOf(
-            warrantyMonths,
-            storePlan?.durationMonths ?: 0,
-            mfrPlan?.durationMonths ?: 0
-        ).coerceAtLeast(0)
+        val mfrMonths = (if (warrantyType == "MANUFACTURER") warrantyMonths else mfrPlan?.durationMonths ?: 0).coerceAtLeast(0)
 
         return coverageLayers.map { layer ->
-            val duration = when (layer.type) {
-                CoverageType.STORE_PROTECTION_PLAN, CoverageType.MANUFACTURER_LIMITED -> 
-                    if (warrantyMonths > 0) warrantyMonths else layer.durationMonths
-                else -> layer.durationMonths
-            }
-
             when (layer.type) {
                 CoverageType.RETAILER_RETURN -> layer.copy(
                     startDate = purchaseDate,
@@ -142,16 +129,15 @@ data class ReceiptItem(
                 )
                 CoverageType.STORE_PROTECTION_PLAN -> layer.copy(
                     startDate = purchaseDate,
-                    durationMonths = duration,
-                    expiryDate = purchaseDate.plusMonths(duration.toLong())
+                    expiryDate = purchaseDate.plusMonths(layer.durationMonths.toLong())
                 )
                 CoverageType.MANUFACTURER_LIMITED -> layer.copy(
                     startDate = purchaseDate,
-                    durationMonths = duration,
-                    expiryDate = purchaseDate.plusMonths(duration.toLong())
+                    expiryDate = purchaseDate.plusMonths(layer.durationMonths.toLong())
                 )
                 CoverageType.CREDIT_CARD_EXTENDED -> {
-                    val effectiveStart = purchaseDate.plusMonths(effectivePrimaryMonths.toLong())
+                    // Per user clarification: CC extension starts immediately after Manufacturer ends
+                    val effectiveStart = purchaseDate.plusMonths(mfrMonths.toLong())
                     layer.copy(
                         startDate = effectiveStart,
                         expiryDate = effectiveStart.plusMonths(layer.durationMonths.toLong())
