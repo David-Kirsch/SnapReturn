@@ -55,6 +55,7 @@ data class ReceiptItem(
     val confidence: String? = null,
     val isDeadlineManuallyEdited: Boolean = false,
     val merchantName: String = "",
+    val brand: String? = null,
     val purchaseDate: LocalDate = LocalDate.now(),
     val calendarEventId: Long? = null,
     val isReturned: Boolean = false,

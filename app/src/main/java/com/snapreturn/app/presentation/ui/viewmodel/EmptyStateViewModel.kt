@@ -234,7 +234,7 @@ class EmptyStateViewModel @Inject constructor(
             try {
                 val warranty = receiptParser.findDetailedWarrantyInfo(
                     task.itemName,
-                    task.merchantName,
+                    task.brand ?: task.merchantName,
                     task.category
                 )
                 

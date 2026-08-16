@@ -38,6 +38,7 @@ class GeminiReceiptParser @Inject constructor(
         val price: Double = 0.0,
         val return_days: Int? = null,
         val category: String = "Other",
+        val brand: String? = null, // e.g., "Sony", "Apple", "Nike"
         // --- Warranty Additions ---
         val is_protection_plan: Boolean = false, // true if this line is AppleCare, GeekSquad, etc.
         val plan_covers_item_name: String? = null, // item name this plan attaches to (if identifiable)
@@ -102,8 +103,9 @@ class GeminiReceiptParser @Inject constructor(
                 - If it clearly associates with an adjacent item on the receipt, set "plan_covers_item_name" to that item's exact name.
                 3. For standard retail items without an extra purchased plan, set "is_protection_plan": false, "warranty_months": null, and "warranty_type": null. DO NOT guess manufacturer warranties from the image.
 
-                CATEGORY INSTRUCTIONS:
-                Assign each item to one of these specific categories based on its type:
+                CATEGORY & BRAND INSTRUCTIONS:
+                1. BRAND EXTRACTION: For each item, try to identify the manufacturer or brand name from the description (e.g., if description is "Whoop 4.0 Onyx", brand is "Whoop"). If unknown, set to null.
+                2. CATEGORIES: Assign each item to one of these:
                 - "Clothing" (Apparel, shoes, etc.)
                 - "Electronics" (Computers, TVs, phones, gadgets)
                 - "Jewelry" (Watches, rings, necklaces)
@@ -133,6 +135,7 @@ class GeminiReceiptParser @Inject constructor(
                         "price": 299.99,
                         "return_days": 14,
                         "category": "Electronics",
+                        "brand": "Sony",
                         "is_protection_plan": false,
                         "plan_covers_item_name": null,
                         "warranty_months": null,
@@ -369,6 +372,7 @@ class GeminiReceiptParser @Inject constructor(
                 category = item.category,
                 notes = if (matchingPlan != null) "Covered by ${matchingPlan.name}" else null,
                 merchantName = merchantNameValue,
+                brand = item.brand,
                 purchaseDate = purchaseDate,
                 hasWarranty = finalWarrantyMonths != null && finalWarrantyMonths > 0,
                 warrantyMonths = finalWarrantyMonths ?: 0,
@@ -407,6 +411,7 @@ class GeminiReceiptParser @Inject constructor(
                             category = item.category,
                             notes = null,
                             merchantName = merchantNameValue,
+                            brand = item.brand,
                             purchaseDate = purchaseDate,
                             hasWarranty = item.warranty_months != null && item.warranty_months > 0,
                             warrantyMonths = item.warranty_months ?: 0,

@@ -40,6 +40,7 @@ fun TaskDetailEditCard(
     barcodeManager: BarcodeManager
 ) {
     var title by remember(task) { mutableStateOf(task.itemName) }
+    var brand by remember(task) { mutableStateOf(task.brand ?: "") }
     var priceText by remember(task) { mutableStateOf(String.format(java.util.Locale.US, "%.2f", task.totalPrice)) }
     var notesText by remember(task) { mutableStateOf(task.notes ?: "") }
     var selectedDate by remember(task) { mutableStateOf(task.returnDeadlineDate) }
@@ -82,6 +83,20 @@ fun TaskDetailEditCard(
                     value = title,
                     onValueChange = { title = it },
                     label = { Text("Item Title") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = DarkTeal,
+                        focusedLabelColor = DarkTeal
+                    )
+                )
+
+                OutlinedTextField(
+                    value = brand,
+                    onValueChange = { brand = it },
+                    label = { Text("Brand / Manufacturer") },
+                    placeholder = { Text("e.g. Whoop, Apple, Sony") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
@@ -337,6 +352,7 @@ fun TaskDetailEditCard(
 
                 val updatedTask = task.copy(
                     itemName = title,
+                    brand = brand.ifBlank { null },
                     totalPrice = parsedPrice,
                     notes = notesText.ifBlank { null },
                     returnDeadlineDate = selectedDate,

@@ -40,6 +40,7 @@ data class ReceiptItemEntity(
     val confidence: String? = null,
     val isDeadlineManuallyEdited: Boolean = false,
     val merchantName: String = "",
+    val brand: String? = null,
     val purchaseDate: Long = System.currentTimeMillis(),
     val isReturned: Boolean = false,
     val returnedAt: Long? = null,

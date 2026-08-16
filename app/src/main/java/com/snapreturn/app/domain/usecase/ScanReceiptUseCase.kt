@@ -29,7 +29,7 @@ class ScanReceiptUseCase @Inject constructor(
                         if (item.warrantyType == null && item.category in durableCategories) {
                             val warranty = geminiReceiptParser.findDetailedWarrantyInfo(
                                 item.itemName, 
-                                parsedReceipt.merchantName ?: "Unknown", 
+                                item.brand ?: parsedReceipt.merchantName ?: "Unknown", 
                                 item.category
                             )
                             if (warranty.warranty_months > 0) {
