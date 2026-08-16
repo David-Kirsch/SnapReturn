@@ -228,6 +228,55 @@ class EmptyStateViewModel @Inject constructor(
         }
     }
 
+    fun lookupWarrantyForItem(taskId: String) {
+        viewModelScope.launch {
+            val task = tasks.value.find { it.id == taskId } ?: return@launch
+            try {
+                val warranty = receiptParser.findDetailedWarrantyInfo(
+                    task.itemName,
+                    task.merchantName,
+                    task.category
+                )
+                
+                if (warranty.warranty_months > 0) {
+                    val mfrExpiry = task.purchaseDate.plusMonths(warranty.warranty_months.toLong())
+                    
+                    val primaryLayer = com.snapreturn.app.domain.model.CoverageLayer(
+                        type = com.snapreturn.app.domain.model.CoverageType.MANUFACTURER_LIMITED,
+                        providerName = warranty.provider_name ?: task.merchantName,
+                        durationMonths = warranty.warranty_months,
+                        startDate = task.purchaseDate,
+                        expiryDate = mfrExpiry,
+                        claimPortalUrl = warranty.claim_url,
+                        supportPhone = warranty.support_phone,
+                        coversAccidental = false,
+                        requirements = warranty.requirements,
+                        claimSteps = warranty.claim_steps,
+                        coveredSummary = warranty.covered_summary,
+                        exclusionsSummary = warranty.exclusions_summary
+                    )
+                    
+                    val updatedTask = task.copy(
+                        hasWarranty = true,
+                        warrantyMonths = warranty.warranty_months,
+                        warrantyProviderName = warranty.provider_name,
+                        claimPortalUrl = warranty.claim_url,
+                        supportPhone = warranty.support_phone,
+                        requiredForClaim = warranty.requirements,
+                        claimSteps = warranty.claim_steps,
+                        whatIsCovered = warranty.covered_summary,
+                        whatIsExcluded = warranty.exclusions_summary,
+                        warrantyExpiryDate = mfrExpiry,
+                        coverageLayers = (task.coverageLayers.filter { it.type != com.snapreturn.app.domain.model.CoverageType.MANUFACTURER_LIMITED }) + primaryLayer
+                    )
+                    updateReceiptItemUseCase.execute(updatedTask)
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("EmptyStateViewModel", "Failed to lookup warranty for ${task.itemName}", e)
+            }
+        }
+    }
+
     /** Called from TaskDetailEditCard's save button. */
     fun saveTaskEdits(task: ReceiptItem) {
         viewModelScope.launch {

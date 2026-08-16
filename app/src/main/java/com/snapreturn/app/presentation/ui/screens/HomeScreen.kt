@@ -247,6 +247,9 @@ fun HomeScreen(
                             },
                             onToggleCreditCardCoverage = { hasCoverage ->
                                 viewModel.toggleCreditCardCoverage(warrantyTask.id, hasCoverage)
+                            },
+                            onLookupWarranty = {
+                                viewModel.lookupWarrantyForItem(warrantyTask.id)
                             }
                         )
                     }

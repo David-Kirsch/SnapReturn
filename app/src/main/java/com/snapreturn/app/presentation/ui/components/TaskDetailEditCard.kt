@@ -44,6 +44,12 @@ fun TaskDetailEditCard(
     var notesText by remember(task) { mutableStateOf(task.notes ?: "") }
     var selectedDate by remember(task) { mutableStateOf(task.returnDeadlineDate) }
     var isDeadlineEdited by remember(task) { mutableStateOf(task.isDeadlineManuallyEdited) }
+    
+    // Warranty & Payment States
+    var hasWarranty by remember(task) { mutableStateOf(task.hasWarranty) }
+    var warrantyMonths by remember(task) { mutableStateOf(task.warrantyMonths) }
+    var paymentMethod by remember(task) { mutableStateOf(task.paymentMethod ?: "OTHER") }
+
     var showDatePicker by remember { mutableStateOf(false) }
     var showFullImage by remember { mutableStateOf(false) }
     var showFullBarcode by remember { mutableStateOf(false) }
@@ -97,10 +103,91 @@ fun TaskDetailEditCard(
                         focusedLabelColor = DarkTeal
                     )
                 )
+
+                // Payment Method Selector
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("PAYMENT METHOD", fontWeight = FontWeight.ExtraBold, color = DarkTeal, fontSize = 11.sp)
+                    val paymentOptions = listOf("VISA", "MASTERCARD", "AMEX", "DISCOVER", "CASH", "GIFT_CARD", "OTHER")
+                    var expanded by remember { mutableStateOf(false) }
+                    
+                    ExposedDropdownMenuBox(
+                        expanded = expanded,
+                        onExpandedChange = { expanded = !expanded }
+                    ) {
+                        OutlinedTextField(
+                            value = paymentMethod,
+                            onValueChange = {},
+                            readOnly = true,
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                            modifier = Modifier.menuAnchor().fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = DarkTeal,
+                                focusedLabelColor = DarkTeal
+                            )
+                        )
+                        ExposedDropdownMenu(
+                            expanded = expanded,
+                            onDismissRequest = { expanded = false },
+                            modifier = Modifier.background(Color.White)
+                        ) {
+                            paymentOptions.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option) },
+                                    onClick = {
+                                        paymentMethod = option
+                                        expanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 
-        // 2. Return Deadline Section
+        // 2. Warranty Enrollment Section
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = Color.White,
+            border = BorderStroke(1.dp, Color(0xFFE5E7EB)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("WARRANTY PROTECTION", fontWeight = FontWeight.ExtraBold, color = DarkTeal, fontSize = 11.sp)
+                
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = hasWarranty,
+                        onCheckedChange = { hasWarranty = it },
+                        colors = CheckboxDefaults.colors(checkedColor = DarkTeal)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Track Warranty for this item", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
+                }
+                
+                if (hasWarranty) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        com.snapreturn.app.presentation.ui.screens.WarrantyChip("1 Yr", warrantyMonths == 12) {
+                            warrantyMonths = 12
+                        }
+                        com.snapreturn.app.presentation.ui.screens.WarrantyChip("2 Yrs", warrantyMonths == 24) {
+                            warrantyMonths = 24
+                        }
+                        com.snapreturn.app.presentation.ui.screens.WarrantyChip("Custom", warrantyMonths != 12 && warrantyMonths != 24) {
+                            warrantyMonths = 36
+                        }
+                    }
+                    Text(
+                        "Tracking a $warrantyMonths-month coverage window starting from purchase date.",
+                        fontSize = 11.sp,
+                        color = TextMutedGrey
+                    )
+                }
+            }
+        }
+
+        // 3. Return Deadline Section
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = Color.White,
@@ -239,12 +326,26 @@ fun TaskDetailEditCard(
         Button(
             onClick = {
                 val parsedPrice = priceText.toDoubleOrNull() ?: task.totalPrice
+                
+                // Update structured coverage layers if warranty was toggled/changed
+                val updatedLayers = task.coverageLayers.map { layer ->
+                    if (layer.type == com.snapreturn.app.domain.model.CoverageType.STORE_PROTECTION_PLAN || 
+                        layer.type == com.snapreturn.app.domain.model.CoverageType.MANUFACTURER_LIMITED) {
+                        layer.copy(durationMonths = warrantyMonths)
+                    } else layer
+                }
+
                 val updatedTask = task.copy(
                     itemName = title,
                     totalPrice = parsedPrice,
                     notes = notesText.ifBlank { null },
                     returnDeadlineDate = selectedDate,
-                    isDeadlineManuallyEdited = isDeadlineEdited
+                    isDeadlineManuallyEdited = isDeadlineEdited,
+                    hasWarranty = hasWarranty,
+                    warrantyMonths = warrantyMonths,
+                    warrantyExpiryDate = if (hasWarranty) task.purchaseDate.plusMonths(warrantyMonths.toLong()) else null,
+                    paymentMethod = paymentMethod,
+                    coverageLayers = updatedLayers
                 )
                 onSaveTask(updatedTask)
             },

@@ -37,7 +37,8 @@ fun WarrantyDetailScreen(
     onOpenSupportUrl: (String) -> Unit,
     onCallPhone: (String) -> Unit,
     onUpdateSerialNumber: (String) -> Unit,
-    onToggleCreditCardCoverage: ((Boolean) -> Unit)? = null
+    onToggleCreditCardCoverage: ((Boolean) -> Unit)? = null,
+    onLookupWarranty: (() -> Unit)? = null
 ) {
     val today = LocalDate.now()
     
@@ -213,6 +214,19 @@ fun WarrantyDetailScreen(
                         CoverageStatus.Expired -> {
                             CoverageHeader("Coverage Expired", "Ended", Color.Gray)
                             Text("All known warranty and return windows for this item have concluded.", fontSize = 13.sp, color = TextMutedGrey)
+                        }
+                    }
+
+                    // On-demand AI Warranty Lookup
+                    if (!item.hasWarranty || item.coverageLayers.none { it.type == CoverageType.MANUFACTURER_LIMITED }) {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        OutlinedButton(
+                            onClick = { onLookupWarranty?.invoke() },
+                            modifier = Modifier.fillMaxWidth().height(44.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, DarkTeal.copy(alpha = 0.2f))
+                        ) {
+                            Text("🔎 Missing Warranty Info? Search Official Coverage", fontSize = 12.sp, color = DarkTeal, fontWeight = FontWeight.Bold)
                         }
                     }
 
