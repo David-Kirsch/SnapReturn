@@ -121,7 +121,7 @@ data class ReceiptItem(
         val mfrPlan = coverageLayers.find { it.type == CoverageType.MANUFACTURER_LIMITED }
         val mfrMonths = (if (warrantyType == "MANUFACTURER") warrantyMonths else mfrPlan?.durationMonths ?: 0).coerceAtLeast(0)
 
-        return coverageLayers.map { layer ->
+        val mappedLayers = coverageLayers.map { layer ->
             when (layer.type) {
                 CoverageType.RETAILER_RETURN -> layer.copy(
                     startDate = purchaseDate,
@@ -149,6 +149,17 @@ data class ReceiptItem(
                 )
             }
         }
+
+        // Return sorted by priority then start date to ensure logical UI order
+        return mappedLayers.sortedWith(compareBy({ 
+            when(it.type) {
+                CoverageType.RETAILER_RETURN -> 1
+                CoverageType.CREDIT_CARD_PURCHASE_PROTECTION -> 2
+                CoverageType.STORE_PROTECTION_PLAN -> 3
+                CoverageType.MANUFACTURER_LIMITED -> 4
+                CoverageType.CREDIT_CARD_EXTENDED -> 5
+            }
+        }, { it.startDate }))
     }
 
     /**
