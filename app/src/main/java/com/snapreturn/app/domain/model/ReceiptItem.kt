@@ -119,13 +119,21 @@ data class ReceiptItem(
 
         val storePlan = coverageLayers.find { it.type == CoverageType.STORE_PROTECTION_PLAN }
         val mfrPlan = coverageLayers.find { it.type == CoverageType.MANUFACTURER_LIMITED }
-        val primaryMonths = maxOf(
+        
+        // Use the highest duration among legacy fields and structured layers to ensure sync
+        val effectivePrimaryMonths = maxOf(
             warrantyMonths,
             storePlan?.durationMonths ?: 0,
             mfrPlan?.durationMonths ?: 0
-        )
+        ).coerceAtLeast(0)
 
         return coverageLayers.map { layer ->
+            val duration = when (layer.type) {
+                CoverageType.STORE_PROTECTION_PLAN, CoverageType.MANUFACTURER_LIMITED -> 
+                    if (warrantyMonths > 0) warrantyMonths else layer.durationMonths
+                else -> layer.durationMonths
+            }
+
             when (layer.type) {
                 CoverageType.RETAILER_RETURN -> layer.copy(
                     startDate = purchaseDate,
@@ -133,14 +141,16 @@ data class ReceiptItem(
                 )
                 CoverageType.STORE_PROTECTION_PLAN -> layer.copy(
                     startDate = purchaseDate,
-                    expiryDate = purchaseDate.plusMonths(layer.durationMonths.toLong())
+                    durationMonths = duration,
+                    expiryDate = purchaseDate.plusMonths(duration.toLong())
                 )
                 CoverageType.MANUFACTURER_LIMITED -> layer.copy(
                     startDate = purchaseDate,
-                    expiryDate = purchaseDate.plusMonths(layer.durationMonths.toLong())
+                    durationMonths = duration,
+                    expiryDate = purchaseDate.plusMonths(duration.toLong())
                 )
                 CoverageType.CREDIT_CARD_EXTENDED -> {
-                    val effectiveStart = purchaseDate.plusMonths(primaryMonths.toLong())
+                    val effectiveStart = purchaseDate.plusMonths(effectivePrimaryMonths.toLong())
                     layer.copy(
                         startDate = effectiveStart,
                         expiryDate = effectiveStart.plusMonths(layer.durationMonths.toLong())
@@ -160,39 +170,48 @@ data class ReceiptItem(
     fun determineActiveCoverage(currentDate: LocalDate = LocalDate.now()): CoverageStatus {
         val layers = getCalculatedCoverageLayers()
 
-        // 1. Retailer Return Window
-        if (!isReturned && !currentDate.isAfter(returnDeadlineDate) && returnPolicyDays >= 0) {
-            return CoverageStatus.StoreReturnWindowActive(returnDeadlineDate)
+        // Check explicit coverage layers in priority order
+        val sortedLayers = layers.sortedBy { 
+            when (it.type) {
+                CoverageType.RETAILER_RETURN -> 1
+                CoverageType.STORE_PROTECTION_PLAN -> 2
+                CoverageType.MANUFACTURER_LIMITED -> 3
+                CoverageType.CREDIT_CARD_EXTENDED -> 4
+                CoverageType.CREDIT_CARD_PURCHASE_PROTECTION -> 5
+            }
         }
 
-        // 2. Paid Store Protection Plan
-        val storePlan = layers.find { it.type == CoverageType.STORE_PROTECTION_PLAN }
-        if (storePlan != null && !currentDate.isBefore(storePlan.startDate) && !currentDate.isAfter(storePlan.expiryDate)) {
-            return CoverageStatus.PrimaryStorePlanActive(
-                provider = storePlan.providerName,
-                expiry = storePlan.expiryDate,
-                coversAccidental = storePlan.coversAccidental
-            )
-        }
-
-        // 3. Manufacturer Limited Warranty
-        val mfrPlan = layers.find { it.type == CoverageType.MANUFACTURER_LIMITED }
-        if (mfrPlan != null && !currentDate.isBefore(mfrPlan.startDate) && !currentDate.isAfter(mfrPlan.expiryDate)) {
-            return CoverageStatus.ManufacturerWarrantyActive(
-                provider = mfrPlan.providerName,
-                expiry = mfrPlan.expiryDate,
-                coversAccidental = mfrPlan.coversAccidental
-            )
-        }
-
-        // 4. Credit Card Extended Warranty
-        val cardPlan = layers.find { it.type == CoverageType.CREDIT_CARD_EXTENDED }
-        if (cardPlan != null && !currentDate.isBefore(cardPlan.startDate) && !currentDate.isAfter(cardPlan.expiryDate)) {
-            return CoverageStatus.CreditCardExtendedActive(
-                provider = cardPlan.providerName,
-                expiry = cardPlan.expiryDate,
-                requiresOemDenial = true
-            )
+        for (layer in sortedLayers) {
+            val isReturnLayer = layer.type == CoverageType.RETAILER_RETURN
+            
+            // Skip return window if item is already marked as returned
+            if (isReturnLayer && isReturned) continue
+            
+            if (!currentDate.isBefore(layer.startDate) && !currentDate.isAfter(layer.expiryDate)) {
+                return when (layer.type) {
+                    CoverageType.RETAILER_RETURN -> CoverageStatus.StoreReturnWindowActive(layer.expiryDate)
+                    CoverageType.STORE_PROTECTION_PLAN -> CoverageStatus.PrimaryStorePlanActive(
+                        provider = layer.providerName,
+                        expiry = layer.expiryDate,
+                        coversAccidental = layer.coversAccidental
+                    )
+                    CoverageType.MANUFACTURER_LIMITED -> CoverageStatus.ManufacturerWarrantyActive(
+                        provider = layer.providerName,
+                        expiry = layer.expiryDate,
+                        coversAccidental = layer.coversAccidental
+                    )
+                    CoverageType.CREDIT_CARD_EXTENDED -> CoverageStatus.CreditCardExtendedActive(
+                        provider = layer.providerName,
+                        expiry = layer.expiryDate,
+                        requiresOemDenial = true
+                    )
+                    CoverageType.CREDIT_CARD_PURCHASE_PROTECTION -> CoverageStatus.PrimaryStorePlanActive(
+                        provider = layer.providerName,
+                        expiry = layer.expiryDate,
+                        coversAccidental = true // Usually covers damage/theft
+                    )
+                }
+            }
         }
 
         return CoverageStatus.Expired

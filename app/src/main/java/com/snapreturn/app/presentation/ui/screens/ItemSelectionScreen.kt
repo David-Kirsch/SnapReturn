@@ -249,18 +249,32 @@ fun ItemSelectionScreen(
                         
                         // Automatically update all item deadlines/expiries based on the new purchase date
                         itemsState = itemsState.map { item ->
+                            val newReturnDeadline = if (item.returnPolicyDays >= 0) {
+                                newDate.plusDays(item.returnPolicyDays.toLong())
+                            } else {
+                                newDate.minusDays(1)
+                            }
+                            
+                            val updatedLayers = item.coverageLayers.map { layer ->
+                                when (layer.type) {
+                                    com.snapreturn.app.domain.model.CoverageType.RETAILER_RETURN -> 
+                                        layer.copy(startDate = newDate, expiryDate = newReturnDeadline)
+                                    com.snapreturn.app.domain.model.CoverageType.STORE_PROTECTION_PLAN,
+                                    com.snapreturn.app.domain.model.CoverageType.MANUFACTURER_LIMITED -> 
+                                        layer.copy(startDate = newDate, expiryDate = newDate.plusMonths(layer.durationMonths.toLong()))
+                                    else -> layer
+                                }
+                            }
+
                             item.copy(
                                 purchaseDate = newDate,
-                                returnDeadlineDate = if (item.returnPolicyDays >= 0) {
-                                    newDate.plusDays(item.returnPolicyDays.toLong())
-                                } else {
-                                    newDate.minusDays(1) // Maintain sentinel for "unknown"
-                                },
+                                returnDeadlineDate = newReturnDeadline,
                                 warrantyExpiryDate = if (item.hasWarranty) {
                                     newDate.plusMonths(item.warrantyMonths.toLong())
                                 } else {
                                     null
-                                }
+                                },
+                                coverageLayers = updatedLayers
                             )
                         }
                     }
@@ -385,11 +399,23 @@ private fun ItemSelectionRow(
                         Checkbox(
                             checked = item.hasWarranty,
                             onCheckedChange = { checked ->
+                                val newMonths = if (checked && item.warrantyMonths == 0) 12 else item.warrantyMonths
+                                val newType = if (checked && item.warrantyType == null) "MANUFACTURER" else item.warrantyType
+                                
+                                // Sync coverage layers list if it exists
+                                val updatedLayers = item.coverageLayers.map { layer ->
+                                    if (layer.type == com.snapreturn.app.domain.model.CoverageType.STORE_PROTECTION_PLAN || 
+                                        layer.type == com.snapreturn.app.domain.model.CoverageType.MANUFACTURER_LIMITED) {
+                                        layer.copy(durationMonths = newMonths)
+                                    } else layer
+                                }
+
                                 onItemUpdated(item.copy(
                                     hasWarranty = checked,
-                                    warrantyType = if (checked && item.warrantyType == null) "MANUFACTURER" else item.warrantyType,
-                                    warrantyMonths = if (checked && item.warrantyMonths == 0) 12 else item.warrantyMonths,
-                                    warrantyExpiryDate = if (checked) purchaseDate.plusMonths((if (item.warrantyMonths == 0) 12 else item.warrantyMonths).toLong()) else null
+                                    warrantyType = newType,
+                                    warrantyMonths = newMonths,
+                                    warrantyExpiryDate = if (checked) purchaseDate.plusMonths(newMonths.toLong()) else null,
+                                    coverageLayers = updatedLayers
                                 ))
                             },
                             modifier = Modifier.size(24.dp),
@@ -426,21 +452,42 @@ private fun ItemSelectionRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             WarrantyChip("1 Yr", item.warrantyMonths == 12) {
+                                val updatedLayers = item.coverageLayers.map { layer ->
+                                    if (layer.type == com.snapreturn.app.domain.model.CoverageType.STORE_PROTECTION_PLAN || 
+                                        layer.type == com.snapreturn.app.domain.model.CoverageType.MANUFACTURER_LIMITED) {
+                                        layer.copy(durationMonths = 12)
+                                    } else layer
+                                }
                                 onItemUpdated(item.copy(
                                     warrantyMonths = 12,
-                                    warrantyExpiryDate = purchaseDate.plusMonths(12)
+                                    warrantyExpiryDate = purchaseDate.plusMonths(12),
+                                    coverageLayers = updatedLayers
                                 ))
                             }
                             WarrantyChip("2 Yrs", item.warrantyMonths == 24) {
+                                val updatedLayers = item.coverageLayers.map { layer ->
+                                    if (layer.type == com.snapreturn.app.domain.model.CoverageType.STORE_PROTECTION_PLAN || 
+                                        layer.type == com.snapreturn.app.domain.model.CoverageType.MANUFACTURER_LIMITED) {
+                                        layer.copy(durationMonths = 24)
+                                    } else layer
+                                }
                                 onItemUpdated(item.copy(
                                     warrantyMonths = 24,
-                                    warrantyExpiryDate = purchaseDate.plusMonths(24)
+                                    warrantyExpiryDate = purchaseDate.plusMonths(24),
+                                    coverageLayers = updatedLayers
                                 ))
                             }
                             WarrantyChip("Custom", item.warrantyMonths != 12 && item.warrantyMonths != 24) {
+                                val updatedLayers = item.coverageLayers.map { layer ->
+                                    if (layer.type == com.snapreturn.app.domain.model.CoverageType.STORE_PROTECTION_PLAN || 
+                                        layer.type == com.snapreturn.app.domain.model.CoverageType.MANUFACTURER_LIMITED) {
+                                        layer.copy(durationMonths = 36)
+                                    } else layer
+                                }
                                 onItemUpdated(item.copy(
                                     warrantyMonths = 36,
-                                    warrantyExpiryDate = purchaseDate.plusMonths(36)
+                                    warrantyExpiryDate = purchaseDate.plusMonths(36),
+                                    coverageLayers = updatedLayers
                                 ))
                             }
                         }
