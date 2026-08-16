@@ -102,7 +102,7 @@ fun WarrantyDetailScreen(
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Coverage active: ${item.purchaseDate} → ${expiry.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}",
+                        text = "Coverage active: ${item.purchaseDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))} → ${expiry.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}",
                         fontSize = 12.sp,
                         color = TextMutedGrey
                     )

@@ -118,6 +118,7 @@ class ScanViewModel @Inject constructor(
                         // Ensure all items inherit the receipt's global metadata (image, barcode)
                         val baseItem = item.copy(
                             merchantName = merchantName,
+                            purchaseDate = purchaseDate,
                             imageUri = currentState.receipt.imageUri,
                             barcodeValue = currentState.receipt.barcodeValue,
                             barcodeFormat = currentState.receipt.barcodeFormat
