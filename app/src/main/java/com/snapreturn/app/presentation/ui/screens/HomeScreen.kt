@@ -213,6 +213,14 @@ fun HomeScreen(
                                     android.util.Log.e("HomeScreen", "Failed to open support URL", e)
                                 }
                             },
+                            onCallPhone = { phone ->
+                                try {
+                                    val intent = android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:$phone"))
+                                    context.startActivity(intent)
+                                } catch (e: Exception) {
+                                    android.util.Log.e("HomeScreen", "Failed to call phone", e)
+                                }
+                            },
                             onUpdateSerialNumber = { sn ->
                                 viewModel.updateSerialNumber(warrantyTask.id, sn)
                                 // Update local task in state as well if needed, or just let flow handle it

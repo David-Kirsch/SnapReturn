@@ -50,11 +50,18 @@ class GeminiReceiptParser @Inject constructor(
         val confidence: String?
     )
 
-    data class WarrantyLookupResult(
-        val warrantyMonths: Int,
-        val warrantyType: String, // "MANUFACTURER" | "EXTENDED" | "LIFETIME" | "NONE"
-        val confidence: String, // "high" | "low"
-        val notes: String?
+    @JsonClass(generateAdapter = true)
+    data class DetailedWarrantyResult(
+        val warranty_months: Int,
+        val warranty_type: String, // "MANUFACTURER" | "STORE_PLAN" | "LIFETIME" | "NONE"
+        val provider_name: String?, // e.g. "Sony Electronics"
+        val claim_url: String?, // e.g. "https://us.esupport.sony.com"
+        val support_phone: String?, // e.g. "1-800-222-7669"
+        val requirements: List<String>, // ["Serial Number (on ear cup)", "Original Receipt / Invoice"]
+        val claim_steps: List<String>, // ["Locate serial number on headband", "Submit proof of purchase online", "Ship with prepaid label"]
+        val covered_summary: String?, // "Internal hardware failure, speaker driver defect, charging failure"
+        val exclusions_summary: String?, // "Cracked headband from drops, liquid immersion, ear pad foam wear"
+        val confidence: String
     )
 
     /**
@@ -196,65 +203,84 @@ class GeminiReceiptParser @Inject constructor(
     }
 
     /**
-     * Identify the official US manufacturer warranty for an item using Google Search grounding.
+     * Identify the official US manufacturer warranty and claim filing process for an item using Google Search grounding.
      */
-    suspend fun findWarrantyInfo(itemName: String, brandOrMerchant: String, category: String): WarrantyLookupResult {
-        // Non-durable categories skip network calls
-        if (category in listOf("Groceries", "Clothing", "Accessories")) {
-            return WarrantyLookupResult(
-                warrantyMonths = 0,
-                warrantyType = "NONE",
-                confidence = "high",
-                notes = "Standard consumable/apparel item - no manufacturer limited warranty."
+    suspend fun findDetailedWarrantyInfo(
+        itemName: String,
+        brandOrMerchant: String,
+        category: String
+    ): DetailedWarrantyResult {
+        val nonDurable = listOf("Groceries", "Clothing", "Accessories")
+        if (category in nonDurable) {
+            return DetailedWarrantyResult(
+                warranty_months = 0,
+                warranty_type = "NONE",
+                provider_name = null,
+                claim_url = null,
+                support_phone = null,
+                requirements = emptyList(),
+                claim_steps = emptyList(),
+                covered_summary = null,
+                exclusions_summary = null,
+                confidence = "high"
             )
         }
 
         return try {
             val promptText = """
-                Search for the official US standard manufacturer limited warranty duration for the following product:
-                Product: "$itemName"
+                Search for the official US standard manufacturer warranty and claim filing process for:
+                Item: "$itemName"
                 Brand/Merchant: "$brandOrMerchant"
                 Category: "$category"
 
-                CRITICAL RULES:
-                1. Search for official manufacturer warranty documentation (e.g., Apple 1-Year Limited, Sony 1-Year, Dyson 2-Year).
-                2. Extract duration in integer MONTHS (e.g., 1 Year = 12, 2 Years = 24, 90 Days = 3, Lifetime = 999).
-                3. If standard limited warranty is not found or ambiguous, default to 12 months for Electronics/Appliances with "low" confidence.
-                4. If no warranty applies, set warranty_months to 0 and warranty_type to "NONE".
+                Extract accurate and specific claim details from official manufacturer support documentation.
 
-                Return ONLY valid JSON matching this schema:
+                Schema required (respond ONLY with valid JSON):
                 {
-                  "warranty_months": Int,
-                  "warranty_type": "MANUFACTURER" | "EXTENDED" | "LIFETIME" | "NONE",
-                  "confidence": "high" | "low",
-                  "notes": "Short summary (e.g., '1-year limited hardware warranty covering parts & labor')"
+                  "warranty_months": Int, // standard duration (e.g. 12, 24). Default to 12 for electronics if ambiguous.
+                  "warranty_type": "MANUFACTURER" | "STORE_PLAN" | "LIFETIME" | "NONE",
+                  "provider_name": "Official manufacturer name or brand",
+                  "claim_url": "Direct official support URL to register/file a claim or check coverage",
+                  "support_phone": "Official US customer support phone number if readily available, else null",
+                  "requirements": [
+                    "Item 1 needed (e.g. Serial Number on bottom of device)",
+                    "Item 2 needed (e.g. Itemized Store Receipt / Invoice)"
+                  ],
+                  "claim_steps": [
+                    "Step 1: Locate the serial number on the unit or packaging",
+                    "Step 2: Visit the support portal or call the helpline",
+                    "Step 3: Upload your exported proof of purchase receipt"
+                  ],
+                  "covered_summary": "Specific components and failures covered under standard warranty",
+                  "exclusions_summary": "Specific exclusions (e.g., accidental drop, liquid damage, cosmetic wear)",
+                  "confidence": "high" | "low"
                 }
             """.trimIndent()
 
             val response = searchModel.generateContent(promptText)
-            val responseText = response.text ?: throw Exception("Empty response from Search Gemini")
-
+            val responseText = response.text ?: throw Exception("Empty search response")
             val jsonString = extractJsonFromResponse(responseText)
-            val adapter = moshi.adapter(Map::class.java)
-            val result = adapter.fromJson(jsonString) as? Map<*, *>
 
-            val monthsValue = result?.get("warranty_months")
-            val months = when (monthsValue) {
-                is Double -> monthsValue.toInt()
-                is Int -> monthsValue
-                is Long -> monthsValue.toInt()
-                is String -> monthsValue.toIntOrNull() ?: 12
-                else -> 12
-            }
-
-            val type = (result?.get("warranty_type") as? String) ?: "MANUFACTURER"
-            val confidence = (result?.get("confidence") as? String) ?: "low"
-            val notes = result?.get("notes") as? String
-
-            WarrantyLookupResult(months, type, confidence, notes)
+            val adapter = moshi.adapter(DetailedWarrantyResult::class.java)
+            adapter.fromJson(jsonString) ?: throw Exception("Failed to deserialize warranty data")
         } catch (e: Exception) {
-            Log.w("GeminiReceiptParser", "Failed to fetch warranty info for $itemName", e)
-            WarrantyLookupResult(12, "MANUFACTURER", "low", "Standard 1-year baseline")
+            Log.e("GeminiReceiptParser", "Error fetching detailed warranty for $itemName", e)
+            DetailedWarrantyResult(
+                warranty_months = 12,
+                warranty_type = "MANUFACTURER",
+                provider_name = brandOrMerchant,
+                claim_url = null,
+                support_phone = null,
+                requirements = listOf("Serial Number", "Proof of Purchase Receipt"),
+                claim_steps = listOf(
+                    "Locate your item serial number",
+                    "Export your proof-of-purchase receipt from SnapReturn",
+                    "Contact $brandOrMerchant support to initiate repair/replacement"
+                ),
+                covered_summary = "Hardware defects, manufacturing flaws, parts & labor.",
+                exclusions_summary = "Accidental drops, physical damage, and liquid spills.",
+                confidence = "low"
+            )
         }
     }
 

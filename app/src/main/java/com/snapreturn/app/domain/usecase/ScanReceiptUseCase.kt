@@ -27,18 +27,25 @@ class ScanReceiptUseCase @Inject constructor(
                 cleanItems.map { item ->
                     async {
                         if (item.warrantyType == null && item.category in durableCategories) {
-                            val warranty = geminiReceiptParser.findWarrantyInfo(
+                            val warranty = geminiReceiptParser.findDetailedWarrantyInfo(
                                 item.itemName, 
                                 parsedReceipt.merchantName ?: "Unknown", 
                                 item.category
                             )
-                            if (warranty.warrantyMonths > 0) {
+                            if (warranty.warranty_months > 0) {
                                 item.copy(
                                     hasWarranty = true,
-                                    warrantyMonths = warranty.warrantyMonths,
-                                    warrantyType = warranty.warrantyType,
-                                    warrantyExpiryDate = parsedReceipt.purchaseDate.plusMonths(warranty.warrantyMonths.toLong()),
-                                    notes = if (item.notes.isNullOrBlank()) warranty.notes else "${item.notes}\nWarranty: ${warranty.notes}"
+                                    warrantyMonths = warranty.warranty_months,
+                                    warrantyType = warranty.warranty_type,
+                                    warrantyProviderName = warranty.provider_name,
+                                    claimPortalUrl = warranty.claim_url,
+                                    supportPhone = warranty.support_phone,
+                                    requiredForClaim = warranty.requirements,
+                                    claimSteps = warranty.claim_steps,
+                                    whatIsCovered = warranty.covered_summary,
+                                    whatIsExcluded = warranty.exclusions_summary,
+                                    warrantyExpiryDate = parsedReceipt.purchaseDate.plusMonths(warranty.warranty_months.toLong()),
+                                    notes = if (item.notes.isNullOrBlank()) warranty.covered_summary else "${item.notes}\nWarranty: ${warranty.covered_summary}"
                                 )
                             } else {
                                 item

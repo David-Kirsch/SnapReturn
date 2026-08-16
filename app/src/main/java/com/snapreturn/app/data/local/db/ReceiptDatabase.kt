@@ -22,9 +22,10 @@ import com.snapreturn.app.data.local.entities.ReceiptItemEntity
  */
 @Database(
     entities = [ReceiptEntity::class, ReceiptItemEntity::class],
-    version = 7,
+    version = 8, // Incrementing version due to new warranty fields and list storage
     exportSchema = true
 )
+@androidx.room.TypeConverters(RoomConverters::class)
 abstract class ReceiptDatabase : RoomDatabase() {
 
     /**

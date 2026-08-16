@@ -42,14 +42,21 @@ data class ReceiptItemEntity(
     val purchaseDate: Long = System.currentTimeMillis(),
     val isReturned: Boolean = false,
     val returnedAt: Long? = null,
+
+    // --- Actionable Warranty Fields ---
     val hasWarranty: Boolean = false,
     val warrantyMonths: Int = 0,
     val warrantyExpiryDate: Long? = null,
     val warrantyType: String? = null,
-    val warrantyCoverageSummary: String = "Covers hardware failure, mechanical defects, and parts & labor.",
-    val warrantyExclusions: String = "Excludes accidental drops, liquid submersion, and cosmetic wear.",
-    val supportUrl: String? = null,
+    val warrantyProviderName: String? = null,
+    val claimPortalUrl: String? = null,
+    val supportPhone: String? = null,
+    val requiredForClaim: List<String> = emptyList(),
+    val claimSteps: List<String> = emptyList(),
+    val whatIsCovered: String? = null,
+    val whatIsExcluded: String? = null,
     val serialNumber: String? = null,
+
     val calendarEventId: Long? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
