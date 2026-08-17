@@ -1,0 +1,68 @@
+package com.davidkirsch.snapreturn.data.local.db
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import com.davidkirsch.snapreturn.data.local.dao.ReceiptDao
+import com.davidkirsch.snapreturn.data.local.entities.ReceiptEntity
+import com.davidkirsch.snapreturn.data.local.entities.ReceiptItemEntity
+
+/**
+ * Room Database for SnapReturn app.
+ * Manages persistence of receipt scans and associated line-item return deadlines.
+ *
+ * Entities:
+ * - ReceiptEntity: Represents a scanned receipt (merchant, purchase date, return policy, etc.)
+ * - ReceiptItemEntity: Represents an individual line item with a return deadline
+ *
+ * Migration Strategy:
+ * For production, implement Migration classes and add them via addMigrations().
+ * Current version: 7 (removed itemThumbnailUrl)
+ */
+@Database(
+    entities = [ReceiptEntity::class, ReceiptItemEntity::class],
+    version = 9, // Incrementing to force schema refresh after complex additions
+    exportSchema = true
+)
+@androidx.room.TypeConverters(RoomConverters::class)
+abstract class ReceiptDatabase : RoomDatabase() {
+
+    /**
+     * Get the ReceiptDao for receipt and item operations.
+     */
+    abstract fun receiptDao(): ReceiptDao
+
+    companion object {
+        private const val DATABASE_NAME = "snapreturn_db"
+
+        @Volatile
+        private var instance: ReceiptDatabase? = null
+
+        /**
+         * Lazy singleton initialization using double-checked locking.
+         * Called from Hilt module for dependency injection.
+         */
+        fun getInstance(context: Context): ReceiptDatabase =
+            instance ?: synchronized(this) {
+                instance ?: buildDatabase(context).also { instance = it }
+            }
+
+        private fun buildDatabase(context: Context): ReceiptDatabase {
+            return Room.databaseBuilder(
+                context.applicationContext,
+                ReceiptDatabase::class.java,
+                DATABASE_NAME
+            )
+                .fallbackToDestructiveMigration() // For dev; use proper migrations in production
+                .build()
+        }
+
+        /**
+         * For testing: clear the singleton instance.
+         */
+        fun destroyInstance() {
+            instance = null
+        }
+    }
+}

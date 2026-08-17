@@ -8,11 +8,11 @@ plugins {
 }
 
 android {
-    namespace = "com.snapreturn.app"
+    namespace = "com.davidkirsch.snapreturn"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.snapreturn.app"
+        applicationId = "com.davidkirsch.snapreturn"
         minSdk = 26
         targetSdk = 35
         versionCode = 1
@@ -167,4 +167,7 @@ dependencies {
     // Debug
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+    //konfetti
+    implementation("nl.dionsegijn:konfetti-compose:2.0.4")
 }
