@@ -2,6 +2,7 @@ package com.snapreturn.app.presentation.ui.screens
 
 import android.Manifest
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
@@ -151,6 +152,19 @@ fun HomeScreen(
     LaunchedEffect(Unit) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !permissionsAsked) {
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    // Custom Back Behavior: Always return to Home before exiting
+    val isNotOnHome = currentTab != "home"
+    val hasOverlayActive = selectedTaskForEdit != null || selectedTaskForView != null || selectedTaskForWarranty != null
+    
+    BackHandler(enabled = isNotOnHome || hasOverlayActive) {
+        when {
+            selectedTaskForWarranty != null -> viewModel.selectTaskForWarranty(null)
+            selectedTaskForView != null -> viewModel.selectTaskForView(null)
+            selectedTaskForEdit != null -> viewModel.selectTaskForEdit(null)
+            currentTab != "home" -> viewModel.updateSelectedNavItem(homeNavItem)
         }
     }
 
@@ -318,7 +332,8 @@ fun HomeScreen(
                                 },
                                 onViewWarranty = {
                                     viewModel.selectTaskForWarranty(it)
-                                    viewModel.selectTaskForView(null)
+                                    // Removed: viewModel.selectTaskForView(null) 
+                                    // Keeping viewTask active so swiping back returns to it.
                                 },
                                 barcodeManager = viewModel.barcodeManager
                             )
