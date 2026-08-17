@@ -343,11 +343,20 @@ fun TaskDetailEditCard(
                 val parsedPrice = priceText.toDoubleOrNull() ?: task.totalPrice
                 
                 // Update structured coverage layers if warranty was toggled/changed
-                val updatedLayers = task.coverageLayers.map { layer ->
-                    if (layer.type == com.snapreturn.app.domain.model.CoverageType.STORE_PROTECTION_PLAN || 
-                        layer.type == com.snapreturn.app.domain.model.CoverageType.MANUFACTURER_LIMITED) {
-                        layer.copy(durationMonths = warrantyMonths)
-                    } else layer
+                val updatedLayers = if (hasWarranty) {
+                    task.coverageLayers.map { layer ->
+                        if (layer.type == com.snapreturn.app.domain.model.CoverageType.STORE_PROTECTION_PLAN || 
+                            layer.type == com.snapreturn.app.domain.model.CoverageType.MANUFACTURER_LIMITED) {
+                            layer.copy(durationMonths = warrantyMonths)
+                        } else layer
+                    }
+                } else {
+                    // Remove primary warranty layers if user unchecked "Track Warranty"
+                    task.coverageLayers.filter { 
+                        it.type != com.snapreturn.app.domain.model.CoverageType.STORE_PROTECTION_PLAN && 
+                        it.type != com.snapreturn.app.domain.model.CoverageType.MANUFACTURER_LIMITED &&
+                        it.type != com.snapreturn.app.domain.model.CoverageType.CREDIT_CARD_EXTENDED
+                    }
                 }
 
                 val updatedTask = task.copy(

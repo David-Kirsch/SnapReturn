@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -76,8 +77,6 @@ fun HomeScreen(
     val selectedTaskForWarranty by viewModel.selectedTaskForWarranty.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val remindersDaysBefore by settingsViewModel.remindersDaysBefore.collectAsState()
-    val priorityHighThreshold by settingsViewModel.priorityHighThreshold.collectAsState()
-    val priorityMediumThreshold by settingsViewModel.priorityMediumThreshold.collectAsState()
     val autoOpenGallery by viewModel.autoOpenGallery.collectAsState()
 
     val context = LocalContext.current
@@ -353,9 +352,13 @@ fun HomeScreen(
                                             .padding(top = 16.dp),
                                         verticalArrangement = Arrangement.spacedBy(16.dp)
                                     ) {
+                                        val daysUntilNext = activeTasks.minOfOrNull { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate).toInt() }
+
                                         FinancialSummaryHero(
                                             pendingValue = activeTasks.sumOf { it.totalPrice },
-                                            recoveredValue = returnedTasks.sumOf { it.totalPrice }
+                                            recoveredValue = returnedTasks.sumOf { it.totalPrice },
+                                            daysUntilNext = daysUntilNext,
+                                            remindersDaysBefore = maxOf(3, remindersDaysBefore)
                                         )
 
                                         DashboardQuickActions(
@@ -376,21 +379,6 @@ fun HomeScreen(
                                                 }
                                             )
                                         }
-
-                                        val daysUntilNext = activeTasks.map { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate).toInt() }.minOrNull()
-                                        val priorityCounts = activeTasks.groupBy {
-                                            when {
-                                                it.totalPrice >= priorityHighThreshold.toDouble() -> "H"
-                                                it.totalPrice >= priorityMediumThreshold.toDouble() -> "M"
-                                                else -> "L"
-                                            }
-                                        }.mapValues { it.value.size }
-
-                                        DashboardOverviewSection(
-                                            daysUntilNext = daysUntilNext,
-                                            priorityCounts = priorityCounts,
-                                            remindersDaysBefore = maxOf(3, remindersDaysBefore)
-                                        )
                                     }
                                 }
 
@@ -399,12 +387,12 @@ fun HomeScreen(
                                 val lastChance = activeTasks.filter { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate) <= lastChanceWindow }
                                     .sortedBy { it.returnDeadlineDate }
 
-                                val headerPadding = if (warrantiesCount > 0) 410.dp else 340.dp
+                                val headerPadding = if (warrantiesCount > 0) 330.dp else 270.dp
 
                                 LazyColumn(
                                     modifier = Modifier.fillMaxSize(),
                                     // Use contentPadding top to push items below the fixed header
-                                    contentPadding = PaddingValues(top = headerPadding + 20.dp, bottom = 120.dp),
+                                    contentPadding = PaddingValues(top = headerPadding, bottom = 120.dp),
                                     verticalArrangement = Arrangement.spacedBy(16.dp)
                                 ) {
                                     if (activeTasks.isNotEmpty()) {
@@ -437,7 +425,7 @@ fun HomeScreen(
                                                         Card(
                                                             shape = RoundedCornerShape(16.dp),
                                                             colors = CardDefaults.cardColors(containerColor = MintAccent.copy(alpha = 0.1f)),
-                                                            border = androidx.compose.foundation.BorderStroke(1.dp, DarkTeal.copy(alpha = 0.12f)),
+                                                            border = BorderStroke(1.dp, DarkTeal.copy(alpha = 0.12f)),
                                                             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                                                             modifier = Modifier.fillMaxWidth()
                                                         ) {
@@ -470,6 +458,20 @@ fun HomeScreen(
                                                             }
                                                         }
                                                     }
+                                                }
+                                            }
+                                        }
+
+                                        // 3. Optional: Store Policy Shortcut (Shown when no active last chance)
+                                        if (lastChance.isEmpty()) {
+                                            item {
+                                                Spacer(modifier = Modifier.height(8.dp))
+                                                Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                                                    StorePolicyShortcutCard(
+                                                        onClick = { 
+                                                            viewModel.updateSelectedNavItem(NavigationItem("stores", "Policies", Icons.Default.Storefront, "Policies"))
+                                                        }
+                                                    )
                                                 }
                                             }
                                         }
@@ -703,6 +705,59 @@ fun HomeScreen(
 }
 
 @Composable
+fun StorePolicyShortcutCard(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, Color.Black.copy(alpha = 0.05f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Surface(
+                modifier = Modifier.size(44.dp),
+                shape = CircleShape,
+                color = DarkTeal.copy(alpha = 0.05f)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("🏪", fontSize = 20.sp)
+                }
+            }
+            
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Know Before You Buy",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = TextDarkGrey
+                )
+                Text(
+                    text = "Look up return windows & restocking fees for 100+ major retailers instantly.",
+                    fontSize = 12.sp,
+                    color = TextMutedGrey,
+                    lineHeight = 16.sp
+                )
+            }
+            
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
+                contentDescription = null,
+                tint = TextMutedGrey.copy(alpha = 0.5f),
+                modifier = Modifier.size(14.dp)
+            )
+        }
+    }
+}
+
+@Composable
 fun WarrantiesSummaryPill(
     count: Int,
     onClick: () -> Unit,
@@ -712,44 +767,29 @@ fun WarrantiesSummaryPill(
         modifier = modifier
             .fillMaxWidth()
             .clickable { onClick() },
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(12.dp),
         color = DarkTeal.copy(alpha = 0.05f),
         border = androidx.compose.foundation.BorderStroke(1.dp, DarkTeal.copy(alpha = 0.1f))
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Surface(
-                    shape = CircleShape,
-                    color = DarkTeal.copy(alpha = 0.1f),
-                    modifier = Modifier.size(32.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text("🛡️", fontSize = 14.sp)
-                    }
-                }
-                Column {
-                    Text(
-                        text = "$count Active Warranties",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = DarkTeal
-                    )
-                    Text(
-                        text = "Long-term protection organized",
-                        fontSize = 11.sp,
-                        color = TextMutedGrey
-                    )
-                }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("🛡️", fontSize = 14.sp)
+                Text(
+                    text = "$count Active ${if (count == 1) "Warranty" else "Warranties"}",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = DarkTeal
+                )
             }
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
                 contentDescription = null,
                 tint = DarkTeal.copy(alpha = 0.3f),
-                modifier = Modifier.size(14.dp)
+                modifier = Modifier.size(12.dp)
             )
         }
     }
@@ -791,6 +831,8 @@ fun DashboardQuickActions(
 fun FinancialSummaryHero(
     pendingValue: Double,
     recoveredValue: Double,
+    daysUntilNext: Int?,
+    remindersDaysBefore: Int,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -798,19 +840,49 @@ fun FinancialSummaryHero(
         colors = CardDefaults.cardColors(containerColor = DarkTeal),
         modifier = modifier.fillMaxWidth()
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(24.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text("Pending Returns", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                Text("$" + String.format(Locale.US, "%.2f", pendingValue), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Column(modifier = Modifier.padding(24.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text("Pending Returns", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Text("$" + String.format(Locale.US, "%.2f", pendingValue), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                }
+                Box(modifier = Modifier.width(1.dp).height(40.dp).background(Color.White.copy(alpha = 0.2f)))
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("Money Recovered", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Text("$" + String.format(Locale.US, "%.2f", recoveredValue), color = MintAccent, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                }
             }
-            Box(modifier = Modifier.width(1.dp).height(40.dp).background(Color.White.copy(alpha = 0.2f)))
-            Column(horizontalAlignment = Alignment.End) {
-                Text("Money Recovered", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                Text("$" + String.format(Locale.US, "%.2f", recoveredValue), color = MintAccent, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            
+            if (daysUntilNext != null) {
+                Spacer(modifier = Modifier.height(16.dp))
+                HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
+                Spacer(modifier = Modifier.height(16.dp))
+                
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Timer,
+                        contentDescription = null,
+                        tint = if (daysUntilNext <= remindersDaysBefore) Color(0xFFE11D48) else MintAccent,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Next Deadline: ",
+                        color = Color.White.copy(alpha = 0.7f),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = if (daysUntilNext == 0) "Today!" else "$daysUntilNext ${if (daysUntilNext == 1) "Day" else "Days"} Left",
+                        color = if (daysUntilNext <= remindersDaysBefore) Color(0xFFE11D48) else Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
     }
@@ -1119,7 +1191,12 @@ fun PreviewEmptyStateWithReturned() {
     SnapReturnTheme {
         Box(modifier = Modifier.background(LightCanvas).padding(20.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                FinancialSummaryHero(pendingValue = 0.0, recoveredValue = 124.50)
+                FinancialSummaryHero(
+                    pendingValue = 0.0, 
+                    recoveredValue = 124.50,
+                    daysUntilNext = 5,
+                    remindersDaysBefore = 3
+                )
                 DashboardQuickActions(onManualClick = {}, onImportClick = {})
                 EmptyStateContent(onScanReceiptClick = {})
             }

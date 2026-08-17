@@ -121,7 +121,16 @@ data class ReceiptItem(
         val mfrPlan = coverageLayers.find { it.type == CoverageType.MANUFACTURER_LIMITED }
         val mfrMonths = (if (warrantyType == "MANUFACTURER") warrantyMonths else mfrPlan?.durationMonths ?: 0).coerceAtLeast(0)
 
-        val mappedLayers = coverageLayers.map { layer ->
+        val filteredLayers = if (!hasWarranty) {
+            // If user opted out of tracking, filter out core warranty layers
+            coverageLayers.filter { 
+                it.type != CoverageType.MANUFACTURER_LIMITED && 
+                it.type != CoverageType.STORE_PROTECTION_PLAN &&
+                it.type != CoverageType.CREDIT_CARD_EXTENDED
+            }
+        } else coverageLayers
+
+        val mappedLayers = filteredLayers.map { layer ->
             when (layer.type) {
                 CoverageType.RETAILER_RETURN -> layer.copy(
                     startDate = purchaseDate,
