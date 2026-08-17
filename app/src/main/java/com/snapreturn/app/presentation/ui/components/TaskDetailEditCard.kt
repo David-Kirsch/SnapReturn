@@ -281,7 +281,7 @@ fun TaskDetailEditCard(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text("PURCHASE EVIDENCE", fontWeight = FontWeight.ExtraBold, color = DarkTeal, fontSize = 11.sp)
+                    Text("PROOF OF PURCHASE", fontWeight = FontWeight.ExtraBold, color = DarkTeal, fontSize = 11.sp)
                     
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         task.imageUri?.let { uri ->
