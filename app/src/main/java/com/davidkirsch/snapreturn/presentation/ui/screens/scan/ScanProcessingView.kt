@@ -1,0 +1,47 @@
+package com.davidkirsch.snapreturn.presentation.ui.screens.scan
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.davidkirsch.snapreturn.presentation.ui.viewmodel.ScanState
+import com.davidkirsch.snapreturn.ui.theme.DarkTeal
+
+@Composable
+fun ScanProcessingView(scanState: ScanState) {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth(0.8f),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(48.dp),
+                color = DarkTeal,
+                strokeWidth = 4.dp
+            )
+
+            Text(
+                text = when (scanState) {
+                    is ScanState.ProcessingImage -> "Processing image..."
+                    is ScanState.ExtractingText -> "Extracting items..."
+                    is ScanState.ParsingReceipt -> "Parsing receipt..."
+                    is ScanState.SavingItems -> "Saving selected items..."
+                    else -> "Processing..."
+                },
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = DarkTeal
+            )
+        }
+    }
+}

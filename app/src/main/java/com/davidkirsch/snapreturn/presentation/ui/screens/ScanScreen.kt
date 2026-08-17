@@ -1,0 +1,301 @@
+package com.davidkirsch.snapreturn.presentation.ui.screens
+
+import android.app.Activity
+import android.util.Log
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
+import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
+import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.RESULT_FORMAT_JPEG
+import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.SCANNER_MODE_FULL
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
+import com.davidkirsch.snapreturn.domain.model.Receipt
+import com.davidkirsch.snapreturn.presentation.ui.screens.scan.*
+import com.davidkirsch.snapreturn.presentation.ui.viewmodel.ScanState
+import com.davidkirsch.snapreturn.presentation.ui.viewmodel.ScanViewModel
+import com.davidkirsch.snapreturn.ui.theme.DarkTeal
+import com.davidkirsch.snapreturn.ui.theme.LightCanvas
+
+@Composable
+fun ScanScreen(
+    onReceiptScanned: (Receipt) -> Unit = { Log.d("ScanScreen", "Default onReceiptScanned called") },
+    onBack: () -> Unit = { Log.d("ScanScreen", "Default onBack called") },
+    autoOpenGallery: Boolean = false,
+    onGalleryOpened: () -> Unit = {}
+) {
+    val context = LocalContext.current
+    val viewModel: ScanViewModel = hiltViewModel()
+    val scanState by viewModel.scanState.collectAsState()
+
+    // 1. Configure the Document Scanner (Camera Only path)
+    val options = remember {
+        GmsDocumentScannerOptions.Builder()
+            .setScannerMode(SCANNER_MODE_FULL)
+            .setResultFormats(RESULT_FORMAT_JPEG)
+            .setGalleryImportAllowed(false) 
+            .setPageLimit(1) // Limit to 1 receipt scan at a time
+            .build()
+    }
+    val scanner = remember { GmsDocumentScanning.getClient(options) }
+
+    // 2. Setup the Result Launchers
+    val scannerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val scanningResult = GmsDocumentScanningResult.fromActivityResultIntent(result.data)
+            scanningResult?.pages?.firstOrNull()?.let { page ->
+                val uri = page.imageUri
+                try {
+                    val bitmap = context.contentResolver.openInputStream(uri)?.use { inputStream ->
+                        android.graphics.BitmapFactory.decodeStream(inputStream)
+                    }
+                    if (bitmap != null) {
+                        viewModel.processImage(bitmap)
+                    }
+                } catch (e: Exception) {
+                    Log.e("ScanScreen", "Failed to load scanned image", e)
+                }
+            }
+        } else if (scanState is ScanState.Idle || scanState is ScanState.CameraReady) {
+            // Only go back if we haven't started processing an image
+            onBack()
+        }
+    }
+
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                val bitmap = context.contentResolver.openInputStream(uri)?.use { inputStream ->
+                    android.graphics.BitmapFactory.decodeStream(inputStream)
+                }
+                if (bitmap != null) {
+                    viewModel.processImage(bitmap)
+                }
+            } catch (e: Exception) {
+                Log.e("ScanScreen", "Failed to load gallery image", e)
+            }
+        } else if (scanState is ScanState.Idle || scanState is ScanState.CameraReady) {
+            // Only go back if we haven't started processing an image
+            onBack()
+        }
+    }
+
+    val launchScanner: () -> Unit = {
+        scanner.getStartScanIntent(context as Activity)
+            .addOnSuccessListener { intentSender ->
+                scannerLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
+            }
+            .addOnFailureListener { e ->
+                Log.e("ScanScreen", "Failed to start scanner", e)
+                viewModel.setError("Scanner unavailable. Please try again.")
+            }
+    }
+
+    val launchGallery: () -> Unit = {
+        photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    }
+
+    // 3. Trigger Logic
+    LaunchedEffect(autoOpenGallery) {
+        if (autoOpenGallery) {
+            // Force a reset before auto-opening gallery to fix "overlapping items" bug
+            viewModel.reset()
+            launchGallery()
+            onGalleryOpened()
+        }
+    }
+
+    // Reset when entering the Scan tab normally to ensure clean state
+    LaunchedEffect(Unit) {
+        if (!autoOpenGallery) {
+            viewModel.reset()
+        }
+    }
+
+    // 4. Success Hand-off
+    LaunchedEffect(scanState) {
+        if (scanState is ScanState.ScanSuccess) {
+            onReceiptScanned((scanState as ScanState.ScanSuccess).receipt)
+            viewModel.reset()
+        }
+    }
+
+    BackHandler {
+        if (scanState is ScanState.SelectItems) {
+            viewModel.reset()
+        } else {
+            onBack()
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(LightCanvas)
+    ) {
+        when (scanState) {
+            is ScanState.Idle, is ScanState.CameraReady -> {
+                ScanChoiceScreen(
+                    onCameraClick = launchScanner,
+                    onGalleryClick = launchGallery
+                )
+            }
+            is ScanState.SelectItems -> {
+                ItemSelectionScreen(
+                    receipt = (scanState as ScanState.SelectItems).receipt,
+                    onConfirm = { selectedItems, merchantName, purchaseDate ->
+                        viewModel.confirmItemSelection(selectedItems, merchantName, purchaseDate)
+                    },
+                    onCancel = {
+                        viewModel.reset()
+                        onBack()
+                    }
+                )
+            }
+            is ScanState.SavingItems, is ScanState.ProcessingImage, 
+            is ScanState.ExtractingText, is ScanState.ParsingReceipt -> {
+                ScanProcessingView(scanState = scanState)
+            }
+            is ScanState.ScanError -> {
+                ScanErrorView(
+                    error = (scanState as ScanState.ScanError).message,
+                    onRetry = { 
+                        viewModel.reset() 
+                        launchScanner()
+                    },
+                    onBack = onBack
+                )
+            }
+            else -> {
+                Box(modifier = Modifier.fillMaxSize().background(Color.Black))
+            }
+        }
+    }
+}
+
+@Composable
+fun ScanChoiceScreen(
+    onCameraClick: () -> Unit,
+    onGalleryClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(
+            text = "Capture Receipt",
+            fontSize = 24.sp,
+            fontWeight = FontWeight.Bold,
+            color = DarkTeal,
+            textAlign = TextAlign.Center
+        )
+        Text(
+            text = "Choose a method to scan your receipt and track your return deadline.",
+            fontSize = 14.sp,
+            color = Color.Gray,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 8.dp, bottom = 40.dp)
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            ScanOptionCard(
+                title = "Camera",
+                subtitle = "Auto-Scan",
+                icon = Icons.Default.CameraAlt,
+                onClick = onCameraClick,
+                modifier = Modifier.weight(1f),
+                containerColor = DarkTeal,
+                contentColor = Color.White
+            )
+            ScanOptionCard(
+                title = "Gallery",
+                subtitle = "Upload Image",
+                icon = Icons.Default.PhotoLibrary,
+                onClick = onGalleryClick,
+                modifier = Modifier.weight(1f),
+                containerColor = Color.White,
+                contentColor = DarkTeal
+            )
+        }
+    }
+}
+
+@Composable
+fun ScanOptionCard(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    containerColor: Color = Color.White,
+    contentColor: Color = Color.White
+) {
+    Card(
+        onClick = onClick,
+        modifier = modifier
+            .height(180.dp),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = containerColor,
+            contentColor = contentColor
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(40.dp),
+                tint = if (containerColor == Color.White) DarkTeal else Color.White
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = title,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = subtitle,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = contentColor.copy(alpha = 0.7f)
+            )
+        }
+    }
+}
