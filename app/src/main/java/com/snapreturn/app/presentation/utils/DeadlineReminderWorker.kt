@@ -75,6 +75,23 @@ class DeadlineReminderWorker @AssistedInject constructor(
             notificationHelper.showDeadlineReminderWithMessage(finalMessage)
         }
 
+        // --- Warranty Expiry Reminders (Step 5) ---
+        val warrantyLeadDays = 30L
+        val warrantyTargetDate = today.plusDays(warrantyLeadDays)
+        val warrantyStartMs = warrantyTargetDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val warrantyEndMs = warrantyTargetDate.atTime(LocalTime.MAX).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        
+        val warrantyExpiringItems = repository.getItemsWithWarrantyExpiringBetween(warrantyStartMs, warrantyEndMs)
+        
+        if (warrantyExpiringItems.isNotEmpty()) {
+            val warrantyMessage = if (warrantyExpiringItems.size == 1) {
+                "Your ${warrantyExpiringItems.first().itemName} warranty expires in 30 days. Test them now for any defects before coverage ends."
+            } else {
+                "You have ${warrantyExpiringItems.size} warranties expiring in 30 days. Check your items for any defects now."
+            }
+            notificationHelper.showDeadlineReminderWithMessage(warrantyMessage, "Warranty Deadline Approaching")
+        }
+
         return Result.success()
     }
 

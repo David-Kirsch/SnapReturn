@@ -2,10 +2,12 @@ package com.snapreturn.app.presentation.ui.screens
 
 import android.Manifest
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,10 +21,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.automirrored.outlined.*
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -38,7 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.glance.layout.Spacer
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -56,6 +58,13 @@ sealed interface PendingCalendarAction {
     data object BackfillAll : PendingCalendarAction
 }
 
+data class StateContainer(
+    val editTask: ReceiptItem?,
+    val viewTask: ReceiptItem?,
+    val warrantyTask: ReceiptItem?,
+    val tab: String
+)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
@@ -66,12 +75,10 @@ fun HomeScreen(
     val tasks by viewModel.tasks.collectAsState()
     val selectedTaskForEdit by viewModel.selectedTaskForEdit.collectAsState()
     val selectedTaskForView by viewModel.selectedTaskForView.collectAsState()
+    val selectedTaskForWarranty by viewModel.selectedTaskForWarranty.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val remindersDaysBefore by settingsViewModel.remindersDaysBefore.collectAsState()
-    val priorityHighThreshold by settingsViewModel.priorityHighThreshold.collectAsState()
-    val priorityMediumThreshold by settingsViewModel.priorityMediumThreshold.collectAsState()
     val autoOpenGallery by viewModel.autoOpenGallery.collectAsState()
-    val showPastItems by viewModel.showPastItems.collectAsState()
 
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -94,8 +101,22 @@ fun HomeScreen(
     var pendingAction by remember { mutableStateOf<PendingCalendarAction?>(null) }
     var permissionsAsked by rememberSaveable { mutableStateOf(false) }
 
+    val returnsCount = remember(tasks, currentDate) {
+        tasks.count { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) }
+    }
+    val warrantiesCount = remember(tasks, currentDate) {
+        tasks.count {
+            val status = it.determineActiveCoverage(currentDate)
+            status is com.snapreturn.app.domain.model.CoverageStatus.PrimaryStorePlanActive || 
+            status is com.snapreturn.app.domain.model.CoverageStatus.ManufacturerWarrantyActive || 
+            status is com.snapreturn.app.domain.model.CoverageStatus.CreditCardExtendedActive
+        }
+    }
+    val archiveCount = remember(tasks, currentDate) {
+        tasks.count { it.isReturned || it.returnDeadlineDate.isBefore(currentDate) }
+    }
+
     val currentTab = selectedNavItem?.id ?: "home"
-    var showAddCategoryDialog by remember { mutableStateOf(false) }
     var showManualEntryDialog by remember { mutableStateOf(false) }
 
     val scanNavItem = remember {
@@ -106,12 +127,6 @@ fun HomeScreen(
     }
     val homeNavItem = remember {
         NavigationItem("home", "Home", Icons.Filled.Home, "Home")
-    }
-    val storesNavItem = remember {
-        NavigationItem("stores", "Stores", Icons.Filled.Storefront, "Stores")
-    }
-    val settingsNavItem = remember {
-        NavigationItem("settings", "Settings", Icons.Filled.Settings, "Settings")
     }
 
     val calendarPermissionLauncher = rememberLauncherForActivityResult(
@@ -140,111 +155,144 @@ fun HomeScreen(
         }
     }
 
+    // Custom Back Behavior: Always return to Home before exiting
+    val isNotOnHome = currentTab != "home"
+    val hasOverlayActive = selectedTaskForEdit != null || selectedTaskForView != null || selectedTaskForWarranty != null
+    
+    BackHandler(enabled = isNotOnHome || hasOverlayActive) {
+        when {
+            selectedTaskForWarranty != null -> viewModel.selectTaskForWarranty(null)
+            selectedTaskForView != null -> viewModel.selectTaskForView(null)
+            selectedTaskForEdit != null -> viewModel.selectTaskForEdit(null)
+            currentTab != "home" -> viewModel.updateSelectedNavItem(homeNavItem)
+        }
+    }
+
     Scaffold(
         containerColor = LightCanvas,
         topBar = {
-            TopNavigationBar(
-                title = when (currentTab) {
-                    "home" -> null
-                    "stores" -> "Store Policies"
-                    "tasks" -> "Tracking"
-                    "settings" -> "Settings"
-                    "scan" -> ""
-                    else -> null
-                },
-                onSearchClick = if (currentTab != "tasks" && currentTab != "scan" && currentTab != "stores") {
-                    { viewModel.updateSelectedNavItem(tasksNavItem) }
-                } else null,
-                trailingAction = null
-            )
+            when {
+                selectedTaskForWarranty != null -> {
+                    TopNavigationBar(
+                        title = "Warranty Passport",
+                        onBackClick = { viewModel.selectTaskForWarranty(null) }
+                    )
+                }
+                selectedTaskForView != null -> {
+                    TopNavigationBar(
+                        title = "Item Details",
+                        onBackClick = { viewModel.selectTaskForView(null) }
+                    )
+                }
+                selectedTaskForEdit != null -> {
+                    TopNavigationBar(
+                        title = "Edit Item",
+                        onBackClick = { viewModel.selectTaskForEdit(null) }
+                    )
+                }
+                else -> {
+                    TopNavigationBar(
+                        title = when (currentTab) {
+                            "home" -> null
+                            "stores" -> "Store Policies"
+                            "tasks" -> "Tracking"
+                            "settings" -> "Settings"
+                            "scan" -> ""
+                            else -> null
+                        },
+                        onSearchClick = if (currentTab != "tasks" && currentTab != "scan" && currentTab != "stores") {
+                            { 
+                                viewModel.updateTaskTypeFilter("Returns")
+                                viewModel.updateCategoryFilter("All")
+                                viewModel.updateSelectedNavItem(tasksNavItem) 
+                            }
+                        } else null,
+                        trailingAction = null
+                    )
+                }
+            }
         },
         bottomBar = {
-            NavigationBar(
-                containerColor = Color.White,
-                tonalElevation = 8.dp
-            ) {
-                val navigationItemColors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = DarkTeal,
-                    selectedTextColor = DarkTeal,
-                    indicatorColor = MintAccent.copy(alpha = 0.3f),
-                    unselectedIconColor = TextMutedGrey,
-                    unselectedTextColor = TextMutedGrey
-                )
-
-                NavigationBarItem(
-                    selected = currentTab == "home",
-                    onClick = { viewModel.updateSelectedNavItem(homeNavItem) },
-                    icon = { Icon(if (currentTab == "home") Icons.Filled.Home else Icons.Outlined.Home, null) },
-                    label = { Text("Home") },
-                    colors = navigationItemColors
-                )
-                NavigationBarItem(
-                    selected = currentTab == "tasks",
-                    onClick = { viewModel.updateSelectedNavItem(tasksNavItem) },
-                    icon = { Icon(if (currentTab == "tasks") Icons.AutoMirrored.Filled.ReceiptLong else Icons.AutoMirrored.Outlined.ReceiptLong, null) },
-                    label = { Text("Tracking") },
-                    colors = navigationItemColors
-                )
-                
-                // Inline Scan Action
-                NavigationBarItem(
-                    selected = currentTab == "scan",
-                    onClick = { viewModel.updateSelectedNavItem(scanNavItem) },
-                    icon = { 
-                        Surface(
-                            modifier = Modifier.size(40.dp),
-                            shape = CircleShape,
-                            color = DarkTeal,
-                            shadowElevation = 6.dp
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Default.PhotoCamera, 
-                                    contentDescription = "Scan",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-                    },
-                    label = { Text("Scan") },
-                    colors = navigationItemColors
-                )
-
-                NavigationBarItem(
-                    selected = currentTab == "stores",
-                    onClick = { viewModel.updateSelectedNavItem(storesNavItem) },
-                    icon = { Icon(if (currentTab == "stores") Icons.Filled.Storefront else Icons.Outlined.Storefront, null) },
-                    label = { Text("Stores") },
-                    colors = navigationItemColors
-                )
-                NavigationBarItem(
-                    selected = currentTab == "settings",
-                    onClick = { viewModel.updateSelectedNavItem(settingsNavItem) },
-                    icon = { Icon(if (currentTab == "settings") Icons.Filled.Settings else Icons.Outlined.Settings, null) },
-                    label = { Text("Settings") },
-                    colors = navigationItemColors
-                )
-            }
+            BottomNavigationBar(
+                selectedItem = selectedNavItem,
+                onNavigationItemClick = { 
+                    if (it.id == "tasks") {
+                        viewModel.updateTaskTypeFilter("Returns")
+                        viewModel.updateCategoryFilter("All")
+                    }
+                    viewModel.updateSelectedNavItem(it) 
+                }
+            )
         }
     ) { innerPadding ->
-        Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = innerPadding.calculateTopPadding())
+        ) {
             AnimatedContent(
-                targetState = Triple(selectedTaskForEdit, selectedTaskForView, currentTab),
+                targetState = StateContainer(selectedTaskForEdit, selectedTaskForView, selectedTaskForWarranty, currentTab),
                 transitionSpec = {
-                    (fadeIn(animationSpec = tween(220, delayMillis = 90)) + 
-                     scaleIn(initialScale = 0.95f, animationSpec = tween(220, delayMillis = 90)))
-                    .togetherWith(fadeOut(animationSpec = tween(90)))
+                    (fadeIn(animationSpec = tween(220, delayMillis = 90)) +
+                            scaleIn(initialScale = 0.95f, animationSpec = tween(220, delayMillis = 90)))
+                        .togetherWith(fadeOut(animationSpec = tween(90)))
                 },
-                label = "MainContentTransition"
-            ) { (editTask, viewTask, tab) ->
+                label = "MainContentTransition",
+                contentKey = { state ->
+                    val mode = when {
+                        state.warrantyTask != null -> "warranty_${state.warrantyTask.id}"
+                        state.editTask != null -> "edit_${state.editTask.id}"
+                        state.viewTask != null -> "view_${state.viewTask.id}"
+                        else -> "tab_${state.tab}"
+                    }
+                    mode
+                }
+            ) { state ->
+                val editTask = state.editTask
+                val viewTask = state.viewTask
+                val warrantyTask = state.warrantyTask
+                val tab = state.tab
+
                 when {
+                    warrantyTask != null -> {
+                        WarrantyDetailScreen(
+                            item = warrantyTask,
+                            onExportReceipt = {
+                                com.snapreturn.app.presentation.utils.ShareHelper.shareProofOfPurchase(context, warrantyTask)
+                            },
+                            onOpenSupportUrl = { url ->
+                                try {
+                                    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                                    context.startActivity(intent)
+                                } catch (e: Exception) {
+                                    android.util.Log.e("HomeScreen", "Failed to open support URL", e)
+                                }
+                            },
+                            onCallPhone = { phone ->
+                                try {
+                                    val intent = android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:$phone"))
+                                    context.startActivity(intent)
+                                } catch (e: Exception) {
+                                    android.util.Log.e("HomeScreen", "Failed to call phone", e)
+                                }
+                            },
+                            onUpdateSerialNumber = { sn ->
+                                viewModel.updateSerialNumber(warrantyTask.id, sn)
+                            },
+                            onToggleCreditCardCoverage = { hasCoverage ->
+                                viewModel.toggleCreditCardCoverage(warrantyTask.id, hasCoverage)
+                            },
+                            onLookupWarranty = {
+                                viewModel.lookupWarrantyForItem(warrantyTask.id)
+                            }
+                        )
+                    }
                     editTask != null -> {
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .verticalScroll(rememberScrollState())
-                                .padding(20.dp),
+                                .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 150.dp),
                             verticalArrangement = Arrangement.spacedBy(20.dp)
                         ) {
                             TaskDetailEditCard(
@@ -260,7 +308,6 @@ fun HomeScreen(
                                         )
                                     }
                                 },
-                                onClose = { viewModel.selectTaskForEdit(null) },
                                 barcodeManager = viewModel.barcodeManager
                             )
                         }
@@ -270,12 +317,11 @@ fun HomeScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .verticalScroll(rememberScrollState())
-                                .padding(20.dp),
+                                .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 150.dp),
                             verticalArrangement = Arrangement.spacedBy(20.dp)
                         ) {
                             TaskDetailViewCard(
                                 task = viewTask,
-                                onClose = { viewModel.selectTaskForView(null) },
                                 onMarkAsReturned = {
                                     viewModel.markAsReturned(it)
                                     viewModel.selectTaskForView(null)
@@ -284,44 +330,50 @@ fun HomeScreen(
                                     viewModel.revertReturnedItem(it)
                                     viewModel.selectTaskForView(null)
                                 },
+                                onViewWarranty = {
+                                    viewModel.selectTaskForWarranty(it)
+                                    // Removed: viewModel.selectTaskForView(null) 
+                                    // Keeping viewTask active so swiping back returns to it.
+                                },
                                 barcodeManager = viewModel.barcodeManager
                             )
                         }
                     }
                     tab == "home" -> {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                                .padding(start = 20.dp, end = 20.dp, top = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(20.dp)
-                        ) {
-                            val activeTasks = tasks.filter { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) }
-                            val returnedTasks = tasks.filter { it.isReturned }
-                            
-                            if (activeTasks.isNotEmpty()) {
-                                ActiveDashboardContent(
-                                    tasks = tasks,
-                                    currentDate = currentDate,
-                                    remindersDaysBefore = remindersDaysBefore,
-                                    priorityHighThreshold = priorityHighThreshold,
-                                    priorityMediumThreshold = priorityMediumThreshold,
-                                    onManualClick = { showManualEntryDialog = true },
-                                    onImportClick = {
-                                        viewModel.updateSelectedNavItem(scanNavItem)
-                                        viewModel.triggerAutoOpenGallery()
-                                    },
-                                    onTaskClick = { viewModel.selectTaskForView(it) }
-                                )
-                            } else {
-                                Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                                    if (returnedTasks.isNotEmpty()) {
-                                        val pendingValue = activeTasks.sumOf { it.totalPrice }
-                                        val recoveredValue = returnedTasks.sumOf { it.totalPrice }
-                                        
+                        val activeTasks = remember(tasks, currentDate) { tasks.filter { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) } }
+                        val returnedTasks = remember(tasks) { tasks.filter { it.isReturned } }
+
+                        if (activeTasks.isEmpty() && returnedTasks.isEmpty()) {
+                            Column(
+                                modifier = Modifier.fillMaxSize().padding(20.dp),
+                                verticalArrangement = Arrangement.spacedBy(24.dp)
+                            ) {
+                                EmptyStateContent(onScanReceiptClick = { viewModel.updateSelectedNavItem(scanNavItem) })
+                            }
+                        } else {
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                // 1. Fixed Header Area
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(LightCanvas)
+                                        .zIndex(1f)
+                                        .padding(bottom = 8.dp)
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 20.dp)
+                                            .padding(top = 16.dp),
+                                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                                    ) {
+                                        val daysUntilNext = activeTasks.minOfOrNull { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate).toInt() }
+
                                         FinancialSummaryHero(
-                                            pendingValue = pendingValue,
-                                            recoveredValue = recoveredValue
+                                            pendingValue = activeTasks.sumOf { it.totalPrice },
+                                            recoveredValue = returnedTasks.sumOf { it.totalPrice },
+                                            daysUntilNext = daysUntilNext,
+                                            remindersDaysBefore = maxOf(3, remindersDaysBefore)
                                         )
 
                                         DashboardQuickActions(
@@ -331,35 +383,154 @@ fun HomeScreen(
                                                 viewModel.triggerAutoOpenGallery()
                                             }
                                         )
+
+                                        if (warrantiesCount > 0) {
+                                            WarrantiesSummaryPill(
+                                                count = warrantiesCount,
+                                                onClick = {
+                                                    viewModel.updateTaskTypeFilter("Warranties")
+                                                    viewModel.updateCategoryFilter("All")
+                                                    viewModel.updateSelectedNavItem(tasksNavItem)
+                                                }
+                                            )
+                                        }
                                     }
-                                    
-                                    EmptyStateContent(
-                                        onScanReceiptClick = { viewModel.updateSelectedNavItem(scanNavItem) }
-                                    )
+                                }
+
+                                // 2. Scrollable Items
+                                val lastChanceWindow = maxOf(3, remindersDaysBefore)
+                                val lastChance = activeTasks.filter { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate) <= lastChanceWindow }
+                                    .sortedBy { it.returnDeadlineDate }
+
+                                val headerPadding = if (warrantiesCount > 0) 330.dp else 270.dp
+
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxSize(),
+                                    // Use contentPadding top to push items below the fixed header
+                                    contentPadding = PaddingValues(top = headerPadding, bottom = 120.dp),
+                                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                                ) {
+                                    if (activeTasks.isNotEmpty()) {
+                                        item {
+                                            Text(
+                                                text = if (lastChance.isNotEmpty()) "Last Chance Returns" else "Status Update",
+                                                fontSize = 16.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = TextDarkGrey,
+                                                modifier = Modifier.padding(horizontal = 20.dp)
+                                            )
+                                        }
+
+                                        if (lastChance.isNotEmpty()) {
+                                            items(lastChance) { item ->
+                                                Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                                                    TaskListItem(
+                                                        task = item.toUiModel(currentDate, lastChanceWindow),
+                                                        onTaskClick = { viewModel.selectTaskForView(item) }
+                                                    )
+                                                }
+                                            }
+                                        } else {
+                                            item {
+                                                val earliestItem = activeTasks.minByOrNull { it.returnDeadlineDate }
+                                                if (earliestItem != null) {
+                                                    val formatter = java.time.format.DateTimeFormatter.ofPattern("MMM dd, yyyy")
+                                                    val deadlineDate = earliestItem.returnDeadlineDate.format(formatter)
+                                                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                                                        Card(
+                                                            shape = RoundedCornerShape(16.dp),
+                                                            colors = CardDefaults.cardColors(containerColor = MintAccent.copy(alpha = 0.1f)),
+                                                            border = BorderStroke(1.dp, DarkTeal.copy(alpha = 0.12f)),
+                                                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                                                            modifier = Modifier.fillMaxWidth()
+                                                        ) {
+                                                            Row(
+                                                                modifier = Modifier.padding(20.dp),
+                                                                verticalAlignment = Alignment.Top,
+                                                                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                                                            ) {
+                                                                Surface(modifier = Modifier.size(40.dp), shape = CircleShape, color = MintAccent.copy(alpha = 0.2f)) {
+                                                                    Box(contentAlignment = Alignment.Center) {
+                                                                        Icon(imageVector = Icons.Default.CheckCircle, contentDescription = null, tint = DarkTeal, modifier = Modifier.size(20.dp))
+                                                                    }
+                                                                }
+                                                                Text(
+                                                                    text = buildAnnotatedString {
+                                                                        val bodyStyle = SpanStyle(color = Color(0xFF374151))
+                                                                        val highlightStyle = SpanStyle(color = DarkTeal, fontWeight = FontWeight.SemiBold)
+                                                                        withStyle(bodyStyle) { append("You’re all set with a ") }
+                                                                        withStyle(highlightStyle) { append("comfortable return window") }
+                                                                        withStyle(bodyStyle) { append(". We’ll remind you ") }
+                                                                        val dayLabel = if (remindersDaysBefore == 1) "day" else "days"
+                                                                        withStyle(highlightStyle) { append("$remindersDaysBefore $dayLabel") }
+                                                                        withStyle(bodyStyle) { append(" before your return window closes on ") }
+                                                                        withStyle(highlightStyle) { append(deadlineDate) }
+                                                                        withStyle(bodyStyle) { append(".") }
+                                                                    },
+                                                                    fontSize = 14.sp,
+                                                                    lineHeight = 20.sp
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        // 3. Optional: Store Policy Shortcut (Shown when no active last chance)
+                                        if (lastChance.isEmpty()) {
+                                            item {
+                                                Spacer(modifier = Modifier.height(8.dp))
+                                                Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                                                    StorePolicyShortcutCard(
+                                                        onClick = { 
+                                                            viewModel.updateSelectedNavItem(NavigationItem("stores", "Policies", Icons.Default.Storefront, "Policies"))
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                     tab == "tasks" -> {
-                        var selectedCategory by remember { mutableStateOf("All") }
-                        val categories = remember(tasks) {
-                            listOf("All") + tasks.map { it.category }.distinct().sorted()
+                        val selectedCategory by viewModel.selectedCategoryFilter.collectAsState()
+                        val selectedTypeFilter by viewModel.selectedTaskTypeFilter.collectAsState()
+                        
+                        val filteredByTypeTasks = remember(tasks, selectedTypeFilter, currentDate) {
+                            tasks.filter {
+                                when (selectedTypeFilter) {
+                                    "Returns" -> !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate)
+                                    "Warranties" -> {
+                                        val status = it.determineActiveCoverage(currentDate)
+                                        status is com.snapreturn.app.domain.model.CoverageStatus.PrimaryStorePlanActive || 
+                                        status is com.snapreturn.app.domain.model.CoverageStatus.ManufacturerWarrantyActive || 
+                                        status is com.snapreturn.app.domain.model.CoverageStatus.CreditCardExtendedActive
+                                    }
+                                    "Archive" -> it.isReturned || it.returnDeadlineDate.isBefore(currentDate)
+                                    else -> true
+                                }
+                            }
                         }
-                        val filteredTasks = tasks.filter { 
-                                showPastItems || (!it.isReturned && !it.returnDeadlineDate.isBefore(currentDate))
-                            }
-                            .filter { 
-                                val matchesSearch = if (searchQuery.isBlank()) true 
-                                else it.itemName.contains(searchQuery, ignoreCase = true) || 
-                                     it.merchantName.contains(searchQuery, ignoreCase = true)
-                                val matchesCategory = if (selectedCategory == "All") true else it.category == selectedCategory
-                                matchesSearch && matchesCategory
-                            }
+
+                        val categories = remember(filteredByTypeTasks) {
+                            listOf("All") + filteredByTypeTasks.map { it.category }.distinct().sorted()
+                        }
+                        
+                        val filteredTasks = filteredByTypeTasks.filter {
+                            val matchesSearch = if (searchQuery.isBlank()) true
+                            else it.itemName.contains(searchQuery, ignoreCase = true) ||
+                                    it.merchantName.contains(searchQuery, ignoreCase = true)
+                            val matchesCategory = if (selectedCategory == "All") true else it.category == selectedCategory
+                            matchesSearch && matchesCategory
+                        }
 
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
                             verticalArrangement = Arrangement.spacedBy(16.dp),
-                            contentPadding = PaddingValues(bottom = 24.dp)
+                            contentPadding = PaddingValues(bottom = 96.dp)
                         ) {
                             stickyHeader {
                                 Column(
@@ -370,7 +541,6 @@ fun HomeScreen(
                                         .padding(top = 16.dp, bottom = 8.dp),
                                     verticalArrangement = Arrangement.spacedBy(16.dp)
                                 ) {
-                                    // Full-width Search Bar
                                     OutlinedTextField(
                                         value = searchQuery,
                                         onValueChange = { viewModel.updateSearchQuery(it) },
@@ -394,35 +564,25 @@ fun HomeScreen(
                                         )
                                     )
 
-                                    // Horizontal Category Chips
                                     LazyRow(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         item {
                                             FilterChip(
-                                                selected = showPastItems,
-                                                onClick = { viewModel.toggleShowPastItems() },
-                                                label = { Text("Include Past") },
-                                                leadingIcon = {
-                                                    Icon(
-                                                        imageVector = if (showPastItems) Icons.Default.History else Icons.Outlined.History,
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(18.dp)
-                                                    )
-                                                },
+                                                selected = selectedTypeFilter == "Returns",
+                                                onClick = { viewModel.updateTaskTypeFilter("Returns"); viewModel.updateCategoryFilter("All") },
+                                                label = { Text("⏱️ Returnable ($returnsCount)") },
                                                 colors = FilterChipDefaults.filterChipColors(
                                                     selectedContainerColor = DarkTeal.copy(alpha = 0.1f),
                                                     selectedLabelColor = DarkTeal,
-                                                    selectedLeadingIconColor = DarkTeal,
                                                     containerColor = Color.White,
-                                                    labelColor = TextMutedGrey,
-                                                    iconColor = TextMutedGrey
+                                                    labelColor = TextMutedGrey
                                                 ),
                                                 border = FilterChipDefaults.filterChipBorder(
-                                                    borderColor = if (showPastItems) DarkTeal else Color.Black.copy(alpha = 0.05f),
+                                                    borderColor = if (selectedTypeFilter == "Returns") DarkTeal else Color.Black.copy(alpha = 0.05f),
                                                     enabled = true,
-                                                    selected = showPastItems,
+                                                    selected = selectedTypeFilter == "Returns",
                                                     borderWidth = 1.dp
                                                 ),
                                                 shape = RoundedCornerShape(12.dp)
@@ -430,18 +590,62 @@ fun HomeScreen(
                                         }
 
                                         item {
-                                            Box(modifier = Modifier.width(1.dp).height(24.dp).background(Color.Black.copy(alpha = 0.1f)))
+                                            FilterChip(
+                                                selected = selectedTypeFilter == "Warranties",
+                                                onClick = { viewModel.updateTaskTypeFilter("Warranties"); viewModel.updateCategoryFilter("All") },
+                                                label = { Text("🛡️ Warranties ($warrantiesCount)") },
+                                                colors = FilterChipDefaults.filterChipColors(
+                                                    selectedContainerColor = DarkTeal.copy(alpha = 0.1f),
+                                                    selectedLabelColor = DarkTeal,
+                                                    containerColor = Color.White,
+                                                    labelColor = TextMutedGrey
+                                                ),
+                                                border = FilterChipDefaults.filterChipBorder(
+                                                    borderColor = if (selectedTypeFilter == "Warranties") DarkTeal else Color.Black.copy(alpha = 0.05f),
+                                                    enabled = true,
+                                                    selected = selectedTypeFilter == "Warranties",
+                                                    borderWidth = 1.dp
+                                                ),
+                                                shape = RoundedCornerShape(12.dp)
+                                            )
                                         }
 
+                                        item {
+                                            FilterChip(
+                                                selected = selectedTypeFilter == "Archive",
+                                                onClick = { viewModel.updateTaskTypeFilter("Archive"); viewModel.updateCategoryFilter("All") },
+                                                label = { Text("📦 Archive ($archiveCount)") },
+                                                colors = FilterChipDefaults.filterChipColors(
+                                                    selectedContainerColor = DarkTeal.copy(alpha = 0.1f),
+                                                    selectedLabelColor = DarkTeal,
+                                                    containerColor = Color.White,
+                                                    labelColor = TextMutedGrey
+                                                ),
+                                                border = FilterChipDefaults.filterChipBorder(
+                                                    borderColor = if (selectedTypeFilter == "Archive") DarkTeal else Color.Black.copy(alpha = 0.05f),
+                                                    enabled = true,
+                                                    selected = selectedTypeFilter == "Archive",
+                                                    borderWidth = 1.dp
+                                                ),
+                                                shape = RoundedCornerShape(12.dp)
+                                            )
+                                        }
+                                    }
+
+                                    LazyRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
                                         items(categories) { category ->
                                             val count = if (category == "All") {
-                                                tasks.count { (showPastItems || (!it.isReturned && !it.returnDeadlineDate.isBefore(currentDate))) }
+                                                filteredByTypeTasks.size
                                             } else {
-                                                tasks.count { it.category == category && (showPastItems || (!it.isReturned && !it.returnDeadlineDate.isBefore(currentDate))) }
+                                                filteredByTypeTasks.count { it.category == category }
                                             }
+                                            
                                             FilterChip(
                                                 selected = selectedCategory == category,
-                                                onClick = { selectedCategory = category },
+                                                onClick = { viewModel.updateCategoryFilter(category) },
                                                 label = { Text("$category ($count)") },
                                                 colors = FilterChipDefaults.filterChipColors(
                                                     selectedContainerColor = DarkTeal,
@@ -486,7 +690,7 @@ fun HomeScreen(
                     }
                     tab == "stores" -> {
                         StorePoliciesScreen(
-                            onScanReceiptForStore = { storeName ->
+                            onScanReceiptForStore = {
                                 viewModel.updateSelectedNavItem(scanNavItem)
                             }
                         )
@@ -501,6 +705,7 @@ fun HomeScreen(
                 }
             }
         }
+        Spacer(modifier = Modifier.height(50.dp))
     }
 
     if (showManualEntryDialog) {
@@ -515,156 +720,92 @@ fun HomeScreen(
 }
 
 @Composable
-fun ActiveDashboardContent(
-    tasks: List<ReceiptItem>,
-    currentDate: LocalDate,
-    remindersDaysBefore: Int,
-    priorityHighThreshold: Int,
-    priorityMediumThreshold: Int,
-    onManualClick: () -> Unit,
-    onImportClick: () -> Unit,
-    onTaskClick: (ReceiptItem) -> Unit
+fun StorePolicyShortcutCard(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val activeTasks = tasks.filter { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) }
-    val returnedTasks = tasks.filter { it.isReturned }
-    
-    val pendingValue = activeTasks.sumOf { it.totalPrice }
-    val recoveredValue = returnedTasks.sumOf { it.totalPrice }
-    
-    val daysUntilNext = activeTasks.map { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate).toInt() }.minOrNull()
-
-    val lastChanceWindow = maxOf(3, remindersDaysBefore)
-    val priorityCounts = activeTasks.groupBy {
-        when {
-            it.totalPrice >= priorityHighThreshold.toDouble() -> "H"
-            it.totalPrice >= priorityMediumThreshold.toDouble() -> "M"
-            else -> "L"
-        }
-    }.mapValues { it.value.size }
-
-    // 1. Hero Financial Summary Card
-    FinancialSummaryHero(
-        pendingValue = pendingValue,
-        recoveredValue = recoveredValue
-    )
-
-    // 2. Quick Action Buttons
-    DashboardQuickActions(
-        onManualClick = onManualClick,
-        onImportClick = onImportClick
-    )
-
-    // 3. Status Grid
-    DashboardOverviewSection(
-        daysUntilNext = daysUntilNext,
-        priorityCounts = priorityCounts,
-        remindersDaysBefore = lastChanceWindow
-    )
-
-    // 4. Categories Row
-    val categories = activeTasks.groupBy { it.category }.mapValues { it.value.size }.toList().sortedByDescending { it.second }
-    if (categories.isNotEmpty()) {
-        Column {
-            Text("Categories", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
-            Spacer(modifier = Modifier.height(10.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(categories) { (name, count) ->
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color.White,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.Black.copy(alpha = 0.05f)),
-                        modifier = Modifier.height(40.dp)
-                    ) {
-                        Row(modifier = Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(text = name, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(text = "(" + count + ")", fontSize = 13.sp, color = TextMutedGrey)
-                        }
-                    }
+    Card(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, Color.Black.copy(alpha = 0.05f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Surface(
+                modifier = Modifier.size(44.dp),
+                shape = CircleShape,
+                color = DarkTeal.copy(alpha = 0.05f)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("🏪", fontSize = 20.sp)
                 }
             }
+            
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Know Before You Buy",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = TextDarkGrey
+                )
+                Text(
+                    text = "Look up return windows & restocking fees for 100+ major retailers instantly.",
+                    fontSize = 12.sp,
+                    color = TextMutedGrey,
+                    lineHeight = 16.sp
+                )
+            }
+            
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
+                contentDescription = null,
+                tint = TextMutedGrey.copy(alpha = 0.5f),
+                modifier = Modifier.size(14.dp)
+            )
         }
     }
+}
 
-    // 5. Last Chance Returns / Placeholder
-    val lastChance = activeTasks.filter { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate) <= lastChanceWindow }
-        .sortedBy { it.returnDeadlineDate }
-    
-    Column {
-        Text(
-            text = if (lastChance.isNotEmpty()) "Last Chance Returns" else "Status Update",
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            color = TextDarkGrey
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        
-        if (lastChance.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                lastChance.forEach { item ->
-                    TaskListItem(
-                        task = item.toUiModel(currentDate, lastChanceWindow),
-                        onTaskClick = { onTaskClick(item) }
-                    )
-                }
-                Spacer(modifier = Modifier.height(4.dp))
+@Composable
+fun WarrantiesSummaryPill(
+    count: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable { onClick() },
+        shape = RoundedCornerShape(12.dp),
+        color = DarkTeal.copy(alpha = 0.05f),
+        border = androidx.compose.foundation.BorderStroke(1.dp, DarkTeal.copy(alpha = 0.1f))
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("🛡️", fontSize = 14.sp)
+                Text(
+                    text = "$count Active ${if (count == 1) "Warranty" else "Warranties"}",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = DarkTeal
+                )
             }
-        } else {
-            // Placeholder for when all windows are comfortable
-            val earliestItem = activeTasks.minByOrNull { it.returnDeadlineDate }
-            if (earliestItem != null) {
-                val formatter = java.time.format.DateTimeFormatter.ofPattern("MMM dd, yyyy")
-                val deadlineDate = earliestItem.returnDeadlineDate.format(formatter)
-                
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MintAccent.copy(alpha = 0.1f)),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, DarkTeal.copy(alpha = 0.12f)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(20.dp),
-                        verticalAlignment = Alignment.Top,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        Surface(
-                            modifier = Modifier.size(40.dp),
-                            shape = CircleShape,
-                            color = MintAccent.copy(alpha = 0.2f)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Default.CheckCircle,
-                                    contentDescription = null,
-                                    tint = DarkTeal,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-                        
-                        val statusText = buildAnnotatedString {
-                            val bodyStyle = SpanStyle(color = Color(0xFF374151))
-                            val highlightStyle = SpanStyle(color = DarkTeal, fontWeight = FontWeight.SemiBold)
-                            
-                            withStyle(bodyStyle) { append("You’re all set with a ") }
-                            withStyle(highlightStyle) { append("comfortable return window") }
-                            withStyle(bodyStyle) { append(". We’ll remind you ") }
-                            val dayLabel = if (remindersDaysBefore == 1) "day" else "days"
-                            withStyle(highlightStyle) { append("$remindersDaysBefore $dayLabel") }
-                            withStyle(bodyStyle) { append(" before your return window closes on ") }
-                            withStyle(highlightStyle) { append(deadlineDate) }
-                            withStyle(bodyStyle) { append(".") }
-                        }
-
-                        Text(
-                            text = statusText,
-                            fontSize = 14.sp,
-                            lineHeight = 20.sp
-                        )
-                    }
-                }
-            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
+                contentDescription = null,
+                tint = DarkTeal.copy(alpha = 0.3f),
+                modifier = Modifier.size(12.dp)
+            )
         }
     }
 }
@@ -705,6 +846,8 @@ fun DashboardQuickActions(
 fun FinancialSummaryHero(
     pendingValue: Double,
     recoveredValue: Double,
+    daysUntilNext: Int?,
+    remindersDaysBefore: Int,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -712,19 +855,49 @@ fun FinancialSummaryHero(
         colors = CardDefaults.cardColors(containerColor = DarkTeal),
         modifier = modifier.fillMaxWidth()
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(24.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column {
-                Text("Pending Returns", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                Text("$" + String.format(Locale.US, "%.2f", pendingValue), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Column(modifier = Modifier.padding(24.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text("Pending Returns", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Text("$" + String.format(Locale.US, "%.2f", pendingValue), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                }
+                Box(modifier = Modifier.width(1.dp).height(40.dp).background(Color.White.copy(alpha = 0.2f)))
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("Money Recovered", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Text("$" + String.format(Locale.US, "%.2f", recoveredValue), color = MintAccent, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                }
             }
-            Box(modifier = Modifier.width(1.dp).height(40.dp).background(Color.White.copy(alpha = 0.2f)))
-            Column(horizontalAlignment = Alignment.End) {
-                Text("Money Recovered", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                Text("$" + String.format(Locale.US, "%.2f", recoveredValue), color = MintAccent, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            
+            if (daysUntilNext != null) {
+                Spacer(modifier = Modifier.height(16.dp))
+                HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
+                Spacer(modifier = Modifier.height(16.dp))
+                
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.Timer,
+                        contentDescription = null,
+                        tint = if (daysUntilNext <= remindersDaysBefore) Color(0xFFE11D48) else MintAccent,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Next Deadline: ",
+                        color = Color.White.copy(alpha = 0.7f),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = if (daysUntilNext == 0) "Today!" else "$daysUntilNext ${if (daysUntilNext == 1) "Day" else "Days"} Left",
+                        color = if (daysUntilNext <= remindersDaysBefore) Color(0xFFE11D48) else Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
     }
@@ -741,7 +914,6 @@ fun EmptyStateContent(
     ) {
         Spacer(modifier = Modifier.height(12.dp))
 
-        // Hero Illustration / Icon
         Box(
             modifier = Modifier
                 .size(100.dp)
@@ -755,7 +927,7 @@ fun EmptyStateContent(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Default.ReceiptLong,
+                    imageVector = Icons.AutoMirrored.Filled.ReceiptLong,
                     contentDescription = null,
                     tint = MintAccent,
                     modifier = Modifier.size(36.dp)
@@ -763,7 +935,6 @@ fun EmptyStateContent(
             }
         }
 
-        // Headline & Subtitle
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -785,7 +956,6 @@ fun EmptyStateContent(
             )
         }
 
-        // 3-Step Quick Guide Card
         Card(
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -803,7 +973,6 @@ fun EmptyStateContent(
             }
         }
 
-        // Primary CTA Button
         Button(
             onClick = onScanReceiptClick,
             modifier = Modifier
@@ -821,7 +990,7 @@ fun EmptyStateContent(
                 color = Color.White
             )
         }
-        
+
         Spacer(modifier = Modifier.height(20.dp))
     }
 }
@@ -849,18 +1018,17 @@ private fun GuideStep(icon: String, title: String, description: String) {
     }
 }
 
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ManualEntryDialog(
     onDismiss: () -> Unit,
-    onConfirm: (itemName: String, merchant: String, price: Double, deadline: java.time.LocalDate, category: String) -> Unit
+    onConfirm: (itemName: String, merchant: String, price: Double, deadline: LocalDate, category: String) -> Unit
 ) {
     var itemName by remember { mutableStateOf("") }
     var merchant by remember { mutableStateOf("") }
     var price by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("Other") }
-    var deadline by remember { mutableStateOf(java.time.LocalDate.now().plusDays(30)) }
+    var deadline by remember { mutableStateOf(LocalDate.now().plusDays(30)) }
     var showDatePicker by remember { mutableStateOf(false) }
 
     val categories = listOf("Clothing", "Electronics", "Jewelry", "Accessories", "Home", "Groceries", "Other")
@@ -918,7 +1086,7 @@ fun ManualEntryDialog(
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp)
                     )
-                    
+
                     Box(
                         modifier = Modifier
                             .weight(1.2f)
@@ -947,7 +1115,7 @@ fun ManualEntryDialog(
                         }
                     }
                 }
-                
+
                 var expanded by remember { mutableStateOf(false) }
                 ExposedDropdownMenuBox(
                     expanded = expanded,
@@ -1038,44 +1206,15 @@ fun PreviewEmptyStateWithReturned() {
     SnapReturnTheme {
         Box(modifier = Modifier.background(LightCanvas).padding(20.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                FinancialSummaryHero(pendingValue = 0.0, recoveredValue = 124.50)
+                FinancialSummaryHero(
+                    pendingValue = 0.0, 
+                    recoveredValue = 124.50,
+                    daysUntilNext = 5,
+                    remindersDaysBefore = 3
+                )
                 DashboardQuickActions(onManualClick = {}, onImportClick = {})
                 EmptyStateContent(onScanReceiptClick = {})
             }
-        }
-    }
-}
-
-@androidx.compose.ui.tooling.preview.Preview(showBackground = true)
-@Composable
-fun PreviewActiveDashboard() {
-    SnapReturnTheme {
-        Box(modifier = Modifier.background(LightCanvas).padding(20.dp)) {
-            ActiveDashboardContent(
-                tasks = listOf(
-                    com.snapreturn.app.domain.model.ReceiptItem(
-                        id = "1",
-                        receiptId = "r1",
-                        itemName = "MacBook Pro",
-                        description = null,
-                        quantity = 1,
-                        unitPrice = 2499.0,
-                        totalPrice = 2499.0,
-                        returnDeadlineDate = LocalDate.now().plusDays(5),
-                        returnPolicyDays = 14,
-                        category = "Electronics",
-                        merchantName = "Apple",
-                        notes = "Standard return policy applied."
-                    )
-                ),
-                currentDate = LocalDate.now(),
-                remindersDaysBefore = 3,
-                priorityHighThreshold = 500,
-                priorityMediumThreshold = 100,
-                onManualClick = {},
-                onImportClick = {},
-                onTaskClick = {}
-            )
         }
     }
 }

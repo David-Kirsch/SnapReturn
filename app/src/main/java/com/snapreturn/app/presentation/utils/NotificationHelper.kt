@@ -51,7 +51,7 @@ class NotificationHelper @Inject constructor(
         showDeadlineReminderWithMessage(message)
     }
 
-    fun showDeadlineReminderWithMessage(message: String) {
+    fun showDeadlineReminderWithMessage(message: String, title: String = "Return Deadline Approaching") {
         android.util.Log.d("NotificationHelper", "Preparing notification with message: $message")
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
@@ -61,12 +61,11 @@ class NotificationHelper @Inject constructor(
             PendingIntent.FLAG_IMMUTABLE
         )
 
-        val title = "Return Deadline Approaching"
-
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentTitle(title)
             .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)

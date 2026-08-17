@@ -232,6 +232,11 @@ class ReceiptRepositoryImpl @Inject constructor(
             receiptDao.getItemsExpiringBetween(startMs, endMs).map { it.toDomainModel() }
         }
 
+    override suspend fun getItemsWithWarrantyExpiringBetween(startMs: Long, endMs: Long): List<ReceiptItem> =
+        withContext(Dispatchers.IO) {
+            receiptDao.getItemsWithWarrantyExpiringBetween(startMs, endMs).map { it.toDomainModel() }
+        }
+
     override fun getExpiredItems(): Flow<List<ReceiptItem>> {
         // Use start of today (midnight) for date comparison, not current time
         val todayStartMs = java.time.LocalDate.now()
@@ -268,6 +273,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             barcodeFormat = this.barcodeFormat,
             rawOcrText = this.rawOcrText,
             returnPolicy = this.returnPolicy,
+            paymentMethod = this.paymentMethod,
             createdAt = this.createdAt
         )
 
@@ -284,6 +290,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             barcodeFormat = this.barcodeFormat,
             rawOcrText = this.rawOcrText,
             returnPolicy = this.returnPolicy,
+            paymentMethod = this.paymentMethod,
             createdAt = this.createdAt
         )
 
@@ -307,9 +314,25 @@ class ReceiptRepositoryImpl @Inject constructor(
             confidence = this.confidence,
             isDeadlineManuallyEdited = this.isDeadlineManuallyEdited,
             merchantName = this.merchantName,
+            brand = this.brand,
+            purchaseDate = this.purchaseDate.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(),
             isReturned = this.isReturned,
             returnedAt = this.returnedAt,
+            hasWarranty = this.hasWarranty,
+            warrantyMonths = this.warrantyMonths,
+            warrantyExpiryDate = this.warrantyExpiryDate?.atStartOfDay(java.time.ZoneId.systemDefault())?.toInstant()?.toEpochMilli(),
+            warrantyType = this.warrantyType,
+            warrantyProviderName = this.warrantyProviderName,
+            claimPortalUrl = this.claimPortalUrl,
+            supportPhone = this.supportPhone,
+            requiredForClaim = this.requiredForClaim,
+            claimSteps = this.claimSteps,
+            whatIsCovered = this.whatIsCovered,
+            whatIsExcluded = this.whatIsExcluded,
+            serialNumber = this.serialNumber,
+            coverageLayers = this.coverageLayers,
             calendarEventId = this.calendarEventId,
+            paymentMethod = this.paymentMethod,
             createdAt = this.createdAt
         )
 
@@ -333,9 +356,25 @@ class ReceiptRepositoryImpl @Inject constructor(
             confidence = this.confidence,
             isDeadlineManuallyEdited = this.isDeadlineManuallyEdited,
             merchantName = this.merchantName,
+            brand = this.brand,
+            purchaseDate = java.time.Instant.ofEpochMilli(this.purchaseDate).atZone(java.time.ZoneId.systemDefault()).toLocalDate(),
             isReturned = this.isReturned,
             returnedAt = this.returnedAt,
+            hasWarranty = this.hasWarranty,
+            warrantyMonths = this.warrantyMonths,
+            warrantyExpiryDate = this.warrantyExpiryDate?.let { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate() },
+            warrantyType = this.warrantyType,
+            warrantyProviderName = this.warrantyProviderName,
+            claimPortalUrl = this.claimPortalUrl,
+            supportPhone = this.supportPhone,
+            requiredForClaim = this.requiredForClaim,
+            claimSteps = this.claimSteps,
+            whatIsCovered = this.whatIsCovered,
+            whatIsExcluded = this.whatIsExcluded,
+            serialNumber = this.serialNumber,
+            coverageLayers = this.coverageLayers,
             calendarEventId = this.calendarEventId,
+            paymentMethod = this.paymentMethod,
             createdAt = this.createdAt
         )
 }

@@ -31,6 +31,7 @@ import com.snapreturn.app.presentation.ui.components.TaskListItem
 import com.snapreturn.app.presentation.ui.viewmodel.EmptyStateViewModel
 import com.snapreturn.app.ui.theme.*
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
 
@@ -375,6 +376,34 @@ private fun ReceiptItem.toUiModel(currentDate: LocalDate, remindersDaysBefore: I
         else -> Icons.Default.ShoppingCart
     }
 
+    var warrantyStatus: String? = null
+    var warrantyDateStr: String? = null
+    
+    val layers = getCalculatedCoverageLayers()
+    val activeWarranty = layers.find { 
+        it.type != com.snapreturn.app.domain.model.CoverageType.RETAILER_RETURN && 
+        !currentDate.isBefore(it.startDate) && !currentDate.isAfter(it.expiryDate) 
+    }
+    
+    if (activeWarranty != null) {
+        val daysUntilWarranty = ChronoUnit.DAYS.between(currentDate, activeWarranty.expiryDate)
+        val label = when(activeWarranty.type) {
+            com.snapreturn.app.domain.model.CoverageType.STORE_PROTECTION_PLAN -> "Store Plan"
+            com.snapreturn.app.domain.model.CoverageType.CREDIT_CARD_EXTENDED -> "CC Extension"
+            else -> "Warranty"
+        }
+        warrantyStatus = "Active $label ($daysUntilWarranty days left)"
+        warrantyDateStr = activeWarranty.expiryDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))
+    } else if (this.hasWarranty) {
+        val latestExpiry = layers.filter { it.type != com.snapreturn.app.domain.model.CoverageType.RETAILER_RETURN }
+            .map { it.expiryDate }.maxOrNull()
+        
+        if (latestExpiry != null && currentDate.isAfter(latestExpiry)) {
+            warrantyStatus = "Expired Warranty"
+            warrantyDateStr = latestExpiry.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))
+        }
+    }
+
     return com.snapreturn.app.presentation.ui.components.TaskListItemData(
         id = this.id,
         icon = if (this.isReturned) Icons.Default.CheckCircle else categoryIcon,
@@ -382,6 +411,11 @@ private fun ReceiptItem.toUiModel(currentDate: LocalDate, remindersDaysBefore: I
         status = status,
         amount = formattedPrice,
         notificationCount = if (daysUntil <= 1 && !this.isReturned) 1 else 0,
-        isOverdue = daysUntil <= remindersDaysBefore && !this.isReturned
+        isOverdue = daysUntil <= remindersDaysBefore && !this.isReturned,
+        merchantName = this.merchantName,
+        deadlineDate = this.returnDeadlineDate.format(DateTimeFormatter.ofPattern("MMM dd")),
+        hasWarranty = this.hasWarranty,
+        warrantyStatus = warrantyStatus,
+        warrantyDate = warrantyDateStr
     )
 }

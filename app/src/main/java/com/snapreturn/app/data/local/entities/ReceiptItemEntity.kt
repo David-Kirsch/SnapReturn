@@ -3,6 +3,7 @@ package com.snapreturn.app.data.local.entities
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.PrimaryKey
+import com.snapreturn.app.domain.model.CoverageLayer
 
 /**
  * Room entity representing a line item from a receipt.
@@ -39,9 +40,30 @@ data class ReceiptItemEntity(
     val confidence: String? = null,
     val isDeadlineManuallyEdited: Boolean = false,
     val merchantName: String = "",
+    val brand: String? = null,
+    val purchaseDate: Long = System.currentTimeMillis(),
     val isReturned: Boolean = false,
     val returnedAt: Long? = null,
+
+    // --- Actionable Warranty Fields ---
+    val hasWarranty: Boolean = false,
+    val warrantyMonths: Int = 0,
+    val warrantyExpiryDate: Long? = null,
+    val warrantyType: String? = null,
+    val warrantyProviderName: String? = null,
+    val claimPortalUrl: String? = null,
+    val supportPhone: String? = null,
+    val requiredForClaim: List<String> = emptyList(),
+    val claimSteps: List<String> = emptyList(),
+    val whatIsCovered: String? = null,
+    val whatIsExcluded: String? = null,
+    val serialNumber: String? = null,
+
+    // --- Overlapping Coverage Hierarchy ---
+    val coverageLayers: List<CoverageLayer> = emptyList(),
+
     val calendarEventId: Long? = null,
+    val paymentMethod: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )

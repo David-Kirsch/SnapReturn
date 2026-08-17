@@ -128,6 +128,36 @@ fun ReceiptItem.toUiModel(currentDate: LocalDate, remindersDaysBefore: Int = 3):
         else -> Icons.Default.ShoppingCart
     }
 
+    var warrantyStatus: String? = null
+    var warrantyDateStr: String? = null
+    
+    // Extract warranty specific info even if return window is currently primary
+    val layers = getCalculatedCoverageLayers()
+    val activeWarranty = layers.find { 
+        it.type != com.snapreturn.app.domain.model.CoverageType.RETAILER_RETURN && 
+        !currentDate.isBefore(it.startDate) && !currentDate.isAfter(it.expiryDate) 
+    }
+    
+    if (activeWarranty != null) {
+        val daysUntilWarranty = ChronoUnit.DAYS.between(currentDate, activeWarranty.expiryDate)
+        val label = when(activeWarranty.type) {
+            com.snapreturn.app.domain.model.CoverageType.STORE_PROTECTION_PLAN -> "Store Plan"
+            com.snapreturn.app.domain.model.CoverageType.CREDIT_CARD_EXTENDED -> "CC Extension"
+            else -> "Warranty"
+        }
+        warrantyStatus = "Active $label ($daysUntilWarranty days left)"
+        warrantyDateStr = activeWarranty.expiryDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))
+    } else if (this.hasWarranty) {
+        // Fallback for expired or not-yet-started warranties
+        val latestExpiry = layers.filter { it.type != com.snapreturn.app.domain.model.CoverageType.RETAILER_RETURN }
+            .map { it.expiryDate }.maxOrNull()
+        
+        if (latestExpiry != null && currentDate.isAfter(latestExpiry)) {
+            warrantyStatus = "Expired Warranty"
+            warrantyDateStr = latestExpiry.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))
+        }
+    }
+
     return TaskListItemData(
         id = this.id,
         icon = if (this.isReturned) Icons.Default.CheckCircle else categoryIcon,
@@ -137,7 +167,10 @@ fun ReceiptItem.toUiModel(currentDate: LocalDate, remindersDaysBefore: Int = 3):
         notificationCount = if (daysUntil <= 1 && !this.isReturned) 1 else 0,
         isOverdue = daysUntil <= remindersDaysBefore && !this.isReturned,
         merchantName = this.merchantName,
-        deadlineDate = dateStr
+        deadlineDate = dateStr,
+        hasWarranty = this.hasWarranty,
+        warrantyStatus = warrantyStatus,
+        warrantyDate = warrantyDateStr
     )
 }
 
@@ -159,7 +192,10 @@ data class TaskListItemData(
     val notificationCount: Int,
     val isOverdue: Boolean = false,
     val merchantName: String? = null,
-    val deadlineDate: String? = null
+    val deadlineDate: String? = null,
+    val hasWarranty: Boolean = false,
+    val warrantyStatus: String? = null,
+    val warrantyDate: String? = null
 )
 
 val PLACEHOLDER_TASKS = listOf(
@@ -354,6 +390,22 @@ fun TaskListItem(
         modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
+            if (task.merchantName != null) {
+                Surface(
+                    color = Color(0xFF80E8B8).copy(alpha = 0.1f),
+                    shape = RoundedCornerShape(4.dp)
+                ) {
+                    Text(
+                        text = task.merchantName,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF154E56),
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -376,44 +428,49 @@ fun TaskListItem(
                 )
             }
             
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (task.merchantName != null) {
-                        Surface(
-                            color = Color(0xFF80E8B8).copy(alpha = 0.1f),
-                            shape = RoundedCornerShape(4.dp)
-                        ) {
-                            Text(
-                                text = task.merchantName,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF154E56),
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
+            val deadlineText = if (task.deadlineDate != null) {
+                "${task.status} (${task.deadlineDate})"
+            } else {
+                task.status
+            }
+            
+            Text(
+                text = deadlineText,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = if (task.isOverdue) Color(0xFFE11D48) else if (task.status == "Returned") Color(
+                    0xFF00B259
+                ) else Color(0xFF6B7280)
+            )
+
+            if (task.hasWarranty && task.warrantyStatus != null) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("🛡️", fontSize = 12.sp)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = task.warrantyStatus,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (task.warrantyStatus.startsWith("Active")) Color(0xFF154E56) else Color(0xFF6B7280)
+                        )
+                    }
+                    
+                    if (task.warrantyDate != null) {
+                        Text(
+                            text = "(${task.warrantyDate})",
+                            fontSize = 11.sp,
+                            color = Color(0xFF6B7280)
+                        )
                     }
                 }
-                
-                val deadlineText = if (task.deadlineDate != null) {
-                    "${task.status} (${task.deadlineDate})"
-                } else {
-                    task.status
-                }
-                
-                Text(
-                    text = deadlineText,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = if (task.isOverdue) Color(0xFFE11D48) else if (task.status == "Returned") Color(
-                        0xFF00B259
-                    ) else Color(0xFF6B7280)
-                )
             }
         }
     }

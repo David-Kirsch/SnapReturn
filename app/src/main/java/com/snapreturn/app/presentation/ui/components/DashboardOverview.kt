@@ -22,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -212,118 +211,5 @@ fun CategoryPulseSection(
                 }
             }
         }
-    }
-}
-
-/**
- * Top Overview Section containing the Next Deadline Countdown
- * and the Priority Breakdown summary.
- */
-@Composable
-fun DashboardOverviewSection(
-    daysUntilNext: Int?,
-    priorityCounts: Map<String, Int>,
-    remindersDaysBefore: Int = 3
-) {
-    val configuration = LocalConfiguration.current
-    val dashboardHeight = configuration.screenHeightDp.dp / 4.0f
-    val cardBackground = Color.White.copy(alpha = 0.15f)
-    val cardBorder = Color.White.copy(alpha = 0.2f)
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(dashboardHeight),
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        // Card 1: Next Deadline Countdown
-        Card(
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = CardBgDark)
-        ) {
-            Column(
-                modifier = Modifier.fillMaxSize().padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Text(
-                    text = "Next Deadline",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White.copy(alpha = 0.7f)
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = daysUntilNext?.toString() ?: "--",
-                    color = if ((daysUntilNext ?: 99) <= remindersDaysBefore) Color(0xFFE11D48) else Color.White,
-                    fontSize = 48.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = if (daysUntilNext == 1) "Day Left" else "Days Left",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
-            }
-        }
-
-        // Card 2: Price-based Priority Breakdown
-        Card(
-            modifier = Modifier.weight(1f).fillMaxHeight(),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = CardBgDark)
-        ) {
-            Column(
-                modifier = Modifier.fillMaxSize().padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Text(
-                    text = "Priority Breakdown",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White.copy(alpha = 0.7f)
-                )
-                
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    horizontalAlignment = Alignment.Start
-                ) {
-                    PriorityRow(color = Color(0xFFE11D48), label = "High", count = priorityCounts["H"] ?: 0)
-                    PriorityRow(color = Color(0xFFF59E0B), label = "Medium", count = priorityCounts["M"] ?: 0)
-                    PriorityRow(color = Color.White.copy(alpha = 0.4f), label = "Low", count = priorityCounts["L"] ?: 0)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PriorityRow(color: Color, label: String, count: Int) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Box(
-            modifier = Modifier
-                .size(10.dp)
-                .clip(CircleShape)
-                .background(color)
-                .border(1.dp, Color.White.copy(alpha = 0.2f), CircleShape)
-        )
-        Text(
-            text = label + " (" + count + ")",
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color.White,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }

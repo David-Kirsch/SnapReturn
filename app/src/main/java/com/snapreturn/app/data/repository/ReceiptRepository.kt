@@ -107,6 +107,8 @@ interface ReceiptRepository {
      */
     suspend fun getItemsExpiringBetween(startMs: Long, endMs: Long): List<ReceiptItem>
 
+    suspend fun getItemsWithWarrantyExpiringBetween(startMs: Long, endMs: Long): List<ReceiptItem>
+
     /**
      * Get all items with expired return deadlines (for archival/cleanup).
      */

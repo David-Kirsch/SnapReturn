@@ -5,7 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
@@ -35,12 +37,13 @@ fun OnboardingScreenTwo(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
         ) {
             // Top Section: Phone & Interactive Receipt Mockup
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1.2f)
+                    .weight(1f)
                     .background(TaskTileBackground),
                 contentAlignment = Alignment.BottomCenter
             ) {
@@ -56,11 +59,10 @@ fun OnboardingScreenTwo(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1.0f)
+                    .wrapContentHeight()
                     .background(Color.White)
                     .padding(horizontal = 28.dp, vertical = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -94,6 +96,8 @@ fun OnboardingScreenTwo(
                         modifier = Modifier.padding(horizontal = 4.dp)
                     )
                 }
+
+                Spacer(modifier = Modifier.height(32.dp))
 
                 // CTA Button
                 Button(

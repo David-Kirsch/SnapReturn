@@ -112,7 +112,7 @@ fun StorePoliciesScreen(
         } else {
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
-                contentPadding = PaddingValues(bottom = 24.dp)
+                contentPadding = PaddingValues(bottom = 96.dp)
             ) {
                 items(policies) { policy ->
                     PolicyCard(
@@ -122,6 +122,7 @@ fun StorePoliciesScreen(
                 }
             }
         }
+        Spacer(modifier = Modifier.height(80.dp))
     }
 }
 

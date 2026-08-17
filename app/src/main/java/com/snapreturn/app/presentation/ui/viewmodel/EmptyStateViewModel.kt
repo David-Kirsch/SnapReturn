@@ -16,6 +16,7 @@ import com.snapreturn.app.presentation.utils.CalendarSyncManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -33,6 +34,7 @@ class EmptyStateViewModel @Inject constructor(
     private val deleteReceiptItemUseCase: DeleteReceiptItemUseCase,
     private val markItemAsReturnedUseCase: MarkItemAsReturnedUseCase,
     private val repository: ReceiptRepository,
+    private val receiptParser: com.snapreturn.app.data.local.dao.GeminiReceiptParser,
     val barcodeManager: BarcodeManager
 ) : ViewModel() {
 
@@ -49,11 +51,26 @@ class EmptyStateViewModel @Inject constructor(
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
+    private val _selectedTaskTypeFilter = MutableStateFlow("Returns")
+    val selectedTaskTypeFilter: StateFlow<String> = _selectedTaskTypeFilter.asStateFlow()
+
+    private val _selectedCategoryFilter = MutableStateFlow("All")
+    val selectedCategoryFilter: StateFlow<String> = _selectedCategoryFilter.asStateFlow()
+
     private val _selectedTaskForEdit = MutableStateFlow<ReceiptItem?>(null)
     val selectedTaskForEdit: StateFlow<ReceiptItem?> = _selectedTaskForEdit.asStateFlow()
 
     private val _selectedTaskForView = MutableStateFlow<ReceiptItem?>(null)
     val selectedTaskForView: StateFlow<ReceiptItem?> = _selectedTaskForView.asStateFlow()
+
+    private val _selectedTaskIdForWarranty = MutableStateFlow<String?>(null)
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val selectedTaskForWarranty: StateFlow<ReceiptItem?> = _selectedTaskIdForWarranty
+        .flatMapLatest { id ->
+            if (id == null) flowOf(null)
+            else tasks.map { list -> list.find { it.id == id } }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     private val _sessionCategories = MutableStateFlow<Set<String>>(emptySet())
     val sessionCategories: StateFlow<Set<String>> = _sessionCategories.asStateFlow()
@@ -120,7 +137,16 @@ class EmptyStateViewModel @Inject constructor(
             // Reset detail card states
             _selectedTaskForEdit.value = null
             _selectedTaskForView.value = null
+            _selectedTaskIdForWarranty.value = null
         }
+    }
+
+    fun updateTaskTypeFilter(filter: String) {
+        _selectedTaskTypeFilter.value = filter
+    }
+
+    fun updateCategoryFilter(category: String) {
+        _selectedCategoryFilter.value = category
     }
 
     fun updateSearchQuery(query: String) {
@@ -155,6 +181,10 @@ class EmptyStateViewModel @Inject constructor(
         _selectedTaskForView.value = task
     }
 
+    fun selectTaskForWarranty(task: ReceiptItem?) {
+        _selectedTaskIdForWarranty.value = task?.id
+    }
+
     fun moveTaskToCategory(task: ReceiptItem, newCategory: String) {
         viewModelScope.launch {
             val updatedTask = task.copy(category = newCategory)
@@ -168,13 +198,187 @@ class EmptyStateViewModel @Inject constructor(
         }
     }
 
+    fun updateSerialNumber(taskId: String, serialNumber: String) {
+        viewModelScope.launch {
+            val task = tasks.value.find { it.id == taskId }
+            if (task != null) {
+                updateReceiptItemUseCase.execute(task.copy(serialNumber = serialNumber))
+            }
+        }
+    }
+
+    fun toggleCreditCardCoverage(taskId: String, hasCoverage: Boolean) {
+        viewModelScope.launch {
+            val task = tasks.value.find { it.id == taskId } ?: return@launch
+            
+            val updatedLayers = if (hasCoverage) {
+                if (task.coverageLayers.any { it.type == com.snapreturn.app.domain.model.CoverageType.CREDIT_CARD_EXTENDED }) {
+                    task.coverageLayers
+                } else {
+                    val primaryMonths = maxOf(task.warrantyMonths, 12)
+                    val cardStart = task.purchaseDate.plusMonths(primaryMonths.toLong())
+                    val cardLayer = com.snapreturn.app.domain.model.CoverageLayer(
+                        type = com.snapreturn.app.domain.model.CoverageType.CREDIT_CARD_EXTENDED,
+                        providerName = "Credit Card Extended Protection",
+                        durationMonths = 12,
+                        startDate = cardStart,
+                        expiryDate = cardStart.plusMonths(12),
+                        coversAccidental = false,
+                        requirements = listOf("Itemized Store Receipt", "Monthly Credit Card Statement", "Original Manufacturer Warranty Terms"),
+                        claimSteps = listOf("Obtain manufacturer repair/denial estimate", "Export proof of purchase from SnapReturn", "Submit claim via your card issuer portal"),
+                        coveredSummary = "Extends original OEM warranty by +1 Year",
+                        exclusionsSummary = "Excludes accidental drops, liquid damage, and loss"
+                    )
+                    task.coverageLayers + cardLayer
+                }
+            } else {
+                task.coverageLayers.filter { 
+                    it.type != com.snapreturn.app.domain.model.CoverageType.CREDIT_CARD_EXTENDED && 
+                    it.type != com.snapreturn.app.domain.model.CoverageType.CREDIT_CARD_PURCHASE_PROTECTION 
+                }
+            }
+            
+            updateReceiptItemUseCase.execute(task.copy(coverageLayers = updatedLayers))
+        }
+    }
+
+    fun lookupWarrantyForItem(taskId: String) {
+        viewModelScope.launch {
+            val task = tasks.value.find { it.id == taskId } ?: return@launch
+            try {
+                val warranty = receiptParser.findDetailedWarrantyInfo(
+                    task.itemName,
+                    task.brand ?: task.merchantName,
+                    task.category
+                )
+                
+                if (warranty.warranty_months > 0) {
+                    val mfrExpiry = task.purchaseDate.plusMonths(warranty.warranty_months.toLong())
+                    
+                    val primaryLayer = com.snapreturn.app.domain.model.CoverageLayer(
+                        type = com.snapreturn.app.domain.model.CoverageType.MANUFACTURER_LIMITED,
+                        providerName = warranty.provider_name ?: task.merchantName,
+                        durationMonths = warranty.warranty_months,
+                        startDate = task.purchaseDate,
+                        expiryDate = mfrExpiry,
+                        claimPortalUrl = warranty.claim_url,
+                        supportPhone = warranty.support_phone,
+                        coversAccidental = false,
+                        requirements = warranty.requirements,
+                        claimSteps = warranty.claim_steps,
+                        coveredSummary = warranty.covered_summary,
+                        exclusionsSummary = warranty.exclusions_summary
+                    )
+                    
+                    val updatedTask = task.copy(
+                        hasWarranty = true,
+                        warrantyMonths = warranty.warranty_months,
+                        warrantyProviderName = warranty.provider_name,
+                        claimPortalUrl = warranty.claim_url,
+                        supportPhone = warranty.support_phone,
+                        requiredForClaim = warranty.requirements,
+                        claimSteps = warranty.claim_steps,
+                        whatIsCovered = warranty.covered_summary,
+                        whatIsExcluded = warranty.exclusions_summary,
+                        warrantyExpiryDate = mfrExpiry,
+                        coverageLayers = (task.coverageLayers.filter { it.type != com.snapreturn.app.domain.model.CoverageType.MANUFACTURER_LIMITED }) + primaryLayer
+                    )
+                    updateReceiptItemUseCase.execute(updatedTask)
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("EmptyStateViewModel", "Failed to lookup warranty for ${task.itemName}", e)
+            }
+        }
+    }
+
     /** Called from TaskDetailEditCard's save button. */
     fun saveTaskEdits(task: ReceiptItem) {
         viewModelScope.launch {
+            val originalTask = tasks.value.find { it.id == task.id }
+            val nameChanged = originalTask != null && originalTask.itemName != task.itemName
+            
+            var finalTask = task
+            
+            if (nameChanged) {
+                try {
+                    // 1. Trigger detailed warranty lookup for the new name
+                    val warranty = receiptParser.findDetailedWarrantyInfo(
+                        task.itemName,
+                        task.merchantName,
+                        task.category
+                    )
+                    
+                    if (warranty.warranty_months > 0) {
+                        val mfrExpiry = task.purchaseDate.plusMonths(warranty.warranty_months.toLong())
+                        
+                        val primaryLayer = com.snapreturn.app.domain.model.CoverageLayer(
+                            type = com.snapreturn.app.domain.model.CoverageType.MANUFACTURER_LIMITED,
+                            providerName = warranty.provider_name ?: task.merchantName,
+                            durationMonths = warranty.warranty_months,
+                            startDate = task.purchaseDate,
+                            expiryDate = mfrExpiry,
+                            claimPortalUrl = warranty.claim_url,
+                            supportPhone = warranty.support_phone,
+                            coversAccidental = false,
+                            requirements = warranty.requirements,
+                            claimSteps = warranty.claim_steps,
+                            coveredSummary = warranty.covered_summary,
+                            exclusionsSummary = warranty.exclusions_summary
+                        )
+
+                        val returnLayer = if (task.returnPolicyDays >= 0) {
+                            com.snapreturn.app.domain.model.CoverageLayer(
+                                type = com.snapreturn.app.domain.model.CoverageType.RETAILER_RETURN,
+                                providerName = task.merchantName,
+                                durationMonths = 0,
+                                startDate = task.purchaseDate,
+                                expiryDate = task.returnDeadlineDate,
+                                claimPortalUrl = null,
+                                supportPhone = null,
+                                coversAccidental = true,
+                                requirements = listOf("Original Receipt", "Original Packaging"),
+                                claimSteps = listOf("Bring item and receipt to store", "Request full refund or exchange")
+                            )
+                        } else null
+
+                        finalTask = finalTask.copy(
+                            hasWarranty = true,
+                            warrantyMonths = warranty.warranty_months,
+                            warrantyType = warranty.warranty_type,
+                            warrantyProviderName = warranty.provider_name,
+                            claimPortalUrl = warranty.claim_url,
+                            supportPhone = warranty.support_phone,
+                            requiredForClaim = warranty.requirements,
+                            claimSteps = warranty.claim_steps,
+                            whatIsCovered = warranty.covered_summary,
+                            whatIsExcluded = warranty.exclusions_summary,
+                            warrantyExpiryDate = mfrExpiry,
+                            coverageLayers = listOfNotNull(returnLayer, primaryLayer),
+                            // CRITICAL: Always preserve the existing serial number during automatic updates.
+                            serialNumber = task.serialNumber 
+                        )
+                    }
+
+                    // 2. Also re-verify return policy if it wasn't manually edited
+                    if (!task.isDeadlineManuallyEdited) {
+                        val policyResult = receiptParser.findReturnPolicy(task.itemName, task.merchantName)
+                        if (policyResult.returnDays > 0) {
+                            finalTask = finalTask.copy(
+                                returnPolicyDays = policyResult.returnDays,
+                                returnDeadlineDate = task.purchaseDate.plusDays(policyResult.returnDays.toLong()),
+                                confidence = policyResult.confidence
+                            )
+                        }
+                    }
+                } catch (e: Exception) {
+                    android.util.Log.e("EmptyStateViewModel", "Error re-fetching info for ${task.itemName}", e)
+                }
+            }
+
             // Lock during manual save as well to prevent overlapping with auto-sync
             syncMutex.withLock {
-                val eventId = calendarSync.upsertReturnDeadlineEvent(task)
-                val merged = if (eventId != null) task.copy(calendarEventId = eventId) else task
+                val eventId = calendarSync.upsertReturnDeadlineEvent(finalTask)
+                val merged = if (eventId != null) finalTask.copy(calendarEventId = eventId) else finalTask
                 attemptedSyncIds.add(merged.id)
                 updateReceiptItemUseCase.execute(merged)
             }
@@ -331,8 +535,54 @@ class EmptyStateViewModel @Inject constructor(
                 ).toInt(),
                 category = category,
                 merchantName = merchantName,
+                purchaseDate = java.time.LocalDate.now(),
                 isDeadlineManuallyEdited = true,
                 notes = "Added manually"
+            )
+
+            val result = repository.scanReceipt(receipt.copy(items = listOf(item)))
+            if (result.isSuccess) {
+                refreshData()
+            }
+        }
+    }
+
+    fun createTestWarrantyItem() {
+        viewModelScope.launch {
+            val today = java.time.LocalDate.now()
+            // Setting warranty expiry to exactly 30 days from now to trigger the worker check
+            val expiryDate = today.plusDays(30)
+            
+            val receipt = com.snapreturn.app.domain.model.Receipt(
+                id = "test_${System.currentTimeMillis()}",
+                merchantName = "Test Electronics Store",
+                merchantAddress = null,
+                purchaseDate = today.minusMonths(11), // Purchased 11 months ago
+                totalAmount = 499.99,
+                items = emptyList(),
+                imageUri = null,
+                rawOcrText = "Test Warranty",
+                returnPolicy = "Test"
+            )
+
+            val item = ReceiptItem(
+                id = "0",
+                receiptId = receipt.id,
+                itemName = "Test Headphones (30-day expiry)",
+                description = "This item was created for testing warranty reminders.",
+                quantity = 1,
+                unitPrice = 499.99,
+                totalPrice = 499.99,
+                returnDeadlineDate = today.minusDays(1), // Already expired return policy
+                returnPolicyDays = 14,
+                category = "Electronics",
+                merchantName = receipt.merchantName,
+                purchaseDate = receipt.purchaseDate,
+                hasWarranty = true,
+                warrantyMonths = 12,
+                warrantyType = "MANUFACTURER",
+                warrantyExpiryDate = expiryDate,
+                notes = "Test item for 30-day warranty reminder."
             )
 
             val result = repository.scanReceipt(receipt.copy(items = listOf(item)))

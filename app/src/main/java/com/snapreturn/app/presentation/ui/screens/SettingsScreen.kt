@@ -269,8 +269,44 @@ fun SettingsScreen(
 
         if (showTriggerButton) {
             SettingsCard(title = "Debug Tools") {
-                Button(onClick = { DeadlineReminderWorker.runOnceNow(context) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = DarkTeal)) {
-                    Text("Trigger Test Notification")
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Button(
+                        onClick = { emptyStateViewModel.createTestWarrantyItem() }, 
+                        modifier = Modifier.fillMaxWidth(), 
+                        colors = ButtonDefaults.buttonColors(containerColor = DarkTeal),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("1. Create Test Warranty Item (30d)")
+                    }
+                    
+                    Button(
+                        onClick = { DeadlineReminderWorker.runOnceNow(context) }, 
+                        modifier = Modifier.fillMaxWidth(), 
+                        colors = ButtonDefaults.buttonColors(containerColor = DarkTeal),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("2. Trigger Test Notification")
+                    }
+
+                    Button(
+                        onClick = { 
+                            viewModel.resetOnboarding()
+                            // Close app or suggest restart to see flow
+                            android.widget.Toast.makeText(context, "Onboarding reset! Restart app to see flow.", android.widget.Toast.LENGTH_LONG).show()
+                        }, 
+                        modifier = Modifier.fillMaxWidth(), 
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.Gray),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("3. Reset Onboarding Flag")
+                    }
+                    
+                    Text(
+                        "Tip: Create the item first, then trigger the notification to see the warranty alert.",
+                        fontSize = 11.sp,
+                        color = TextMutedGrey,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
                 }
             }
         }
@@ -280,11 +316,12 @@ fun SettingsScreen(
         // Credits
         Column(
             modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("Crafted with ❤️ in New York City by David Kirsch", fontSize = 14.sp, color = TextMutedGrey)
+            Text("Crafted with ❤️ in New York City by:", fontSize = 14.sp, color = TextMutedGrey)
+            Text("David Kirsch", fontSize = 14.sp, color = TextMutedGrey)
         }
+        Spacer(modifier = Modifier.height(70.dp))
     }
 
     if (showTimePicker) {

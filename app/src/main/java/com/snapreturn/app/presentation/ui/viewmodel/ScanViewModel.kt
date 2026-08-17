@@ -96,15 +96,15 @@ class ScanViewModel @Inject constructor(
 
     /**
      * Save receipt with only selected items
-     * @param selectedItemIndices Set of 0-based indices of items to save
+     * @param selectedItems List of selected and potentially modified items
      * @param merchantName Updated merchant name from user
      * @param purchaseDate Updated purchase date from user
      */
-    fun confirmItemSelection(selectedItemIndices: Set<Int>, merchantName: String, purchaseDate: LocalDate) {
+    fun confirmItemSelection(selectedItems: List<ReceiptItem>, merchantName: String, purchaseDate: LocalDate) {
         android.util.Log.d("ScanViewModel", "confirmItemSelection: purchaseDate=$purchaseDate")
         val currentState = _scanState.value
         if (currentState !is ScanState.SelectItems) return
-        if (selectedItemIndices.isEmpty()) {
+        if (selectedItems.isEmpty()) {
             _scanState.value = ScanState.ScanError("Please select at least one item")
             return
         }
@@ -112,17 +112,13 @@ class ScanViewModel @Inject constructor(
         _scanState.value = ScanState.SavingItems("Fetching return policies...")
         viewModelScope.launch {
             try {
-                // Filter original list explicitly by index preserving exact price & name pairs
-                val initialItems = currentState.receipt.items.filterIndexed { index, _ ->
-                    selectedItemIndices.contains(index)
-                }
-
                 // Call Google Search for each item's return policy in parallel ONLY if not already found in initial scan
-                val itemsWithSearchPolicies = initialItems.map { item ->
+                val itemsWithSearchPolicies = selectedItems.map { item ->
                     async {
                         // Ensure all items inherit the receipt's global metadata (image, barcode)
                         val baseItem = item.copy(
                             merchantName = merchantName,
+                            purchaseDate = purchaseDate,
                             imageUri = currentState.receipt.imageUri,
                             barcodeValue = currentState.receipt.barcodeValue,
                             barcodeFormat = currentState.receipt.barcodeFormat
@@ -132,7 +128,9 @@ class ScanViewModel @Inject constructor(
                             // Return policy was already explicitly printed on the receipt and extracted
                             // Update deadline based on new purchase date if needed
                             baseItem.copy(
-                                returnDeadlineDate = purchaseDate.plusDays(item.returnPolicyDays.toLong())
+                                returnDeadlineDate = purchaseDate.plusDays(item.returnPolicyDays.toLong()),
+                                // Ensure warranty expiry is also relative to purchase date if manually adjusted duration
+                                warrantyExpiryDate = if (item.hasWarranty) purchaseDate.plusMonths(item.warrantyMonths.toLong()) else null
                             )
                         } else {
                             // No policy found on receipt, perform follow-up AI search
@@ -142,7 +140,9 @@ class ScanViewModel @Inject constructor(
                                 returnPolicyDays = returnDays,
                                 returnDeadlineDate = purchaseDate.plusDays(returnDays.toLong()),
                                 notes = policyResult.notes,
-                                confidence = policyResult.confidence
+                                confidence = policyResult.confidence,
+                                // Ensure warranty expiry is also relative to purchase date
+                                warrantyExpiryDate = if (item.hasWarranty) purchaseDate.plusMonths(item.warrantyMonths.toLong()) else null
                             )
                         }
                     }
@@ -155,7 +155,8 @@ class ScanViewModel @Inject constructor(
                     items = itemsWithSearchPolicies
                 )
 
-                val result = saveReceiptUseCase.execute(updatedReceipt, selectedItemIndices)
+                // Pass empty set since we already filtered items
+                val result = saveReceiptUseCase.execute(updatedReceipt, emptySet())
                 if (result.isSuccess) {
                     val saved = result.getOrNull()!!
                     android.util.Log.d("ScanViewModel", "Successfully saved receipt with ${saved.items.size} items. Transitioning to success.")

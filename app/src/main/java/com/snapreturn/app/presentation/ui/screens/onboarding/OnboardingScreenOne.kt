@@ -3,7 +3,9 @@ package com.snapreturn.app.presentation.ui.screens.onboarding
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -32,12 +34,13 @@ fun OnboardingScreenOne(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
         ) {
             // Top Section: Illustration Container
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1.2f)
+                    .fillMaxWidth()
+                    .weight(1f)
                     .background(TealBackgroundEnd),
                 contentAlignment = Alignment.BottomCenter
             ) {
@@ -54,11 +57,10 @@ fun OnboardingScreenOne(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1.0f)
+                    .wrapContentHeight()
                     .background(Color.White)
                     .padding(horizontal = 28.dp, vertical = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -92,6 +94,8 @@ fun OnboardingScreenOne(
                         modifier = Modifier.padding(horizontal = 4.dp)
                     )
                 }
+
+                Spacer(modifier = Modifier.height(32.dp))
 
                 // CTA Button
                 Button(

@@ -2,6 +2,7 @@ package com.snapreturn.app.presentation.ui.components
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -57,6 +58,7 @@ fun SnapReturnText(
 fun TopNavigationBar(
     title: String? = null,
     onSearchClick: (() -> Unit)? = null,
+    onBackClick: (() -> Unit)? = null,
     trailingAction: (@Composable () -> Unit)? = null
 ) {
     Surface(
@@ -69,19 +71,35 @@ fun TopNavigationBar(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = if (onBackClick != null) 8.dp else 20.dp)
                 .height(64.dp), // Fixed height to prevent layout jumps
             contentAlignment = Alignment.CenterStart
         ) {
-            if (title == null) {
-                SnapReturnText()
-            } else {
-                Text(
-                    text = title,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = DarkTeal
-                )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxHeight()
+            ) {
+                if (onBackClick != null) {
+                    IconButton(onClick = onBackClick) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = DarkTeal
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(4.dp))
+                }
+
+                if (title == null) {
+                    SnapReturnText()
+                } else {
+                    Text(
+                        text = title,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = DarkTeal
+                    )
+                }
             }
 
             Row(

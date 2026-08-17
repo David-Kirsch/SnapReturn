@@ -167,8 +167,8 @@ fun ScanScreen(
             is ScanState.SelectItems -> {
                 ItemSelectionScreen(
                     receipt = (scanState as ScanState.SelectItems).receipt,
-                    onConfirm = { selectedIndices, merchantName, purchaseDate ->
-                        viewModel.confirmItemSelection(selectedIndices, merchantName, purchaseDate)
+                    onConfirm = { selectedItems, merchantName, purchaseDate ->
+                        viewModel.confirmItemSelection(selectedItems, merchantName, purchaseDate)
                     },
                     onCancel = {
                         viewModel.reset()
