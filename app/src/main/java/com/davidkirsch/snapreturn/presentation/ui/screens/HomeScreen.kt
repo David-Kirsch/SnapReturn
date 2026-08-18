@@ -457,7 +457,7 @@ fun HomeScreen(
                                                                         val highlightStyle = SpanStyle(color = DarkTeal, fontWeight = FontWeight.SemiBold)
                                                                         withStyle(bodyStyle) { append("You’re all set with a ") }
                                                                         withStyle(highlightStyle) { append("comfortable return window") }
-                                                                        withStyle(bodyStyle) { append(". We’ll remind you ") }
+                                                                        withStyle(bodyStyle) { append(". We’ll remind you starting ") }
                                                                         val dayLabel = if (remindersDaysBefore == 1) "day" else "days"
                                                                         withStyle(highlightStyle) { append("$remindersDaysBefore $dayLabel") }
                                                                         withStyle(bodyStyle) { append(" before your return window closes on ") }

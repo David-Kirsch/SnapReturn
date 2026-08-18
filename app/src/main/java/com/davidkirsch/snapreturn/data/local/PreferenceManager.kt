@@ -40,7 +40,7 @@ class PreferenceManager @Inject constructor(
     val remindersDaysBeforeFlow: Flow<Int> = callbackFlow {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
             if (key == KEY_REMINDERS_DAYS_BEFORE) {
-                trySend(prefs.getInt(KEY_REMINDERS_DAYS_BEFORE, 1))
+                trySend(prefs.getInt(KEY_REMINDERS_DAYS_BEFORE, 3))
             }
         }
         sharedPreferences.registerOnSharedPreferenceChangeListener(listener)
@@ -92,7 +92,7 @@ class PreferenceManager @Inject constructor(
         set(value) = sharedPreferences.edit().putBoolean(KEY_REMINDERS_ENABLED, value).apply()
 
     var remindersDaysBefore: Int
-        get() = sharedPreferences.getInt(KEY_REMINDERS_DAYS_BEFORE, 1)
+        get() = sharedPreferences.getInt(KEY_REMINDERS_DAYS_BEFORE, 3)
         set(value) = sharedPreferences.edit().putInt(KEY_REMINDERS_DAYS_BEFORE, value).apply()
 
     var reminderHour: Int

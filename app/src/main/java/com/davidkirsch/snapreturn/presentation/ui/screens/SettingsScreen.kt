@@ -169,7 +169,7 @@ fun SettingsScreen(
                     Slider(
                         value = remindersDaysBefore.toFloat(),
                         onValueChange = { viewModel.setRemindersDaysBefore(it.toInt()) },
-                        valueRange = 1f..14f,
+                        valueRange = 3f..14f,
                         steps = 13,
                         colors = SliderDefaults.colors(
                             thumbColor = DarkTeal,
