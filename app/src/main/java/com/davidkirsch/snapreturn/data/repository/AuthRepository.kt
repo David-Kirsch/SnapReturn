@@ -1,0 +1,44 @@
+package com.davidkirsch.snapreturn.data.repository
+
+import com.google.firebase.auth.FirebaseUser
+
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * Repository interface for Authentication operations.
+ * Handles anonymous sign-in and account linking with Google.
+ */
+interface AuthRepository {
+    /**
+     * The currently authenticated user, or null if no session exists.
+     */
+    val currentUser: FirebaseUser?
+
+    /**
+     * Flow that emits the current FirebaseUser when authentication state changes.
+     */
+    val authStateFlow: Flow<FirebaseUser?>
+
+    /**
+     * Initializes the authentication state.
+     * If no user is logged in, performs an anonymous sign-in.
+     *
+     * @return Result containing the FirebaseUser or an exception.
+     */
+    suspend fun initializeAuth(): Result<FirebaseUser>
+
+    /**
+     * Signs in with a Google ID token.
+     * If an anonymous user is current active, links the account to preserve data.
+     * Otherwise, performs a standard sign-in.
+     *
+     * @param googleIdToken The ID token from Credential Manager.
+     * @return Result containing the FirebaseUser or an exception.
+     */
+    suspend fun signInWithGoogle(googleIdToken: String): Result<FirebaseUser>
+
+    /**
+     * Signs out the current user.
+     */
+    fun signOut()
+}

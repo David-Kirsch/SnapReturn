@@ -1,0 +1,55 @@
+package com.davidkirsch.snapreturn.data.repository
+
+import com.davidkirsch.snapreturn.domain.model.Receipt
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.snapshots
+import com.google.firebase.firestore.toObjects
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.tasks.await
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Implementation of [FirestoreRepository] using Cloud Firestore.
+ */
+@Singleton
+class FirestoreRepositoryImpl @Inject constructor(
+    private val firestore: FirebaseFirestore,
+    private val authRepository: AuthRepository
+) : FirestoreRepository {
+
+    private val userId: String?
+        get() = authRepository.currentUser?.uid
+
+    private fun getReceiptsCollection() = userId?.let {
+        firestore.collection("users").document(it).collection("receipts")
+    }
+
+    override suspend fun saveReceipt(receipt: Receipt) {
+        val collection = getReceiptsCollection() 
+            ?: throw IllegalStateException("User not authenticated")
+        
+        if (receipt.id.isNotEmpty()) {
+            collection.document(receipt.id).set(receipt).await()
+        } else {
+            collection.add(receipt).await()
+        }
+    }
+
+    override suspend fun getReceipts(): List<Receipt> {
+        val collection = getReceiptsCollection()
+            ?: return emptyList()
+        
+        val snapshot = collection.get().await()
+        return snapshot.toObjects<Receipt>()
+    }
+
+    override fun getReceiptsFlow(): Flow<List<Receipt>> {
+        val collection = getReceiptsCollection()
+        return collection?.snapshots()?.map { snapshot ->
+            snapshot.toObjects<Receipt>()
+        } ?: flow { emit(emptyList()) }
+    }
+}

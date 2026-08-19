@@ -254,19 +254,19 @@ fun ItemSelectionScreen(
                             val updatedLayers = item.coverageLayers.map { layer ->
                                 when (layer.type) {
                                     com.davidkirsch.snapreturn.domain.model.CoverageType.RETAILER_RETURN ->
-                                        layer.copy(startDate = newDate, expiryDate = newReturnDeadline)
+                                        layer.copy(startDateString = newDate.toString(), expiryDateString = newReturnDeadline.toString())
                                     com.davidkirsch.snapreturn.domain.model.CoverageType.STORE_PROTECTION_PLAN,
                                     com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED ->
-                                        layer.copy(startDate = newDate, expiryDate = newDate.plusMonths(layer.durationMonths.toLong()))
+                                        layer.copy(startDateString = newDate.toString(), expiryDateString = newDate.plusMonths(layer.durationMonths.toLong()).toString())
                                     else -> layer
                                 }
                             }
 
                             item.copy(
-                                purchaseDate = newDate,
-                                returnDeadlineDate = newReturnDeadline,
-                                warrantyExpiryDate = if (item.hasWarranty) {
-                                    newDate.plusMonths(item.warrantyMonths.toLong())
+                                purchaseDateString = newDate.toString(),
+                                returnDeadlineDateString = newReturnDeadline.toString(),
+                                warrantyExpiryDateString = if (item.hasWarranty) {
+                                    newDate.plusMonths(item.warrantyMonths.toLong()).toString()
                                 } else {
                                     null
                                 },
@@ -410,7 +410,7 @@ private fun ItemSelectionRow(
                                     hasWarranty = checked,
                                     warrantyType = newType,
                                     warrantyMonths = newMonths,
-                                    warrantyExpiryDate = if (checked) purchaseDate.plusMonths(newMonths.toLong()) else null,
+                                    warrantyExpiryDateString = if (checked) purchaseDate.plusMonths(newMonths.toLong()).toString() else null,
                                     coverageLayers = updatedLayers
                                 ))
                             },
@@ -456,7 +456,7 @@ private fun ItemSelectionRow(
                                 }
                                 onItemUpdated(item.copy(
                                     warrantyMonths = 12,
-                                    warrantyExpiryDate = purchaseDate.plusMonths(12),
+                                    warrantyExpiryDateString = purchaseDate.plusMonths(12).toString(),
                                     coverageLayers = updatedLayers
                                 ))
                             }
@@ -469,7 +469,7 @@ private fun ItemSelectionRow(
                                 }
                                 onItemUpdated(item.copy(
                                     warrantyMonths = 24,
-                                    warrantyExpiryDate = purchaseDate.plusMonths(24),
+                                    warrantyExpiryDateString = purchaseDate.plusMonths(24).toString(),
                                     coverageLayers = updatedLayers
                                 ))
                             }
@@ -482,7 +482,7 @@ private fun ItemSelectionRow(
                                 }
                                 onItemUpdated(item.copy(
                                     warrantyMonths = 36,
-                                    warrantyExpiryDate = purchaseDate.plusMonths(36),
+                                    warrantyExpiryDateString = purchaseDate.plusMonths(36).toString(),
                                     coverageLayers = updatedLayers
                                 ))
                             }

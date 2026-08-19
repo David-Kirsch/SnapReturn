@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.davidkirsch.snapreturn.data.repository.FirestoreRepository
 import com.davidkirsch.snapreturn.data.repository.ReceiptRepository
 import com.davidkirsch.snapreturn.domain.model.ReceiptItem
 import com.davidkirsch.snapreturn.presentation.utils.BarcodeManager
@@ -33,6 +34,7 @@ class EmptyStateViewModel @Inject constructor(
     private val deleteReceiptItemUseCase: DeleteReceiptItemUseCase,
     private val markItemAsReturnedUseCase: MarkItemAsReturnedUseCase,
     private val repository: ReceiptRepository,
+    private val firestoreRepository: FirestoreRepository,
     private val receiptParser: com.davidkirsch.snapreturn.data.local.dao.GeminiReceiptParser,
     val barcodeManager: BarcodeManager
 ) : ViewModel() {
@@ -220,8 +222,8 @@ class EmptyStateViewModel @Inject constructor(
                         type = com.davidkirsch.snapreturn.domain.model.CoverageType.CREDIT_CARD_EXTENDED,
                         providerName = "Credit Card Extended Protection",
                         durationMonths = 12,
-                        startDate = cardStart,
-                        expiryDate = cardStart.plusMonths(12),
+                        startDateString = cardStart.toString(),
+                        expiryDateString = cardStart.plusMonths(12).toString(),
                         coversAccidental = false,
                         requirements = listOf("Itemized Store Receipt", "Monthly Credit Card Statement", "Original Manufacturer Warranty Terms"),
                         claimSteps = listOf("Obtain manufacturer repair/denial estimate", "Export proof of purchase from SnapReturn", "Submit claim via your card issuer portal"),
@@ -258,8 +260,8 @@ class EmptyStateViewModel @Inject constructor(
                         type = com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED,
                         providerName = warranty.provider_name ?: task.merchantName,
                         durationMonths = warranty.warranty_months,
-                        startDate = task.purchaseDate,
-                        expiryDate = mfrExpiry,
+                        startDateString = task.purchaseDateString,
+                        expiryDateString = mfrExpiry.toString(),
                         claimPortalUrl = warranty.claim_url,
                         supportPhone = warranty.support_phone,
                         coversAccidental = false,
@@ -279,7 +281,7 @@ class EmptyStateViewModel @Inject constructor(
                         claimSteps = warranty.claim_steps,
                         whatIsCovered = warranty.covered_summary,
                         whatIsExcluded = warranty.exclusions_summary,
-                        warrantyExpiryDate = mfrExpiry,
+                        warrantyExpiryDateString = mfrExpiry.toString(),
                         coverageLayers = (task.coverageLayers.filter { it.type != com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED }) + primaryLayer
                     )
                     updateReceiptItemUseCase.execute(updatedTask)
@@ -314,8 +316,8 @@ class EmptyStateViewModel @Inject constructor(
                             type = com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED,
                             providerName = warranty.provider_name ?: task.merchantName,
                             durationMonths = warranty.warranty_months,
-                            startDate = task.purchaseDate,
-                            expiryDate = mfrExpiry,
+                            startDateString = task.purchaseDateString,
+                            expiryDateString = mfrExpiry.toString(),
                             claimPortalUrl = warranty.claim_url,
                             supportPhone = warranty.support_phone,
                             coversAccidental = false,
@@ -330,8 +332,8 @@ class EmptyStateViewModel @Inject constructor(
                                 type = com.davidkirsch.snapreturn.domain.model.CoverageType.RETAILER_RETURN,
                                 providerName = task.merchantName,
                                 durationMonths = 0,
-                                startDate = task.purchaseDate,
-                                expiryDate = task.returnDeadlineDate,
+                                startDateString = task.purchaseDateString,
+                                expiryDateString = task.returnDeadlineDateString,
                                 claimPortalUrl = null,
                                 supportPhone = null,
                                 coversAccidental = true,
@@ -351,7 +353,7 @@ class EmptyStateViewModel @Inject constructor(
                             claimSteps = warranty.claim_steps,
                             whatIsCovered = warranty.covered_summary,
                             whatIsExcluded = warranty.exclusions_summary,
-                            warrantyExpiryDate = mfrExpiry,
+                            warrantyExpiryDateString = mfrExpiry.toString(),
                             coverageLayers = listOfNotNull(returnLayer, primaryLayer),
                             // CRITICAL: Always preserve the existing serial number during automatic updates.
                             serialNumber = task.serialNumber 
@@ -364,7 +366,7 @@ class EmptyStateViewModel @Inject constructor(
                         if (policyResult.returnDays > 0) {
                             finalTask = finalTask.copy(
                                 returnPolicyDays = policyResult.returnDays,
-                                returnDeadlineDate = task.purchaseDate.plusDays(policyResult.returnDays.toLong()),
+                                returnDeadlineDateString = task.purchaseDate.plusDays(policyResult.returnDays.toLong()).toString(),
                                 confidence = policyResult.confidence
                             )
                         }
@@ -511,7 +513,7 @@ class EmptyStateViewModel @Inject constructor(
                 id = "${System.currentTimeMillis()}",
                 merchantName = merchantName,
                 merchantAddress = null,
-                purchaseDate = java.time.LocalDate.now(),
+                purchaseDateString = java.time.LocalDate.now().toString(),
                 totalAmount = price,
                 items = emptyList(),
                 imageUri = null,
@@ -527,14 +529,14 @@ class EmptyStateViewModel @Inject constructor(
                 quantity = 1,
                 unitPrice = price,
                 totalPrice = price,
-                returnDeadlineDate = deadlineDate,
+                returnDeadlineDateString = deadlineDate.toString(),
                 returnPolicyDays = java.time.temporal.ChronoUnit.DAYS.between(
                     java.time.LocalDate.now(),
                     deadlineDate
                 ).toInt(),
                 category = category,
                 merchantName = merchantName,
-                purchaseDate = java.time.LocalDate.now(),
+                purchaseDateString = java.time.LocalDate.now().toString(),
                 isDeadlineManuallyEdited = true,
                 notes = "Added manually"
             )
@@ -556,7 +558,7 @@ class EmptyStateViewModel @Inject constructor(
                 id = "test_${System.currentTimeMillis()}",
                 merchantName = "Test Electronics Store",
                 merchantAddress = null,
-                purchaseDate = today.minusMonths(11), // Purchased 11 months ago
+                purchaseDateString = today.minusMonths(11).toString(), // Purchased 11 months ago
                 totalAmount = 499.99,
                 items = emptyList(),
                 imageUri = null,
@@ -572,15 +574,15 @@ class EmptyStateViewModel @Inject constructor(
                 quantity = 1,
                 unitPrice = 499.99,
                 totalPrice = 499.99,
-                returnDeadlineDate = today.minusDays(1), // Already expired return policy
+                returnDeadlineDateString = today.minusDays(1).toString(), // Already expired return policy
                 returnPolicyDays = 14,
                 category = "Electronics",
                 merchantName = receipt.merchantName,
-                purchaseDate = receipt.purchaseDate,
+                purchaseDateString = receipt.purchaseDateString,
                 hasWarranty = true,
                 warrantyMonths = 12,
                 warrantyType = "MANUFACTURER",
-                warrantyExpiryDate = expiryDate,
+                warrantyExpiryDateString = expiryDate.toString(),
                 notes = "Test item for 30-day warranty reminder."
             )
 

@@ -41,8 +41,8 @@ class ScanReceiptUseCase @Inject constructor(
                                     type = com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED,
                                     providerName = warranty.provider_name ?: merchantName,
                                     durationMonths = warranty.warranty_months,
-                                    startDate = purchaseDate,
-                                    expiryDate = mfrExpiry,
+                                    startDateString = purchaseDate.toString(),
+                                    expiryDateString = mfrExpiry.toString(),
                                     claimPortalUrl = warranty.claim_url,
                                     supportPhone = warranty.support_phone,
                                     coversAccidental = false,
@@ -57,8 +57,8 @@ class ScanReceiptUseCase @Inject constructor(
                                         type = com.davidkirsch.snapreturn.domain.model.CoverageType.RETAILER_RETURN,
                                         providerName = merchantName,
                                         durationMonths = 0, // N/A for return window
-                                        startDate = purchaseDate,
-                                        expiryDate = item.returnDeadlineDate,
+                                        startDateString = purchaseDate.toString(),
+                                        expiryDateString = item.returnDeadlineDate.toString(),
                                         claimPortalUrl = null,
                                         supportPhone = null,
                                         coversAccidental = true, // Returns usually don't care why you return it
@@ -78,7 +78,7 @@ class ScanReceiptUseCase @Inject constructor(
                                     claimSteps = warranty.claim_steps,
                                     whatIsCovered = warranty.covered_summary,
                                     whatIsExcluded = warranty.exclusions_summary,
-                                    warrantyExpiryDate = mfrExpiry,
+                                    warrantyExpiryDateString = mfrExpiry.toString(),
                                     coverageLayers = listOfNotNull(returnLayer, primaryLayer),
                                     notes = if (item.notes.isNullOrBlank()) warranty.covered_summary else "${item.notes}\nWarranty: ${warranty.covered_summary}"
                                 )
@@ -95,8 +95,8 @@ class ScanReceiptUseCase @Inject constructor(
                                 type = com.davidkirsch.snapreturn.domain.model.CoverageType.STORE_PROTECTION_PLAN,
                                 providerName = "${merchantName} Protection Plan",
                                 durationMonths = item.warrantyMonths,
-                                startDate = purchaseDate,
-                                expiryDate = storeExpiry,
+                                startDateString = purchaseDate.toString(),
+                                expiryDateString = storeExpiry.toString(),
                                 claimPortalUrl = null,
                                 supportPhone = null,
                                 coversAccidental = true,
@@ -109,8 +109,8 @@ class ScanReceiptUseCase @Inject constructor(
                                     type = com.davidkirsch.snapreturn.domain.model.CoverageType.RETAILER_RETURN,
                                     providerName = merchantName,
                                     durationMonths = 0,
-                                    startDate = purchaseDate,
-                                    expiryDate = item.returnDeadlineDate,
+                                    startDateString = purchaseDate.toString(),
+                                    expiryDateString = item.returnDeadlineDate.toString(),
                                     claimPortalUrl = null,
                                     supportPhone = null,
                                     coversAccidental = true,
@@ -121,7 +121,7 @@ class ScanReceiptUseCase @Inject constructor(
 
                             item.copy(
                                 hasWarranty = true,
-                                warrantyExpiryDate = storeExpiry,
+                                warrantyExpiryDateString = storeExpiry.toString(),
                                 coverageLayers = listOfNotNull(returnLayer, storeLayer)
                             )
                         } else {

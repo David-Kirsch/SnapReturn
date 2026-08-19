@@ -362,11 +362,11 @@ fun TaskDetailEditCard(
                     brand = brand.ifBlank { null },
                     totalPrice = parsedPrice,
                     notes = notesText.ifBlank { null },
-                    returnDeadlineDate = selectedDate,
+                    returnDeadlineDateString = selectedDate.toString(),
                     isDeadlineManuallyEdited = isDeadlineEdited,
                     hasWarranty = hasWarranty,
                     warrantyMonths = warrantyMonths,
-                    warrantyExpiryDate = if (hasWarranty) task.purchaseDate.plusMonths(warrantyMonths.toLong()) else null,
+                    warrantyExpiryDateString = if (hasWarranty) task.purchaseDate.plusMonths(warrantyMonths.toLong()).toString() else null,
                     paymentMethod = paymentMethod,
                     coverageLayers = updatedLayers
                 )

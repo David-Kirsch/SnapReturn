@@ -1,5 +1,9 @@
 package com.davidkirsch.snapreturn.di
 
+import com.davidkirsch.snapreturn.data.repository.AuthRepository
+import com.davidkirsch.snapreturn.data.repository.AuthRepositoryImpl
+import com.davidkirsch.snapreturn.data.repository.FirestoreRepository
+import com.davidkirsch.snapreturn.data.repository.FirestoreRepositoryImpl
 import com.davidkirsch.snapreturn.data.repository.ReceiptRepository
 import com.davidkirsch.snapreturn.data.repository.ReceiptRepositoryImpl
 import dagger.Binds
@@ -17,4 +21,16 @@ abstract class RepositoryModule {
     abstract fun bindReceiptRepository(
         receiptRepositoryImpl: ReceiptRepositoryImpl
     ): ReceiptRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindAuthRepository(
+        authRepositoryImpl: AuthRepositoryImpl
+    ): AuthRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindFirestoreRepository(
+        firestoreRepositoryImpl: FirestoreRepositoryImpl
+    ): FirestoreRepository
 }

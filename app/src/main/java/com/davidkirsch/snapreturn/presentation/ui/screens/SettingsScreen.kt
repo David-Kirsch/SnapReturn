@@ -41,7 +41,7 @@ fun SettingsScreen(
     val priorityHighThreshold by viewModel.priorityHighThreshold.collectAsState()
     val priorityMediumThreshold by viewModel.priorityMediumThreshold.collectAsState()
     
-    val currentUser by viewModel.currentUser.collectAsState()
+    val authState by viewModel.authState.collectAsState()
     val isAuthenticating by viewModel.isAuthenticating.collectAsState()
     
     var highThresholdText by remember { mutableStateOf(priorityHighThreshold.toString()) }
@@ -95,56 +95,108 @@ fun SettingsScreen(
         // Account Section
         SettingsCard(title = "Account") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (currentUser != null) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
+                when (val state = authState) {
+                    is com.davidkirsch.snapreturn.presentation.ui.viewmodel.UserAuthState.Authenticated -> {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text(
+                                    text = "Signed in as",
+                                    fontSize = 12.sp,
+                                    color = TextMutedGrey
+                                )
+                                Text(
+                                    text = state.user.email ?: "User",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = TextDarkGrey
+                                )
+                            }
+                            TextButton(onClick = { viewModel.signOut() }) {
+                                Text("Sign Out", color = Color.Red.copy(alpha = 0.7f))
+                            }
+                        }
+                    }
+                    is com.davidkirsch.snapreturn.presentation.ui.viewmodel.UserAuthState.Guest -> {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Surface(
+                                color = MintAccent.copy(alpha = 0.1f),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Icon(Icons.Default.Sync, contentDescription = null, tint = DarkTeal, modifier = Modifier.size(24.dp))
+                                    Column {
+                                        Text("Guest Mode Active", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = DarkTeal)
+                                        Text("Your data is saved locally on this device.", fontSize = 12.sp, color = TextDarkGrey.copy(alpha = 0.8f))
+                                    }
+                                }
+                            }
+                            
                             Text(
-                                text = "Signed in as",
+                                text = "Sign in with Google to back up your receipts and sync them across all your devices.",
                                 fontSize = 12.sp,
                                 color = TextMutedGrey
                             )
-                            Text(
-                                text = currentUser?.email ?: "Unknown User",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = TextDarkGrey
-                            )
-                        }
-                        TextButton(onClick = { viewModel.signOut() }) {
-                            Text("Sign Out", color = Color.Red.copy(alpha = 0.7f))
+                            
+                            Button(
+                                onClick = { viewModel.signInWithGoogle(context) },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !isAuthenticating,
+                                colors = ButtonDefaults.buttonColors(containerColor = Color.White),
+                                shape = RoundedCornerShape(12.dp),
+                                elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color.Black.copy(alpha = 0.1f))
+                            ) {
+                                if (isAuthenticating) {
+                                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = DarkTeal)
+                                } else {
+                                    Icon(
+                                        Icons.Default.Sync, // Placeholder for Google Icon
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                        tint = DarkTeal
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Text("Sign in to Back Up", fontWeight = FontWeight.Bold, color = TextDarkGrey)
+                                }
+                            }
                         }
                     }
-                } else {
-                    Text(
-                        text = "Sign in to sync your data across devices and keep your returns safe.",
-                        fontSize = 12.sp,
-                        color = TextMutedGrey
-                    )
-                    Button(
-                        onClick = { viewModel.signInWithGoogle(context) },
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !isAuthenticating,
-                        colors = ButtonDefaults.buttonColors(containerColor = Color.White),
-                        shape = RoundedCornerShape(12.dp),
-                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.Black.copy(alpha = 0.1f))
-                    ) {
-                        if (isAuthenticating) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = DarkTeal)
-                        } else {
-                            // Ideally use a Google Icon here, using a placeholder for now
-                            Icon(
-                                Icons.Default.Sync, // Placeholder for Google Icon
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                                tint = DarkTeal
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text("Sign in with Google", fontWeight = FontWeight.Bold, color = TextDarkGrey)
+                    com.davidkirsch.snapreturn.presentation.ui.viewmodel.UserAuthState.Unauthenticated -> {
+                        Text(
+                            text = "Sign in to sync your data across devices and keep your returns safe.",
+                            fontSize = 12.sp,
+                            color = TextMutedGrey
+                        )
+                        Button(
+                            onClick = { viewModel.signInWithGoogle(context) },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !isAuthenticating,
+                            colors = ButtonDefaults.buttonColors(containerColor = Color.White),
+                            shape = RoundedCornerShape(12.dp),
+                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color.Black.copy(alpha = 0.1f))
+                        ) {
+                            if (isAuthenticating) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = DarkTeal)
+                            } else {
+                                Icon(
+                                    Icons.Default.Sync, // Placeholder for Google Icon
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                    tint = DarkTeal
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text("Sign in with Google", fontWeight = FontWeight.Bold, color = TextDarkGrey)
+                            }
                         }
                     }
                 }
