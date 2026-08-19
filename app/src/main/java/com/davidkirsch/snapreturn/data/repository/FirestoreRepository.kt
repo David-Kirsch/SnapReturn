@@ -20,6 +20,11 @@ interface FirestoreRepository {
     suspend fun getReceipts(): List<Receipt>
 
     /**
+     * Fetches and returns all receipts for a specific user.
+     */
+    suspend fun getReceiptsForUser(userId: String): List<Receipt>
+
+    /**
      * Continuous stream of receipts for the current user.
      */
     fun getReceiptsFlow(): Flow<List<Receipt>>

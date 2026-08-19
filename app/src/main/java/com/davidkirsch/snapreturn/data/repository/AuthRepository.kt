@@ -38,6 +38,16 @@ interface AuthRepository {
     suspend fun signInWithGoogle(googleIdToken: String): Result<FirebaseUser>
 
     /**
+     * Checks if the current anonymous user has any data that needs merging.
+     */
+    suspend fun hasGuestData(): Boolean
+
+    /**
+     * Signs in with a Google ID token and merges existing guest data into the account.
+     */
+    suspend fun signInAndMerge(googleIdToken: String): Result<FirebaseUser>
+
+    /**
      * Signs out the current user, clears local data, and restores a fresh guest session.
      */
     suspend fun signOut()

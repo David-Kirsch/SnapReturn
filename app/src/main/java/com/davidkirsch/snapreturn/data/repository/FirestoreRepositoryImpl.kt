@@ -39,10 +39,12 @@ class FirestoreRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getReceipts(): List<Receipt> {
-        val collection = getReceiptsCollection()
-            ?: return emptyList()
-        
-        val snapshot = collection.get().await()
+        val uid = userId ?: return emptyList()
+        return getReceiptsForUser(uid)
+    }
+
+    override suspend fun getReceiptsForUser(userId: String): List<Receipt> {
+        val snapshot = firestore.collection("users").document(userId).collection("receipts").get().await()
         return snapshot.toObjects<Receipt>()
     }
 

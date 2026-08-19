@@ -55,6 +55,16 @@ class SettingsViewModel @Inject constructor(
     private val _isAuthenticating = MutableStateFlow(false)
     val isAuthenticating: StateFlow<Boolean> = _isAuthenticating.asStateFlow()
 
+    // --- Merge Flow State ---
+    private val _showMergeDialog = MutableStateFlow(false)
+    val showMergeDialog: StateFlow<Boolean> = _showMergeDialog.asStateFlow()
+
+    private val _pendingMergeEmail = MutableStateFlow<String?>(null)
+    val pendingMergeEmail: StateFlow<String?> = _pendingMergeEmail.asStateFlow()
+
+    private var pendingIdToken: String? = null
+    // ------------------------
+
     val remindersEnabled: StateFlow<Boolean> = preferenceManager.remindersEnabledFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preferenceManager.remindersEnabled)
 
@@ -118,30 +128,116 @@ class SettingsViewModel @Inject constructor(
                 android.util.Log.d("SettingsViewModel", "Google ID Token obtained: ${idToken != null}")
                 
                 if (idToken != null) {
-                    // 3. Delegate sign-in/linking logic to Repository
-                    val result = authRepository.signInWithGoogle(idToken)
-                    android.util.Log.d("SettingsViewModel", "Sign-in result: ${result.isSuccess}")
+                    val email = extractEmailFromIdToken(idToken)
                     
-                    result.onSuccess {
-                        android.util.Log.i("SettingsViewModel", "Sign-in successful. Triggering cloud sync.")
-                        syncCloudReceiptsUseCase.execute()
-                    }
-                    
-                    result.onFailure { error ->
-                        android.util.Log.e("SettingsViewModel", "Sign-in failed: ${error.message}", error)
-                        viewModelScope.launch {
-                            // Using context to show a toast on failure
-                            android.widget.Toast.makeText(context, "Sign-in failed: ${error.message}", android.widget.Toast.LENGTH_LONG).show()
-                        }
+                    // 3. Check if guest has data that needs merging
+                    if (authRepository.hasGuestData()) {
+                        android.util.Log.d("SettingsViewModel", "Guest has data. Pausing flow for merge confirmation.")
+                        pendingIdToken = idToken
+                        _pendingMergeEmail.value = email
+                        _showMergeDialog.value = true
+                        _isAuthenticating.value = false // Allow UI interaction
+                    } else {
+                        // 4. No data to merge, proceed with standard sign-in
+                        completeSignIn(idToken)
                     }
                 } else {
                     android.util.Log.w("SettingsViewModel", "No ID Token returned from GoogleAuthManager")
+                    _isAuthenticating.value = false
                 }
             } catch (e: Exception) {
-                android.util.Log.e("SettingsViewModel", "Sign-in failed", e)
-            } finally {
+                android.util.Log.e("SettingsViewModel", "Sign-in initialization failed", e)
                 _isAuthenticating.value = false
             }
+        }
+    }
+
+    fun onConfirmMerge() {
+        val token = pendingIdToken ?: return
+        _showMergeDialog.value = false
+        _isAuthenticating.value = true
+        
+        viewModelScope.launch {
+            try {
+                // Merge handles both linking or copying data to an existing account
+                val result = authRepository.signInAndMerge(token)
+                handleSignInResult(result)
+            } catch (e: Exception) {
+                android.util.Log.e("SettingsViewModel", "Merge failed", e)
+                _isAuthenticating.value = false
+            } finally {
+                clearPendingMergeState()
+            }
+        }
+    }
+
+    fun onKeepSeparate() {
+        val token = pendingIdToken ?: return
+        _showMergeDialog.value = false
+        _isAuthenticating.value = true
+
+        viewModelScope.launch {
+            try {
+                // "Keep Separate" means standard sign-in which will replace the guest session
+                // Our signOut logic clears local data, but here we are switching users.
+                // We should probably clear local data if we aren't merging.
+                authRepository.signOut() 
+                val result = authRepository.signInWithGoogle(token)
+                handleSignInResult(result)
+            } catch (e: Exception) {
+                android.util.Log.e("SettingsViewModel", "Sign-in without merge failed", e)
+                _isAuthenticating.value = false
+            } finally {
+                clearPendingMergeState()
+            }
+        }
+    }
+
+    fun onCancelMerge() {
+        clearPendingMergeState()
+        _showMergeDialog.value = false
+    }
+
+    /**
+     * Completes the sign-in without a merge dialog (either no data or already confirmed)
+     */
+    private suspend fun completeSignIn(idToken: String) {
+        val result = authRepository.signInWithGoogle(idToken)
+        handleSignInResult(result)
+    }
+
+    private suspend fun handleSignInResult(result: Result<FirebaseUser>) {
+        android.util.Log.d("SettingsViewModel", "Sign-in result: ${result.isSuccess}")
+        
+        result.onSuccess {
+            android.util.Log.i("SettingsViewModel", "Sign-in successful. Triggering cloud sync.")
+            syncCloudReceiptsUseCase.execute()
+        }
+        
+        result.onFailure { error ->
+            android.util.Log.e("SettingsViewModel", "Sign-in failed: ${error.message}", error)
+            viewModelScope.launch {
+                android.widget.Toast.makeText(context, "Sign-in failed: ${error.message}", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+        _isAuthenticating.value = false
+    }
+
+    private fun clearPendingMergeState() {
+        pendingIdToken = null
+        _pendingMergeEmail.value = null
+    }
+
+    private fun extractEmailFromIdToken(idToken: String): String? {
+        return try {
+            val parts = idToken.split(".")
+            if (parts.size < 2) return null
+            val payload = parts[1]
+            val decoded = String(android.util.Base64.decode(payload, android.util.Base64.URL_SAFE))
+            val json = org.json.JSONObject(decoded)
+            json.optString("email")
+        } catch (e: Exception) {
+            null
         }
     }
 

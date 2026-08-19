@@ -1,6 +1,7 @@
 package com.davidkirsch.snapreturn.data.repository
 
 import com.davidkirsch.snapreturn.data.local.dao.ReceiptDao
+import com.davidkirsch.snapreturn.domain.model.Receipt
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseUser
@@ -127,6 +128,56 @@ class AuthRepositoryImpl @Inject constructor(
                     Result.success(it)
                 } ?: Result.failure(Exception("Google Sign-In failed: User is null"))
             }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun hasGuestData(): Boolean {
+        val user = auth.currentUser ?: return false
+        if (!user.isAnonymous) return false
+
+        val localItemCount = try { receiptDao.getItemCount().first() } catch (e: Exception) { 0 }
+        if (localItemCount > 0) return true
+
+        val hasRemoteData = try {
+            !firestore.collection("users").document(user.uid)
+                .collection("receipts").limit(1).get().await().isEmpty
+        } catch (e: Exception) { false }
+
+        return hasRemoteData
+    }
+
+    override suspend fun signInAndMerge(googleIdToken: String): Result<FirebaseUser> {
+        return try {
+            val credential = GoogleAuthProvider.getCredential(googleIdToken, null)
+            val guestUser = auth.currentUser ?: return Result.failure(IllegalStateException("No guest user to merge"))
+            val guestUid = guestUser.uid
+
+            // 1. Fetch Guest Data from Firestore before switching accounts
+            val guestReceipts = firestore.collection("users").document(guestUid)
+                .collection("receipts").get().await().toObjects(Receipt::class.java)
+
+            // 2. Sign in to Google account
+            val authResult = auth.signInWithCredential(credential).await()
+            val permanentUser = authResult.user ?: return Result.failure(Exception("Google Sign-In failed"))
+            val permanentUid = permanentUser.uid
+
+            // 3. Migrate cloud data if needed
+            if (guestReceipts.isNotEmpty() && guestUid != permanentUid) {
+                val batch = firestore.batch()
+                guestReceipts.forEach { receipt ->
+                    val newDocRef = firestore.collection("users").document(permanentUid).collection("receipts").document(receipt.id)
+                    batch.set(newDocRef, receipt)
+                    
+                    val oldDocRef = firestore.collection("users").document(guestUid).collection("receipts").document(receipt.id)
+                    batch.delete(oldDocRef)
+                }
+                batch.commit().await()
+                android.util.Log.i("AuthRepository", "Successfully migrated ${guestReceipts.size} receipts to permanent account.")
+            }
+
+            Result.success(permanentUser)
         } catch (e: Exception) {
             Result.failure(e)
         }

@@ -44,6 +44,9 @@ fun SettingsScreen(
     val authState by viewModel.authState.collectAsState()
     val isAuthenticating by viewModel.isAuthenticating.collectAsState()
     
+    val showMergeDialog by viewModel.showMergeDialog.collectAsState()
+    val pendingMergeEmail by viewModel.pendingMergeEmail.collectAsState()
+    
     var highThresholdText by remember { mutableStateOf(priorityHighThreshold.toString()) }
     var mediumThresholdText by remember { mutableStateOf(priorityMediumThreshold.toString()) }
 
@@ -432,6 +435,30 @@ fun SettingsScreen(
             Text("David Kirsch", fontSize = 14.sp, color = TextMutedGrey)
         }
         Spacer(modifier = Modifier.height(70.dp))
+    }
+
+    if (showMergeDialog) {
+        AlertDialog(
+            onDismissRequest = { viewModel.onCancelMerge() },
+            title = { Text("Merge Guest Receipts?") },
+            text = { 
+                Text("You have receipts scanned as a guest. Would you like to merge them into ${pendingMergeEmail ?: "your Google account"} or keep them separate?") 
+            },
+            confirmButton = {
+                Button(
+                    onClick = { viewModel.onConfirmMerge() },
+                    colors = ButtonDefaults.buttonColors(containerColor = DarkTeal)
+                ) {
+                    Text("Merge Receipts")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.onKeepSeparate() }) {
+                    Text("Keep Separate", color = TextMutedGrey)
+                }
+            },
+            containerColor = Color.White
+        )
     }
 
     if (showTimePicker) {
