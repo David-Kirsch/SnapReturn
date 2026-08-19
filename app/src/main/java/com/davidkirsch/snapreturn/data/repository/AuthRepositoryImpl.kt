@@ -132,7 +132,20 @@ class AuthRepositoryImpl @Inject constructor(
         }
     }
 
-    override fun signOut() {
-        auth.signOut()
+    override suspend fun signOut() {
+        try {
+            // 1. Clear local Room database to prevent data residue
+            receiptDao.deleteAllReceipts()
+            
+            // 2. Sign out of Firebase
+            auth.signOut()
+            
+            // 3. Immediately establish a fresh anonymous guest session
+            auth.signInAnonymously().await()
+            
+            android.util.Log.i("AuthRepository", "Sign-out complete. Local data cleared and fresh guest session established.")
+        } catch (e: Exception) {
+            android.util.Log.e("AuthRepository", "Error during sign-out/guest restoration", e)
+        }
     }
 }

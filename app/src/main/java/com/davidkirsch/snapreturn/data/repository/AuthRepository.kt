@@ -38,7 +38,7 @@ interface AuthRepository {
     suspend fun signInWithGoogle(googleIdToken: String): Result<FirebaseUser>
 
     /**
-     * Signs out the current user.
+     * Signs out the current user, clears local data, and restores a fresh guest session.
      */
-    fun signOut()
+    suspend fun signOut()
 }

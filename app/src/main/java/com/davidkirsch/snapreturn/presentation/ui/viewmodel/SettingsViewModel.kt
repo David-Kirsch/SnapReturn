@@ -146,7 +146,16 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun signOut() {
-        authRepository.signOut()
+        viewModelScope.launch {
+            _isAuthenticating.value = true
+            try {
+                authRepository.signOut()
+            } catch (e: Exception) {
+                android.util.Log.e("SettingsViewModel", "Sign-out failed", e)
+            } finally {
+                _isAuthenticating.value = false
+            }
+        }
     }
 
     /**
