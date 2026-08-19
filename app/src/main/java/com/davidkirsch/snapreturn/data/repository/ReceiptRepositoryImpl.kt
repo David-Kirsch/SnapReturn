@@ -6,12 +6,11 @@ import com.davidkirsch.snapreturn.data.local.dao.ReceiptDao
 import com.davidkirsch.snapreturn.domain.model.Receipt
 import com.davidkirsch.snapreturn.domain.model.ReceiptItem
 import com.davidkirsch.snapreturn.presentation.utils.ReceiptImageManager
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 class ReceiptRepositoryImpl @Inject constructor(
@@ -21,6 +20,8 @@ class ReceiptRepositoryImpl @Inject constructor(
     private val firestoreRepository: FirestoreRepository,
     private val storageRepository: StorageRepository
 ) : ReceiptRepository {
+
+    private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     // Updated to take a Bitmap and invoke parseReceiptImage
     override suspend fun scanReceipt(bitmap: Bitmap): Result<Receipt> = withContext(Dispatchers.IO) {
@@ -95,11 +96,13 @@ class ReceiptRepositoryImpl @Inject constructor(
             val entity = receipt.toEntity()
             receiptDao.updateReceipt(entity)
             
-            // Sync to cloud
-            try {
-                firestoreRepository.saveReceipt(receipt)
-            } catch (e: Exception) {
-                android.util.Log.e("ReceiptRepo", "Cloud sync failed on updateReceipt", e)
+            // NON-BLOCKING CLOUD SYNC
+            repositoryScope.launch {
+                try {
+                    firestoreRepository.saveReceipt(receipt)
+                } catch (e: Exception) {
+                    android.util.Log.e("ReceiptRepo", "Cloud sync failed on updateReceipt", e)
+                }
             }
             
             Result.success(Unit)
@@ -114,8 +117,10 @@ class ReceiptRepositoryImpl @Inject constructor(
             val entity = item.toEntity(receiptIdLong)
             receiptDao.updateReceiptItem(entity)
             
-            // Sync parent receipt to cloud
-            syncReceiptToCloud(receiptIdLong)
+            // NON-BLOCKING CLOUD SYNC
+            repositoryScope.launch {
+                syncReceiptToCloud(receiptIdLong)
+            }
             
             Result.success(Unit)
         } catch (e: Exception) {
@@ -202,7 +207,10 @@ class ReceiptRepositoryImpl @Inject constructor(
                     calendarEventId = null
                 )
                 receiptDao.updateReceiptItem(updated)
-                syncReceiptToCloud(receiptId)
+                // NON-BLOCKING CLOUD SYNC
+                repositoryScope.launch {
+                    syncReceiptToCloud(receiptId)
+                }
             }
             Result.success(Unit)
         } catch (e: Exception) {
@@ -223,7 +231,10 @@ class ReceiptRepositoryImpl @Inject constructor(
                         calendarEventId = null
                     )
                     receiptDao.updateReceiptItem(updated)
-                    syncReceiptToCloud(entity.receiptId)
+                    // NON-BLOCKING CLOUD SYNC
+                    repositoryScope.launch {
+                        syncReceiptToCloud(entity.receiptId)
+                    }
                 }
                 Result.success(Unit)
             } catch (e: Exception) {
@@ -242,7 +253,10 @@ class ReceiptRepositoryImpl @Inject constructor(
                     originalCategory = null
                 )
                 receiptDao.updateReceiptItem(updated)
-                syncReceiptToCloud(entity.receiptId)
+                // NON-BLOCKING CLOUD SYNC
+                repositoryScope.launch {
+                    syncReceiptToCloud(entity.receiptId)
+                }
             }
             Result.success(Unit)
         } catch (e: Exception) {

@@ -298,90 +298,95 @@ class EmptyStateViewModel @Inject constructor(
             val originalTask = tasks.value.find { it.id == task.id }
             val nameChanged = originalTask != null && originalTask.itemName != task.itemName
             
-            var finalTask = task
-            
-            if (nameChanged) {
-                try {
-                    // 1. Trigger detailed warranty lookup for the new name
-                    val warranty = receiptParser.findDetailedWarrantyInfo(
-                        task.itemName,
-                        task.merchantName,
-                        task.category
-                    )
-                    
-                    if (warranty.warranty_months > 0) {
-                        val mfrExpiry = task.purchaseDate.plusMonths(warranty.warranty_months.toLong())
-                        
-                        val primaryLayer = com.davidkirsch.snapreturn.domain.model.CoverageLayer(
-                            type = com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED,
-                            providerName = warranty.provider_name ?: task.merchantName,
-                            durationMonths = warranty.warranty_months,
-                            startDateString = task.purchaseDateString,
-                            expiryDateString = mfrExpiry.toString(),
-                            claimPortalUrl = warranty.claim_url,
-                            supportPhone = warranty.support_phone,
-                            coversAccidental = false,
-                            requirements = warranty.requirements,
-                            claimSteps = warranty.claim_steps,
-                            coveredSummary = warranty.covered_summary,
-                            exclusionsSummary = warranty.exclusions_summary
-                        )
-
-                        val returnLayer = if (task.returnPolicyDays >= 0) {
-                            com.davidkirsch.snapreturn.domain.model.CoverageLayer(
-                                type = com.davidkirsch.snapreturn.domain.model.CoverageType.RETAILER_RETURN,
-                                providerName = task.merchantName,
-                                durationMonths = 0,
-                                startDateString = task.purchaseDateString,
-                                expiryDateString = task.returnDeadlineDateString,
-                                claimPortalUrl = null,
-                                supportPhone = null,
-                                coversAccidental = true,
-                                requirements = listOf("Original Receipt", "Original Packaging"),
-                                claimSteps = listOf("Bring item and receipt to store", "Request full refund or exchange")
-                            )
-                        } else null
-
-                        finalTask = finalTask.copy(
-                            hasWarranty = true,
-                            warrantyMonths = warranty.warranty_months,
-                            warrantyType = warranty.warranty_type,
-                            warrantyProviderName = warranty.provider_name,
-                            claimPortalUrl = warranty.claim_url,
-                            supportPhone = warranty.support_phone,
-                            requiredForClaim = warranty.requirements,
-                            claimSteps = warranty.claim_steps,
-                            whatIsCovered = warranty.covered_summary,
-                            whatIsExcluded = warranty.exclusions_summary,
-                            warrantyExpiryDateString = mfrExpiry.toString(),
-                            coverageLayers = listOfNotNull(returnLayer, primaryLayer),
-                            // CRITICAL: Always preserve the existing serial number during automatic updates.
-                            serialNumber = task.serialNumber 
-                        )
-                    }
-
-                    // 2. Also re-verify return policy if it wasn't manually edited
-                    if (!task.isDeadlineManuallyEdited) {
-                        val policyResult = receiptParser.findReturnPolicy(task.itemName, task.merchantName)
-                        if (policyResult.returnDays > 0) {
-                            finalTask = finalTask.copy(
-                                returnPolicyDays = policyResult.returnDays,
-                                returnDeadlineDateString = task.purchaseDate.plusDays(policyResult.returnDays.toLong()).toString(),
-                                confidence = policyResult.confidence
-                            )
-                        }
-                    }
-                } catch (e: Exception) {
-                    android.util.Log.e("EmptyStateViewModel", "Error re-fetching info for ${task.itemName}", e)
-                }
-            }
-
-            // Lock during manual save as well to prevent overlapping with auto-sync
+            // 1. OPTIMISTIC UPDATE: Save user's manual changes to Room/Calendar immediately
             syncMutex.withLock {
-                val eventId = calendarSync.upsertReturnDeadlineEvent(finalTask)
-                val merged = if (eventId != null) finalTask.copy(calendarEventId = eventId) else finalTask
+                val eventId = calendarSync.upsertReturnDeadlineEvent(task)
+                val merged = if (eventId != null) task.copy(calendarEventId = eventId) else task
                 attemptedSyncIds.add(merged.id)
                 updateReceiptItemUseCase.execute(merged)
+            }
+            
+            // 2. BACKGROUND ENHANCEMENT: If the name changed, fetch new AI info without blocking the UI
+            if (nameChanged) {
+                launch { // Use a child coroutine so it doesn't block the optimistic update feedback
+                    try {
+                        var enhancedTask = task
+                        
+                        // Fetch detailed warranty lookup for the new name
+                        val warranty = receiptParser.findDetailedWarrantyInfo(
+                            task.itemName,
+                            task.merchantName,
+                            task.category
+                        )
+                        
+                        if (warranty.warranty_months > 0) {
+                            val mfrExpiry = task.purchaseDate.plusMonths(warranty.warranty_months.toLong())
+                            
+                            val primaryLayer = com.davidkirsch.snapreturn.domain.model.CoverageLayer(
+                                type = com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED,
+                                providerName = warranty.provider_name ?: task.merchantName,
+                                durationMonths = warranty.warranty_months,
+                                startDateString = task.purchaseDateString,
+                                expiryDateString = mfrExpiry.toString(),
+                                claimPortalUrl = warranty.claim_url,
+                                supportPhone = warranty.support_phone,
+                                coversAccidental = false,
+                                requirements = warranty.requirements,
+                                claimSteps = warranty.claim_steps,
+                                coveredSummary = warranty.covered_summary,
+                                exclusionsSummary = warranty.exclusions_summary
+                            )
+
+                            val returnLayer = if (task.returnPolicyDays >= 0) {
+                                com.davidkirsch.snapreturn.domain.model.CoverageLayer(
+                                    type = com.davidkirsch.snapreturn.domain.model.CoverageType.RETAILER_RETURN,
+                                    providerName = task.merchantName,
+                                    durationMonths = 0,
+                                    startDateString = task.purchaseDateString,
+                                    expiryDateString = task.returnDeadlineDateString,
+                                    claimPortalUrl = null,
+                                    supportPhone = null,
+                                    coversAccidental = true,
+                                    requirements = listOf("Original Receipt", "Original Packaging"),
+                                    claimSteps = listOf("Bring item and receipt to store", "Request full refund or exchange")
+                                )
+                            } else null
+
+                            enhancedTask = enhancedTask.copy(
+                                hasWarranty = true,
+                                warrantyMonths = warranty.warranty_months,
+                                warrantyType = warranty.warranty_type,
+                                warrantyProviderName = warranty.provider_name,
+                                claimPortalUrl = warranty.claim_url,
+                                supportPhone = warranty.support_phone,
+                                requiredForClaim = warranty.requirements,
+                                claimSteps = warranty.claim_steps,
+                                whatIsCovered = warranty.covered_summary,
+                                whatIsExcluded = warranty.exclusions_summary,
+                                warrantyExpiryDateString = mfrExpiry.toString(),
+                                coverageLayers = listOfNotNull(returnLayer, primaryLayer)
+                            )
+                        }
+
+                        // Also re-verify return policy if it wasn't manually edited
+                        if (!task.isDeadlineManuallyEdited) {
+                            val policyResult = receiptParser.findReturnPolicy(task.itemName, task.merchantName)
+                            if (policyResult.returnDays > 0) {
+                                enhancedTask = enhancedTask.copy(
+                                    returnPolicyDays = policyResult.returnDays,
+                                    returnDeadlineDateString = task.purchaseDate.plusDays(policyResult.returnDays.toLong()).toString(),
+                                    confidence = policyResult.confidence
+                                )
+                            }
+                        }
+                        
+                        // Update Room again with the AI-enhanced data
+                        updateReceiptItemUseCase.execute(enhancedTask)
+                        
+                    } catch (e: Exception) {
+                        android.util.Log.e("EmptyStateViewModel", "Error background-fetching info for ${task.itemName}", e)
+                    }
+                }
             }
         }
     }
