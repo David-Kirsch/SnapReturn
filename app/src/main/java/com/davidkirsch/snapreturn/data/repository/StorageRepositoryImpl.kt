@@ -1,0 +1,50 @@
+package com.davidkirsch.snapreturn.data.repository
+
+import android.net.Uri
+import com.google.firebase.storage.FirebaseStorage
+import kotlinx.coroutines.tasks.await
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class StorageRepositoryImpl @Inject constructor(
+    private val storage: FirebaseStorage,
+    private val authRepository: AuthRepository
+) : StorageRepository {
+
+    private val userId: String?
+        get() = authRepository.currentUser?.uid
+
+    override suspend fun uploadReceiptImage(localUri: Uri, fileName: String): Result<String> {
+        return try {
+            val uid = userId ?: return Result.failure(IllegalStateException("User not authenticated"))
+            
+            // Path: receipt_images/{userId}/{fileName}.jpg
+            val storageRef = storage.reference
+                .child("receipt_images")
+                .child(uid)
+                .child("${fileName}.jpg")
+
+            // Upload the file
+            storageRef.putFile(localUri).await()
+
+            // Retrieve and return the download URL
+            val downloadUrl = storageRef.downloadUrl.await().toString()
+            Result.success(downloadUrl)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun deleteImage(storageUrl: String): Result<Unit> {
+        return try {
+            // Firebase Storage can delete directly from a URL
+            val storageRef = storage.getReferenceFromUrl(storageUrl)
+            storageRef.delete().await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            // Log error but might not want to fail if it's already gone
+            Result.failure(e)
+        }
+    }
+}

@@ -181,6 +181,8 @@ dependencies {
     implementation("com.google.firebase:firebase-auth")
     // Cloud Firestore
     implementation("com.google.firebase:firebase-firestore")
+    // Firebase Storage
+    implementation("com.google.firebase:firebase-storage")
 
     // Credential Manager libraries for Google Sign-In
     implementation("androidx.credentials:credentials:1.3.0")

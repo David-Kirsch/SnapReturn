@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.davidkirsch.snapreturn.data.local.dao.GeminiReceiptParser
 import com.davidkirsch.snapreturn.data.repository.FirestoreRepository
+import com.davidkirsch.snapreturn.data.repository.StorageRepository
 import com.davidkirsch.snapreturn.domain.model.Receipt
 import com.davidkirsch.snapreturn.domain.model.ReceiptItem
 import com.davidkirsch.snapreturn.domain.usecase.ScanReceiptUseCase
@@ -43,7 +44,8 @@ class ScanViewModel @Inject constructor(
     private val imageManager: ReceiptImageManager,
     private val barcodeManager: BarcodeManager,
     private val receiptParser: GeminiReceiptParser,
-    private val firestoreRepository: FirestoreRepository
+    private val firestoreRepository: FirestoreRepository,
+    private val storageRepository: StorageRepository
 ) : ViewModel() {
 
     private val _scanState = MutableStateFlow<ScanState>(ScanState.Idle)
@@ -111,17 +113,31 @@ class ScanViewModel @Inject constructor(
             return
         }
 
-        _scanState.value = ScanState.SavingItems("Fetching return policies...")
+        _scanState.value = ScanState.SavingItems("Uploading receipt image...")
         viewModelScope.launch {
             try {
-                // Call Google Search for each item's return policy in parallel ONLY if not already found in initial scan
+                // 1. Upload local image to Firebase Storage if it exists
+                val localImageUri = currentState.receipt.imageUri
+                val cloudImageUrl = if (localImageUri != null) {
+                    val uploadResult = storageRepository.uploadReceiptImage(
+                        android.net.Uri.parse(localImageUri),
+                        "receipt_${System.currentTimeMillis()}"
+                    )
+                    uploadResult.getOrNull() ?: localImageUri // Fallback to local if upload fails (though better to handle error)
+                } else {
+                    null
+                }
+
+                _scanState.value = ScanState.SavingItems("Fetching return policies...")
+
+                // 2. Call Google Search for each item's return policy in parallel ONLY if not already found in initial scan
                 val itemsWithSearchPolicies = selectedItems.map { item ->
                     async {
                         // Ensure all items inherit the receipt's global metadata (image, barcode)
                         val baseItem = item.copy(
                             merchantName = merchantName,
                             purchaseDateString = purchaseDate.toString(),
-                            imageUri = currentState.receipt.imageUri,
+                            imageUri = cloudImageUrl,
                             barcodeValue = currentState.receipt.barcodeValue,
                             barcodeFormat = currentState.receipt.barcodeFormat
                         )
@@ -150,10 +166,11 @@ class ScanViewModel @Inject constructor(
                     }
                 }.awaitAll()
 
-                // Update receipt with edited merchant name, purchase date and selected items
+                // 3. Update receipt with edited merchant name, purchase date and selected items
                 val updatedReceipt = currentState.receipt.copy(
                     merchantName = merchantName,
                     purchaseDateString = purchaseDate.toString(),
+                    imageUri = cloudImageUrl,
                     items = itemsWithSearchPolicies
                 )
 

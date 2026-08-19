@@ -6,6 +6,8 @@ import com.davidkirsch.snapreturn.data.repository.FirestoreRepository
 import com.davidkirsch.snapreturn.data.repository.FirestoreRepositoryImpl
 import com.davidkirsch.snapreturn.data.repository.ReceiptRepository
 import com.davidkirsch.snapreturn.data.repository.ReceiptRepositoryImpl
+import com.davidkirsch.snapreturn.data.repository.StorageRepository
+import com.davidkirsch.snapreturn.data.repository.StorageRepositoryImpl
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -33,4 +35,10 @@ abstract class RepositoryModule {
     abstract fun bindFirestoreRepository(
         firestoreRepositoryImpl: FirestoreRepositoryImpl
     ): FirestoreRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindStorageRepository(
+        storageRepositoryImpl: StorageRepositoryImpl
+    ): StorageRepository
 }

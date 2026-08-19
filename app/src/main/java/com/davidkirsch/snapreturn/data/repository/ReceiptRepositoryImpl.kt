@@ -17,7 +17,8 @@ class ReceiptRepositoryImpl @Inject constructor(
     private val receiptDao: ReceiptDao,
     private val geminiParser: GeminiReceiptParser,
     private val imageManager: ReceiptImageManager,
-    private val firestoreRepository: FirestoreRepository
+    private val firestoreRepository: FirestoreRepository,
+    private val storageRepository: StorageRepository
 ) : ReceiptRepository {
 
     // Updated to take a Bitmap and invoke parseReceiptImage
@@ -150,7 +151,17 @@ class ReceiptRepositoryImpl @Inject constructor(
                 if (uri != null) {
                     val count = receiptDao.countItemsWithImageUri(uri)
                     if (count == 0) {
-                        imageManager.deleteReceiptImage(uri)
+                        if (uri.startsWith("http")) {
+                            // Delete from Firebase Storage
+                            try {
+                                storageRepository.deleteImage(uri)
+                            } catch (e: Exception) {
+                                android.util.Log.e("ReceiptRepo", "Failed to delete from storage: ${e.message}")
+                            }
+                        } else {
+                            // Delete local file
+                            imageManager.deleteReceiptImage(uri)
+                        }
                     }
                 }
             }
