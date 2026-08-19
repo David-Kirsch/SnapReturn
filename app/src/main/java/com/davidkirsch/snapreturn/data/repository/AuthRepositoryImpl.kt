@@ -1,5 +1,6 @@
 package com.davidkirsch.snapreturn.data.repository
 
+import com.davidkirsch.snapreturn.data.local.dao.ReceiptDao
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseUser
@@ -20,7 +21,7 @@ import javax.inject.Singleton
 class AuthRepositoryImpl @Inject constructor(
     private val auth: FirebaseAuth,
     private val firestore: FirebaseFirestore,
-    private val receiptRepository: ReceiptRepository
+    private val receiptDao: ReceiptDao
 ) : AuthRepository {
 
     override val currentUser: FirebaseUser?
@@ -63,17 +64,25 @@ class AuthRepositoryImpl @Inject constructor(
             val user = auth.currentUser
             
             if (user != null && user.isAnonymous) {
-                // Check if this anonymous session actually has data
-                val localCount = try { receiptRepository.getReceiptCount().first() } catch (e: Exception) { 0 }
+                // Check if this anonymous session actually has data (counting items via DAO to avoid cycle)
+                val localItemCount = try { receiptDao.getItemCount().first() } catch (e: Exception) { 0 }
+                val localReceiptCount = try { receiptDao.getReceiptCount().first() } catch (e: Exception) { 0 }
+                
                 val hasRemoteData = try {
                     !firestore.collection("users").document(user.uid)
                         .collection("receipts").limit(1).get().await().isEmpty
                 } catch (e: Exception) { false }
 
-                if (localCount == 0 && !hasRemoteData) {
+                android.util.Log.d("AuthRepository", "Guest check - Local Items: $localItemCount, Local Receipts: $localReceiptCount, Remote: $hasRemoteData")
+
+                if (localItemCount == 0 && !hasRemoteData) {
                     android.util.Log.d("AuthRepository", "Empty guest shell detected. Switching to Google account.")
                     // Fresh empty guest shell: Sign out and do a standard sign-in to avoid collision
                     auth.signOut()
+                    // Also clear any orphaned receipts that might be lingering
+                    if (localReceiptCount > 0) {
+                        receiptDao.deleteAllReceipts()
+                    }
                     val authResult = auth.signInWithCredential(credential).await()
                     val newUser = authResult.user
                     if (newUser != null) {
@@ -92,10 +101,23 @@ class AuthRepositoryImpl @Inject constructor(
                         } ?: Result.failure(Exception("Linking failed: User is null"))
                     } catch (e: FirebaseAuthUserCollisionException) {
                         android.util.Log.w("AuthRepository", "Collision detected. Google account already in use.")
-                        // Collision: Google account is already used.
-                        // In this case, we might want to sign out guest and sign in with Google,
-                        // but that loses guest data. For now, return failure so UI can inform user.
-                        Result.failure(Exception("This Google account is already linked to another profile."))
+                        
+                        // RESILIENCE FIX: If local data is empty, we don't care about the collision.
+                        // We sign out of the guest and sign into the existing account.
+                        if (localItemCount == 0) {
+                            android.util.Log.i("AuthRepository", "Local data is empty despite remote collision. Forcing account switch.")
+                            auth.signOut()
+                            if (localReceiptCount > 0) receiptDao.deleteAllReceipts()
+                            
+                            val authResult = auth.signInWithCredential(credential).await()
+                            authResult.user?.let {
+                                Result.success(it)
+                            } ?: Result.failure(Exception("Forced sign-in failed: User is null"))
+                        } else {
+                            // Collision: Google account is already used and guest HAS data.
+                            // Return failure so UI can inform user (manual merge or data loss required).
+                            Result.failure(Exception("This Google account is already linked to another profile."))
+                        }
                     }
                 }
             } else {

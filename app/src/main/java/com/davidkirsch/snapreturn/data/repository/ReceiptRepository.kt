@@ -120,6 +120,11 @@ interface ReceiptRepository {
     fun getReceiptCount(): Flow<Int>
 
     /**
+     * Get total item count.
+     */
+    fun getItemCount(): Flow<Int>
+
+    /**
      * Clear all cached receipts (user logout, cache reset).
      */
     suspend fun clearAllReceipts(): Result<Unit>

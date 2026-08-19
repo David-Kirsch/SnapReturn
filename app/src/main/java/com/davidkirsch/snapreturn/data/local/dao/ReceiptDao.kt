@@ -34,6 +34,12 @@ interface ReceiptDao {
     @Query("SELECT COUNT(*) FROM receipts")
     fun getReceiptCount(): Flow<Int>
 
+    @Query("SELECT COUNT(*) FROM receipt_items")
+    fun getItemCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM receipt_items WHERE receiptId = :receiptId")
+    suspend fun getItemCountByReceiptId(receiptId: Long): Int
+
     // ===== Receipt Item Operations =====
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

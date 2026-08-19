@@ -52,4 +52,11 @@ class FirestoreRepositoryImpl @Inject constructor(
             snapshot.toObjects<Receipt>()
         } ?: flow { emit(emptyList()) }
     }
+
+    override suspend fun deleteReceipt(receiptId: String) {
+        val collection = getReceiptsCollection() 
+            ?: throw IllegalStateException("User not authenticated")
+        
+        collection.document(receiptId).delete().await()
+    }
 }

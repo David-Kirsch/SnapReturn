@@ -16,7 +16,8 @@ import javax.inject.Inject
 class ReceiptRepositoryImpl @Inject constructor(
     private val receiptDao: ReceiptDao,
     private val geminiParser: GeminiReceiptParser,
-    private val imageManager: ReceiptImageManager
+    private val imageManager: ReceiptImageManager,
+    private val firestoreRepository: FirestoreRepository
 ) : ReceiptRepository {
 
     // Updated to take a Bitmap and invoke parseReceiptImage
@@ -122,15 +123,30 @@ class ReceiptRepositoryImpl @Inject constructor(
 
     override suspend fun deleteReceiptItem(itemId: Long): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            // 1. Get the item first to check for imageUri
+            // 1. Get the item first to check for imageUri and parent receipt
             val entity = receiptDao.getReceiptItemById(itemId).firstOrNull()
             if (entity != null) {
                 val uri = entity.imageUri
+                val receiptId = entity.receiptId
                 
                 // 2. Delete from database
                 receiptDao.deleteReceiptItem(entity)
                 
-                // 3. If there was an image, check if it's still used by other items
+                // 3. Cleanup parent receipt if no items left
+                val remainingItems = receiptDao.getItemCountByReceiptId(receiptId)
+                if (remainingItems == 0) {
+                    receiptDao.getReceiptById(receiptId).firstOrNull()?.let { receipt ->
+                        receiptDao.deleteReceipt(receipt)
+                        // Trigger cloud deletion for the parent receipt
+                        try {
+                            firestoreRepository.deleteReceipt(receiptId.toString())
+                        } catch (e: Exception) {
+                            android.util.Log.e("ReceiptRepo", "Failed to delete from cloud: ${e.message}")
+                        }
+                    }
+                }
+                
+                // 4. If there was an image, check if it's still used by other items
                 if (uri != null) {
                     val count = receiptDao.countItemsWithImageUri(uri)
                     if (count == 0) {
@@ -250,6 +266,9 @@ class ReceiptRepositoryImpl @Inject constructor(
 
     override fun getReceiptCount(): Flow<Int> =
         receiptDao.getReceiptCount()
+
+    override fun getItemCount(): Flow<Int> =
+        receiptDao.getItemCount()
 
     override suspend fun clearAllReceipts(): Result<Unit> = withContext(Dispatchers.IO) {
         try {

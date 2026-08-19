@@ -23,4 +23,9 @@ interface FirestoreRepository {
      * Continuous stream of receipts for the current user.
      */
     fun getReceiptsFlow(): Flow<List<Receipt>>
+
+    /**
+     * Deletes a receipt from the user's cloud collection.
+     */
+    suspend fun deleteReceipt(receiptId: String)
 }
