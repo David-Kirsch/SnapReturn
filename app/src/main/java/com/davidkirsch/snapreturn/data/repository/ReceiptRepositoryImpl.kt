@@ -8,6 +8,7 @@ import com.davidkirsch.snapreturn.domain.model.ReceiptItem
 import com.davidkirsch.snapreturn.presentation.utils.ReceiptImageManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -93,6 +94,14 @@ class ReceiptRepositoryImpl @Inject constructor(
         try {
             val entity = receipt.toEntity()
             receiptDao.updateReceipt(entity)
+            
+            // Sync to cloud
+            try {
+                firestoreRepository.saveReceipt(receipt)
+            } catch (e: Exception) {
+                android.util.Log.e("ReceiptRepo", "Cloud sync failed on updateReceipt", e)
+            }
+            
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -101,8 +110,13 @@ class ReceiptRepositoryImpl @Inject constructor(
 
     override suspend fun updateReceiptItem(item: ReceiptItem): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            val entity = item.toEntity(item.receiptId.toLongOrNull() ?: 0)
+            val receiptIdLong = item.receiptId.toLongOrNull() ?: 0L
+            val entity = item.toEntity(receiptIdLong)
             receiptDao.updateReceiptItem(entity)
+            
+            // Sync parent receipt to cloud
+            syncReceiptToCloud(receiptIdLong)
+            
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -111,9 +125,14 @@ class ReceiptRepositoryImpl @Inject constructor(
 
     override suspend fun deleteReceipt(receiptId: Long): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            receiptDao.getReceiptById(receiptId).collect { entity ->
-                if (entity != null) {
-                    receiptDao.deleteReceipt(entity)
+            val entity = receiptDao.getReceiptById(receiptId).firstOrNull()
+            if (entity != null) {
+                receiptDao.deleteReceipt(entity)
+                // Sync to cloud
+                try {
+                    firestoreRepository.deleteReceipt(receiptId.toString())
+                } catch (e: Exception) {
+                    android.util.Log.e("ReceiptRepo", "Cloud deletion failed", e)
                 }
             }
             Result.success(Unit)
@@ -183,6 +202,7 @@ class ReceiptRepositoryImpl @Inject constructor(
                     calendarEventId = null
                 )
                 receiptDao.updateReceiptItem(updated)
+                syncReceiptToCloud(receiptId)
             }
             Result.success(Unit)
         } catch (e: Exception) {
@@ -203,6 +223,7 @@ class ReceiptRepositoryImpl @Inject constructor(
                         calendarEventId = null
                     )
                     receiptDao.updateReceiptItem(updated)
+                    syncReceiptToCloud(entity.receiptId)
                 }
                 Result.success(Unit)
             } catch (e: Exception) {
@@ -221,6 +242,7 @@ class ReceiptRepositoryImpl @Inject constructor(
                     originalCategory = null
                 )
                 receiptDao.updateReceiptItem(updated)
+                syncReceiptToCloud(entity.receiptId)
             }
             Result.success(Unit)
         } catch (e: Exception) {
@@ -287,6 +309,25 @@ class ReceiptRepositoryImpl @Inject constructor(
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
+        }
+    }
+
+    /**
+     * Reconstructs a full Receipt object from Room and saves it to Firestore.
+     */
+    private suspend fun syncReceiptToCloud(receiptId: Long) {
+        try {
+            val receiptEntity = receiptDao.getReceiptById(receiptId).firstOrNull() ?: return
+            val itemEntities = receiptDao.getItemsByReceiptId(receiptId).first()
+            
+            val receipt = receiptEntity.toDomainModel().copy(
+                items = itemEntities.map { it.toDomainModel() }
+            )
+            
+            firestoreRepository.saveReceipt(receipt)
+            android.util.Log.i("ReceiptRepo", "Cloud sync successful for receipt: ${receipt.merchantName}")
+        } catch (e: Exception) {
+            android.util.Log.e("ReceiptRepo", "Cloud sync failed for receipt $receiptId", e)
         }
     }
 
