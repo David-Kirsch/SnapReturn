@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "656440415578",
+    "project_id": "snapreturn-2026",
+    "storage_bucket": "snapreturn-2026.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:656440415578:android:3234b106cb3ed799e68f63",
+        "android_client_info": {
+          "package_name": "com.davidkirsch.snapreturn"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "656440415578-np4bamldhtvbvv9m7irbg1q97agdlqt8.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.davidkirsch.snapreturn",
+            "certificate_hash": "47a000678f500f552e2b23d3127d41f3a47aa2c6"
+          }
+        },
+        {
+          "client_id": "656440415578-np4bamldhtvbvv9m7irbg1q97agdlqt8.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDMiEgWkHdnj2p-uw_oxszo6IjHBmfO0Aw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "656440415578-np4bamldhtvbvv9m7irbg1q97agdlqt8.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

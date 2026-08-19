@@ -41,6 +41,9 @@ fun SettingsScreen(
     val priorityHighThreshold by viewModel.priorityHighThreshold.collectAsState()
     val priorityMediumThreshold by viewModel.priorityMediumThreshold.collectAsState()
     
+    val currentUser by viewModel.currentUser.collectAsState()
+    val isAuthenticating by viewModel.isAuthenticating.collectAsState()
+    
     var highThresholdText by remember { mutableStateOf(priorityHighThreshold.toString()) }
     var mediumThresholdText by remember { mutableStateOf(priorityMediumThreshold.toString()) }
 
@@ -86,6 +89,65 @@ fun SettingsScreen(
         ) { results ->
             if (results.values.all { it }) {
                 emptyStateViewModel.syncMissingCalendarEvents(force = true)
+            }
+        }
+
+        // Account Section
+        SettingsCard(title = "Account") {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (currentUser != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = "Signed in as",
+                                fontSize = 12.sp,
+                                color = TextMutedGrey
+                            )
+                            Text(
+                                text = currentUser?.email ?: "Unknown User",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = TextDarkGrey
+                            )
+                        }
+                        TextButton(onClick = { viewModel.signOut() }) {
+                            Text("Sign Out", color = Color.Red.copy(alpha = 0.7f))
+                        }
+                    }
+                } else {
+                    Text(
+                        text = "Sign in to sync your data across devices and keep your returns safe.",
+                        fontSize = 12.sp,
+                        color = TextMutedGrey
+                    )
+                    Button(
+                        onClick = { viewModel.signInWithGoogle(context) },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !isAuthenticating,
+                        colors = ButtonDefaults.buttonColors(containerColor = Color.White),
+                        shape = RoundedCornerShape(12.dp),
+                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.Black.copy(alpha = 0.1f))
+                    ) {
+                        if (isAuthenticating) {
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = DarkTeal)
+                        } else {
+                            // Ideally use a Google Icon here, using a placeholder for now
+                            Icon(
+                                Icons.Default.Sync, // Placeholder for Google Icon
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                                tint = DarkTeal
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text("Sign in with Google", fontWeight = FontWeight.Bold, color = TextDarkGrey)
+                        }
+                    }
+                }
             }
         }
 

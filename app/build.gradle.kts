@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt.android)
+    id("com.google.gms.google-services")
 }
 
 android {
@@ -119,7 +120,7 @@ dependencies {
 
     // ML Kit - OCR
     implementation(libs.mlkit.text.recognition)
-    
+
     // Jetpack Graphics Path - Compose graphics (with 16KB alignment support)
     implementation(libs.androidx.graphics.path)
 
@@ -163,11 +164,24 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
-    
+
     // Debug
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     //konfetti
     implementation("nl.dionsegijn:konfetti-compose:2.0.4")
+
+    //Firebase
+    implementation("com.google.firebase:firebase-analytics")
+    // Import the Firebase BoM
+    implementation(platform("com.google.firebase:firebase-bom:34.17.0"))
+
+    // Firebase Authentication
+    implementation("com.google.firebase:firebase-auth")
+
+    // Credential Manager libraries for Google Sign-In
+    implementation("androidx.credentials:credentials:1.3.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
 }
