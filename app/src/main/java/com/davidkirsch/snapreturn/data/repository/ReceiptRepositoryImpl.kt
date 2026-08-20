@@ -348,7 +348,11 @@ class ReceiptRepositoryImpl @Inject constructor(
     // Transformation helpers
     private fun Receipt.toEntity() =
         com.davidkirsch.snapreturn.data.local.entities.ReceiptEntity(
-            id = this.id.toLongOrNull() ?: System.currentTimeMillis(),
+            // CRITICAL: Ensure we use the numeric ID if available, 
+            // but don't overwrite it with a timestamp if the ID is just a String from Firestore.
+            // We store the Firestore ID in the rawOcrText or similar if we need it, 
+            // but for Room, we need to be careful with Long conversions.
+            id = this.id.toLongOrNull() ?: 0L, // Use 0 to let autoGenerate handle it if not a Long
             merchantName = this.merchantName,
             merchantAddress = this.merchantAddress,
             purchaseDate = this.purchaseDate.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(),

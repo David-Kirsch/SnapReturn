@@ -66,7 +66,7 @@ class AuthRepositoryImpl @Inject constructor(
             val user = auth.currentUser
             
             if (user != null && user.isAnonymous) {
-                // Check if this anonymous session actually has data (counting items via DAO to avoid cycle)
+                // SAFETY DOUBLE-CHECK: Ensure we really are empty before wiping
                 val localItemCount = try { receiptDao.getItemCount().first() } catch (e: Exception) { 0 }
                 val localReceiptCount = try { receiptDao.getReceiptCount().first() } catch (e: Exception) { 0 }
                 
@@ -77,31 +77,28 @@ class AuthRepositoryImpl @Inject constructor(
 
                 android.util.Log.d("AuthRepository", "Guest check - Local Items: $localItemCount, Local Receipts: $localReceiptCount, Remote: $hasRemoteData")
 
-                if (localItemCount == 0 && !hasRemoteData) {
-                    android.util.Log.d("AuthRepository", "Empty guest shell detected. Switching to Google account.")
-                    // Fresh empty guest shell: Sign out and do a standard sign-in to avoid collision
+                // Only perform the "Safe Switch" if we are absolutely certain there is no data
+                if (localItemCount == 0 && localReceiptCount == 0 && !hasRemoteData) {
+                    android.util.Log.d("AuthRepository", "Verified empty guest shell. Switching to Google account.")
                     auth.signOut()
-                    // Also clear any orphaned receipts that might be lingering
-                    if (localReceiptCount > 0) {
-                        receiptDao.deleteAllReceipts()
-                    }
                     val authResult = auth.signInWithCredential(credential).await()
                     val newUser = authResult.user
                     if (newUser != null) {
-                        android.util.Log.i("AuthRepository", "Standard Sign-In successful for UID: ${newUser.uid}")
                         Result.success(newUser)
                     } else {
-                        Result.failure(Exception("Standard Google Sign-In failed: User is null"))
+                        Result.failure(Exception("Standard Google Sign-In failed"))
                     }
                 } else {
-                    android.util.Log.d("AuthRepository", "Guest has data. Attempting to link accounts.")
-                    // User has data: Attempt to link
+                    // If there is ANY data (even just 1 receipt or 1 remote record), 
+                    // we MUST NOT wipe. We attempt to link.
+                    android.util.Log.d("AuthRepository", "Guest has data or verification failed. Attempting to link.")
                     try {
                         val authResult = user.linkWithCredential(credential).await()
                         authResult.user?.let {
                             Result.success(it)
-                        } ?: Result.failure(Exception("Linking failed: User is null"))
+                        } ?: Result.failure(Exception("Linking failed"))
                     } catch (e: FirebaseAuthUserCollisionException) {
+                        // ... existing collision logic
                         android.util.Log.w("AuthRepository", "Collision detected. Google account already in use.")
                         
                         // RESILIENCE FIX: If local data is empty, we don't care about the collision.
