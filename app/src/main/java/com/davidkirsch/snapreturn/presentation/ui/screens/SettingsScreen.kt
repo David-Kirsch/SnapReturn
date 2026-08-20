@@ -374,56 +374,57 @@ fun SettingsScreen(
             }
         }
 
-        // Priority Thresholds
-        SettingsCard(title = "Priority Thresholds") {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("Define your priority levels based on item price.", fontSize = 12.sp, color = TextMutedGrey)
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("High (H) ≥", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
-                        Spacer(modifier = Modifier.height(4.dp))
-                        OutlinedTextField(
-                            value = highThresholdText,
-                            onValueChange = { 
-                                highThresholdText = it
-                                it.toIntOrNull()?.let { amt -> viewModel.setPriorityHighThreshold(amt) }
-                            },
-                            prefix = { Text("$", color = DarkTeal, fontWeight = FontWeight.Bold) },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            singleLine = true,
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = DarkTeal,
-                                unfocusedBorderColor = Color.Black.copy(alpha = 0.1f),
-                                focusedContainerColor = Color.White,
-                                unfocusedContainerColor = Color.White
-                            )
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Medium (M) ≥", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
-                        Spacer(modifier = Modifier.height(4.dp))
-                        OutlinedTextField(
-                            value = mediumThresholdText,
-                            onValueChange = { 
-                                mediumThresholdText = it
-                                it.toIntOrNull()?.let { amt -> viewModel.setPriorityMediumThreshold(amt) }
-                            },
-                            prefix = { Text("$", color = DarkTeal, fontWeight = FontWeight.Bold) },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            singleLine = true,
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = DarkTeal,
-                                unfocusedBorderColor = Color.Black.copy(alpha = 0.1f),
-                                focusedContainerColor = Color.White,
-                                unfocusedContainerColor = Color.White
-                            )
-                        )
-                    }
-                }
-            }
-        }
+        // No longer using this - For now
+//        // Priority Thresholds
+//        SettingsCard(title = "Priority Thresholds") {
+//            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+//                Text("Define your priority levels based on item price.", fontSize = 12.sp, color = TextMutedGrey)
+//                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+//                    Column(modifier = Modifier.weight(1f)) {
+//                        Text("High (H) ≥", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
+//                        Spacer(modifier = Modifier.height(4.dp))
+//                        OutlinedTextField(
+//                            value = highThresholdText,
+//                            onValueChange = {
+//                                highThresholdText = it
+//                                it.toIntOrNull()?.let { amt -> viewModel.setPriorityHighThreshold(amt) }
+//                            },
+//                            prefix = { Text("$", color = DarkTeal, fontWeight = FontWeight.Bold) },
+//                            modifier = Modifier.fillMaxWidth(),
+//                            shape = RoundedCornerShape(12.dp),
+//                            singleLine = true,
+//                            colors = OutlinedTextFieldDefaults.colors(
+//                                focusedBorderColor = DarkTeal,
+//                                unfocusedBorderColor = Color.Black.copy(alpha = 0.1f),
+//                                focusedContainerColor = Color.White,
+//                                unfocusedContainerColor = Color.White
+//                            )
+//                        )
+//                    }
+//                    Column(modifier = Modifier.weight(1f)) {
+//                        Text("Medium (M) ≥", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
+//                        Spacer(modifier = Modifier.height(4.dp))
+//                        OutlinedTextField(
+//                            value = mediumThresholdText,
+//                            onValueChange = {
+//                                mediumThresholdText = it
+//                                it.toIntOrNull()?.let { amt -> viewModel.setPriorityMediumThreshold(amt) }
+//                            },
+//                            prefix = { Text("$", color = DarkTeal, fontWeight = FontWeight.Bold) },
+//                            modifier = Modifier.fillMaxWidth(),
+//                            shape = RoundedCornerShape(12.dp),
+//                            singleLine = true,
+//                            colors = OutlinedTextFieldDefaults.colors(
+//                                focusedBorderColor = DarkTeal,
+//                                unfocusedBorderColor = Color.Black.copy(alpha = 0.1f),
+//                                focusedContainerColor = Color.White,
+//                                unfocusedContainerColor = Color.White
+//                            )
+//                        )
+//                    }
+//                }
+//            }
+//        }
 
         // App Info
         SettingsCard(title = "App Info") {
@@ -511,7 +512,7 @@ fun SettingsScreen(
             Text("Crafted with ❤️ in New York City by:", fontSize = 14.sp, color = TextMutedGrey)
             Text("David Kirsch", fontSize = 14.sp, color = TextMutedGrey)
         }
-        Spacer(modifier = Modifier.height(70.dp))
+        Spacer(modifier = Modifier.height(90.dp))
     }
 
     if (showMergeDialog) {

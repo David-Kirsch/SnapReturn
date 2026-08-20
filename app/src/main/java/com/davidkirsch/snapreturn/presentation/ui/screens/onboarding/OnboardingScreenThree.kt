@@ -239,7 +239,7 @@ fun OnboardingScreenThree(
                     Spacer(modifier = Modifier.height(14.dp))
 
                     Text(
-                        text = "We automatically research the store’s policy, add the deadline to your calendar, and send you smart alerts before it’s too late.",
+                        text = "SnapReturn will automatically research the store’s policy, add the deadline to your calendar, and send you smart alerts before it’s too late.",
                         style = MaterialTheme.typography.bodyLarge.copy(
                             color = Color.White.copy(alpha = 0.85f),
                             fontSize = 15.sp,
