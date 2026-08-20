@@ -22,6 +22,9 @@
     <!-- Permission for accessing photo album -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
 
+    <!-- Google Play Billing -->
+    <uses-permission android:name="com.android.vending.BILLING" />
+
     <!-- Feature declarations -->
     <uses-feature
         android:name="android.hardware.camera"
