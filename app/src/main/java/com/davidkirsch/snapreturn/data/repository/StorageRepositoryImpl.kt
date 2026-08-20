@@ -1,6 +1,7 @@
 package com.davidkirsch.snapreturn.data.repository
 
 import android.net.Uri
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.storage.FirebaseStorage
 import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
@@ -9,11 +10,11 @@ import javax.inject.Singleton
 @Singleton
 class StorageRepositoryImpl @Inject constructor(
     private val storage: FirebaseStorage,
-    private val authRepository: AuthRepository
+    private val auth: FirebaseAuth
 ) : StorageRepository {
 
     private val userId: String?
-        get() = authRepository.currentUser?.uid
+        get() = auth.currentUser?.uid
 
     override suspend fun uploadReceiptImage(localUri: Uri, fileName: String): Result<String> {
         return try {
@@ -44,6 +45,22 @@ class StorageRepositoryImpl @Inject constructor(
             Result.success(Unit)
         } catch (e: Exception) {
             // Log error but might not want to fail if it's already gone
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun deleteAllUserImages(): Result<Unit> {
+        return try {
+            val uid = userId ?: return Result.failure(IllegalStateException("User not authenticated"))
+            val userFolderRef = storage.reference.child("receipt_images").child(uid)
+            
+            // List all files in the user's folder and delete them
+            val listResult = userFolderRef.listAll().await()
+            for (fileRef in listResult.items) {
+                fileRef.delete().await()
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
             Result.failure(e)
         }
     }

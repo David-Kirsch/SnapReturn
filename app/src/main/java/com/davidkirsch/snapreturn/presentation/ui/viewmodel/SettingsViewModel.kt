@@ -270,7 +270,41 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun hasCalendarPermissions() = preferenceManager.remindersEnabled && preferenceManager.remindersDaysBefore > 0 // Placeholder logic, actual check in UI
+    // --- Delete Account State ---
+    private val _showDeleteConfirmation = MutableStateFlow(false)
+    val showDeleteConfirmation: StateFlow<Boolean> = _showDeleteConfirmation.asStateFlow()
+
+    fun showDeleteConfirmation() {
+        _showDeleteConfirmation.value = true
+    }
+
+    fun hideDeleteConfirmation() {
+        _showDeleteConfirmation.value = false
+    }
+
+    fun deleteAccount() {
+        viewModelScope.launch {
+            _isAuthenticating.value = true
+            try {
+                val result = authRepository.deleteAccount()
+                if (result.isSuccess) {
+                    android.widget.Toast.makeText(context, "Account and data deleted successfully.", android.widget.Toast.LENGTH_LONG).show()
+                } else {
+                    val error = result.exceptionOrNull()
+                    if (error is com.google.firebase.auth.FirebaseAuthRecentLoginRequiredException) {
+                        android.widget.Toast.makeText(context, "Please sign in again to delete your account.", android.widget.Toast.LENGTH_LONG).show()
+                    } else {
+                        android.widget.Toast.makeText(context, "Failed to delete account: ${error?.message}", android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("SettingsViewModel", "Delete account failed", e)
+            } finally {
+                _isAuthenticating.value = false
+                _showDeleteConfirmation.value = false
+            }
+        }
+    }
 
     private fun scheduleReminder() {
         DeadlineReminderWorker.scheduleDaily(

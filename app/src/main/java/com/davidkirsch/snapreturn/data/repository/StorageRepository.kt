@@ -21,4 +21,9 @@ interface StorageRepository {
      * @param storageUrl The full download URL or storage path of the image.
      */
     suspend fun deleteImage(storageUrl: String): Result<Unit>
+
+    /**
+     * Deletes all images belonging to the current user.
+     */
+    suspend fun deleteAllUserImages(): Result<Unit>
 }

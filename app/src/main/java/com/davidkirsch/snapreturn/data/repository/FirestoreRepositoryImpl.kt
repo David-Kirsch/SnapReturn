@@ -1,6 +1,7 @@
 package com.davidkirsch.snapreturn.data.repository
 
 import com.davidkirsch.snapreturn.domain.model.Receipt
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.snapshots
 import com.google.firebase.firestore.toObjects
@@ -17,11 +18,11 @@ import javax.inject.Singleton
 @Singleton
 class FirestoreRepositoryImpl @Inject constructor(
     private val firestore: FirebaseFirestore,
-    private val authRepository: AuthRepository
+    private val auth: FirebaseAuth
 ) : FirestoreRepository {
 
     private val userId: String?
-        get() = authRepository.currentUser?.uid
+        get() = auth.currentUser?.uid
 
     private fun getReceiptsCollection() = userId?.let {
         firestore.collection("users").document(it).collection("receipts")
@@ -60,5 +61,15 @@ class FirestoreRepositoryImpl @Inject constructor(
             ?: throw IllegalStateException("User not authenticated")
         
         collection.document(receiptId).delete().await()
+    }
+
+    override suspend fun deleteAllUserReceipts() {
+        val collection = getReceiptsCollection() ?: return
+        val snapshot = collection.get().await()
+        val batch = firestore.batch()
+        for (doc in snapshot.documents) {
+            batch.delete(doc.reference)
+        }
+        batch.commit().await()
     }
 }

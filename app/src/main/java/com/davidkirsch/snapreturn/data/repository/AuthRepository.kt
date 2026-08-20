@@ -51,4 +51,9 @@ interface AuthRepository {
      * Signs out the current user, clears local data, and restores a fresh guest session.
      */
     suspend fun signOut()
+
+    /**
+     * Permanently deletes the user account and all associated cloud data.
+     */
+    suspend fun deleteAccount(): Result<Unit>
 }

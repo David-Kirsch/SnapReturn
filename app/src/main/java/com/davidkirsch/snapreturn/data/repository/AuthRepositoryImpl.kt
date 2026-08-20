@@ -22,7 +22,8 @@ import javax.inject.Singleton
 class AuthRepositoryImpl @Inject constructor(
     private val auth: FirebaseAuth,
     private val firestore: FirebaseFirestore,
-    private val receiptDao: ReceiptDao
+    private val receiptDao: ReceiptDao,
+    private val storageRepository: StorageRepository
 ) : AuthRepository {
 
     override val currentUser: FirebaseUser?
@@ -197,6 +198,41 @@ class AuthRepositoryImpl @Inject constructor(
             android.util.Log.i("AuthRepository", "Sign-out complete. Local data cleared and fresh guest session established.")
         } catch (e: Exception) {
             android.util.Log.e("AuthRepository", "Error during sign-out/guest restoration", e)
+        }
+    }
+
+    override suspend fun deleteAccount(): Result<Unit> {
+        return try {
+            val user = auth.currentUser ?: return Result.failure(IllegalStateException("No user logged in"))
+            
+            // 1. Delete all images from Storage
+            storageRepository.deleteAllUserImages()
+            
+            // 2. Delete all receipts from Firestore
+            val receiptsCollection = firestore.collection("users").document(user.uid).collection("receipts")
+            val snapshot = receiptsCollection.get().await()
+            val batch = firestore.batch()
+            for (doc in snapshot.documents) {
+                batch.delete(doc.reference)
+            }
+            // Also delete the user document if it exists
+            batch.delete(firestore.collection("users").document(user.uid))
+            batch.commit().await()
+            
+            // 3. Delete from local database
+            receiptDao.deleteAllReceipts()
+            
+            // 4. Delete the Firebase Auth user account
+            // Note: This may fail if the user hasn't logged in recently.
+            user.delete().await()
+            
+            // 5. Restore a fresh guest session
+            auth.signInAnonymously().await()
+            
+            Result.success(Unit)
+        } catch (e: Exception) {
+            android.util.Log.e("AuthRepository", "Failed to delete account", e)
+            Result.failure(e)
         }
     }
 }

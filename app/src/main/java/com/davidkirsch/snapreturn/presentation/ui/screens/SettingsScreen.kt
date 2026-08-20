@@ -47,6 +47,8 @@ fun SettingsScreen(
     val showMergeDialog by viewModel.showMergeDialog.collectAsState()
     val pendingMergeEmail by viewModel.pendingMergeEmail.collectAsState()
     
+    val showDeleteConfirmation by viewModel.showDeleteConfirmation.collectAsState()
+    
     var highThresholdText by remember { mutableStateOf(priorityHighThreshold.toString()) }
     var mediumThresholdText by remember { mutableStateOf(priorityMediumThreshold.toString()) }
 
@@ -380,6 +382,28 @@ fun SettingsScreen(
             }
         }
 
+        // Delete Account Section
+        if (authState is com.davidkirsch.snapreturn.presentation.ui.viewmodel.UserAuthState.Authenticated) {
+            SettingsCard(title = "Privacy") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = "Permanently delete your account and all scanned receipts from our servers. This action cannot be undone.",
+                        fontSize = 12.sp,
+                        color = TextMutedGrey
+                    )
+                    OutlinedButton(
+                        onClick = { viewModel.showDeleteConfirmation() },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB91C1C)),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB91C1C).copy(alpha = 0.5f)),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Delete My Account & Data", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
         if (showTriggerButton) {
             SettingsCard(title = "Debug Tools") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -455,6 +479,30 @@ fun SettingsScreen(
             dismissButton = {
                 TextButton(onClick = { viewModel.onKeepSeparate() }) {
                     Text("Keep Separate", color = TextMutedGrey)
+                }
+            },
+            containerColor = Color.White
+        )
+    }
+
+    if (showDeleteConfirmation) {
+        AlertDialog(
+            onDismissRequest = { viewModel.hideDeleteConfirmation() },
+            title = { Text("Delete Account & Data?", color = Color(0xFFB91C1C)) },
+            text = { 
+                Text("This will permanently remove all your scanned receipts from our cloud servers and delete your account. This action is irreversible.") 
+            },
+            confirmButton = {
+                Button(
+                    onClick = { viewModel.deleteAccount() },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB91C1C))
+                ) {
+                    Text("Delete Everything")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.hideDeleteConfirmation() }) {
+                    Text("Cancel", color = TextMutedGrey)
                 }
             },
             containerColor = Color.White

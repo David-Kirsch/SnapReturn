@@ -33,4 +33,9 @@ interface FirestoreRepository {
      * Deletes a receipt from the user's cloud collection.
      */
     suspend fun deleteReceipt(receiptId: String)
+
+    /**
+     * Deletes all receipts for the current user.
+     */
+    suspend fun deleteAllUserReceipts()
 }
