@@ -14,11 +14,35 @@
       },
       "oauth_client": [
         {
-          "client_id": "656440415578-np4bamldhtvbvv9m7irbg1q97agdlqt8.apps.googleusercontent.com",
+          "client_id": "656440415578-7svs8cufr6mqhco64n81eoojc5t7a8ej.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.davidkirsch.snapreturn",
+            "certificate_hash": "1b0e5f80e293eb4234d8455ba6d6d09192539580"
+          }
+        },
+        {
+          "client_id": "656440415578-88i6gg33te3jma77jbsc8d1cfd9bgqe8.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.davidkirsch.snapreturn",
+            "certificate_hash": "f948477f1d4b7e1f6408a3db7cb7f5c5603728f0"
+          }
+        },
+        {
+          "client_id": "656440415578-k1ai88hb4fbv8lv5jbuk0m2dvhjinqv6.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.davidkirsch.snapreturn",
             "certificate_hash": "47a000678f500f552e2b23d3127d41f3a47aa2c6"
+          }
+        },
+        {
+          "client_id": "656440415578-rgb4ct878s7sbsreth8jkfn5qo3rghm7.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.davidkirsch.snapreturn",
+            "certificate_hash": "74d550207d9bc0be7a9ffb0140aab9b47b07874b"
           }
         },
         {
