@@ -66,7 +66,8 @@ data class StateContainer(
 @Composable
 fun HomeScreen(
     viewModel: EmptyStateViewModel,
-    settingsViewModel: SettingsViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+    settingsViewModel: SettingsViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
+    onNavigateToEmailAuth: () -> Unit = {}
 ) {
     val selectedNavItem by viewModel.selectedNavigationItem.collectAsState()
     val tasks by viewModel.tasks.collectAsState()
@@ -695,7 +696,8 @@ fun HomeScreen(
                     tab == "settings" -> {
                         SettingsScreen(
                             viewModel = settingsViewModel,
-                            emptyStateViewModel = viewModel
+                            emptyStateViewModel = viewModel,
+                            onNavigateToEmailAuth = onNavigateToEmailAuth
                         )
                     }
                     else -> {}

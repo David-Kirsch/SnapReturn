@@ -9,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -16,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -25,12 +27,14 @@ import com.davidkirsch.snapreturn.ui.theme.*
 import com.davidkirsch.snapreturn.BuildConfig
 import com.davidkirsch.snapreturn.presentation.utils.DeadlineReminderWorker
 import com.davidkirsch.snapreturn.presentation.utils.ShakeDetector
+import com.davidkirsch.snapreturn.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
-    emptyStateViewModel: EmptyStateViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+    emptyStateViewModel: EmptyStateViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
+    onNavigateToEmailAuth: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val remindersEnabled by viewModel.remindersEnabled.collectAsState()
@@ -102,6 +106,10 @@ fun SettingsScreen(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 when (val state = authState) {
                     is com.davidkirsch.snapreturn.presentation.ui.viewmodel.UserAuthState.Authenticated -> {
+                        val hasEmailProvider = remember(state.user) {
+                            state.user.providerData.any { it.providerId == com.google.firebase.auth.EmailAuthProvider.PROVIDER_ID }
+                        }
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -122,6 +130,20 @@ fun SettingsScreen(
                             }
                             TextButton(onClick = { viewModel.signOut() }) {
                                 Text("Sign Out", color = Color.Red.copy(alpha = 0.7f))
+                            }
+                        }
+
+                        if (!hasEmailProvider) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedButton(
+                                onClick = onNavigateToEmailAuth,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkTeal)
+                            ) {
+                                Icon(Icons.Default.Email, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text("Add Email Login", fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -164,43 +186,69 @@ fun SettingsScreen(
                                     CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = DarkTeal)
                                 } else {
                                     Icon(
-                                        Icons.Default.Sync, // Placeholder for Google Icon
+                                        painterResource(R.drawable.ic_google),
                                         contentDescription = null,
                                         modifier = Modifier.size(18.dp),
-                                        tint = DarkTeal
+                                        tint = Color.Unspecified
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
-                                    Text("Sign in to Back Up", fontWeight = FontWeight.Bold, color = TextDarkGrey)
+                                    Text("Sign in with Google to Back Up", fontWeight = FontWeight.Bold, color = TextDarkGrey)
                                 }
+                            }
+
+                            OutlinedButton(
+                                onClick = onNavigateToEmailAuth,
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !isAuthenticating,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkTeal)
+                            ) {
+                                Icon(Icons.Default.Email, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text("Sign in with Email to Back Up", fontWeight = FontWeight.Bold)
                             }
                         }
                     }
                     com.davidkirsch.snapreturn.presentation.ui.viewmodel.UserAuthState.Unauthenticated -> {
-                        Text(
-                            text = "Sign in to sync your data across devices and keep your returns safe.",
-                            fontSize = 12.sp,
-                            color = TextMutedGrey
-                        )
-                        Button(
-                            onClick = { viewModel.signInWithGoogle(context) },
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = !isAuthenticating,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color.White),
-                            shape = RoundedCornerShape(12.dp),
-                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color.Black.copy(alpha = 0.1f))
-                        ) {
-                            if (isAuthenticating) {
-                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = DarkTeal)
-                            } else {
-                                Icon(
-                                    Icons.Default.Sync, // Placeholder for Google Icon
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                    tint = DarkTeal
-                                )
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(
+                                text = "Sign in to sync your data across devices and keep your returns safe.",
+                                fontSize = 12.sp,
+                                color = TextMutedGrey
+                            )
+                            Button(
+                                onClick = { viewModel.signInWithGoogle(context) },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !isAuthenticating,
+                                colors = ButtonDefaults.buttonColors(containerColor = Color.White),
+                                shape = RoundedCornerShape(12.dp),
+                                elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color.Black.copy(alpha = 0.1f))
+                            ) {
+                                if (isAuthenticating) {
+                                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = DarkTeal)
+                                } else {
+                                    Icon(
+                                        painterResource(R.drawable.ic_google),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                        tint = Color.Unspecified
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Text("Sign in with Google to Back Up", fontWeight = FontWeight.Bold, color = TextDarkGrey)
+                                }
+                            }
+
+                            OutlinedButton(
+                                onClick = onNavigateToEmailAuth,
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !isAuthenticating,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkTeal)
+                            ) {
+                                Icon(Icons.Default.Email, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(10.dp))
-                                Text("Sign in with Google", fontWeight = FontWeight.Bold, color = TextDarkGrey)
+                                Text("Sign in with Email to Back Up", fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -301,7 +349,10 @@ fun SettingsScreen(
                 HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = Color.Black.copy(alpha = 0.05f))
 
                 Row(
-                    modifier = Modifier.fillMaxWidth().clickable { showTimePicker = true }.padding(vertical = 4.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showTimePicker = true }
+                        .padding(vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -452,7 +503,9 @@ fun SettingsScreen(
 
         // Credits
         Column(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text("Crafted with ❤️ in New York City by:", fontSize = 14.sp, color = TextMutedGrey)

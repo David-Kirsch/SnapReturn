@@ -2,10 +2,7 @@ package com.davidkirsch.snapreturn.data.repository
 
 import com.davidkirsch.snapreturn.data.local.dao.ReceiptDao
 import com.davidkirsch.snapreturn.domain.model.Receipt
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.FirebaseAuthUserCollisionException
-import com.google.firebase.auth.FirebaseUser
-import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.auth.*
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -176,6 +173,58 @@ class AuthRepositoryImpl @Inject constructor(
             }
 
             Result.success(permanentUser)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun signInWithEmail(email: String, password: String): Result<FirebaseUser> {
+        return try {
+            val user = auth.currentUser
+            
+            // Similar logic to Google: if current guest is empty, sign out first
+            if (user != null && user.isAnonymous) {
+                val localItemCount = try { receiptDao.getItemCount().first() } catch (e: Exception) { 0 }
+                val hasRemoteData = try {
+                    !firestore.collection("users").document(user.uid)
+                        .collection("receipts").limit(1).get().await().isEmpty
+                } catch (e: Exception) { false }
+
+                if (localItemCount == 0 && !hasRemoteData) {
+                    auth.signOut()
+                    receiptDao.deleteAllReceipts()
+                }
+            }
+
+            val authResult = auth.signInWithEmailAndPassword(email, password).await()
+            authResult.user?.let {
+                Result.success(it)
+            } ?: Result.failure(Exception("Sign-in failed"))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun signUpWithEmail(email: String, password: String): Result<FirebaseUser> {
+        return try {
+            val user = auth.currentUser
+            val credential = EmailAuthProvider.getCredential(email, password)
+
+            if (user != null) {
+                // Link existing user (Guest or Google) to new email account
+                val authResult = user.linkWithCredential(credential).await()
+                authResult.user?.let {
+                    Result.success(it)
+                } ?: Result.failure(Exception("Linking failed"))
+            } else {
+                // Create new account (shouldn't happen if initialized properly)
+                val authResult = auth.createUserWithEmailAndPassword(email, password).await()
+                authResult.user?.let {
+                    Result.success(it)
+                } ?: Result.failure(Exception("Sign-up failed"))
+            }
+        } catch (e: FirebaseAuthUserCollisionException) {
+            Result.failure(e)
         } catch (e: Exception) {
             Result.failure(e)
         }
