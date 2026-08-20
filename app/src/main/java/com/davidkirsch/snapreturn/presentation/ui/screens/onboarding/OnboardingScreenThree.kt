@@ -95,7 +95,7 @@ fun OnboardingScreenThree(
                             contentAlignment = Alignment.Center
                         ) {
                             Image(
-                                painter = painterResource(id = R.drawable.shield_logo),
+                                painter = painterResource(id = R.drawable.icon_small),
                                 contentDescription = "Frustrated shopper missing a return deadline",
                                 contentScale = ContentScale.Fit
                             )
