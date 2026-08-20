@@ -1,0 +1,275 @@
+package com.davidkirsch.snapreturn.presentation.ui.components
+
+import android.app.Activity
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.android.billingclient.api.ProductDetails
+import com.davidkirsch.snapreturn.data.repository.BillingRepository
+import com.davidkirsch.snapreturn.ui.theme.DarkTeal
+import com.davidkirsch.snapreturn.ui.theme.LightCanvas
+import com.davidkirsch.snapreturn.ui.theme.MintAccent
+import com.davidkirsch.snapreturn.ui.theme.TextDarkGrey
+import com.davidkirsch.snapreturn.ui.theme.TextMutedGrey
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PaywallBottomSheet(
+    onDismiss: () -> Unit,
+    billingRepository: BillingRepository,
+    activity: Activity
+) {
+    val sheetState = rememberModalBottomSheetState()
+    val products by billingRepository.products.collectAsState()
+    
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        dragHandle = { BottomSheetDefaults.DragHandle() },
+        containerColor = Color.White
+    ) {
+        PaywallContent(
+            products = products,
+            onProductSelected = { 
+                billingRepository.launchBillingFlow(activity, it)
+                onDismiss()
+            },
+            onDismiss = onDismiss
+        )
+    }
+}
+
+@Composable
+fun PaywallContent(
+    products: List<ProductDetails>,
+    onProductSelected: (ProductDetails) -> Unit,
+    onDismiss: () -> Unit
+) {
+    // If products is empty (not yet loaded or dev mode), we use local state to simulate for UI demo
+    val isDemoMode = products.isEmpty()
+    
+    var selectedProductId by remember { mutableStateOf<String?>(null) }
+    
+    // Auto-select yearly
+    LaunchedEffect(products) {
+        if (selectedProductId == null) {
+            selectedProductId = if (isDemoMode) "annual" else {
+                products.find { it.productId.contains("annual") }?.productId ?: products.firstOrNull()?.productId
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp)
+            .padding(bottom = 40.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+//... (header code)
+        Text(
+            text = "Get SnapReturn Premium",
+            fontSize = 24.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = TextDarkGrey,
+            textAlign = TextAlign.Center
+        )
+        
+        Spacer(modifier = Modifier.height(8.dp))
+        
+        Text(
+            text = "Track unlimited receipts and get advanced warranty protection.",
+            fontSize = 14.sp,
+            color = TextMutedGrey,
+            textAlign = TextAlign.Center
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // Features List
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            FeatureItem("Unlimited receipt scans")
+            FeatureItem("Cloud sync across all devices")
+            FeatureItem("Advanced AI warranty tracking")
+            FeatureItem("Priority smart notifications")
+        }
+
+        Spacer(modifier = Modifier.height(32.dp))
+
+        // Pricing Options
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (isDemoMode) {
+                // DEMO MODE TILES
+                PricingCard(
+                    title = "Monthly",
+                    price = "$2.99",
+                    subtitle = "Flexible",
+                    isSelected = selectedProductId == "monthly",
+                    modifier = Modifier.weight(1f),
+                    onClick = { selectedProductId = "monthly" }
+                )
+                PricingCard(
+                    title = "Yearly",
+                    price = "$19.99",
+                    subtitle = "Best Value",
+                    isSelected = selectedProductId == "annual",
+                    modifier = Modifier.weight(1f),
+                    onClick = { selectedProductId = "annual" }
+                )
+            } else {
+                // REAL PRODUCTS FROM GOOGLE PLAY
+                products.sortedBy { it.productId.contains("monthly") }.forEach { product ->
+                    val isAnnual = product.productId.contains("annual")
+                    val isSelected = selectedProductId == product.productId
+                    
+                    PricingCard(
+                        title = if (isAnnual) "Yearly" else "Monthly",
+                        price = product.subscriptionOfferDetails?.firstOrNull()?.pricingPhases?.pricingPhaseList?.firstOrNull()?.formattedPrice ?: "...",
+                        subtitle = if (isAnnual) "Best Value" else "Flexible",
+                        isSelected = isSelected,
+                        modifier = Modifier.weight(1f),
+                        onClick = { selectedProductId = product.productId }
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        Button(
+            onClick = { 
+                if (isDemoMode) {
+                    android.util.Log.d("Paywall", "Demo purchase clicked: $selectedProductId")
+                    onDismiss()
+                } else {
+                    products.find { it.productId == selectedProductId }?.let { onProductSelected(it) }
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = DarkTeal),
+            shape = RoundedCornerShape(16.dp),
+            enabled = selectedProductId != null
+        ) {
+            Text(
+                text = if (selectedProductId?.contains("annual") == true) "Subscribe Annually" else "Subscribe Monthly",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Text(
+            text = "Subscription automatically renews. Cancel anytime in Google Play.",
+            fontSize = 11.sp,
+            color = TextMutedGrey,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+fun FeatureItem(text: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = MintAccent.copy(alpha = 0.2f),
+            modifier = Modifier.size(24.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = null,
+                    tint = DarkTeal,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+        }
+        Text(
+            text = text,
+            fontSize = 14.sp,
+            color = TextDarkGrey,
+            fontWeight = FontWeight.Medium
+        )
+    }
+}
+
+@Composable
+fun PricingCard(
+    title: String,
+    price: String,
+    subtitle: String,
+    isSelected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Card(
+        onClick = onClick,
+        modifier = modifier
+            .height(120.dp)
+            .border(
+                width = if (isSelected) 2.dp else 1.dp,
+                color = if (isSelected) DarkTeal else Color.LightGray.copy(alpha = 0.5f),
+                shape = RoundedCornerShape(16.dp)
+            ),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isSelected) LightCanvas else Color.White
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = title,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (isSelected) DarkTeal else TextMutedGrey
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = price,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = TextDarkGrey
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = subtitle,
+                fontSize = 10.sp,
+                color = if (isSelected) DarkTeal.copy(alpha = 0.7f) else TextMutedGrey
+            )
+        }
+    }
+}

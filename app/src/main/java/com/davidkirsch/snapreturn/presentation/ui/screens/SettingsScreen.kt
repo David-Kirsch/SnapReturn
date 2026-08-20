@@ -10,7 +10,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Sync
+import com.davidkirsch.snapreturn.presentation.ui.components.PaywallBottomSheet
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -34,9 +36,18 @@ import com.davidkirsch.snapreturn.R
 fun SettingsScreen(
     viewModel: SettingsViewModel,
     emptyStateViewModel: EmptyStateViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
+    billingViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
     onNavigateToEmailAuth: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val billingRepository = billingViewModel.billingRepository
+    val isSubscribed by billingRepository.isSubscribed.collectAsState()
+    
+    var showPaywall by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        billingRepository.startConnection()
+    }
     val remindersEnabled by viewModel.remindersEnabled.collectAsState()
 //...
     val remindersDaysBefore by viewModel.remindersDaysBefore.collectAsState()
@@ -252,6 +263,41 @@ fun SettingsScreen(
                             }
                         }
                     }
+                }
+            }
+        }
+
+        // Premium Section
+        SettingsCard(title = "SnapReturn Premium") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (isSubscribed) "Active Subscription" else "Get Premium",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextDarkGrey
+                    )
+                    Text(
+                        text = if (isSubscribed) "Enjoy unlimited scans and cloud sync." else "Unlimited scans, AI warranty tracking & more.",
+                        fontSize = 12.sp,
+                        color = TextMutedGrey
+                    )
+                }
+                if (!isSubscribed) {
+                    TextButton(onClick = { showPaywall = true }) {
+                        Text("Upgrade", color = DarkTeal, fontWeight = FontWeight.Bold)
+                    }
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.Star,
+                        contentDescription = "Premium",
+                        tint = Color(0xFFFACC15), // Gold color
+                        modifier = Modifier.size(24.dp)
+                    )
                 }
             }
         }
@@ -513,6 +559,14 @@ fun SettingsScreen(
             Text("David Kirsch", fontSize = 14.sp, color = TextMutedGrey)
         }
         Spacer(modifier = Modifier.height(90.dp))
+    }
+
+    if (showPaywall) {
+        PaywallBottomSheet(
+            onDismiss = { showPaywall = false },
+            billingRepository = billingRepository,
+            activity = context as android.app.Activity
+        )
     }
 
     if (showMergeDialog) {

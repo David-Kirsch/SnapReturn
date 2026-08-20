@@ -1,0 +1,161 @@
+package com.davidkirsch.snapreturn.data.repository
+
+import android.app.Activity
+import android.content.Context
+import android.util.Log
+import com.android.billingclient.api.*
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Implementation of [BillingRepository]
+ */
+@Singleton
+class BillingRepositoryImpl @Inject constructor(
+    @ApplicationContext private val context: Context
+) : BillingRepository, PurchasesUpdatedListener {
+
+    private val TAG = "BillingRepository"
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private lateinit var billingClient: BillingClient
+
+    private val _isSubscribed = MutableStateFlow(false)
+    override val isSubscribed: StateFlow<Boolean> = _isSubscribed.asStateFlow()
+
+    private val _products = MutableStateFlow<List<ProductDetails>>(emptyList())
+    override val products: StateFlow<List<ProductDetails>> = _products.asStateFlow()
+
+    init {
+        setupBillingClient()
+    }
+
+    private fun setupBillingClient() {
+        billingClient = BillingClient.newBuilder(context)
+            .setListener(this)
+            .enablePendingPurchases()
+            .build()
+    }
+
+    override fun startConnection() {
+        if (billingClient.isReady) {
+            queryProductDetails()
+            queryPurchases()
+            return
+        }
+
+        billingClient.startConnection(object : BillingClientStateListener {
+            override fun onBillingSetupFinished(billingResult: BillingResult) {
+                if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
+                    Log.d(TAG, "Billing Setup Finished")
+                    queryProductDetails()
+                    queryPurchases()
+                } else {
+                    Log.e(TAG, "Billing Setup Failed: ${billingResult.debugMessage}")
+                }
+            }
+
+            override fun onBillingServiceDisconnected() {
+                Log.w(TAG, "Billing Service Disconnected. Retrying...")
+                startConnection() // Attempt to reconnect
+            }
+        })
+    }
+
+    private fun queryProductDetails() {
+        val productList = listOf(
+            QueryProductDetailsParams.Product.newBuilder()
+                .setProductId("snapreturn_premium_monthly")
+                .setProductType(BillingClient.ProductType.SUBS)
+                .build(),
+            QueryProductDetailsParams.Product.newBuilder()
+                .setProductId("snapreturn_premium_annual")
+                .setProductType(BillingClient.ProductType.SUBS)
+                .build()
+        )
+
+        val params = QueryProductDetailsParams.newBuilder()
+            .setProductList(productList)
+            .build()
+
+        billingClient.queryProductDetailsAsync(params) { billingResult, productDetailsList ->
+            if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
+                _products.value = productDetailsList
+                Log.d(TAG, "Product details received: ${productDetailsList.size}")
+            } else {
+                Log.e(TAG, "Query Product Details Failed: ${billingResult.debugMessage}")
+            }
+        }
+    }
+
+    private fun queryPurchases() {
+        val params = QueryPurchasesParams.newBuilder()
+            .setProductType(BillingClient.ProductType.SUBS)
+            .build()
+
+        billingClient.queryPurchasesAsync(params) { billingResult, purchases ->
+            if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
+                _isSubscribed.value = purchases.any { 
+                    it.purchaseState == Purchase.PurchaseState.PURCHASED && it.isAcknowledged 
+                }
+                Log.d(TAG, "Purchases queried. Is Subscribed: ${_isSubscribed.value}")
+            }
+        }
+    }
+
+    override fun launchBillingFlow(activity: Activity, productDetails: ProductDetails) {
+        // Find the first offer token available
+        val offerToken = productDetails.subscriptionOfferDetails?.firstOrNull()?.offerToken
+        
+        if (offerToken == null) {
+            Log.e(TAG, "No offer token found for product: ${productDetails.productId}")
+            return
+        }
+        
+        val billingFlowParams = BillingFlowParams.newBuilder()
+            .setProductDetailsParamsList(
+                listOf(
+                    BillingFlowParams.ProductDetailsParams.newBuilder()
+                        .setProductDetails(productDetails)
+                        .setOfferToken(offerToken)
+                        .build()
+                )
+            )
+            .build()
+
+        billingClient.launchBillingFlow(activity, billingFlowParams)
+    }
+
+    override fun onPurchasesUpdated(billingResult: BillingResult, purchases: List<Purchase>?) {
+        if (billingResult.responseCode == BillingClient.BillingResponseCode.OK && purchases != null) {
+            for (purchase in purchases) {
+                handlePurchase(purchase)
+            }
+        } else {
+            Log.e(TAG, "Purchases Updated Error: ${billingResult.debugMessage}")
+        }
+    }
+
+    private fun handlePurchase(purchase: Purchase) {
+        if (purchase.purchaseState == Purchase.PurchaseState.PURCHASED && !purchase.isAcknowledged) {
+            val params = AcknowledgePurchaseParams.newBuilder()
+                .setPurchaseToken(purchase.purchaseToken)
+                .build()
+            billingClient.acknowledgePurchase(params) { billingResult ->
+                if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
+                    _isSubscribed.value = true
+                    Log.i(TAG, "Purchase acknowledged")
+                }
+            }
+        } else if (purchase.purchaseState == Purchase.PurchaseState.PURCHASED) {
+            _isSubscribed.value = true
+        }
+    }
+}

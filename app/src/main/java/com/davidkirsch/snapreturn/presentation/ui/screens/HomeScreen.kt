@@ -682,7 +682,12 @@ fun HomeScreen(
                         ScanScreen(
                             autoOpenGallery = autoOpenGallery,
                             onGalleryOpened = { viewModel.resetAutoOpenGallery() },
-                            onReceiptScanned = { viewModel.updateSelectedNavItem(homeNavItem) },
+                            onReceiptScanned = { 
+                                // Reset filters and navigate to Tracking (tasks) tab
+                                viewModel.updateTaskTypeFilter("Returns")
+                                viewModel.updateCategoryFilter("All")
+                                viewModel.updateSelectedNavItem(tasksNavItem) 
+                            },
                             onBack = { viewModel.updateSelectedNavItem(homeNavItem) }
                         )
                     }

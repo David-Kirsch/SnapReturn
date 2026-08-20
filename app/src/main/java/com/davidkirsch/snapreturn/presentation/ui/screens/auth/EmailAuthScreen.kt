@@ -14,6 +14,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -53,8 +54,8 @@ fun EmailAuthScreen(
             TopAppBar(
                 title = { 
                     Text(
-                        if (isLinking) "Add Email Login" 
-                        else if (isSignUp) "Join SnapReturn" 
+                        if (isLinking) "Account Settings" 
+                        else if (isSignUp) "Create Account" 
                         else "Sign In"
                     ) 
                 },
@@ -69,12 +70,17 @@ fun EmailAuthScreen(
                 )
             )
         },
-        containerColor = LightCanvas
+        containerColor = Color.White
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(Color.White, LightCanvas)
+                    )
+                )
                 .verticalScroll(rememberScrollState())
                 .padding(24.dp)
                 .animateContentSize(),
@@ -82,10 +88,11 @@ fun EmailAuthScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
-                text = if (isLinking) "Link Your Email" else if (isSignUp) "Unlock Pro Features" else "Welcome Back",
+                text = if (isLinking) "Upgrade Your Account" else if (isSignUp) "Protect Your Receipts" else "Welcome Back",
                 fontSize = 28.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = TextDarkGrey
+                color = TextDarkGrey,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
             
             Text(
@@ -106,23 +113,38 @@ fun EmailAuthScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .padding(vertical = 12.dp)
+                        .background(Color.White, RoundedCornerShape(20.dp))
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                    Text(
+                        text = "ACCOUNT BENEFITS",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = DarkTeal,
+                        letterSpacing = 1.sp
+                    )
+                    
                     AuthFeatureRow(
                         icon = Icons.Default.CloudSync,
                         title = "Real-time Cloud Sync",
-                        subtitle = "Access receipts across all your devices."
+                        subtitle = "Your receipts, instantly everywhere."
                     )
                     AuthFeatureRow(
-                        icon = Icons.Default.Backup,
-                        title = "Automatic Backup",
-                        subtitle = "Never lose a return window if you lose your phone."
+                        icon = Icons.Default.Shield,
+                        title = "Data Protection",
+                        subtitle = "Encrypted storage for your peace of mind."
                     )
                     AuthFeatureRow(
-                        icon = Icons.Default.Security,
-                        title = "Secure Storage",
-                        subtitle = "Your receipt images are stored safely in the cloud."
+                        icon = Icons.Default.History,
+                        title = "Full History Access",
+                        subtitle = "Keep records forever, even on new phones."
+                    )
+                    AuthFeatureRow(
+                        icon = Icons.Default.NotificationsActive,
+                        title = "Reliable Alerts",
+                        subtitle = "Cloud-powered deadline tracking."
                     )
                 }
             }
