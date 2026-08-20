@@ -1,20 +1,21 @@
 package com.davidkirsch.snapreturn.presentation.ui.screens.auth
 
+import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -22,10 +23,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.EmailAuthViewModel
-import com.davidkirsch.snapreturn.ui.theme.DarkTeal
-import com.davidkirsch.snapreturn.ui.theme.LightCanvas
-import com.davidkirsch.snapreturn.ui.theme.TextDarkGrey
-import com.davidkirsch.snapreturn.ui.theme.TextMutedGrey
+import com.davidkirsch.snapreturn.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,7 +54,7 @@ fun EmailAuthScreen(
                 title = { 
                     Text(
                         if (isLinking) "Add Email Login" 
-                        else if (isSignUp) "Create Account" 
+                        else if (isSignUp) "Join SnapReturn" 
                         else "Sign In"
                     ) 
                 },
@@ -77,27 +75,59 @@ fun EmailAuthScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(24.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(24.dp)
+                .animateContentSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
-                text = if (isLinking) "Link Your Email" else if (isSignUp) "Join SnapReturn" else "Welcome Back",
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
+                text = if (isLinking) "Link Your Email" else if (isSignUp) "Unlock Pro Features" else "Welcome Back",
+                fontSize = 28.sp,
+                fontWeight = FontWeight.ExtraBold,
                 color = TextDarkGrey
             )
             
             Text(
                 text = if (isLinking) "Add an email and password to log in with either method." 
-                       else if (isSignUp) "Create an account to keep your receipts safe." 
+                       else if (isSignUp) "Create an account to protect your data." 
                        else "Sign in to access your synced receipts.",
-                fontSize = 14.sp,
+                fontSize = 15.sp,
                 color = TextMutedGrey,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            // Features section for sign up
+            AnimatedVisibility(
+                visible = isSignUp && !isLinking,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    AuthFeatureRow(
+                        icon = Icons.Default.CloudSync,
+                        title = "Real-time Cloud Sync",
+                        subtitle = "Access receipts across all your devices."
+                    )
+                    AuthFeatureRow(
+                        icon = Icons.Default.Backup,
+                        title = "Automatic Backup",
+                        subtitle = "Never lose a return window if you lose your phone."
+                    )
+                    AuthFeatureRow(
+                        icon = Icons.Default.Security,
+                        title = "Secure Storage",
+                        subtitle = "Your receipt images are stored safely in the cloud."
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
 
             OutlinedTextField(
                 value = email,
@@ -200,6 +230,47 @@ fun EmailAuthScreen(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun AuthFeatureRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = MintAccent.copy(alpha = 0.15f),
+            modifier = Modifier.size(48.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = DarkTeal,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+        }
+        Column {
+            Text(
+                text = title,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextDarkGrey
+            )
+            Text(
+                text = subtitle,
+                fontSize = 13.sp,
+                color = TextMutedGrey
+            )
         }
     }
 }
