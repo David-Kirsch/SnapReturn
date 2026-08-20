@@ -3,11 +3,9 @@ package com.davidkirsch.snapreturn.data.repository
 import com.davidkirsch.snapreturn.domain.model.Receipt
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.snapshots
-import com.google.firebase.firestore.toObjects
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -46,14 +44,35 @@ class FirestoreRepositoryImpl @Inject constructor(
 
     override suspend fun getReceiptsForUser(userId: String): List<Receipt> {
         val snapshot = firestore.collection("users").document(userId).collection("receipts").get().await()
-        return snapshot.toObjects<Receipt>()
+        return snapshot.toObjects(Receipt::class.java)
     }
 
-    override fun getReceiptsFlow(): Flow<List<Receipt>> {
+    override fun getReceiptsFlow(): Flow<List<Receipt>> = callbackFlow {
         val collection = getReceiptsCollection()
-        return collection?.snapshots()?.map { snapshot ->
-            snapshot.toObjects<Receipt>()
-        } ?: flow { emit(emptyList()) }
+        if (collection == null) {
+            trySend(emptyList<Receipt>())
+            return@callbackFlow
+        }
+
+        // REAL-TIME SNAPSHOT LISTENER
+        val registration = collection.addSnapshotListener { snapshot, error ->
+            if (error != null) {
+                android.util.Log.e("FirestoreRepo", "Listen failed.", error)
+                return@addSnapshotListener
+            }
+
+            if (snapshot != null) {
+                val receipts = snapshot.toObjects(Receipt::class.java)
+                trySend(receipts)
+            }
+        }
+
+        // CRITICAL: This removes the listener when the Flow collector is cancelled
+        // (e.g., when the ViewModel's scope is cleared or the Composable leaves the tree)
+        awaitClose {
+            android.util.Log.d("FirestoreRepo", "Closing real-time listener")
+            registration.remove()
+        }
     }
 
     override suspend fun deleteReceipt(receiptId: String) {
