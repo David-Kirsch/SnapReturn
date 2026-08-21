@@ -100,8 +100,8 @@ class StorePolicyRepository @Inject constructor(
             if (force || remoteUpdateTime > localLastUpdated || !localCacheFile.exists()) {
                 Log.i(TAG, "Downloading newer policy version (Remote: $remoteUpdateTime, Local: $localLastUpdated)")
                 
-                // 3. Download the actual file content
-                val bytes = policiesRef.getBytes(1024 * 1024).await() // Max 1MB
+                // 3. Download the actual file content - increased to 5MB
+                val bytes = policiesRef.getBytes(5 * 1024 * 1024).await() 
                 val jsonString = String(bytes)
                 
                 // 4. Validate and save
@@ -110,7 +110,7 @@ class StorePolicyRepository @Inject constructor(
                     localCacheFile.writeText(jsonString)
                     _policies.value = freshPolicies
                     preferenceManager.storePoliciesLastSync = remoteUpdateTime
-                    Log.i(TAG, "Policy sync complete. Updated to version: $remoteUpdateTime")
+                    Log.i(TAG, "Policy sync complete. Updated to version: $remoteUpdateTime with ${freshPolicies.size} stores.")
                 }
             } else {
                 Log.d(TAG, "Sync skipped: Local version is up-to-date")

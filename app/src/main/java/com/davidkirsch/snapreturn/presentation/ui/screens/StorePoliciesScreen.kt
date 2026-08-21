@@ -66,12 +66,26 @@ fun StorePoliciesScreen(
                 color = TextDarkGrey,
             )
             
-            if (isSyncing) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(16.dp),
-                    strokeWidth = 2.dp,
-                    color = DarkTeal
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isSyncing) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = DarkTeal
+                    )
+                } else {
+                    IconButton(
+                        onClick = { viewModel.refreshPolicies() },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Refresh Policies",
+                            tint = DarkTeal,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
             }
         }
 
@@ -256,12 +270,41 @@ fun PolicyCard(
                             if (policy.freeReturnShipping) {
                                 RuleItem(text = "Free Return Shipping")
                             }
-                            policy.keyRules.take(2).forEach { rule ->
+                            policy.keyRules.forEach { rule ->
                                 RuleItem(text = rule)
                             }
                         } else {
                             RuleItem(text = "Return requirements locked", isLocked = true)
                             RuleItem(text = "Shipping policy locked", isLocked = true)
+                        }
+                    }
+
+                    // Holiday Extension Note
+                    if (isSubscribed && !policy.holidayExtensionNote.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Surface(
+                            color = Color(0xFFF3F4F6),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Event,
+                                    contentDescription = null,
+                                    tint = Color(0xFF4B5563),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = policy.holidayExtensionNote,
+                                    fontSize = 12.sp,
+                                    color = Color(0xFF4B5563),
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
                         }
                     }
                 }
