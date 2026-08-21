@@ -159,6 +159,15 @@ fun HomeScreen(
     val isNotOnHome = currentTab != "home"
     val hasOverlayActive = selectedTaskForEdit != null || selectedTaskForView != null || selectedTaskForWarranty != null
     
+    // Guarded navigation helper to enforce free tier limits
+    val navigateToScan = {
+        if (!isSubscribed && tasks.isNotEmpty()) {
+            showLimitPaywall = true
+        } else {
+            viewModel.updateSelectedNavItem(scanNavItem)
+        }
+    }
+
     BackHandler(enabled = isNotOnHome || hasOverlayActive) {
         when {
             selectedTaskForWarranty != null -> viewModel.selectTaskForWarranty(null)
@@ -216,8 +225,8 @@ fun HomeScreen(
             BottomNavigationBar(
                 selectedItem = selectedNavItem,
                 onNavigationItemClick = { 
-                    if (it.id == "scan" && !isSubscribed && tasks.isNotEmpty()) {
-                        showLimitPaywall = true
+                    if (it.id == "scan") {
+                        navigateToScan()
                     } else {
                         if (it.id == "tasks") {
                             viewModel.updateTaskTypeFilter("Returns")
@@ -362,7 +371,7 @@ fun HomeScreen(
                                         FreeTierUsageCard(
                                             trackedItem = null,
                                             onUpgradeClick = { showLimitPaywall = true },
-                                            onScanClick = { viewModel.updateSelectedNavItem(scanNavItem) }
+                                            onScanClick = navigateToScan
                                         )
                                     }
                                 }
@@ -377,7 +386,7 @@ fun HomeScreen(
                                         .padding(top = scrollPadding, bottom = 120.dp),
                                     verticalArrangement = Arrangement.spacedBy(24.dp)
                                 ) {
-                                    EmptyStateContent(onScanReceiptClick = { viewModel.updateSelectedNavItem(scanNavItem) })
+                                    EmptyStateContent(onScanReceiptClick = navigateToScan)
                                 }
                             }
                         } else {
@@ -403,7 +412,7 @@ fun HomeScreen(
                                             FreeTierUsageCard(
                                                 trackedItem = tasks.firstOrNull(),
                                                 onUpgradeClick = { showLimitPaywall = true },
-                                                onScanClick = { viewModel.updateSelectedNavItem(scanNavItem) }
+                                                onScanClick = navigateToScan
                                             )
                                         }
 
@@ -426,8 +435,8 @@ fun HomeScreen(
                                                 if (!isSubscribed && tasks.isNotEmpty()) {
                                                     showLimitPaywall = true
                                                 } else {
-                                                    viewModel.updateSelectedNavItem(scanNavItem)
                                                     viewModel.triggerAutoOpenGallery()
+                                                    navigateToScan()
                                                 }
                                             }
                                         )
@@ -741,7 +750,8 @@ fun HomeScreen(
                                 viewModel.updateCategoryFilter("All")
                                 viewModel.updateSelectedNavItem(tasksNavItem) 
                             },
-                            onBack = { viewModel.updateSelectedNavItem(homeNavItem) }
+                            onBack = { viewModel.updateSelectedNavItem(homeNavItem) },
+                            emptyStateViewModel = viewModel
                         )
                     }
                     tab == "stores" -> {

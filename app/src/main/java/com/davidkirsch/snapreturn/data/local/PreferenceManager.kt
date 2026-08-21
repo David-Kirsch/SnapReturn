@@ -25,6 +25,7 @@ class PreferenceManager @Inject constructor(
         const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
         const val KEY_PRIORITY_HIGH_THRESHOLD = "priority_high_threshold"
         const val KEY_PRIORITY_MEDIUM_THRESHOLD = "priority_medium_threshold"
+        const val KEY_IS_SUBSCRIBED = "is_subscribed"
     }
 
     val remindersEnabledFlow: Flow<Boolean> = callbackFlow {
@@ -114,4 +115,8 @@ class PreferenceManager @Inject constructor(
     var priorityMediumThreshold: Int
         get() = sharedPreferences.getInt(KEY_PRIORITY_MEDIUM_THRESHOLD, 25)
         set(value) = sharedPreferences.edit().putInt(KEY_PRIORITY_MEDIUM_THRESHOLD, value).apply()
+
+    var isSubscribed: Boolean
+        get() = sharedPreferences.getBoolean(KEY_IS_SUBSCRIBED, false)
+        set(value) = sharedPreferences.edit().putBoolean(KEY_IS_SUBSCRIBED, value).apply()
 }

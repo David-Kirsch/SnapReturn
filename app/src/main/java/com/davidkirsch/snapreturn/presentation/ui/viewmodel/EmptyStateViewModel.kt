@@ -34,7 +34,6 @@ class EmptyStateViewModel @Inject constructor(
     private val deleteReceiptItemUseCase: DeleteReceiptItemUseCase,
     private val markItemAsReturnedUseCase: MarkItemAsReturnedUseCase,
     private val repository: ReceiptRepository,
-    private val firestoreRepository: FirestoreRepository,
     private val receiptParser: com.davidkirsch.snapreturn.data.local.dao.GeminiReceiptParser,
     private val billingRepository: com.davidkirsch.snapreturn.data.repository.BillingRepository,
     val barcodeManager: BarcodeManager
@@ -111,6 +110,9 @@ class EmptyStateViewModel @Inject constructor(
         set(value) = _isSyncing.set(value)
 
     init {
+        // Initialize billing connection immediately to have sub status ready
+        billingRepository.startConnection()
+
         // Auto-sync items to calendar if permissions are already granted
         tasks
             .debounce(400) // Gate rapid re-emissions from Room during multi-item updates

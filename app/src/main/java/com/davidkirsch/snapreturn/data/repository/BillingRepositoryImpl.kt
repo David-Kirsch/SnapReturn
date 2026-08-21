@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.util.Log
 import com.android.billingclient.api.*
+import com.davidkirsch.snapreturn.data.local.PreferenceManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -11,7 +12,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -20,14 +20,14 @@ import javax.inject.Singleton
  */
 @Singleton
 class BillingRepositoryImpl @Inject constructor(
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val preferenceManager: PreferenceManager
 ) : BillingRepository, PurchasesUpdatedListener {
 
     private val TAG = "BillingRepository"
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private lateinit var billingClient: BillingClient
 
-    private val _isSubscribed = MutableStateFlow(false)
+    private val _isSubscribed = MutableStateFlow(preferenceManager.isSubscribed)
     override val isSubscribed: StateFlow<Boolean> = _isSubscribed.asStateFlow()
 
     private val _products = MutableStateFlow<List<ProductDetails>>(emptyList())
@@ -102,10 +102,12 @@ class BillingRepositoryImpl @Inject constructor(
 
         billingClient.queryPurchasesAsync(params) { billingResult, purchases ->
             if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
-                _isSubscribed.value = purchases.any { 
+                val hasSub = purchases.any { 
                     it.purchaseState == Purchase.PurchaseState.PURCHASED && it.isAcknowledged 
                 }
-                Log.d(TAG, "Purchases queried. Is Subscribed: ${_isSubscribed.value}")
+                _isSubscribed.value = hasSub
+                preferenceManager.isSubscribed = hasSub
+                Log.d(TAG, "Purchases queried. Is Subscribed: $hasSub")
             }
         }
     }
@@ -151,11 +153,13 @@ class BillingRepositoryImpl @Inject constructor(
             billingClient.acknowledgePurchase(params) { billingResult ->
                 if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
                     _isSubscribed.value = true
+                    preferenceManager.isSubscribed = true
                     Log.i(TAG, "Purchase acknowledged")
                 }
             }
         } else if (purchase.purchaseState == Purchase.PurchaseState.PURCHASED) {
             _isSubscribed.value = true
+            preferenceManager.isSubscribed = true
         }
     }
 }
