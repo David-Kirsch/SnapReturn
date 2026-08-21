@@ -96,6 +96,10 @@ class EmptyStateViewModel @Inject constructor(
                 includeReturned = true
             ) 
         }
+        .map { items -> 
+            // Sort by createdAt ASC for consistent free-tier slot determination (First item is always free)
+            items.sortedBy { it.createdAt } 
+        }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),

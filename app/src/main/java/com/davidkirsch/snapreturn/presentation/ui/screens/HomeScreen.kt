@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -482,11 +483,15 @@ fun HomeScreen(
                                         }
 
                                         if (lastChance.isNotEmpty()) {
-                                            items(lastChance) { item ->
+                                            itemsIndexed(lastChance) { index, item ->
+                                                val isLocked = !isSubscribed && tasks.indexOfFirst { it.id == item.id } > 0
                                                 Box(modifier = Modifier.padding(horizontal = 20.dp)) {
                                                     TaskListItem(
-                                                        task = item.toUiModel(currentDate, lastChanceWindow),
-                                                        onTaskClick = { viewModel.selectTaskForView(item) }
+                                                        task = item.toUiModel(currentDate, lastChanceWindow, isLocked = isLocked),
+                                                        onTaskClick = { 
+                                                            if (isLocked) showLimitPaywall = true
+                                                            else viewModel.selectTaskForView(item) 
+                                                        }
                                                     )
                                                 }
                                             }
@@ -730,11 +735,14 @@ fun HomeScreen(
                                 Box(modifier = Modifier.padding(horizontal = 20.dp)) {
                                     TaskListSection(
                                         tasks = filteredTasks,
+                                        allTasks = tasks,
                                         currentDate = currentDate,
                                         remindersDaysBefore = remindersDaysBefore,
+                                        isSubscribed = isSubscribed,
                                         onTaskClick = { viewModel.selectTaskForView(it) },
                                         onTaskEdit = { viewModel.selectTaskForEdit(it) },
-                                        onTaskDelete = { viewModel.deleteTask(it) }
+                                        onTaskDelete = { viewModel.deleteTask(it) },
+                                        onLockedTaskClick = { showLimitPaywall = true }
                                     )
                                 }
                             }

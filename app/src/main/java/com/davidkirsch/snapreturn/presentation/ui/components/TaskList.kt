@@ -13,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -35,12 +36,15 @@ import kotlin.math.roundToInt
 @Composable
 fun TaskListSection(
     tasks: List<ReceiptItem> = emptyList(),
+    allTasks: List<ReceiptItem> = emptyList(),
     limit: Int? = null,
     currentDate: LocalDate = LocalDate.now(),
     remindersDaysBefore: Int = 3,
+    isSubscribed: Boolean = true,
     onTaskClick: (ReceiptItem) -> Unit = {},
     onTaskEdit: (ReceiptItem) -> Unit = {},
-    onTaskDelete: (ReceiptItem) -> Unit = {}
+    onTaskDelete: (ReceiptItem) -> Unit = {},
+    onLockedTaskClick: () -> Unit = {}
 ) {
     val displayTasks = remember(tasks, limit) {
         if (limit != null) tasks.take(limit) else tasks
@@ -53,6 +57,7 @@ fun TaskListSection(
     ) {
         Spacer(modifier = Modifier.height(12.dp))
         if (displayTasks.isEmpty()) {
+            // ... (empty state)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -77,14 +82,20 @@ fun TaskListSection(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 displayTasks.forEach { task ->
+                    val isLocked = !isSubscribed && allTasks.indexOfFirst { it.id == task.id } > 0
+                    
                     SwipeableTaskItem(
                         key = task.id,
-                        onEdit = { onTaskEdit(task) },
-                        onDelete = { onTaskDelete(task) }
+                        onEdit = { if (!isLocked) onTaskEdit(task) },
+                        onDelete = { onTaskDelete(task) },
+                        enabled = !isLocked
                     ) {
                         TaskListItem(
-                            task = task.toUiModel(currentDate, remindersDaysBefore),
-                            onTaskClick = { onTaskClick(task) }
+                            task = task.toUiModel(currentDate, remindersDaysBefore, isLocked = isLocked),
+                            onTaskClick = { 
+                                if (isLocked) onLockedTaskClick() 
+                                else onTaskClick(task) 
+                            }
                         )
                     }
                 }
@@ -94,7 +105,7 @@ fun TaskListSection(
     }
 }
 
-fun ReceiptItem.toUiModel(currentDate: LocalDate, remindersDaysBefore: Int = 3): TaskListItemData {
+fun ReceiptItem.toUiModel(currentDate: LocalDate, remindersDaysBefore: Int = 3, isLocked: Boolean = false): TaskListItemData {
     val daysUntil = ChronoUnit.DAYS.between(currentDate, this.returnDeadlineDate)
     val status = when {
         this.isReturned -> "Returned"
@@ -161,7 +172,8 @@ fun ReceiptItem.toUiModel(currentDate: LocalDate, remindersDaysBefore: Int = 3):
         deadlineDate = dateStr,
         hasWarranty = this.hasWarranty,
         warrantyStatus = warrantyStatus,
-        warrantyDate = warrantyDateStr
+        warrantyDate = warrantyDateStr,
+        isLocked = isLocked
     )
 }
 
@@ -186,7 +198,8 @@ data class TaskListItemData(
     val deadlineDate: String? = null,
     val hasWarranty: Boolean = false,
     val warrantyStatus: String? = null,
-    val warrantyDate: String? = null
+    val warrantyDate: String? = null,
+    val isLocked: Boolean = false
 )
 
 val PLACEHOLDER_TASKS = listOf(
@@ -222,6 +235,7 @@ fun SwipeableTaskItem(
     key: Any,
     onEdit: () -> Unit = {},
     onDelete: () -> Unit,
+    enabled: Boolean = true,
     content: @Composable () -> Unit
 ) {
     var showDeleteConfirm by remember(key) { mutableStateOf(false) }
@@ -233,6 +247,7 @@ fun SwipeableTaskItem(
     val triggerThreshold = componentSize.width * 0.7f
     
     if (showDeleteConfirm) {
+        // ... (existing AlertDialog code)
         AlertDialog(
             onDismissRequest = { 
                 showDeleteConfirm = false
@@ -299,7 +314,7 @@ fun SwipeableTaskItem(
                     modifier = Modifier.size(32.dp)
                 )
             }
-        } else if (offsetX.value > 0) {
+        } else if (offsetX.value > 0 && enabled) {
             // Teal edit background
             Box(
                 modifier = Modifier
@@ -323,7 +338,7 @@ fun SwipeableTaskItem(
             modifier = Modifier
                 .fillMaxWidth()
                 .offset { IntOffset(offsetX.value.roundToInt(), 0) }
-                .pointerInput(key) {
+                .pointerInput(key, enabled) {
                     detectHorizontalDragGestures(
                         onDragCancel = {
                             scope.launch { offsetX.animateTo(0f) }
@@ -332,12 +347,12 @@ fun SwipeableTaskItem(
                             scope.launch {
                                 when {
                                     offsetX.value < -triggerThreshold -> {
-                                        // Swipe Left -> Delete
+                                        // Swipe Left -> Delete (Always allowed)
                                         showDeleteConfirm = true
                                         offsetX.animateTo(0f, tween(250))
                                     }
-                                    offsetX.value > triggerThreshold -> {
-                                        // Swipe Right -> Edit
+                                    offsetX.value > triggerThreshold && enabled -> {
+                                        // Swipe Right -> Edit (Only if enabled)
                                         offsetX.animateTo(0f, tween(250))
                                         onEdit()
                                     }
@@ -352,7 +367,12 @@ fun SwipeableTaskItem(
                             change.consume()
                             scope.launch {
                                 // Resist swiping beyond the screen width
-                                val newOffset = offsetX.value + dragAmount
+                                val newOffset = if (dragAmount > 0 && !enabled) {
+                                    // Restrict right swipe if not enabled
+                                    (offsetX.value + dragAmount).coerceAtMost(20f)
+                                } else {
+                                    offsetX.value + dragAmount
+                                }
                                 offsetX.snapTo(newOffset)
                             }
                         }
@@ -371,26 +391,31 @@ fun TaskListItem(
     modifier: Modifier = Modifier
 ) {
     val cardShape = RoundedCornerShape(16.dp)
+    val isLocked = task.isLocked
 
     Surface(
         onClick = onTaskClick,
         shape = cardShape,
-        color = Color.White,
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color.Black.copy(alpha = 0.05f)),
-        shadowElevation = 1.dp,
+        color = if (isLocked) Color(0xFFF3F4F6) else Color.White,
+        border = androidx.compose.foundation.BorderStroke(1.dp, if (isLocked) Color.Black.copy(alpha = 0.02f) else Color.Black.copy(alpha = 0.05f)),
+        shadowElevation = if (isLocked) 0.dp else 1.dp,
         modifier = modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(
+            modifier = Modifier
+                .padding(16.dp)
+                .alpha(if (isLocked) 0.6f else 1.0f)
+        ) {
             if (task.merchantName != null) {
                 Surface(
-                    color = Color(0xFF80E8B8).copy(alpha = 0.1f),
+                    color = if (isLocked) Color.LightGray.copy(alpha = 0.2f) else Color(0xFF80E8B8).copy(alpha = 0.1f),
                     shape = RoundedCornerShape(4.dp)
                 ) {
                     Text(
                         text = task.merchantName,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF154E56),
+                        color = if (isLocked) Color.Gray else Color(0xFF154E56),
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )
                 }
@@ -402,26 +427,38 @@ fun TaskListItem(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
-                    text = task.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF111827),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f, fill = false)
-                )
+                ) {
+                    if (isLocked) {
+                        Icon(
+                            imageVector = Icons.Default.Lock,
+                            contentDescription = "Locked",
+                            modifier = Modifier.size(16.dp).padding(end = 8.dp),
+                            tint = Color.Gray
+                        )
+                    }
+                    Text(
+                        text = task.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isLocked) Color.Gray else Color(0xFF111827),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 Text(
                     text = task.amount,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFF154E56),
+                    color = if (isLocked) Color.Gray else Color(0xFF154E56),
                     style = MaterialTheme.typography.titleMedium
                 )
             }
             
             Spacer(modifier = Modifier.height(6.dp))
             
-            val deadlineText = if (task.deadlineDate != null) {
+            val deadlineText = if (isLocked) "Item Locked" else if (task.deadlineDate != null) {
                 "${task.status} (${task.deadlineDate})"
             } else {
                 task.status
@@ -431,7 +468,7 @@ fun TaskListItem(
                 text = deadlineText,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
-                color = if (task.isOverdue) Color(0xFFE11D48) else if (task.status == "Returned") Color(
+                color = if (isLocked) Color.Gray else if (task.isOverdue) Color(0xFFE11D48) else if (task.status == "Returned") Color(
                     0xFF00B259
                 ) else Color(0xFF6B7280)
             )
@@ -444,17 +481,17 @@ fun TaskListItem(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("🛡️", fontSize = 12.sp)
+                        Text(if (isLocked) "🔒" else "🛡️", fontSize = 12.sp)
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = task.warrantyStatus,
+                            text = if (isLocked) "Premium required for warranty tracking" else task.warrantyStatus,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (task.warrantyStatus.startsWith("Active")) Color(0xFF154E56) else Color(0xFF6B7280)
+                            color = if (isLocked) Color.Gray else if (task.warrantyStatus.startsWith("Active")) Color(0xFF154E56) else Color(0xFF6B7280)
                         )
                     }
                     
-                    if (task.warrantyDate != null) {
+                    if (!isLocked && task.warrantyDate != null) {
                         Text(
                             text = "(${task.warrantyDate})",
                             fontSize = 11.sp,

@@ -7,6 +7,7 @@ import com.davidkirsch.snapreturn.data.local.PreferenceManager
 import com.davidkirsch.snapreturn.data.repository.ReceiptRepository
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import kotlinx.coroutines.flow.first
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -39,7 +40,18 @@ class DeadlineReminderWorker @AssistedInject constructor(
 
         android.util.Log.d("DeadlineReminderWorker", "Checking items expiring between $today and $targetDate (Lead time: $leadDays days)")
 
-        val expiringItems = repository.getItemsExpiringBetween(startMs, endMs)
+        var expiringItems = repository.getItemsExpiringBetween(startMs, endMs)
+        
+        // --- Free Tier Restriction ---
+        if (!preferenceManager.isSubscribed && expiringItems.isNotEmpty()) {
+            val allItems = repository.getAllItems().first()
+                .filter { !it.isReturned }
+                .sortedBy { it.createdAt }
+            
+            val activeFreeItem = allItems.firstOrNull()
+            expiringItems = expiringItems.filter { it.id == activeFreeItem?.id }
+            android.util.Log.d("DeadlineReminderWorker", "Free tier active: filtered expiring items to 1 slot. Active ID: ${activeFreeItem?.id}")
+        }
         
         android.util.Log.d("DeadlineReminderWorker", "Found ${expiringItems.size} items expiring within the window")
 
@@ -81,8 +93,19 @@ class DeadlineReminderWorker @AssistedInject constructor(
         val warrantyStartMs = warrantyTargetDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val warrantyEndMs = warrantyTargetDate.atTime(LocalTime.MAX).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         
-        val warrantyExpiringItems = repository.getItemsWithWarrantyExpiringBetween(warrantyStartMs, warrantyEndMs)
+        var warrantyExpiringItems = repository.getItemsWithWarrantyExpiringBetween(warrantyStartMs, warrantyEndMs)
         
+        // --- Free Tier Restriction ---
+        if (!preferenceManager.isSubscribed && warrantyExpiringItems.isNotEmpty()) {
+            val allItems = repository.getAllItems().first()
+                .filter { !it.isReturned }
+                .sortedBy { it.createdAt }
+            
+            val activeFreeItem = allItems.firstOrNull()
+            warrantyExpiringItems = warrantyExpiringItems.filter { it.id == activeFreeItem?.id }
+            android.util.Log.d("DeadlineReminderWorker", "Free tier active: filtered warranty items to 1 slot. Active ID: ${activeFreeItem?.id}")
+        }
+
         if (warrantyExpiringItems.isNotEmpty()) {
             val warrantyMessage = if (warrantyExpiringItems.size == 1) {
                 "Your ${warrantyExpiringItems.first().itemName} warranty expires in 30 days. Test them now for any defects before coverage ends."
