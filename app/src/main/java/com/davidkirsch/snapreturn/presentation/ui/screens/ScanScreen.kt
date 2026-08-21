@@ -45,15 +45,18 @@ fun ScanScreen(
     onBack: () -> Unit = { Log.d("ScanScreen", "Default onBack called") },
     autoOpenGallery: Boolean = false,
     onGalleryOpened: () -> Unit = {},
-    billingRepository: BillingRepository = androidx.hilt.navigation.compose.hiltViewModel<com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel>().billingRepository
+    billingRepository: BillingRepository = androidx.hilt.navigation.compose.hiltViewModel<com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel>().billingRepository,
+    emptyStateViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.EmptyStateViewModel = androidx.hilt.navigation.compose.hiltViewModel()
 ) {
     val context = LocalContext.current
     val viewModel: ScanViewModel = hiltViewModel()
     val scanState by viewModel.scanState.collectAsState()
     
     val isSubscribed by billingRepository.isSubscribed.collectAsState()
+    val tasks by emptyStateViewModel.tasks.collectAsState()
     
     var showPaywall by remember { mutableStateOf(false) }
+    var showLimitReachedPaywall by remember { mutableStateOf(false) }
 
     // Start billing connection on entry
     LaunchedEffect(Unit) {
@@ -152,15 +155,9 @@ fun ScanScreen(
     LaunchedEffect(scanState) {
         if (scanState is ScanState.ScanSuccess) {
             val receipt = (scanState as ScanState.ScanSuccess).receipt
-            if (isSubscribed) {
-                // If premium, just navigate away immediately
-                onReceiptScanned(receipt)
-                viewModel.reset()
-            } else {
-                // If not premium, trigger paywall first. 
-                // The onDismiss will handle navigation.
-                showPaywall = true
-            }
+            // If premium or it's their first item, just finish
+            onReceiptScanned(receipt)
+            viewModel.reset()
         }
     }
 
@@ -188,12 +185,18 @@ fun ScanScreen(
                 ItemSelectionScreen(
                     receipt = (scanState as ScanState.SelectItems).receipt,
                     onConfirm = { selectedItems, merchantName, purchaseDate ->
-                        viewModel.confirmItemSelection(selectedItems, merchantName, purchaseDate)
+                        if (!isSubscribed && tasks.isNotEmpty()) {
+                            // If free user already has 1+ items, block and show paywall
+                            showLimitReachedPaywall = true
+                        } else {
+                            viewModel.confirmItemSelection(selectedItems, merchantName, purchaseDate)
+                        }
                     },
                     onCancel = {
                         viewModel.reset()
                         onBack()
-                    }
+                    },
+                    isSubscribed = isSubscribed
                 )
             }
             is ScanState.SavingItems, is ScanState.ProcessingImage, 
@@ -215,15 +218,12 @@ fun ScanScreen(
             }
         }
 
-        if (showPaywall) {
+        if (showPaywall || showLimitReachedPaywall) {
             PaywallBottomSheet(
                 onDismiss = {
                     showPaywall = false
-                    // Navigation happens after paywall is closed for free users
-                    if (scanState is ScanState.ScanSuccess) {
-                        onReceiptScanned((scanState as ScanState.ScanSuccess).receipt)
-                        viewModel.reset()
-                    }
+                    showLimitReachedPaywall = false
+                    // If we were showing the success paywall, navigation already happened or should happen
                 },
                 billingRepository = billingRepository,
                 activity = context as Activity

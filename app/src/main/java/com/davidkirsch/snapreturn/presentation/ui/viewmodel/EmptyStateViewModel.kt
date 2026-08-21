@@ -36,8 +36,11 @@ class EmptyStateViewModel @Inject constructor(
     private val repository: ReceiptRepository,
     private val firestoreRepository: FirestoreRepository,
     private val receiptParser: com.davidkirsch.snapreturn.data.local.dao.GeminiReceiptParser,
+    private val billingRepository: com.davidkirsch.snapreturn.data.repository.BillingRepository,
     val barcodeManager: BarcodeManager
 ) : ViewModel() {
+
+    val isSubscribed = billingRepository.isSubscribed
 
     private val _selectedNavigationItem = MutableStateFlow<NavigationItem?>(
         NavigationItem(
@@ -434,6 +437,15 @@ class EmptyStateViewModel @Inject constructor(
 
                 var successCount = 0
                 for (task in toSync) {
+                    // RE-CHECK: Ensure this specific item wasn't synced by a parallel call or manual edit
+                    // while we were processing the list. Small delay to ensure DB consistency.
+                    kotlinx.coroutines.delay(100)
+                    val latestItem = repository.getItemById(task.id.toLongOrNull() ?: -1L)
+                    if (latestItem != null && latestItem.calendarEventId != null) {
+                        android.util.Log.d("EmptyStateViewModel", "Skipping task ${task.itemName}, already has event ID: ${latestItem.calendarEventId}")
+                        continue
+                    }
+
                     android.util.Log.d("EmptyStateViewModel", "Attempting to sync task: ${task.itemName}")
                     val eventId = calendarSync.upsertReturnDeadlineEvent(task)
                     if (eventId != null) {

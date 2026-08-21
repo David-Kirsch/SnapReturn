@@ -1,5 +1,6 @@
 package com.davidkirsch.snapreturn.presentation.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -35,6 +36,7 @@ fun ItemSelectionScreen(
     receipt: Receipt,
     onConfirm: (selectedItems: List<com.davidkirsch.snapreturn.domain.model.ReceiptItem>, merchantName: String, purchaseDate: LocalDate) -> Unit,
     onCancel: () -> Unit,
+    isSubscribed: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     var selectedIndices by remember { mutableStateOf(setOf<Int>()) }
@@ -125,6 +127,23 @@ fun ItemSelectionScreen(
                     color = TextMutedGrey,
                     fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
                 )
+                
+                if (!isSubscribed) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Surface(
+                        color = Color.Red.copy(alpha = 0.05f),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, Color.Red.copy(alpha = 0.1f))
+                    ) {
+                        Text(
+                            text = "Free Tier: You can track 1 item at a time.",
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.Red.copy(alpha = 0.8f)
+                        )
+                    }
+                }
             }
         }
 
@@ -198,11 +217,12 @@ fun ItemSelectionScreen(
                     modifier = Modifier
                         .weight(1f)
                         .height(48.dp),
-                    enabled = selectedIndices.isNotEmpty() && merchantName.isNotBlank(),
+                    enabled = selectedIndices.isNotEmpty() && merchantName.isNotBlank() && (isSubscribed || selectedIndices.size == 1),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = DarkTeal
+                        containerColor = if (isSubscribed || selectedIndices.size <= 1) DarkTeal else Color.Gray
                     )
                 ) {
+                    val btnText = if (!isSubscribed && selectedIndices.size > 1) "Limit Reached" else "Create Tasks (${selectedIndices.size})"
                     Icon(
                         Icons.Filled.Check,
                         contentDescription = "Confirm",
@@ -211,7 +231,7 @@ fun ItemSelectionScreen(
                             .padding(end = 4.dp),
                         tint = Color.White
                     )
-                    Text("Create Tasks (${selectedIndices.size})")
+                    Text(btnText)
                 }
             }
         }
@@ -499,7 +519,7 @@ fun WarrantyChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Surface(
         color = if (selected) DarkTeal else Color.White,
         shape = RoundedCornerShape(16.dp),
-        border = if (selected) null else androidx.compose.foundation.BorderStroke(1.dp, Color.Black.copy(alpha = 0.1f)),
+        border = if (selected) null else BorderStroke(1.dp, Color.Black.copy(alpha = 0.1f)),
         modifier = Modifier.clickable { onClick() }
     ) {
         Text(

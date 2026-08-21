@@ -38,6 +38,11 @@ interface ReceiptRepository {
     fun getReceiptById(receiptId: Long): Flow<Receipt?>
 
     /**
+     * Retrieve a single item by ID.
+     */
+    suspend fun getItemById(itemId: Long): ReceiptItem?
+
+    /**
      * Retrieve all receipts, ordered by creation date (newest first).
      */
     fun getAllReceipts(): Flow<List<Receipt>>
