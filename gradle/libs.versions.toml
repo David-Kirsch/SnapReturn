@@ -30,6 +30,9 @@ mlkit-barcode = "17.3.0"
 androidx-core-splashscreen = "1.0.1"
 play-services-mlkit-document-scanner = "16.0.0"
 billing = "7.1.1"
+mockk = "1.13.12"
+kotlinxCoroutinesTest = "1.8.0"
+turbines = "1.1.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -111,6 +114,9 @@ mlkit-barcode-scanning = { group = "com.google.mlkit", name = "barcode-scanning"
 androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "androidx-core-splashscreen" }
 play-services-mlkit-document-scanner = { group = "com.google.android.gms", name = "play-services-mlkit-document-scanner", version.ref = "play-services-mlkit-document-scanner" }
 billing-ktx = { group = "com.android.billingclient", name = "billing-ktx", version.ref = "billing" }
+mockk = { group = "io.mockk", name = "mockk", version.ref = "mockk" }
+kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "kotlinxCoroutinesTest" }
+turbine = { group = "app.cash.turbine", name = "turbine", version.ref = "turbines" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

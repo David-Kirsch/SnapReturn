@@ -21,7 +21,6 @@ class MarkItemAsReturnedUseCase @Inject constructor(
     suspend fun execute(receiptId: Long, itemId: Long): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             repository.markItemAsReturned(receiptId, itemId)
-            Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
         }

@@ -60,11 +60,23 @@ class EmptyStateViewModel @Inject constructor(
     private val _selectedCategoryFilter = MutableStateFlow("All")
     val selectedCategoryFilter: StateFlow<String> = _selectedCategoryFilter.asStateFlow()
 
-    private val _selectedTaskForEdit = MutableStateFlow<ReceiptItem?>(null)
-    val selectedTaskForEdit: StateFlow<ReceiptItem?> = _selectedTaskForEdit.asStateFlow()
+    private val _selectedTaskIdForEdit = MutableStateFlow<String?>(null)
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val selectedTaskForEdit: StateFlow<ReceiptItem?> = _selectedTaskIdForEdit
+        .flatMapLatest { id ->
+            if (id == null) flowOf(null)
+            else tasks.map { list -> list.find { it.id == id } }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    private val _selectedTaskForView = MutableStateFlow<ReceiptItem?>(null)
-    val selectedTaskForView: StateFlow<ReceiptItem?> = _selectedTaskForView.asStateFlow()
+    private val _selectedTaskIdForView = MutableStateFlow<String?>(null)
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val selectedTaskForView: StateFlow<ReceiptItem?> = _selectedTaskIdForView
+        .flatMapLatest { id ->
+            if (id == null) flowOf(null)
+            else tasks.map { list -> list.find { it.id == id } }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     private val _selectedTaskIdForWarranty = MutableStateFlow<String?>(null)
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -145,8 +157,8 @@ class EmptyStateViewModel @Inject constructor(
         
         if (resetOverlays) {
             // Reset detail card states
-            _selectedTaskForEdit.value = null
-            _selectedTaskForView.value = null
+            _selectedTaskIdForEdit.value = null
+            _selectedTaskIdForView.value = null
             _selectedTaskIdForWarranty.value = null
         }
     }
@@ -184,11 +196,11 @@ class EmptyStateViewModel @Inject constructor(
     }
 
     fun selectTaskForEdit(task: ReceiptItem?) {
-        _selectedTaskForEdit.value = task
+        _selectedTaskIdForEdit.value = task?.id
     }
 
     fun selectTaskForView(task: ReceiptItem?) {
-        _selectedTaskForView.value = task
+        _selectedTaskIdForView.value = task?.id
     }
 
     fun selectTaskForWarranty(task: ReceiptItem?) {

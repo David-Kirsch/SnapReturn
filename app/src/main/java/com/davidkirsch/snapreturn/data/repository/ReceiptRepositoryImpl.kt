@@ -228,15 +228,18 @@ class ReceiptRepositoryImpl @Inject constructor(
                     returnedAt = System.currentTimeMillis(),
                     originalCategory = entity.category,
                     category = "Returned Items",
-                    calendarEventId = null
+                    calendarEventId = null,
+                    updatedAt = System.currentTimeMillis()
                 )
                 receiptDao.updateReceiptItem(updated)
                 // NON-BLOCKING CLOUD SYNC
                 repositoryScope.launch {
                     syncReceiptToCloud(receiptId)
                 }
+                Result.success(Unit)
+            } else {
+                Result.failure(Exception("Item with ID $itemId not found"))
             }
-            Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -252,15 +255,18 @@ class ReceiptRepositoryImpl @Inject constructor(
                         returnedAt = System.currentTimeMillis(),
                         originalCategory = entity.category,
                         category = "Returned Items",
-                        calendarEventId = null
+                        calendarEventId = null,
+                        updatedAt = System.currentTimeMillis()
                     )
                     receiptDao.updateReceiptItem(updated)
                     // NON-BLOCKING CLOUD SYNC
                     repositoryScope.launch {
                         syncReceiptToCloud(entity.receiptId)
                     }
+                    Result.success(Unit)
+                } else {
+                    Result.failure(Exception("Item with ID $itemId not found"))
                 }
-                Result.success(Unit)
             } catch (e: Exception) {
                 Result.failure(e)
             }
@@ -274,7 +280,8 @@ class ReceiptRepositoryImpl @Inject constructor(
                     isReturned = false,
                     returnedAt = null,
                     category = entity.originalCategory ?: "Other",
-                    originalCategory = null
+                    originalCategory = null,
+                    updatedAt = System.currentTimeMillis()
                 )
                 receiptDao.updateReceiptItem(updated)
                 // NON-BLOCKING CLOUD SYNC

@@ -1,6 +1,7 @@
 package com.davidkirsch.snapreturn.domain.model
 
 import com.google.firebase.firestore.Exclude
+import com.google.firebase.firestore.PropertyName
 import java.time.LocalDate
 
 enum class CoverageType {
@@ -63,15 +64,18 @@ data class ReceiptItem(
     val barcodeValue: String? = null,
     val barcodeFormat: String? = null,
     val confidence: String? = null,
+    @get:PropertyName("isDeadlineManuallyEdited")
     val isDeadlineManuallyEdited: Boolean = false,
     val merchantName: String = "",
     val brand: String? = null,
     val purchaseDateString: String = LocalDate.now().toString(),
     val calendarEventId: Long? = null,
+    @get:PropertyName("isReturned")
     val isReturned: Boolean = false,
     val returnedAt: Long? = null,
 
     // --- Actionable Warranty Fields ---
+    @get:PropertyName("hasWarranty")
     val hasWarranty: Boolean = false,
     val warrantyMonths: Int = 0,
     val warrantyExpiryDateString: String? = null,
@@ -84,6 +88,7 @@ data class ReceiptItem(
     val whatIsCovered: String? = "Covers hardware failure, mechanical defects, and parts & labor.",
     val whatIsExcluded: String? = "Excludes accidental drops, liquid submersion, and cosmetic wear.",
     val coverageLayers: List<CoverageLayer> = emptyList(),
+    @get:PropertyName("isWarrantyManuallyEdited")
     val isWarrantyManuallyEdited: Boolean = false,
     val serialNumber: String? = null,
     val paymentMethod: String? = null,
