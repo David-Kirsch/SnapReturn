@@ -35,19 +35,28 @@ class SyncManager @Inject constructor(
                     
                     // Collect the real-time flow from Firestore
                     firestoreRepository.getReceiptsFlow().collect { cloudReceipts ->
-                        Log.d("SyncManager", "Received ${cloudReceipts.size} receipts from Firestore")
+                        Log.d("SyncManager", "Received ${cloudReceipts.size} receipts from Firestore. Checking for sync updates...")
                         
-                        // Sync cloud data to local Room
-                        // We check existing IDs to avoid unnecessary overwrites, 
-                        // though scanReceipt handle duplicates via Room's REPLACE strategy.
+                        val cloudIds = cloudReceipts.map { it.id }.toSet()
                         val localReceipts = localRepository.getAllReceipts().first()
-                        val localIds = localReceipts.map { it.id }.toSet()
                         
+                        Log.d("SyncManager", "Local state has ${localReceipts.size} receipts. Comparing IDs...")
+
+                        // 1. Handle Deletions: Remove local receipts that no longer exist in Firestore
+                        val itemsToDelete = localReceipts.filter { !cloudIds.contains(it.id) }
+                        if (itemsToDelete.isNotEmpty()) {
+                            Log.i("SyncManager", "Syncing ${itemsToDelete.size} deletions from cloud to local.")
+                            for (localReceipt in itemsToDelete) {
+                                Log.d("SyncManager", "Deleting local receipt ${localReceipt.id} (removed on another device)")
+                                localRepository.deleteReceipt(localReceipt.id.toLongOrNull() ?: 0L)
+                            }
+                        }
+
+                        // 2. Handle Upserts: Add or update receipts from Firestore
                         for (receipt in cloudReceipts) {
-                            // If it's a new receipt or if we want to ensure everything is latest
-                            // (Since updates to existing receipts should also be synced)
                             localRepository.scanReceipt(receipt)
                         }
+                        Log.d("SyncManager", "Local sync complete.")
                     }
                 } else {
                     Log.d("SyncManager", "No authenticated user. Observer idle.")

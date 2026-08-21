@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.davidkirsch.snapreturn.data.repository.AuthRepository
 import com.davidkirsch.snapreturn.data.repository.BillingRepository
+import com.davidkirsch.snapreturn.data.repository.StorePolicyRepository
 import com.davidkirsch.snapreturn.domain.usecase.SyncCloudReceiptsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
@@ -13,7 +14,8 @@ import javax.inject.Inject
 class SplashViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val syncCloudReceiptsUseCase: SyncCloudReceiptsUseCase,
-    private val billingRepository: BillingRepository
+    private val billingRepository: BillingRepository,
+    private val storePolicyRepository: StorePolicyRepository
 ) : ViewModel() {
 
     /**
@@ -24,6 +26,11 @@ class SplashViewModel @Inject constructor(
         billingRepository.startConnection()
 
         viewModelScope.launch {
+            // Background sync store policies from Firebase
+            launch {
+                storePolicyRepository.syncPolicies()
+            }
+
             // 1. Ensure user session is initialized (guest or permanent)
             val result = authRepository.initializeAuth()
             

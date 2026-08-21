@@ -40,6 +40,8 @@ fun StorePoliciesScreen(
     val searchQuery by viewModel.searchQuery.collectAsState()
     val selectedCategory by viewModel.selectedCategory.collectAsState()
     val policies by viewModel.filteredPolicies.collectAsState()
+    val categories by viewModel.categories.collectAsState()
+    val isSyncing by viewModel.isSyncing.collectAsState()
     val isSubscribed by billingViewModel.billingRepository.isSubscribed.collectAsState()
     
     var showPaywall by remember { mutableStateOf(false) }
@@ -52,12 +54,26 @@ fun StorePoliciesScreen(
     ) {
         // Header
         Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = "Instant return windows & rules before you buy",
-            fontSize = 16.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = TextDarkGrey,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Instant return windows & rules",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = TextDarkGrey,
+            )
+            
+            if (isSyncing) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp,
+                    color = DarkTeal
+                )
+            }
+        }
 
         Spacer(modifier = Modifier.height(24.dp))
 
@@ -92,7 +108,7 @@ fun StorePoliciesScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(bottom = 8.dp)
         ) {
-            items(viewModel.categories) { category ->
+            items(categories) { category ->
                 FilterChip(
                     selected = selectedCategory == category,
                     onClick = { viewModel.onCategorySelected(category) },

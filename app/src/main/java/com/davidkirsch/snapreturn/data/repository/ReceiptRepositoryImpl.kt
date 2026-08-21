@@ -53,13 +53,27 @@ class ReceiptRepositoryImpl @Inject constructor(
     }
 
     /**
-     * Overload for when Receipt object is already parsed
+     * Overload for when Receipt object is already parsed.
+     * Reconciles items to handle deletions within a receipt.
      */
     override suspend fun scanReceipt(receipt: Receipt): Result<Receipt> = withContext(Dispatchers.IO) {
         try {
             val receiptEntity = receipt.toEntity()
             val receiptId = receiptDao.insertReceipt(receiptEntity)
 
+            // 1. Handle Item Reconciliation: 
+            // Delete local items that are NOT in the incoming cloud receipt.
+            // We use receiptId (the actual database primary key) to ensure correct lookup.
+            val cloudItemIds = receipt.items.mapNotNull { it.id.toLongOrNull() }.toSet()
+            val localItemEntities = receiptDao.getItemsByReceiptId(receiptId).first()
+            for (localItem in localItemEntities) {
+                if (!cloudItemIds.contains(localItem.id)) {
+                    android.util.Log.d("ReceiptRepo", "Sync: Deleting orphaned item ${localItem.id} from receipt $receiptId (removed on another device)")
+                    receiptDao.deleteReceiptItem(localItem)
+                }
+            }
+
+            // 2. Upsert items
             val itemEntities = receipt.items.map { it.toEntity(receiptId) }
             val itemIds = if (itemEntities.isNotEmpty()) {
                 receiptDao.insertReceiptItems(itemEntities)
@@ -161,9 +175,9 @@ class ReceiptRepositoryImpl @Inject constructor(
                 // 2. Delete from database
                 receiptDao.deleteReceiptItem(entity)
                 
-                // 3. Cleanup parent receipt if no items left
-                val remainingItems = receiptDao.getItemCountByReceiptId(receiptId)
-                if (remainingItems == 0) {
+                // 3. Cleanup parent receipt if no items left or sync update
+                val remainingItemsCount = receiptDao.getItemCountByReceiptId(receiptId)
+                if (remainingItemsCount == 0) {
                     receiptDao.getReceiptById(receiptId).firstOrNull()?.let { receipt ->
                         receiptDao.deleteReceipt(receipt)
                         // Trigger cloud deletion for the parent receipt
@@ -172,6 +186,12 @@ class ReceiptRepositoryImpl @Inject constructor(
                         } catch (e: Exception) {
                             android.util.Log.e("ReceiptRepo", "Failed to delete from cloud: ${e.message}")
                         }
+                    }
+                } else {
+                    // CRITICAL: If there are still items left, we MUST update Firestore 
+                    // to remove the deleted item from the cloud version.
+                    repositoryScope.launch {
+                        syncReceiptToCloud(receiptId)
                     }
                 }
                 
