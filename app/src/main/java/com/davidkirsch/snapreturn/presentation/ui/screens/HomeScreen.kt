@@ -348,11 +348,37 @@ fun HomeScreen(
                         val returnedTasks = remember(tasks) { tasks.filter { it.isReturned } }
 
                         if (activeTasks.isEmpty() && returnedTasks.isEmpty()) {
-                            Column(
-                                modifier = Modifier.fillMaxSize().padding(20.dp),
-                                verticalArrangement = Arrangement.spacedBy(24.dp)
-                            ) {
-                                EmptyStateContent(onScanReceiptClick = { viewModel.updateSelectedNavItem(scanNavItem) })
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                // 1. Fixed Header (Sticky)
+                                if (!isSubscribed) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(LightCanvas)
+                                            .zIndex(1f)
+                                            .padding(horizontal = 20.dp)
+                                            .padding(top = 16.dp, bottom = 8.dp)
+                                    ) {
+                                        FreeTierUsageCard(
+                                            trackedItem = null,
+                                            onUpgradeClick = { showLimitPaywall = true },
+                                            onScanClick = { viewModel.updateSelectedNavItem(scanNavItem) }
+                                        )
+                                    }
+                                }
+
+                                // 2. Scrollable Body
+                                val scrollPadding = if (!isSubscribed) 180.dp else 16.dp
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .verticalScroll(rememberScrollState())
+                                        .padding(horizontal = 20.dp)
+                                        .padding(top = scrollPadding, bottom = 120.dp),
+                                    verticalArrangement = Arrangement.spacedBy(24.dp)
+                                ) {
+                                    EmptyStateContent(onScanReceiptClick = { viewModel.updateSelectedNavItem(scanNavItem) })
+                                }
                             }
                         } else {
                             Box(modifier = Modifier.fillMaxSize()) {

@@ -22,6 +22,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import com.android.billingclient.api.ProductDetails
 import com.davidkirsch.snapreturn.data.repository.BillingRepository
 import com.davidkirsch.snapreturn.ui.theme.DarkTeal
@@ -37,7 +39,7 @@ fun PaywallBottomSheet(
     billingRepository: BillingRepository,
     activity: Activity
 ) {
-    val sheetState = rememberModalBottomSheetState()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val products by billingRepository.products.collectAsState()
     
     ModalBottomSheet(
@@ -65,6 +67,7 @@ fun PaywallContent(
 ) {
     // If products is empty (not yet loaded or dev mode), we use local state to simulate for UI demo
     val isDemoMode = products.isEmpty()
+    val scrollState = rememberScrollState()
     
     var selectedProductId by remember { mutableStateOf<String?>(null) }
     
@@ -80,11 +83,21 @@ fun PaywallContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .verticalScroll(scrollState)
+            .navigationBarsPadding()
             .padding(horizontal = 24.dp)
-            .padding(bottom = 40.dp),
+            .padding(bottom = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-//... (header code)
+        Box(modifier = Modifier.fillMaxWidth()) {
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier.align(Alignment.TopEnd)
+            ) {
+                Icon(Icons.Default.Close, contentDescription = "Close", tint = TextMutedGrey)
+            }
+        }
+
         Text(
             text = "Get SnapReturn Premium",
             fontSize = 24.sp,
@@ -93,7 +106,7 @@ fun PaywallContent(
             textAlign = TextAlign.Center
         )
         
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(4.dp))
         
         Text(
             text = "Track unlimited receipts and get advanced warranty protection.",
@@ -102,17 +115,17 @@ fun PaywallContent(
             textAlign = TextAlign.Center
         )
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(20.dp))
 
         // Features List
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             FeatureItem("Unlimited receipt scans")
             FeatureItem("Cloud sync across all devices")
             FeatureItem("Advanced AI warranty tracking")
             FeatureItem("Priority smart notifications")
         }
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(28.dp))
 
         // Pricing Options
         Row(
@@ -155,7 +168,7 @@ fun PaywallContent(
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(20.dp)) // Reduced from 24.dp
 
         Button(
             onClick = { 
@@ -168,7 +181,7 @@ fun PaywallContent(
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp),
+                .height(52.dp), // Slightly shorter
             colors = ButtonDefaults.buttonColors(containerColor = DarkTeal),
             shape = RoundedCornerShape(16.dp),
             enabled = selectedProductId != null
@@ -180,7 +193,7 @@ fun PaywallContent(
             )
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(12.dp)) // Reduced from 16.dp
 
         Text(
             text = "Subscription automatically renews. Cancel anytime in Google Play.",
