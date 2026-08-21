@@ -59,34 +59,33 @@ class ReceiptRepositoryImpl @Inject constructor(
     override suspend fun scanReceipt(receipt: Receipt): Result<Receipt> = withContext(Dispatchers.IO) {
         try {
             val receiptEntity = receipt.toEntity()
-            val receiptId = receiptDao.insertReceipt(receiptEntity)
+            val itemEntities = receipt.items.map { it.toEntity(receiptEntity.id) }
 
-            // 1. Handle Item Reconciliation: 
+            // Perform atomic upsert of receipt and its items
+            val receiptId = receiptDao.upsertReceiptWithItems(receiptEntity, itemEntities)
+
+            // Handle Item Reconciliation: 
             // Delete local items that are NOT in the incoming cloud receipt.
-            // We use receiptId (the actual database primary key) to ensure correct lookup.
             val cloudItemIds = receipt.items.mapNotNull { it.id.toLongOrNull() }.toSet()
             val localItemEntities = receiptDao.getItemsByReceiptId(receiptId).first()
             for (localItem in localItemEntities) {
                 if (!cloudItemIds.contains(localItem.id)) {
-                    android.util.Log.d("ReceiptRepo", "Sync: Deleting orphaned item ${localItem.id} from receipt $receiptId (removed on another device)")
+                    android.util.Log.d("ReceiptRepo", "Sync: Deleting orphaned item ${localItem.id} from receipt $receiptId")
                     receiptDao.deleteReceiptItem(localItem)
                 }
             }
-
-            // 2. Upsert items
-            val itemEntities = receipt.items.map { it.toEntity(receiptId) }
-            val itemIds = if (itemEntities.isNotEmpty()) {
-                receiptDao.insertReceiptItems(itemEntities)
-            } else {
-                emptyList()
-            }
-
-            // Return the receipt with items updated to have their database IDs
-            val itemsWithIds = receipt.items.zip(itemIds).map { (item, id) ->
-                item.copy(id = id.toString())
-            }
             
-            Result.success(receipt.copy(id = receiptId.toString(), items = itemsWithIds))
+            // Re-fetch the saved receipt to return it with all generated IDs correctly populated
+            val savedEntity = receiptDao.getReceiptById(receiptId).first()
+            val savedItems = receiptDao.getItemsByReceiptId(receiptId).first()
+            
+            if (savedEntity != null) {
+                Result.success(savedEntity.toDomainModel().copy(
+                    items = savedItems.map { it.toDomainModel() }
+                ))
+            } else {
+                Result.failure(Exception("Failed to retrieve saved receipt"))
+            }
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -135,11 +134,37 @@ class ReceiptRepositoryImpl @Inject constructor(
             val entity = item.toEntity(receiptIdLong)
             receiptDao.updateReceiptItem(entity)
             
+            // Update parent receipt timestamp to trigger sync on other devices
+            receiptDao.updateReceiptTimestamp(receiptIdLong, System.currentTimeMillis())
+            
             // NON-BLOCKING CLOUD SYNC
             repositoryScope.launch {
                 syncReceiptToCloud(receiptIdLong)
             }
             
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun updateReceiptItems(items: List<ReceiptItem>): Result<Unit> = withContext(Dispatchers.IO) {
+        if (items.isEmpty()) return@withContext Result.success(Unit)
+        try {
+            val entities = items.map { it.toEntity(it.receiptId.toLongOrNull() ?: 0L) }
+            receiptDao.updateReceiptItems(entities)
+
+            // Sync all affected receipts to cloud
+            val receiptIds = items.map { it.receiptId.toLongOrNull() ?: 0L }.distinct()
+            val now = System.currentTimeMillis()
+            receiptIds.forEach { receiptId ->
+                receiptDao.updateReceiptTimestamp(receiptId, now)
+            }
+
+            repositoryScope.launch {
+                receiptIds.forEach { syncReceiptToCloud(it) }
+            }
+
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -190,6 +215,7 @@ class ReceiptRepositoryImpl @Inject constructor(
                 } else {
                     // CRITICAL: If there are still items left, we MUST update Firestore 
                     // to remove the deleted item from the cloud version.
+                    receiptDao.updateReceiptTimestamp(receiptId, System.currentTimeMillis())
                     repositoryScope.launch {
                         syncReceiptToCloud(receiptId)
                     }
@@ -232,6 +258,10 @@ class ReceiptRepositoryImpl @Inject constructor(
                     updatedAt = System.currentTimeMillis()
                 )
                 receiptDao.updateReceiptItem(updated)
+                
+                // Update parent receipt timestamp to trigger sync on other devices
+                receiptDao.updateReceiptTimestamp(receiptId, System.currentTimeMillis())
+
                 // NON-BLOCKING CLOUD SYNC
                 repositoryScope.launch {
                     syncReceiptToCloud(receiptId)
@@ -259,6 +289,10 @@ class ReceiptRepositoryImpl @Inject constructor(
                         updatedAt = System.currentTimeMillis()
                     )
                     receiptDao.updateReceiptItem(updated)
+                    
+                    // Update parent receipt timestamp to trigger sync on other devices
+                    receiptDao.updateReceiptTimestamp(entity.receiptId, System.currentTimeMillis())
+
                     // NON-BLOCKING CLOUD SYNC
                     repositoryScope.launch {
                         syncReceiptToCloud(entity.receiptId)
@@ -284,6 +318,10 @@ class ReceiptRepositoryImpl @Inject constructor(
                     updatedAt = System.currentTimeMillis()
                 )
                 receiptDao.updateReceiptItem(updated)
+
+                // Update parent receipt timestamp to trigger sync on other devices
+                receiptDao.updateReceiptTimestamp(entity.receiptId, System.currentTimeMillis())
+
                 // NON-BLOCKING CLOUD SYNC
                 repositoryScope.launch {
                     syncReceiptToCloud(entity.receiptId)
@@ -394,7 +432,8 @@ class ReceiptRepositoryImpl @Inject constructor(
             rawOcrText = this.rawOcrText,
             returnPolicy = this.returnPolicy,
             paymentMethod = this.paymentMethod,
-            createdAt = this.createdAt
+            createdAt = this.createdAt,
+            updatedAt = this.updatedAt
         )
 
     private fun com.davidkirsch.snapreturn.data.local.entities.ReceiptEntity.toDomainModel() =
@@ -411,7 +450,8 @@ class ReceiptRepositoryImpl @Inject constructor(
             rawOcrText = this.rawOcrText,
             returnPolicy = this.returnPolicy,
             paymentMethod = this.paymentMethod,
-            createdAt = this.createdAt
+            createdAt = this.createdAt,
+            updatedAt = this.updatedAt
         )
 
     private fun ReceiptItem.toEntity(receiptId: Long) =
@@ -453,7 +493,8 @@ class ReceiptRepositoryImpl @Inject constructor(
             coverageLayers = this.coverageLayers,
             calendarEventId = this.calendarEventId,
             paymentMethod = this.paymentMethod,
-            createdAt = this.createdAt
+            createdAt = this.createdAt,
+            updatedAt = this.updatedAt
         )
 
     private fun com.davidkirsch.snapreturn.data.local.entities.ReceiptItemEntity.toDomainModel() =
@@ -495,6 +536,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             coverageLayers = this.coverageLayers,
             calendarEventId = this.calendarEventId,
             paymentMethod = this.paymentMethod,
-            createdAt = this.createdAt
+            createdAt = this.createdAt,
+            updatedAt = this.updatedAt
         )
 }

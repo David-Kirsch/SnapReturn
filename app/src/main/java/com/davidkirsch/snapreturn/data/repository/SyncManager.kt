@@ -54,7 +54,15 @@ class SyncManager @Inject constructor(
 
                         // 2. Handle Upserts: Add or update receipts from Firestore
                         for (receipt in cloudReceipts) {
-                            localRepository.scanReceipt(receipt)
+                            val localReceipt = localRepository.getReceiptById(receipt.id.toLongOrNull() ?: 0L).first()
+                            
+                            // ONLY update local if cloud is strictly newer to prevent "echo" glitch
+                            if (localReceipt == null || receipt.updatedAt > localReceipt.updatedAt) {
+                                Log.i("SyncManager", "Updating local receipt ${receipt.merchantName} from cloud (Cloud: ${receipt.updatedAt}, Local: ${localReceipt?.updatedAt ?: 0})")
+                                localRepository.scanReceipt(receipt)
+                            } else {
+                                Log.d("SyncManager", "Skipping local update for ${receipt.merchantName}, local is already up to date.")
+                            }
                         }
                         Log.d("SyncManager", "Local sync complete.")
                     }

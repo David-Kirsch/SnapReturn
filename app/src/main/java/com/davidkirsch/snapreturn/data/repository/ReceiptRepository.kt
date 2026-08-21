@@ -68,6 +68,11 @@ interface ReceiptRepository {
     suspend fun updateReceiptItem(item: ReceiptItem): Result<Unit>
 
     /**
+     * Update multiple receipt items in a single transaction.
+     */
+    suspend fun updateReceiptItems(items: List<ReceiptItem>): Result<Unit>
+
+    /**
      * Mark an item as returned/completed by receipt and item ID.
      */
     suspend fun markItemAsReturned(receiptId: Long, itemId: Long): Result<Unit>

@@ -10,6 +10,7 @@ import com.davidkirsch.snapreturn.domain.model.ReceiptItem
 import com.davidkirsch.snapreturn.presentation.utils.BarcodeManager
 import com.davidkirsch.snapreturn.domain.usecase.GetUpcomingDeadlinesUseCase
 import com.davidkirsch.snapreturn.domain.usecase.UpdateReceiptItemUseCase
+import com.davidkirsch.snapreturn.domain.usecase.UpdateReceiptItemsUseCase
 import com.davidkirsch.snapreturn.domain.usecase.DeleteReceiptItemUseCase
 import com.davidkirsch.snapreturn.domain.usecase.MarkItemAsReturnedUseCase
 import com.davidkirsch.snapreturn.presentation.ui.screens.NavigationItem
@@ -30,6 +31,7 @@ import javax.inject.Inject
 class EmptyStateViewModel @Inject constructor(
     private val getUpcomingDeadlinesUseCase: GetUpcomingDeadlinesUseCase,
     private val updateReceiptItemUseCase: UpdateReceiptItemUseCase,
+    private val updateReceiptItemsUseCase: UpdateReceiptItemsUseCase,
     private val calendarSync: CalendarSyncManager,
     private val deleteReceiptItemUseCase: DeleteReceiptItemUseCase,
     private val markItemAsReturnedUseCase: MarkItemAsReturnedUseCase,
@@ -108,6 +110,8 @@ class EmptyStateViewModel @Inject constructor(
                 includeReturned = true
             ) 
         }
+        .debounce(250) // Prevent rapid UI flickers during batch operations
+        .distinctUntilChanged() // Only emit if the list actually changed
         .map { items -> 
             // Sort by createdAt ASC for consistent free-tier slot determination (First item is always free)
             items.sortedBy { it.createdAt } 
@@ -450,37 +454,32 @@ class EmptyStateViewModel @Inject constructor(
                 
                 if (toSync.isEmpty()) return@launch
 
-                // Immediately mark these as attempted to block any quick re-emissions from Room
+                // Immediately mark these as attempted
                 toSync.forEach { attemptedSyncIds.add(it.id) }
 
-                var successCount = 0
+                val syncedItems = mutableListOf<ReceiptItem>()
                 for (task in toSync) {
-                    // RE-CHECK: Ensure this specific item wasn't synced by a parallel call or manual edit
-                    // while we were processing the list. Small delay to ensure DB consistency.
-                    kotlinx.coroutines.delay(100)
+                    // Small delay to ensure DB consistency
+                    kotlinx.coroutines.delay(50)
                     val latestItem = repository.getItemById(task.id.toLongOrNull() ?: -1L)
                     if (latestItem != null && latestItem.calendarEventId != null) {
-                        android.util.Log.d("EmptyStateViewModel", "Skipping task ${task.itemName}, already has event ID: ${latestItem.calendarEventId}")
                         continue
                     }
 
                     android.util.Log.d("EmptyStateViewModel", "Attempting to sync task: ${task.itemName}")
                     val eventId = calendarSync.upsertReturnDeadlineEvent(task)
                     if (eventId != null) {
-                        android.util.Log.d("EmptyStateViewModel", "Successfully synced task ${task.itemName} with event ID: $eventId")
-                        // Update the DB here
-                        updateReceiptItemUseCase.execute(task.copy(calendarEventId = eventId))
-                        successCount++
+                        syncedItems.add(task.copy(calendarEventId = eventId))
                     } else {
-                        android.util.Log.e("EmptyStateViewModel", "Failed to sync task: ${task.itemName}")
                         attemptedSyncIds.remove(task.id)
                     }
                 }
                 
-                if (successCount > 0) {
-                    android.util.Log.d("EmptyStateViewModel", "Sync complete. Total success: $successCount. Showing toast.")
-                    // Use a small delay before notifying to ensure DB updates have propagated and UI is ready
-                    kotlinx.coroutines.delay(500)
+                if (syncedItems.isNotEmpty()) {
+                    android.util.Log.d("EmptyStateViewModel", "Sync complete. Batch updating ${syncedItems.size} items in DB.")
+                    updateReceiptItemsUseCase.execute(syncedItems)
+                    
+                    kotlinx.coroutines.delay(300)
                     calendarSync.notifyCalendarChanged()
                 } else if (toSync.isNotEmpty()) {
                     android.util.Log.e("EmptyStateViewModel", "Sync attempted but 0 events were created.")
