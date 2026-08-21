@@ -270,7 +270,23 @@ fun SettingsScreen(
         // Premium Section
         SettingsCard(title = "SnapReturn Premium") {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (isSubscribed) {
+                            Modifier.clickable {
+                                try {
+                                    val intent = android.content.Intent(
+                                        android.content.Intent.ACTION_VIEW,
+                                        android.net.Uri.parse("https://play.google.com/store/account/subscriptions?package=${context.packageName}")
+                                    )
+                                    context.startActivity(intent)
+                                } catch (e: Exception) {
+                                    android.widget.Toast.makeText(context, "Could not open Play Store", android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        } else Modifier
+                    ),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -282,7 +298,7 @@ fun SettingsScreen(
                         color = TextDarkGrey
                     )
                     Text(
-                        text = if (isSubscribed) "Enjoy unlimited scans and cloud sync." else "Unlimited scans, AI warranty tracking & more.",
+                        text = if (isSubscribed) "Tap to manage in Google Play Store" else "Unlimited scans, AI warranty tracking & more.",
                         fontSize = 12.sp,
                         color = TextMutedGrey
                     )
