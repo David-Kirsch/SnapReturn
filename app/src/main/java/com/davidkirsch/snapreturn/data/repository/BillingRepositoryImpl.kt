@@ -76,7 +76,7 @@ class BillingRepositoryImpl @Inject constructor(
                 .setProductType(BillingClient.ProductType.SUBS)
                 .build(),
             QueryProductDetailsParams.Product.newBuilder()
-                .setProductId("snapreturn_premium_annual")
+                .setProductId("snapreturn_premium_annual_1")
                 .setProductType(BillingClient.ProductType.SUBS)
                 .build()
         )
