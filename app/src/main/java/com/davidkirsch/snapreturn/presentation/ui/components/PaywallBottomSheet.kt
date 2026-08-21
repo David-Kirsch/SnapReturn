@@ -3,8 +3,10 @@ package com.davidkirsch.snapreturn.presentation.ui.components
 import android.app.Activity
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -12,13 +14,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import com.android.billingclient.api.ProductDetails
 import com.davidkirsch.snapreturn.data.repository.BillingRepository
 import com.davidkirsch.snapreturn.ui.theme.DarkTeal
@@ -142,6 +143,7 @@ fun PaywallContent(
                     price = "$19.99",
                     subtitle = "Best Value",
                     isSelected = selectedProductId == "annual",
+                    badgeText = "SAVE 44%",
                     modifier = Modifier.weight(1f),
                     onClick = { selectedProductId = "annual" }
                 )
@@ -156,6 +158,7 @@ fun PaywallContent(
                         price = product.subscriptionOfferDetails?.firstOrNull()?.pricingPhases?.pricingPhaseList?.firstOrNull()?.formattedPrice ?: "...",
                         subtitle = if (isAnnual) "Best Value" else "Flexible",
                         isSelected = isSelected,
+                        badgeText = if (isAnnual) "SAVE 44%" else null,
                         modifier = Modifier.weight(1f),
                         onClick = { selectedProductId = product.productId }
                     )
@@ -163,7 +166,7 @@ fun PaywallContent(
             }
         }
 
-        Spacer(modifier = Modifier.height(20.dp)) // Reduced from 24.dp
+        Spacer(modifier = Modifier.height(20.dp))
 
         Button(
             onClick = { 
@@ -176,7 +179,7 @@ fun PaywallContent(
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp), // Slightly shorter
+                .height(52.dp),
             colors = ButtonDefaults.buttonColors(containerColor = DarkTeal),
             shape = RoundedCornerShape(16.dp),
             enabled = selectedProductId != null
@@ -188,7 +191,7 @@ fun PaywallContent(
             )
         }
 
-        Spacer(modifier = Modifier.height(12.dp)) // Reduced from 16.dp
+        Spacer(modifier = Modifier.height(12.dp))
 
         Text(
             text = "Subscription automatically renews. Cancel anytime in Google Play.",
@@ -236,48 +239,72 @@ fun PricingCard(
     subtitle: String,
     isSelected: Boolean,
     modifier: Modifier = Modifier,
+    badgeText: String? = null,
     onClick: () -> Unit
 ) {
-    Card(
-        onClick = onClick,
-        modifier = modifier
-            .height(120.dp)
-            .border(
-                width = if (isSelected) 2.dp else 1.dp,
-                color = if (isSelected) DarkTeal else Color.LightGray.copy(alpha = 0.5f),
-                shape = RoundedCornerShape(16.dp)
-            ),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isSelected) LightCanvas else Color.White
-        )
-    ) {
-        Column(
+    Box(modifier = modifier) {
+        Card(
+            onClick = onClick,
             modifier = Modifier
-                .fillMaxSize()
-                .padding(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+                .fillMaxWidth()
+                .height(120.dp)
+                .border(
+                    width = if (isSelected) 2.dp else 1.dp,
+                    color = if (isSelected) DarkTeal else Color.LightGray.copy(alpha = 0.5f),
+                    shape = RoundedCornerShape(16.dp)
+                ),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = if (isSelected) LightCanvas else Color.White
+            )
         ) {
-            Text(
-                text = title,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (isSelected) DarkTeal else TextMutedGrey
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = price,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = TextDarkGrey
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = subtitle,
-                fontSize = 10.sp,
-                color = if (isSelected) DarkTeal.copy(alpha = 0.7f) else TextMutedGrey
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = title,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (isSelected) DarkTeal else TextMutedGrey
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = price,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = TextDarkGrey
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = subtitle,
+                    fontSize = 10.sp,
+                    color = if (isSelected) DarkTeal.copy(alpha = 0.7f) else TextMutedGrey
+                )
+            }
+        }
+
+        if (badgeText != null) {
+            Surface(
+                color = Color(0xFFE11D48), // Vibrant Red
+                shape = RoundedCornerShape(topEnd = 16.dp, bottomStart = 12.dp),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 0.dp, y = 0.dp),
+                shadowElevation = 4.dp
+            ) {
+                Text(
+                    text = badgeText,
+                    color = Color.White,
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Black,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    textAlign = TextAlign.Center
+                )
+            }
         }
     }
 }
