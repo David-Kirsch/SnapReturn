@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -401,104 +402,106 @@ fun TaskListItem(
         shadowElevation = if (isLocked) 0.dp else 1.dp,
         modifier = modifier.fillMaxWidth()
     ) {
-        Column(
-            modifier = Modifier
-                .padding(16.dp)
-                .alpha(if (isLocked) 0.6f else 1.0f)
-        ) {
-            if (task.merchantName != null) {
-                Surface(
-                    color = if (isLocked) Color.LightGray.copy(alpha = 0.2f) else Color(0xFF80E8B8).copy(alpha = 0.1f),
-                    shape = RoundedCornerShape(4.dp)
-                ) {
-                    Text(
-                        text = task.merchantName,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (isLocked) Color.Gray else Color(0xFF154E56),
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+        Box(contentAlignment = Alignment.Center) {
+            Column(
+                modifier = Modifier
+                    .padding(16.dp)
+                    .alpha(if (isLocked) 0.5f else 1.0f)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f, fill = false)
-                ) {
-                    if (isLocked) {
-                        Icon(
-                            imageVector = Icons.Default.Lock,
-                            contentDescription = "Locked",
-                            modifier = Modifier.size(16.dp).padding(end = 8.dp),
-                            tint = Color.Gray
+                if (task.merchantName != null) {
+                    Surface(
+                        color = if (isLocked) Color.LightGray.copy(alpha = 0.2f) else Color(0xFF80E8B8).copy(alpha = 0.1f),
+                        shape = RoundedCornerShape(4.dp)
+                    ) {
+                        Text(
+                            text = task.merchantName,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isLocked) Color.Gray else Color(0xFF154E56),
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
                     Text(
                         text = task.title,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = if (isLocked) Color.Gray else Color(0xFF111827),
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    Text(
+                        text = task.amount,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (isLocked) Color.Gray else Color(0xFF154E56),
+                        style = MaterialTheme.typography.titleMedium
                     )
                 }
-                Text(
-                    text = task.amount,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = if (isLocked) Color.Gray else Color(0xFF154E56),
-                    style = MaterialTheme.typography.titleMedium
-                )
-            }
-            
-            Spacer(modifier = Modifier.height(6.dp))
-            
-            val deadlineText = if (isLocked) "Item Locked" else if (task.deadlineDate != null) {
-                "${task.status} (${task.deadlineDate})"
-            } else {
-                task.status
-            }
-            
-            Text(
-                text = deadlineText,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                color = if (isLocked) Color.Gray else if (task.isOverdue) Color(0xFFE11D48) else if (task.status == "Returned") Color(
-                    0xFF00B259
-                ) else Color(0xFF6B7280)
-            )
-
-            if (task.hasWarranty && task.warrantyStatus != null) {
+                
                 Spacer(modifier = Modifier.height(6.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (isLocked) "🔒" else "🛡️", fontSize = 12.sp)
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = if (isLocked) "Premium required for warranty tracking" else task.warrantyStatus,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isLocked) Color.Gray else if (task.warrantyStatus.startsWith("Active")) Color(0xFF154E56) else Color(0xFF6B7280)
-                        )
-                    }
-                    
-                    if (!isLocked && task.warrantyDate != null) {
-                        Text(
-                            text = "(${task.warrantyDate})",
-                            fontSize = 11.sp,
-                            color = Color(0xFF6B7280)
-                        )
+                
+                val deadlineText = if (isLocked) "Item Locked" else if (task.deadlineDate != null) {
+                    "${task.status} (${task.deadlineDate})"
+                } else {
+                    task.status
+                }
+                
+                Text(
+                    text = deadlineText,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = if (isLocked) Color.Gray else if (task.isOverdue) Color(0xFFE11D48) else if (task.status == "Returned") Color(
+                        0xFF00B259
+                    ) else Color(0xFF6B7280)
+                )
+
+                if (task.hasWarranty && task.warrantyStatus != null) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("🛡️", fontSize = 12.sp)
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = if (isLocked) "Premium required for warranty tracking" else task.warrantyStatus,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isLocked) Color.Gray else if (task.warrantyStatus.startsWith("Active")) Color(0xFF154E56) else Color(0xFF6B7280)
+                            )
+                        }
+                        
+                        if (!isLocked && task.warrantyDate != null) {
+                            Text(
+                                text = "(${task.warrantyDate})",
+                                fontSize = 11.sp,
+                                color = Color(0xFF6B7280)
+                            )
+                        }
                     }
                 }
+            }
+
+            if (isLocked) {
+                Icon(
+                    imageVector = Icons.Default.Lock,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(96.dp)
+                        .rotate(-15f)
+                        .alpha(0.08f),
+                    tint = Color.Black
+                )
             }
         }
     }
