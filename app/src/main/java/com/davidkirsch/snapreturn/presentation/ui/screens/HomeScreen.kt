@@ -370,7 +370,7 @@ fun HomeScreen(
                                             .padding(top = 16.dp, bottom = 8.dp)
                                     ) {
                                         FreeTierUsageCard(
-                                            trackedItem = null,
+                                            trackedItem = tasks.firstOrNull(),
                                             onUpgradeClick = { showLimitPaywall = true },
                                             onScanClick = navigateToScan
                                         )
