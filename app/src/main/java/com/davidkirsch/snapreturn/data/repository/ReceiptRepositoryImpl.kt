@@ -58,24 +58,27 @@ class ReceiptRepositoryImpl @Inject constructor(
      */
     override suspend fun scanReceipt(receipt: Receipt): Result<Receipt> = withContext(Dispatchers.IO) {
         try {
+            val receiptIdFromModel = receipt.id.toLongOrNull() ?: 0L
             val receiptEntity = receipt.toEntity()
-            val itemEntities = receipt.items.map { it.toEntity(receiptEntity.id) }
-
-            // Perform atomic upsert of receipt and its items
-            val receiptId = receiptDao.upsertReceiptWithItems(receiptEntity, itemEntities)
-
-            // Handle Item Reconciliation: 
-            // Delete local items that are NOT in the incoming cloud receipt.
-            val cloudItemIds = receipt.items.mapNotNull { it.id.toLongOrNull() }.toSet()
-            val localItemEntities = receiptDao.getItemsByReceiptId(receiptId).first()
-            for (localItem in localItemEntities) {
-                if (!cloudItemIds.contains(localItem.id)) {
-                    android.util.Log.d("ReceiptRepo", "Sync: Deleting orphaned item ${localItem.id} from receipt $receiptId")
-                    receiptDao.deleteReceiptItem(localItem)
+            
+            // 1. If this is an existing receipt, identify items to be removed
+            if (receiptIdFromModel != 0L) {
+                val incomingItemIds = receipt.items.mapNotNull { it.id.toLongOrNull() }.filter { it != 0L }.toSet()
+                val existingItems = receiptDao.getItemsByReceiptId(receiptIdFromModel).first()
+                
+                for (existingItem in existingItems) {
+                    if (!incomingItemIds.contains(existingItem.id)) {
+                        android.util.Log.d("ReceiptRepo", "Reconciliation: Deleting orphaned item ${existingItem.id} from receipt $receiptIdFromModel")
+                        receiptDao.deleteReceiptItem(existingItem)
+                    }
                 }
             }
-            
-            // Re-fetch the saved receipt to return it with all generated IDs correctly populated
+
+            // 2. Perform atomic upsert of receipt and its items
+            val itemEntities = receipt.items.map { it.toEntity(receiptEntity.id) }
+            val receiptId = receiptDao.upsertReceiptWithItems(receiptEntity, itemEntities)
+
+            // 3. Re-fetch the saved receipt to return it with all generated IDs correctly populated
             val savedEntity = receiptDao.getReceiptById(receiptId).first()
             val savedItems = receiptDao.getItemsByReceiptId(receiptId).first()
             
