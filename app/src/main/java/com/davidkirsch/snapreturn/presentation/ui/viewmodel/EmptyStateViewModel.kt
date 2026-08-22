@@ -125,11 +125,7 @@ class EmptyStateViewModel @Inject constructor(
         )
 
     private val attemptedSyncIds = mutableSetOf<String>()
-    private val syncMutex = Mutex()
-    private val _isSyncing = AtomicBoolean(false)
-    private var isSyncInProgress: Boolean
-        get() = _isSyncing.get()
-        set(value) = _isSyncing.set(value)
+    private val editMutex = Mutex() // Mutex for manual edits only
 
     init {
         // Initialize billing connection immediately to have sub status ready
@@ -326,7 +322,7 @@ class EmptyStateViewModel @Inject constructor(
             val nameChanged = originalTask != null && originalTask.itemName != task.itemName
             
             // 1. OPTIMISTIC UPDATE: Save user's manual changes to Room/Calendar immediately
-            syncMutex.withLock {
+            editMutex.withLock {
                 val eventId = calendarSync.upsertReturnDeadlineEvent(task)
                 val merged = if (eventId != null) task.copy(calendarEventId = eventId) else task
                 attemptedSyncIds.add(merged.id)
@@ -421,77 +417,62 @@ class EmptyStateViewModel @Inject constructor(
     /** Backfills events for tasks created by the scan flow. Safe to call on every emission. */
     fun syncMissingCalendarEvents(force: Boolean = false) {
         val hasPerms = calendarSync.hasCalendarPermissions()
-        android.util.Log.d("EmptyStateViewModel", "Sync triggered. Permissions: $hasPerms, isSyncing: $isSyncInProgress")
+        android.util.Log.d("EmptyStateViewModel", "Sync triggered. Permissions: $hasPerms, isSyncing: ${calendarSync.isSyncInProgress()}")
         
         if (!hasPerms) return
 
-        // CAS-like check to prevent multiple launches before the coroutine starts
-        if (!_isSyncing.compareAndSet(false, true) && !force) {
-            android.util.Log.d("EmptyStateViewModel", "Sync already in progress (atomic check), skipping.")
-            return
-        }
-
         viewModelScope.launch {
-            // Use tryLock to instantly skip if another sync is already in progress
-            if (!syncMutex.tryLock()) {
-                android.util.Log.d("EmptyStateViewModel", "Sync already in progress (mutex locked), skipping.")
-                if (!force) isSyncInProgress = false // Reset atomic flag if we didn't get the lock
-                return@launch
-            }
-            
-            try {
-                // Ensure atomic flag is set (redundant but safe)
-                isSyncInProgress = true
-                
-                // Fetch absolute latest unreturned items from repository to avoid stale state
-                val currentItems = repository.getAllUnreturnedItems().first()
-                val toSync = currentItems.filter { 
-                    val isMissing = it.calendarEventId == null
-                    it.returnPolicyDays >= 0 && // Only sync real items
-                    (isMissing || force) && // Sync if missing OR if force is requested (repair mode)
-                    (force || !attemptedSyncIds.contains(it.id)) 
-                }
-                
-                android.util.Log.d("EmptyStateViewModel", "Found ${toSync.size} items to sync out of ${currentItems.size} total unreturned items (force=$force).")
-                
-                if (toSync.isEmpty()) return@launch
-
-                // Immediately mark these as attempted
-                toSync.forEach { attemptedSyncIds.add(it.id) }
-
-                val syncedItems = mutableListOf<ReceiptItem>()
-                for (task in toSync) {
-                    // Small delay to ensure DB consistency
-                    kotlinx.coroutines.delay(50)
-                    val latestItem = repository.getItemById(task.id.toLongOrNull() ?: -1L)
-                    if (latestItem != null && latestItem.calendarEventId != null) {
-                        continue
+            // Use the Singleton's lock to prevent multiple ViewModels from syncing at once
+            calendarSync.withSyncLock {
+                try {
+                    // Fetch absolute latest unreturned items from repository to avoid stale state
+                    val currentItems = repository.getAllUnreturnedItems().first()
+                    val toSync = currentItems.filter { 
+                        val isMissing = it.calendarEventId == null
+                        it.returnPolicyDays >= 0 && // Only sync real items
+                        (isMissing || force) && // Sync if missing OR if force is requested (repair mode)
+                        (force || !attemptedSyncIds.contains(it.id)) 
                     }
-
-                    android.util.Log.d("EmptyStateViewModel", "Attempting to sync task: ${task.itemName}")
-                    val eventId = calendarSync.upsertReturnDeadlineEvent(task)
-                    if (eventId != null) {
-                        syncedItems.add(task.copy(calendarEventId = eventId))
-                    } else {
-                        attemptedSyncIds.remove(task.id)
-                    }
-                }
-                
-                if (syncedItems.isNotEmpty()) {
-                    android.util.Log.d("EmptyStateViewModel", "Sync complete. Batch updating ${syncedItems.size} items in DB.")
-                    updateReceiptItemsUseCase.execute(syncedItems)
                     
-                    kotlinx.coroutines.delay(300)
-                    calendarSync.notifyCalendarChanged()
-                } else if (toSync.isNotEmpty()) {
-                    android.util.Log.e("EmptyStateViewModel", "Sync attempted but 0 events were created.")
-                    calendarSync.notifyCalendarChanged("Could not create calendar events. Please ensure a calendar account is signed in.")
+                    android.util.Log.d("EmptyStateViewModel", "Found ${toSync.size} items to sync out of ${currentItems.size} total unreturned items (force=$force).")
+                    
+                    if (toSync.isEmpty()) return@withSyncLock
+
+                    // Immediately mark these as attempted
+                    toSync.forEach { attemptedSyncIds.add(it.id) }
+
+                    val syncedItems = mutableListOf<ReceiptItem>()
+                    for (task in toSync) {
+                        // Small delay to ensure DB consistency
+                        kotlinx.coroutines.delay(50)
+                        val latestItem = repository.getItemById(task.id.toLongOrNull() ?: -1L)
+                        if (latestItem != null && latestItem.calendarEventId != null) {
+                            continue
+                        }
+
+                        android.util.Log.d("EmptyStateViewModel", "Attempting to sync task: ${task.itemName}")
+                        val eventId = calendarSync.upsertReturnDeadlineEvent(task)
+                        if (eventId != null) {
+                            syncedItems.add(task.copy(calendarEventId = eventId))
+                        } else {
+                            attemptedSyncIds.remove(task.id)
+                        }
+                    }
+                    
+                    if (syncedItems.isNotEmpty()) {
+                        android.util.Log.d("EmptyStateViewModel", "Sync complete. Batch updating ${syncedItems.size} items in DB.")
+                        updateReceiptItemsUseCase.execute(syncedItems)
+                        
+                        kotlinx.coroutines.delay(300)
+                        calendarSync.notifyCalendarChanged()
+                    } else if (toSync.isNotEmpty() && force) {
+                        // Only show error toast if manually forced and nothing happened
+                        android.util.Log.e("EmptyStateViewModel", "Sync attempted but 0 events were created.")
+                        calendarSync.notifyCalendarChanged("Could not create calendar events. Please ensure a calendar account is signed in.")
+                    }
+                } catch (e: Exception) {
+                    android.util.Log.e("EmptyStateViewModel", "Error during calendar sync", e)
                 }
-            } catch (e: Exception) {
-                android.util.Log.e("EmptyStateViewModel", "Error during calendar sync", e)
-            } finally {
-                isSyncInProgress = false
-                syncMutex.unlock()
             }
         }
     }

@@ -10,13 +10,38 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import com.davidkirsch.snapreturn.domain.model.ReceiptItem
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.ZoneId
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 
 class CalendarSyncManager(private val context: Context) {
     
     private val TAG = "CalendarSyncManager"
+    private val syncMutex = Mutex()
+    private val _isSyncing = AtomicBoolean(false)
+
+    fun isSyncInProgress(): Boolean = _isSyncing.get()
+
+    /**
+     * Executes [block] with a global sync lock to prevent multiple ViewModels
+     * from triggering simultaneous calendar writes.
+     */
+    suspend fun <T> withSyncLock(block: suspend () -> T): T? {
+        if (!_isSyncing.compareAndSet(false, true)) {
+            Log.d(TAG, "Global sync already in progress, skipping.")
+            return null
+        }
+        return try {
+            syncMutex.withLock {
+                block()
+            }
+        } finally {
+            _isSyncing.set(false)
+        }
+    }
 
     fun hasCalendarPermissions(): Boolean {
         fun granted(p: String) =

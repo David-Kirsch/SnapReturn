@@ -37,7 +37,7 @@ fun PaywallBottomSheet(
     onDismiss: () -> Unit,
     billingRepository: BillingRepository,
     activity: Activity,
-    analyticsManager: AnalyticsManager = hiltViewModel<com.davidkirsch.snapreturn.presentation.ui.viewmodel.EmptyStateViewModel>().analyticsManager
+    analyticsManager: AnalyticsManager = hiltViewModel<com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel>().analyticsManager
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val products by billingRepository.products.collectAsState()
