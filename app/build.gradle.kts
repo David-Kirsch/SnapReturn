@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt.android)
+    id("com.google.gms.google-services")
 }
 
 android {
@@ -15,8 +16,8 @@ android {
         applicationId = "com.davidkirsch.snapreturn"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 15
+        versionName = "1.0.15"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -119,7 +120,7 @@ dependencies {
 
     // ML Kit - OCR
     implementation(libs.mlkit.text.recognition)
-    
+
     // Jetpack Graphics Path - Compose graphics (with 16KB alignment support)
     implementation(libs.androidx.graphics.path)
 
@@ -159,15 +160,38 @@ dependencies {
 
     // Testing
     testImplementation(libs.junit)
+    testImplementation(libs.mockk)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.turbine)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
-    
+
     // Debug
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     //konfetti
     implementation("nl.dionsegijn:konfetti-compose:2.0.4")
+
+    //Firebase
+    implementation("com.google.firebase:firebase-analytics")
+    // Import the Firebase BoM
+    implementation(platform("com.google.firebase:firebase-bom:34.17.0"))
+
+    // Firebase Authentication
+    implementation("com.google.firebase:firebase-auth")
+    // Cloud Firestore
+    implementation("com.google.firebase:firebase-firestore")
+    // Firebase Storage
+    implementation("com.google.firebase:firebase-storage")
+
+    // Credential Manager libraries for Google Sign-In
+    implementation("androidx.credentials:credentials:1.3.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
+
+    // Google Play Billing
+    implementation(libs.billing.ktx)
 }

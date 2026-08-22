@@ -4,11 +4,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.davidkirsch.snapreturn.data.repository.FirestoreRepository
 import com.davidkirsch.snapreturn.data.repository.ReceiptRepository
 import com.davidkirsch.snapreturn.domain.model.ReceiptItem
 import com.davidkirsch.snapreturn.presentation.utils.BarcodeManager
 import com.davidkirsch.snapreturn.domain.usecase.GetUpcomingDeadlinesUseCase
 import com.davidkirsch.snapreturn.domain.usecase.UpdateReceiptItemUseCase
+import com.davidkirsch.snapreturn.domain.usecase.UpdateReceiptItemsUseCase
 import com.davidkirsch.snapreturn.domain.usecase.DeleteReceiptItemUseCase
 import com.davidkirsch.snapreturn.domain.usecase.MarkItemAsReturnedUseCase
 import com.davidkirsch.snapreturn.presentation.ui.screens.NavigationItem
@@ -29,13 +31,17 @@ import javax.inject.Inject
 class EmptyStateViewModel @Inject constructor(
     private val getUpcomingDeadlinesUseCase: GetUpcomingDeadlinesUseCase,
     private val updateReceiptItemUseCase: UpdateReceiptItemUseCase,
+    private val updateReceiptItemsUseCase: UpdateReceiptItemsUseCase,
     private val calendarSync: CalendarSyncManager,
     private val deleteReceiptItemUseCase: DeleteReceiptItemUseCase,
     private val markItemAsReturnedUseCase: MarkItemAsReturnedUseCase,
     private val repository: ReceiptRepository,
     private val receiptParser: com.davidkirsch.snapreturn.data.local.dao.GeminiReceiptParser,
+    private val billingRepository: com.davidkirsch.snapreturn.data.repository.BillingRepository,
     val barcodeManager: BarcodeManager
 ) : ViewModel() {
+
+    val isSubscribed = billingRepository.isSubscribed
 
     private val _selectedNavigationItem = MutableStateFlow<NavigationItem?>(
         NavigationItem(
@@ -56,11 +62,23 @@ class EmptyStateViewModel @Inject constructor(
     private val _selectedCategoryFilter = MutableStateFlow("All")
     val selectedCategoryFilter: StateFlow<String> = _selectedCategoryFilter.asStateFlow()
 
-    private val _selectedTaskForEdit = MutableStateFlow<ReceiptItem?>(null)
-    val selectedTaskForEdit: StateFlow<ReceiptItem?> = _selectedTaskForEdit.asStateFlow()
+    private val _selectedTaskIdForEdit = MutableStateFlow<String?>(null)
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val selectedTaskForEdit: StateFlow<ReceiptItem?> = _selectedTaskIdForEdit
+        .flatMapLatest { id ->
+            if (id == null) flowOf(null)
+            else tasks.map { list -> list.find { it.id == id } }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    private val _selectedTaskForView = MutableStateFlow<ReceiptItem?>(null)
-    val selectedTaskForView: StateFlow<ReceiptItem?> = _selectedTaskForView.asStateFlow()
+    private val _selectedTaskIdForView = MutableStateFlow<String?>(null)
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val selectedTaskForView: StateFlow<ReceiptItem?> = _selectedTaskIdForView
+        .flatMapLatest { id ->
+            if (id == null) flowOf(null)
+            else tasks.map { list -> list.find { it.id == id } }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     private val _selectedTaskIdForWarranty = MutableStateFlow<String?>(null)
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -92,6 +110,12 @@ class EmptyStateViewModel @Inject constructor(
                 includeReturned = true
             ) 
         }
+        .debounce(250) // Prevent rapid UI flickers during batch operations
+        .distinctUntilChanged() // Only emit if the list actually changed
+        .map { items -> 
+            // Sort by createdAt ASC for consistent free-tier slot determination (First item is always free)
+            items.sortedBy { it.createdAt } 
+        }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
@@ -106,6 +130,9 @@ class EmptyStateViewModel @Inject constructor(
         set(value) = _isSyncing.set(value)
 
     init {
+        // Initialize billing connection immediately to have sub status ready
+        billingRepository.startConnection()
+
         // Auto-sync items to calendar if permissions are already granted
         tasks
             .debounce(400) // Gate rapid re-emissions from Room during multi-item updates
@@ -134,8 +161,8 @@ class EmptyStateViewModel @Inject constructor(
         
         if (resetOverlays) {
             // Reset detail card states
-            _selectedTaskForEdit.value = null
-            _selectedTaskForView.value = null
+            _selectedTaskIdForEdit.value = null
+            _selectedTaskIdForView.value = null
             _selectedTaskIdForWarranty.value = null
         }
     }
@@ -173,11 +200,11 @@ class EmptyStateViewModel @Inject constructor(
     }
 
     fun selectTaskForEdit(task: ReceiptItem?) {
-        _selectedTaskForEdit.value = task
+        _selectedTaskIdForEdit.value = task?.id
     }
 
     fun selectTaskForView(task: ReceiptItem?) {
-        _selectedTaskForView.value = task
+        _selectedTaskIdForView.value = task?.id
     }
 
     fun selectTaskForWarranty(task: ReceiptItem?) {
@@ -220,8 +247,8 @@ class EmptyStateViewModel @Inject constructor(
                         type = com.davidkirsch.snapreturn.domain.model.CoverageType.CREDIT_CARD_EXTENDED,
                         providerName = "Credit Card Extended Protection",
                         durationMonths = 12,
-                        startDate = cardStart,
-                        expiryDate = cardStart.plusMonths(12),
+                        startDateString = cardStart.toString(),
+                        expiryDateString = cardStart.plusMonths(12).toString(),
                         coversAccidental = false,
                         requirements = listOf("Itemized Store Receipt", "Monthly Credit Card Statement", "Original Manufacturer Warranty Terms"),
                         claimSteps = listOf("Obtain manufacturer repair/denial estimate", "Export proof of purchase from SnapReturn", "Submit claim via your card issuer portal"),
@@ -258,8 +285,8 @@ class EmptyStateViewModel @Inject constructor(
                         type = com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED,
                         providerName = warranty.provider_name ?: task.merchantName,
                         durationMonths = warranty.warranty_months,
-                        startDate = task.purchaseDate,
-                        expiryDate = mfrExpiry,
+                        startDateString = task.purchaseDateString,
+                        expiryDateString = mfrExpiry.toString(),
                         claimPortalUrl = warranty.claim_url,
                         supportPhone = warranty.support_phone,
                         coversAccidental = false,
@@ -279,7 +306,7 @@ class EmptyStateViewModel @Inject constructor(
                         claimSteps = warranty.claim_steps,
                         whatIsCovered = warranty.covered_summary,
                         whatIsExcluded = warranty.exclusions_summary,
-                        warrantyExpiryDate = mfrExpiry,
+                        warrantyExpiryDateString = mfrExpiry.toString(),
                         coverageLayers = (task.coverageLayers.filter { it.type != com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED }) + primaryLayer
                     )
                     updateReceiptItemUseCase.execute(updatedTask)
@@ -296,90 +323,95 @@ class EmptyStateViewModel @Inject constructor(
             val originalTask = tasks.value.find { it.id == task.id }
             val nameChanged = originalTask != null && originalTask.itemName != task.itemName
             
-            var finalTask = task
-            
-            if (nameChanged) {
-                try {
-                    // 1. Trigger detailed warranty lookup for the new name
-                    val warranty = receiptParser.findDetailedWarrantyInfo(
-                        task.itemName,
-                        task.merchantName,
-                        task.category
-                    )
-                    
-                    if (warranty.warranty_months > 0) {
-                        val mfrExpiry = task.purchaseDate.plusMonths(warranty.warranty_months.toLong())
-                        
-                        val primaryLayer = com.davidkirsch.snapreturn.domain.model.CoverageLayer(
-                            type = com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED,
-                            providerName = warranty.provider_name ?: task.merchantName,
-                            durationMonths = warranty.warranty_months,
-                            startDate = task.purchaseDate,
-                            expiryDate = mfrExpiry,
-                            claimPortalUrl = warranty.claim_url,
-                            supportPhone = warranty.support_phone,
-                            coversAccidental = false,
-                            requirements = warranty.requirements,
-                            claimSteps = warranty.claim_steps,
-                            coveredSummary = warranty.covered_summary,
-                            exclusionsSummary = warranty.exclusions_summary
-                        )
-
-                        val returnLayer = if (task.returnPolicyDays >= 0) {
-                            com.davidkirsch.snapreturn.domain.model.CoverageLayer(
-                                type = com.davidkirsch.snapreturn.domain.model.CoverageType.RETAILER_RETURN,
-                                providerName = task.merchantName,
-                                durationMonths = 0,
-                                startDate = task.purchaseDate,
-                                expiryDate = task.returnDeadlineDate,
-                                claimPortalUrl = null,
-                                supportPhone = null,
-                                coversAccidental = true,
-                                requirements = listOf("Original Receipt", "Original Packaging"),
-                                claimSteps = listOf("Bring item and receipt to store", "Request full refund or exchange")
-                            )
-                        } else null
-
-                        finalTask = finalTask.copy(
-                            hasWarranty = true,
-                            warrantyMonths = warranty.warranty_months,
-                            warrantyType = warranty.warranty_type,
-                            warrantyProviderName = warranty.provider_name,
-                            claimPortalUrl = warranty.claim_url,
-                            supportPhone = warranty.support_phone,
-                            requiredForClaim = warranty.requirements,
-                            claimSteps = warranty.claim_steps,
-                            whatIsCovered = warranty.covered_summary,
-                            whatIsExcluded = warranty.exclusions_summary,
-                            warrantyExpiryDate = mfrExpiry,
-                            coverageLayers = listOfNotNull(returnLayer, primaryLayer),
-                            // CRITICAL: Always preserve the existing serial number during automatic updates.
-                            serialNumber = task.serialNumber 
-                        )
-                    }
-
-                    // 2. Also re-verify return policy if it wasn't manually edited
-                    if (!task.isDeadlineManuallyEdited) {
-                        val policyResult = receiptParser.findReturnPolicy(task.itemName, task.merchantName)
-                        if (policyResult.returnDays > 0) {
-                            finalTask = finalTask.copy(
-                                returnPolicyDays = policyResult.returnDays,
-                                returnDeadlineDate = task.purchaseDate.plusDays(policyResult.returnDays.toLong()),
-                                confidence = policyResult.confidence
-                            )
-                        }
-                    }
-                } catch (e: Exception) {
-                    android.util.Log.e("EmptyStateViewModel", "Error re-fetching info for ${task.itemName}", e)
-                }
-            }
-
-            // Lock during manual save as well to prevent overlapping with auto-sync
+            // 1. OPTIMISTIC UPDATE: Save user's manual changes to Room/Calendar immediately
             syncMutex.withLock {
-                val eventId = calendarSync.upsertReturnDeadlineEvent(finalTask)
-                val merged = if (eventId != null) finalTask.copy(calendarEventId = eventId) else finalTask
+                val eventId = calendarSync.upsertReturnDeadlineEvent(task)
+                val merged = if (eventId != null) task.copy(calendarEventId = eventId) else task
                 attemptedSyncIds.add(merged.id)
                 updateReceiptItemUseCase.execute(merged)
+            }
+            
+            // 2. BACKGROUND ENHANCEMENT: If the name changed, fetch new AI info without blocking the UI
+            if (nameChanged) {
+                launch { // Use a child coroutine so it doesn't block the optimistic update feedback
+                    try {
+                        var enhancedTask = task
+                        
+                        // Fetch detailed warranty lookup for the new name
+                        val warranty = receiptParser.findDetailedWarrantyInfo(
+                            task.itemName,
+                            task.merchantName,
+                            task.category
+                        )
+                        
+                        if (warranty.warranty_months > 0) {
+                            val mfrExpiry = task.purchaseDate.plusMonths(warranty.warranty_months.toLong())
+                            
+                            val primaryLayer = com.davidkirsch.snapreturn.domain.model.CoverageLayer(
+                                type = com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED,
+                                providerName = warranty.provider_name ?: task.merchantName,
+                                durationMonths = warranty.warranty_months,
+                                startDateString = task.purchaseDateString,
+                                expiryDateString = mfrExpiry.toString(),
+                                claimPortalUrl = warranty.claim_url,
+                                supportPhone = warranty.support_phone,
+                                coversAccidental = false,
+                                requirements = warranty.requirements,
+                                claimSteps = warranty.claim_steps,
+                                coveredSummary = warranty.covered_summary,
+                                exclusionsSummary = warranty.exclusions_summary
+                            )
+
+                            val returnLayer = if (task.returnPolicyDays >= 0) {
+                                com.davidkirsch.snapreturn.domain.model.CoverageLayer(
+                                    type = com.davidkirsch.snapreturn.domain.model.CoverageType.RETAILER_RETURN,
+                                    providerName = task.merchantName,
+                                    durationMonths = 0,
+                                    startDateString = task.purchaseDateString,
+                                    expiryDateString = task.returnDeadlineDateString,
+                                    claimPortalUrl = null,
+                                    supportPhone = null,
+                                    coversAccidental = true,
+                                    requirements = listOf("Original Receipt", "Original Packaging"),
+                                    claimSteps = listOf("Bring item and receipt to store", "Request full refund or exchange")
+                                )
+                            } else null
+
+                            enhancedTask = enhancedTask.copy(
+                                hasWarranty = true,
+                                warrantyMonths = warranty.warranty_months,
+                                warrantyType = warranty.warranty_type,
+                                warrantyProviderName = warranty.provider_name,
+                                claimPortalUrl = warranty.claim_url,
+                                supportPhone = warranty.support_phone,
+                                requiredForClaim = warranty.requirements,
+                                claimSteps = warranty.claim_steps,
+                                whatIsCovered = warranty.covered_summary,
+                                whatIsExcluded = warranty.exclusions_summary,
+                                warrantyExpiryDateString = mfrExpiry.toString(),
+                                coverageLayers = listOfNotNull(returnLayer, primaryLayer)
+                            )
+                        }
+
+                        // Also re-verify return policy if it wasn't manually edited
+                        if (!task.isDeadlineManuallyEdited) {
+                            val policyResult = receiptParser.findReturnPolicy(task.itemName, task.merchantName)
+                            if (policyResult.returnDays > 0) {
+                                enhancedTask = enhancedTask.copy(
+                                    returnPolicyDays = policyResult.returnDays,
+                                    returnDeadlineDateString = task.purchaseDate.plusDays(policyResult.returnDays.toLong()).toString(),
+                                    confidence = policyResult.confidence
+                                )
+                            }
+                        }
+                        
+                        // Update Room again with the AI-enhanced data
+                        updateReceiptItemUseCase.execute(enhancedTask)
+                        
+                    } catch (e: Exception) {
+                        android.util.Log.e("EmptyStateViewModel", "Error background-fetching info for ${task.itemName}", e)
+                    }
+                }
             }
         }
     }
@@ -422,28 +454,32 @@ class EmptyStateViewModel @Inject constructor(
                 
                 if (toSync.isEmpty()) return@launch
 
-                // Immediately mark these as attempted to block any quick re-emissions from Room
+                // Immediately mark these as attempted
                 toSync.forEach { attemptedSyncIds.add(it.id) }
 
-                var successCount = 0
+                val syncedItems = mutableListOf<ReceiptItem>()
                 for (task in toSync) {
+                    // Small delay to ensure DB consistency
+                    kotlinx.coroutines.delay(50)
+                    val latestItem = repository.getItemById(task.id.toLongOrNull() ?: -1L)
+                    if (latestItem != null && latestItem.calendarEventId != null) {
+                        continue
+                    }
+
                     android.util.Log.d("EmptyStateViewModel", "Attempting to sync task: ${task.itemName}")
                     val eventId = calendarSync.upsertReturnDeadlineEvent(task)
                     if (eventId != null) {
-                        android.util.Log.d("EmptyStateViewModel", "Successfully synced task ${task.itemName} with event ID: $eventId")
-                        // Update the DB here
-                        updateReceiptItemUseCase.execute(task.copy(calendarEventId = eventId))
-                        successCount++
+                        syncedItems.add(task.copy(calendarEventId = eventId))
                     } else {
-                        android.util.Log.e("EmptyStateViewModel", "Failed to sync task: ${task.itemName}")
                         attemptedSyncIds.remove(task.id)
                     }
                 }
                 
-                if (successCount > 0) {
-                    android.util.Log.d("EmptyStateViewModel", "Sync complete. Total success: $successCount. Showing toast.")
-                    // Use a small delay before notifying to ensure DB updates have propagated and UI is ready
-                    kotlinx.coroutines.delay(500)
+                if (syncedItems.isNotEmpty()) {
+                    android.util.Log.d("EmptyStateViewModel", "Sync complete. Batch updating ${syncedItems.size} items in DB.")
+                    updateReceiptItemsUseCase.execute(syncedItems)
+                    
+                    kotlinx.coroutines.delay(300)
                     calendarSync.notifyCalendarChanged()
                 } else if (toSync.isNotEmpty()) {
                     android.util.Log.e("EmptyStateViewModel", "Sync attempted but 0 events were created.")
@@ -511,7 +547,7 @@ class EmptyStateViewModel @Inject constructor(
                 id = "${System.currentTimeMillis()}",
                 merchantName = merchantName,
                 merchantAddress = null,
-                purchaseDate = java.time.LocalDate.now(),
+                purchaseDateString = java.time.LocalDate.now().toString(),
                 totalAmount = price,
                 items = emptyList(),
                 imageUri = null,
@@ -527,14 +563,14 @@ class EmptyStateViewModel @Inject constructor(
                 quantity = 1,
                 unitPrice = price,
                 totalPrice = price,
-                returnDeadlineDate = deadlineDate,
+                returnDeadlineDateString = deadlineDate.toString(),
                 returnPolicyDays = java.time.temporal.ChronoUnit.DAYS.between(
                     java.time.LocalDate.now(),
                     deadlineDate
                 ).toInt(),
                 category = category,
                 merchantName = merchantName,
-                purchaseDate = java.time.LocalDate.now(),
+                purchaseDateString = java.time.LocalDate.now().toString(),
                 isDeadlineManuallyEdited = true,
                 notes = "Added manually"
             )
@@ -556,7 +592,7 @@ class EmptyStateViewModel @Inject constructor(
                 id = "test_${System.currentTimeMillis()}",
                 merchantName = "Test Electronics Store",
                 merchantAddress = null,
-                purchaseDate = today.minusMonths(11), // Purchased 11 months ago
+                purchaseDateString = today.minusMonths(11).toString(), // Purchased 11 months ago
                 totalAmount = 499.99,
                 items = emptyList(),
                 imageUri = null,
@@ -572,15 +608,15 @@ class EmptyStateViewModel @Inject constructor(
                 quantity = 1,
                 unitPrice = 499.99,
                 totalPrice = 499.99,
-                returnDeadlineDate = today.minusDays(1), // Already expired return policy
+                returnDeadlineDateString = today.minusDays(1).toString(), // Already expired return policy
                 returnPolicyDays = 14,
                 category = "Electronics",
                 merchantName = receipt.merchantName,
-                purchaseDate = receipt.purchaseDate,
+                purchaseDateString = receipt.purchaseDateString,
                 hasWarranty = true,
                 warrantyMonths = 12,
                 warrantyType = "MANUFACTURER",
-                warrantyExpiryDate = expiryDate,
+                warrantyExpiryDateString = expiryDate.toString(),
                 notes = "Test item for 30-day warranty reminder."
             )
 

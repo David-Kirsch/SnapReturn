@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.davidkirsch.snapreturn.data.local.dao.GeminiReceiptParser
+import com.davidkirsch.snapreturn.data.repository.FirestoreRepository
+import com.davidkirsch.snapreturn.data.repository.StorageRepository
 import com.davidkirsch.snapreturn.domain.model.Receipt
 import com.davidkirsch.snapreturn.domain.model.ReceiptItem
 import com.davidkirsch.snapreturn.domain.usecase.ScanReceiptUseCase
@@ -41,7 +43,9 @@ class ScanViewModel @Inject constructor(
     private val saveReceiptUseCase: SaveReceiptWithSelectedItemsUseCase,
     private val imageManager: ReceiptImageManager,
     private val barcodeManager: BarcodeManager,
-    private val receiptParser: GeminiReceiptParser
+    private val receiptParser: GeminiReceiptParser,
+    private val firestoreRepository: FirestoreRepository,
+    private val storageRepository: StorageRepository
 ) : ViewModel() {
 
     private val _scanState = MutableStateFlow<ScanState>(ScanState.Idle)
@@ -109,17 +113,31 @@ class ScanViewModel @Inject constructor(
             return
         }
 
-        _scanState.value = ScanState.SavingItems("Fetching return policies...")
+        _scanState.value = ScanState.SavingItems("Uploading receipt image...")
         viewModelScope.launch {
             try {
-                // Call Google Search for each item's return policy in parallel ONLY if not already found in initial scan
+                // 1. Upload local image to Firebase Storage if it exists
+                val localImageUri = currentState.receipt.imageUri
+                val cloudImageUrl = if (localImageUri != null) {
+                    val uploadResult = storageRepository.uploadReceiptImage(
+                        android.net.Uri.parse(localImageUri),
+                        "receipt_${System.currentTimeMillis()}"
+                    )
+                    uploadResult.getOrNull() ?: localImageUri // Fallback to local if upload fails (though better to handle error)
+                } else {
+                    null
+                }
+
+                _scanState.value = ScanState.SavingItems("Fetching return policies...")
+
+                // 2. Call Google Search for each item's return policy in parallel ONLY if not already found in initial scan
                 val itemsWithSearchPolicies = selectedItems.map { item ->
                     async {
                         // Ensure all items inherit the receipt's global metadata (image, barcode)
                         val baseItem = item.copy(
                             merchantName = merchantName,
-                            purchaseDate = purchaseDate,
-                            imageUri = currentState.receipt.imageUri,
+                            purchaseDateString = purchaseDate.toString(),
+                            imageUri = cloudImageUrl,
                             barcodeValue = currentState.receipt.barcodeValue,
                             barcodeFormat = currentState.receipt.barcodeFormat
                         )
@@ -128,9 +146,9 @@ class ScanViewModel @Inject constructor(
                             // Return policy was already explicitly printed on the receipt and extracted
                             // Update deadline based on new purchase date if needed
                             baseItem.copy(
-                                returnDeadlineDate = purchaseDate.plusDays(item.returnPolicyDays.toLong()),
+                                returnDeadlineDateString = purchaseDate.plusDays(item.returnPolicyDays.toLong()).toString(),
                                 // Ensure warranty expiry is also relative to purchase date if manually adjusted duration
-                                warrantyExpiryDate = if (item.hasWarranty) purchaseDate.plusMonths(item.warrantyMonths.toLong()) else null
+                                warrantyExpiryDateString = if (item.hasWarranty) purchaseDate.plusMonths(item.warrantyMonths.toLong()).toString() else null
                             )
                         } else {
                             // No policy found on receipt, perform follow-up AI search
@@ -138,20 +156,21 @@ class ScanViewModel @Inject constructor(
                             val returnDays = policyResult.returnDays
                             baseItem.copy(
                                 returnPolicyDays = returnDays,
-                                returnDeadlineDate = purchaseDate.plusDays(returnDays.toLong()),
+                                returnDeadlineDateString = purchaseDate.plusDays(returnDays.toLong()).toString(),
                                 notes = policyResult.notes,
                                 confidence = policyResult.confidence,
                                 // Ensure warranty expiry is also relative to purchase date
-                                warrantyExpiryDate = if (item.hasWarranty) purchaseDate.plusMonths(item.warrantyMonths.toLong()) else null
+                                warrantyExpiryDateString = if (item.hasWarranty) purchaseDate.plusMonths(item.warrantyMonths.toLong()).toString() else null
                             )
                         }
                     }
                 }.awaitAll()
 
-                // Update receipt with edited merchant name, purchase date and selected items
+                // 3. Update receipt with edited merchant name, purchase date and selected items
                 val updatedReceipt = currentState.receipt.copy(
                     merchantName = merchantName,
-                    purchaseDate = purchaseDate,
+                    purchaseDateString = purchaseDate.toString(),
+                    imageUri = cloudImageUrl,
                     items = itemsWithSearchPolicies
                 )
 
@@ -159,6 +178,16 @@ class ScanViewModel @Inject constructor(
                 val result = saveReceiptUseCase.execute(updatedReceipt, emptySet())
                 if (result.isSuccess) {
                     val saved = result.getOrNull()!!
+                    
+                    // Also sync to Cloud Firestore
+                    viewModelScope.launch {
+                        try {
+                            firestoreRepository.saveReceipt(saved)
+                        } catch (e: Exception) {
+                            android.util.Log.e("ScanViewModel", "Failed to sync to cloud: ${e.message}")
+                        }
+                    }
+                    
                     android.util.Log.d("ScanViewModel", "Successfully saved receipt with ${saved.items.size} items. Transitioning to success.")
                     _scanState.value = ScanState.ScanSuccess(saved)
                 } else {

@@ -9,6 +9,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -16,8 +19,12 @@ import androidx.navigation.compose.rememberNavController
 import com.davidkirsch.snapreturn.data.local.PreferenceManager
 import com.davidkirsch.snapreturn.presentation.ui.screens.HomeScreen
 import com.davidkirsch.snapreturn.presentation.ui.screens.SplashScreen
+import com.davidkirsch.snapreturn.presentation.ui.screens.auth.EmailAuthScreen
 import com.davidkirsch.snapreturn.presentation.ui.screens.onboarding.*
+import com.davidkirsch.snapreturn.presentation.ui.viewmodel.EmailAuthViewModel
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.EmptyStateViewModel
+import com.davidkirsch.snapreturn.presentation.ui.viewmodel.SettingsViewModel
+import com.davidkirsch.snapreturn.presentation.ui.viewmodel.SplashViewModel
 import com.davidkirsch.snapreturn.ui.theme.SnapReturnTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -45,6 +52,7 @@ class MainActivity : ComponentActivity() {
 fun AppNavigation(preferenceManager: PreferenceManager) {
     val navController = rememberNavController()
     val homeViewModel: EmptyStateViewModel = hiltViewModel()
+    val splashViewModel: SplashViewModel = hiltViewModel()
     
     val calendarPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -58,6 +66,9 @@ fun AppNavigation(preferenceManager: PreferenceManager) {
 
     NavHost(navController = navController, startDestination = "splash") {
         composable("splash") {
+            LaunchedEffect(Unit) {
+                splashViewModel.initialize()
+            }
             SplashScreen(
                 onTimeout = {
                     val isCompleted = preferenceManager.onboardingCompleted
@@ -93,7 +104,21 @@ fun AppNavigation(preferenceManager: PreferenceManager) {
         // Main App Flow
         composable("home") {
             HomeScreen(
-                viewModel = homeViewModel
+                viewModel = homeViewModel,
+                onNavigateToEmailAuth = { navController.navigate("email_auth") }
+            )
+        }
+
+        composable("email_auth") {
+            val emailAuthViewModel: EmailAuthViewModel = hiltViewModel()
+            val settingsViewModel: SettingsViewModel = hiltViewModel()
+            val authState by settingsViewModel.authState.collectAsState()
+            
+            EmailAuthScreen(
+                viewModel = emailAuthViewModel,
+                authState = authState,
+                onBack = { navController.popBackStack() },
+                onSuccess = { navController.popBackStack() }
             )
         }
     }

@@ -6,18 +6,22 @@ import com.davidkirsch.snapreturn.data.local.dao.ReceiptDao
 import com.davidkirsch.snapreturn.domain.model.Receipt
 import com.davidkirsch.snapreturn.domain.model.ReceiptItem
 import com.davidkirsch.snapreturn.presentation.utils.ReceiptImageManager
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 class ReceiptRepositoryImpl @Inject constructor(
     private val receiptDao: ReceiptDao,
     private val geminiParser: GeminiReceiptParser,
-    private val imageManager: ReceiptImageManager
+    private val imageManager: ReceiptImageManager,
+    private val firestoreRepository: FirestoreRepository,
+    private val storageRepository: StorageRepository
 ) : ReceiptRepository {
+
+    private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     // Updated to take a Bitmap and invoke parseReceiptImage
     override suspend fun scanReceipt(bitmap: Bitmap): Result<Receipt> = withContext(Dispatchers.IO) {
@@ -49,26 +53,39 @@ class ReceiptRepositoryImpl @Inject constructor(
     }
 
     /**
-     * Overload for when Receipt object is already parsed
+     * Overload for when Receipt object is already parsed.
+     * Reconciles items to handle deletions within a receipt.
      */
     override suspend fun scanReceipt(receipt: Receipt): Result<Receipt> = withContext(Dispatchers.IO) {
         try {
             val receiptEntity = receipt.toEntity()
-            val receiptId = receiptDao.insertReceipt(receiptEntity)
+            val itemEntities = receipt.items.map { it.toEntity(receiptEntity.id) }
 
-            val itemEntities = receipt.items.map { it.toEntity(receiptId) }
-            val itemIds = if (itemEntities.isNotEmpty()) {
-                receiptDao.insertReceiptItems(itemEntities)
-            } else {
-                emptyList()
-            }
+            // Perform atomic upsert of receipt and its items
+            val receiptId = receiptDao.upsertReceiptWithItems(receiptEntity, itemEntities)
 
-            // Return the receipt with items updated to have their database IDs
-            val itemsWithIds = receipt.items.zip(itemIds).map { (item, id) ->
-                item.copy(id = id.toString())
+            // Handle Item Reconciliation: 
+            // Delete local items that are NOT in the incoming cloud receipt.
+            val cloudItemIds = receipt.items.mapNotNull { it.id.toLongOrNull() }.toSet()
+            val localItemEntities = receiptDao.getItemsByReceiptId(receiptId).first()
+            for (localItem in localItemEntities) {
+                if (!cloudItemIds.contains(localItem.id)) {
+                    android.util.Log.d("ReceiptRepo", "Sync: Deleting orphaned item ${localItem.id} from receipt $receiptId")
+                    receiptDao.deleteReceiptItem(localItem)
+                }
             }
             
-            Result.success(receipt.copy(id = receiptId.toString(), items = itemsWithIds))
+            // Re-fetch the saved receipt to return it with all generated IDs correctly populated
+            val savedEntity = receiptDao.getReceiptById(receiptId).first()
+            val savedItems = receiptDao.getItemsByReceiptId(receiptId).first()
+            
+            if (savedEntity != null) {
+                Result.success(savedEntity.toDomainModel().copy(
+                    items = savedItems.map { it.toDomainModel() }
+                ))
+            } else {
+                Result.failure(Exception("Failed to retrieve saved receipt"))
+            }
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -78,6 +95,10 @@ class ReceiptRepositoryImpl @Inject constructor(
         receiptDao.getReceiptById(receiptId).map { entity ->
             entity?.toDomainModel()
         }
+
+    override suspend fun getItemById(itemId: Long): ReceiptItem? = withContext(Dispatchers.IO) {
+        receiptDao.getReceiptItemById(itemId).firstOrNull()?.toDomainModel()
+    }
 
     override fun getAllReceipts(): Flow<List<Receipt>> =
         receiptDao.getAllReceipts().map { entities ->
@@ -91,6 +112,16 @@ class ReceiptRepositoryImpl @Inject constructor(
         try {
             val entity = receipt.toEntity()
             receiptDao.updateReceipt(entity)
+            
+            // NON-BLOCKING CLOUD SYNC
+            repositoryScope.launch {
+                try {
+                    firestoreRepository.saveReceipt(receipt)
+                } catch (e: Exception) {
+                    android.util.Log.e("ReceiptRepo", "Cloud sync failed on updateReceipt", e)
+                }
+            }
+            
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -99,8 +130,41 @@ class ReceiptRepositoryImpl @Inject constructor(
 
     override suspend fun updateReceiptItem(item: ReceiptItem): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            val entity = item.toEntity(item.receiptId.toLongOrNull() ?: 0)
+            val receiptIdLong = item.receiptId.toLongOrNull() ?: 0L
+            val entity = item.toEntity(receiptIdLong)
             receiptDao.updateReceiptItem(entity)
+            
+            // Update parent receipt timestamp to trigger sync on other devices
+            receiptDao.updateReceiptTimestamp(receiptIdLong, System.currentTimeMillis())
+            
+            // NON-BLOCKING CLOUD SYNC
+            repositoryScope.launch {
+                syncReceiptToCloud(receiptIdLong)
+            }
+            
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun updateReceiptItems(items: List<ReceiptItem>): Result<Unit> = withContext(Dispatchers.IO) {
+        if (items.isEmpty()) return@withContext Result.success(Unit)
+        try {
+            val entities = items.map { it.toEntity(it.receiptId.toLongOrNull() ?: 0L) }
+            receiptDao.updateReceiptItems(entities)
+
+            // Sync all affected receipts to cloud
+            val receiptIds = items.map { it.receiptId.toLongOrNull() ?: 0L }.distinct()
+            val now = System.currentTimeMillis()
+            receiptIds.forEach { receiptId ->
+                receiptDao.updateReceiptTimestamp(receiptId, now)
+            }
+
+            repositoryScope.launch {
+                receiptIds.forEach { syncReceiptToCloud(it) }
+            }
+
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
@@ -109,9 +173,14 @@ class ReceiptRepositoryImpl @Inject constructor(
 
     override suspend fun deleteReceipt(receiptId: Long): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            receiptDao.getReceiptById(receiptId).collect { entity ->
-                if (entity != null) {
-                    receiptDao.deleteReceipt(entity)
+            val entity = receiptDao.getReceiptById(receiptId).firstOrNull()
+            if (entity != null) {
+                receiptDao.deleteReceipt(entity)
+                // Sync to cloud
+                try {
+                    firestoreRepository.deleteReceipt(receiptId.toString())
+                } catch (e: Exception) {
+                    android.util.Log.e("ReceiptRepo", "Cloud deletion failed", e)
                 }
             }
             Result.success(Unit)
@@ -122,19 +191,51 @@ class ReceiptRepositoryImpl @Inject constructor(
 
     override suspend fun deleteReceiptItem(itemId: Long): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            // 1. Get the item first to check for imageUri
+            // 1. Get the item first to check for imageUri and parent receipt
             val entity = receiptDao.getReceiptItemById(itemId).firstOrNull()
             if (entity != null) {
                 val uri = entity.imageUri
+                val receiptId = entity.receiptId
                 
                 // 2. Delete from database
                 receiptDao.deleteReceiptItem(entity)
                 
-                // 3. If there was an image, check if it's still used by other items
+                // 3. Cleanup parent receipt if no items left or sync update
+                val remainingItemsCount = receiptDao.getItemCountByReceiptId(receiptId)
+                if (remainingItemsCount == 0) {
+                    receiptDao.getReceiptById(receiptId).firstOrNull()?.let { receipt ->
+                        receiptDao.deleteReceipt(receipt)
+                        // Trigger cloud deletion for the parent receipt
+                        try {
+                            firestoreRepository.deleteReceipt(receiptId.toString())
+                        } catch (e: Exception) {
+                            android.util.Log.e("ReceiptRepo", "Failed to delete from cloud: ${e.message}")
+                        }
+                    }
+                } else {
+                    // CRITICAL: If there are still items left, we MUST update Firestore 
+                    // to remove the deleted item from the cloud version.
+                    receiptDao.updateReceiptTimestamp(receiptId, System.currentTimeMillis())
+                    repositoryScope.launch {
+                        syncReceiptToCloud(receiptId)
+                    }
+                }
+                
+                // 4. If there was an image, check if it's still used by other items
                 if (uri != null) {
                     val count = receiptDao.countItemsWithImageUri(uri)
                     if (count == 0) {
-                        imageManager.deleteReceiptImage(uri)
+                        if (uri.startsWith("http")) {
+                            // Delete from Firebase Storage
+                            try {
+                                storageRepository.deleteImage(uri)
+                            } catch (e: Exception) {
+                                android.util.Log.e("ReceiptRepo", "Failed to delete from storage: ${e.message}")
+                            }
+                        } else {
+                            // Delete local file
+                            imageManager.deleteReceiptImage(uri)
+                        }
                     }
                 }
             }
@@ -153,11 +254,22 @@ class ReceiptRepositoryImpl @Inject constructor(
                     returnedAt = System.currentTimeMillis(),
                     originalCategory = entity.category,
                     category = "Returned Items",
-                    calendarEventId = null
+                    calendarEventId = null,
+                    updatedAt = System.currentTimeMillis()
                 )
                 receiptDao.updateReceiptItem(updated)
+                
+                // Update parent receipt timestamp to trigger sync on other devices
+                receiptDao.updateReceiptTimestamp(receiptId, System.currentTimeMillis())
+
+                // NON-BLOCKING CLOUD SYNC
+                repositoryScope.launch {
+                    syncReceiptToCloud(receiptId)
+                }
+                Result.success(Unit)
+            } else {
+                Result.failure(Exception("Item with ID $itemId not found"))
             }
-            Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
         }
@@ -173,11 +285,22 @@ class ReceiptRepositoryImpl @Inject constructor(
                         returnedAt = System.currentTimeMillis(),
                         originalCategory = entity.category,
                         category = "Returned Items",
-                        calendarEventId = null
+                        calendarEventId = null,
+                        updatedAt = System.currentTimeMillis()
                     )
                     receiptDao.updateReceiptItem(updated)
+                    
+                    // Update parent receipt timestamp to trigger sync on other devices
+                    receiptDao.updateReceiptTimestamp(entity.receiptId, System.currentTimeMillis())
+
+                    // NON-BLOCKING CLOUD SYNC
+                    repositoryScope.launch {
+                        syncReceiptToCloud(entity.receiptId)
+                    }
+                    Result.success(Unit)
+                } else {
+                    Result.failure(Exception("Item with ID $itemId not found"))
                 }
-                Result.success(Unit)
             } catch (e: Exception) {
                 Result.failure(e)
             }
@@ -191,9 +314,18 @@ class ReceiptRepositoryImpl @Inject constructor(
                     isReturned = false,
                     returnedAt = null,
                     category = entity.originalCategory ?: "Other",
-                    originalCategory = null
+                    originalCategory = null,
+                    updatedAt = System.currentTimeMillis()
                 )
                 receiptDao.updateReceiptItem(updated)
+
+                // Update parent receipt timestamp to trigger sync on other devices
+                receiptDao.updateReceiptTimestamp(entity.receiptId, System.currentTimeMillis())
+
+                // NON-BLOCKING CLOUD SYNC
+                repositoryScope.launch {
+                    syncReceiptToCloud(entity.receiptId)
+                }
             }
             Result.success(Unit)
         } catch (e: Exception) {
@@ -251,6 +383,9 @@ class ReceiptRepositoryImpl @Inject constructor(
     override fun getReceiptCount(): Flow<Int> =
         receiptDao.getReceiptCount()
 
+    override fun getItemCount(): Flow<Int> =
+        receiptDao.getItemCount()
+
     override suspend fun clearAllReceipts(): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             receiptDao.deleteAllReceipts()
@@ -260,10 +395,33 @@ class ReceiptRepositoryImpl @Inject constructor(
         }
     }
 
+    /**
+     * Reconstructs a full Receipt object from Room and saves it to Firestore.
+     */
+    private suspend fun syncReceiptToCloud(receiptId: Long) {
+        try {
+            val receiptEntity = receiptDao.getReceiptById(receiptId).firstOrNull() ?: return
+            val itemEntities = receiptDao.getItemsByReceiptId(receiptId).first()
+            
+            val receipt = receiptEntity.toDomainModel().copy(
+                items = itemEntities.map { it.toDomainModel() }
+            )
+            
+            firestoreRepository.saveReceipt(receipt)
+            android.util.Log.i("ReceiptRepo", "Cloud sync successful for receipt: ${receipt.merchantName}")
+        } catch (e: Exception) {
+            android.util.Log.e("ReceiptRepo", "Cloud sync failed for receipt $receiptId", e)
+        }
+    }
+
     // Transformation helpers
     private fun Receipt.toEntity() =
         com.davidkirsch.snapreturn.data.local.entities.ReceiptEntity(
-            id = this.id.toLongOrNull() ?: System.currentTimeMillis(),
+            // CRITICAL: Ensure we use the numeric ID if available, 
+            // but don't overwrite it with a timestamp if the ID is just a String from Firestore.
+            // We store the Firestore ID in the rawOcrText or similar if we need it, 
+            // but for Room, we need to be careful with Long conversions.
+            id = this.id.toLongOrNull() ?: 0L, // Use 0 to let autoGenerate handle it if not a Long
             merchantName = this.merchantName,
             merchantAddress = this.merchantAddress,
             purchaseDate = this.purchaseDate.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(),
@@ -274,7 +432,8 @@ class ReceiptRepositoryImpl @Inject constructor(
             rawOcrText = this.rawOcrText,
             returnPolicy = this.returnPolicy,
             paymentMethod = this.paymentMethod,
-            createdAt = this.createdAt
+            createdAt = this.createdAt,
+            updatedAt = this.updatedAt
         )
 
     private fun com.davidkirsch.snapreturn.data.local.entities.ReceiptEntity.toDomainModel() =
@@ -282,7 +441,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             id = this.id.toString(),
             merchantName = this.merchantName,
             merchantAddress = this.merchantAddress,
-            purchaseDate = java.time.Instant.ofEpochMilli(this.purchaseDate).atZone(java.time.ZoneId.systemDefault()).toLocalDate(),
+            purchaseDateString = java.time.Instant.ofEpochMilli(this.purchaseDate).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString(),
             totalAmount = this.totalAmount,
             items = emptyList(),
             imageUri = this.imageUri,
@@ -291,7 +450,8 @@ class ReceiptRepositoryImpl @Inject constructor(
             rawOcrText = this.rawOcrText,
             returnPolicy = this.returnPolicy,
             paymentMethod = this.paymentMethod,
-            createdAt = this.createdAt
+            createdAt = this.createdAt,
+            updatedAt = this.updatedAt
         )
 
     private fun ReceiptItem.toEntity(receiptId: Long) =
@@ -333,7 +493,8 @@ class ReceiptRepositoryImpl @Inject constructor(
             coverageLayers = this.coverageLayers,
             calendarEventId = this.calendarEventId,
             paymentMethod = this.paymentMethod,
-            createdAt = this.createdAt
+            createdAt = this.createdAt,
+            updatedAt = this.updatedAt
         )
 
     private fun com.davidkirsch.snapreturn.data.local.entities.ReceiptItemEntity.toDomainModel() =
@@ -345,7 +506,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             quantity = this.quantity,
             unitPrice = this.unitPrice,
             totalPrice = this.totalPrice,
-            returnDeadlineDate = java.time.Instant.ofEpochMilli(this.returnDeadlineDate).atZone(java.time.ZoneId.systemDefault()).toLocalDate(),
+            returnDeadlineDateString = java.time.Instant.ofEpochMilli(this.returnDeadlineDate).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString(),
             returnPolicyDays = this.returnPolicyDays,
             category = this.category,
             originalCategory = this.originalCategory,
@@ -357,12 +518,12 @@ class ReceiptRepositoryImpl @Inject constructor(
             isDeadlineManuallyEdited = this.isDeadlineManuallyEdited,
             merchantName = this.merchantName,
             brand = this.brand,
-            purchaseDate = java.time.Instant.ofEpochMilli(this.purchaseDate).atZone(java.time.ZoneId.systemDefault()).toLocalDate(),
+            purchaseDateString = java.time.Instant.ofEpochMilli(this.purchaseDate).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString(),
             isReturned = this.isReturned,
             returnedAt = this.returnedAt,
             hasWarranty = this.hasWarranty,
             warrantyMonths = this.warrantyMonths,
-            warrantyExpiryDate = this.warrantyExpiryDate?.let { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate() },
+            warrantyExpiryDateString = this.warrantyExpiryDate?.let { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString() },
             warrantyType = this.warrantyType,
             warrantyProviderName = this.warrantyProviderName,
             claimPortalUrl = this.claimPortalUrl,
@@ -375,6 +536,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             coverageLayers = this.coverageLayers,
             calendarEventId = this.calendarEventId,
             paymentMethod = this.paymentMethod,
-            createdAt = this.createdAt
+            createdAt = this.createdAt,
+            updatedAt = this.updatedAt
         )
 }

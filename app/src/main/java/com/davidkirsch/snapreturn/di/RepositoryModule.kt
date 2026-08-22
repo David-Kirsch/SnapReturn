@@ -1,7 +1,15 @@
 package com.davidkirsch.snapreturn.di
 
+import com.davidkirsch.snapreturn.data.repository.AuthRepository
+import com.davidkirsch.snapreturn.data.repository.AuthRepositoryImpl
+import com.davidkirsch.snapreturn.data.repository.BillingRepository
+import com.davidkirsch.snapreturn.data.repository.BillingRepositoryImpl
+import com.davidkirsch.snapreturn.data.repository.FirestoreRepository
+import com.davidkirsch.snapreturn.data.repository.FirestoreRepositoryImpl
 import com.davidkirsch.snapreturn.data.repository.ReceiptRepository
 import com.davidkirsch.snapreturn.data.repository.ReceiptRepositoryImpl
+import com.davidkirsch.snapreturn.data.repository.StorageRepository
+import com.davidkirsch.snapreturn.data.repository.StorageRepositoryImpl
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -17,4 +25,28 @@ abstract class RepositoryModule {
     abstract fun bindReceiptRepository(
         receiptRepositoryImpl: ReceiptRepositoryImpl
     ): ReceiptRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindAuthRepository(
+        authRepositoryImpl: AuthRepositoryImpl
+    ): AuthRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindFirestoreRepository(
+        firestoreRepositoryImpl: FirestoreRepositoryImpl
+    ): FirestoreRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindStorageRepository(
+        storageRepositoryImpl: StorageRepositoryImpl
+    ): StorageRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindBillingRepository(
+        billingRepositoryImpl: BillingRepositoryImpl
+    ): BillingRepository
 }

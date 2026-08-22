@@ -9,13 +9,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Sync
+import com.davidkirsch.snapreturn.presentation.ui.components.PaywallBottomSheet
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -25,14 +29,25 @@ import com.davidkirsch.snapreturn.ui.theme.*
 import com.davidkirsch.snapreturn.BuildConfig
 import com.davidkirsch.snapreturn.presentation.utils.DeadlineReminderWorker
 import com.davidkirsch.snapreturn.presentation.utils.ShakeDetector
+import com.davidkirsch.snapreturn.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
-    emptyStateViewModel: EmptyStateViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+    emptyStateViewModel: EmptyStateViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
+    billingViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
+    onNavigateToEmailAuth: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val billingRepository = billingViewModel.billingRepository
+    val isSubscribed by billingRepository.isSubscribed.collectAsState()
+    
+    var showPaywall by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        billingRepository.startConnection()
+    }
     val remindersEnabled by viewModel.remindersEnabled.collectAsState()
 //...
     val remindersDaysBefore by viewModel.remindersDaysBefore.collectAsState()
@@ -40,6 +55,14 @@ fun SettingsScreen(
     val reminderMinute by viewModel.reminderMinute.collectAsState()
     val priorityHighThreshold by viewModel.priorityHighThreshold.collectAsState()
     val priorityMediumThreshold by viewModel.priorityMediumThreshold.collectAsState()
+    
+    val authState by viewModel.authState.collectAsState()
+    val isAuthenticating by viewModel.isAuthenticating.collectAsState()
+    
+    val showMergeDialog by viewModel.showMergeDialog.collectAsState()
+    val pendingMergeEmail by viewModel.pendingMergeEmail.collectAsState()
+    
+    val showDeleteConfirmation by viewModel.showDeleteConfirmation.collectAsState()
     
     var highThresholdText by remember { mutableStateOf(priorityHighThreshold.toString()) }
     var mediumThresholdText by remember { mutableStateOf(priorityMediumThreshold.toString()) }
@@ -86,6 +109,212 @@ fun SettingsScreen(
         ) { results ->
             if (results.values.all { it }) {
                 emptyStateViewModel.syncMissingCalendarEvents(force = true)
+            }
+        }
+
+        // Account Section
+        SettingsCard(title = "Account") {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                when (val state = authState) {
+                    is com.davidkirsch.snapreturn.presentation.ui.viewmodel.UserAuthState.Authenticated -> {
+                        val hasEmailProvider = remember(state.user) {
+                            state.user.providerData.any { it.providerId == com.google.firebase.auth.EmailAuthProvider.PROVIDER_ID }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text(
+                                    text = "Signed in as",
+                                    fontSize = 12.sp,
+                                    color = TextMutedGrey
+                                )
+                                Text(
+                                    text = state.user.email ?: "User",
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = TextDarkGrey
+                                )
+                            }
+                            TextButton(onClick = { viewModel.signOut() }) {
+                                Text("Sign Out", color = Color.Red.copy(alpha = 0.7f))
+                            }
+                        }
+
+                        if (!hasEmailProvider) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedButton(
+                                onClick = onNavigateToEmailAuth,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkTeal)
+                            ) {
+                                Icon(Icons.Default.Email, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text("Add Email Login", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                    is com.davidkirsch.snapreturn.presentation.ui.viewmodel.UserAuthState.Guest -> {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Surface(
+                                color = MintAccent.copy(alpha = 0.1f),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Icon(Icons.Default.Sync, contentDescription = null, tint = DarkTeal, modifier = Modifier.size(24.dp))
+                                    Column {
+                                        Text("Guest Mode Active", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = DarkTeal)
+                                        Text("Your data is saved locally on this device.", fontSize = 12.sp, color = TextDarkGrey.copy(alpha = 0.8f))
+                                    }
+                                }
+                            }
+                            
+                            Text(
+                                text = "Sign in with Google to back up your receipts and sync them across all your devices.",
+                                fontSize = 12.sp,
+                                color = TextMutedGrey
+                            )
+                            
+                            Button(
+                                onClick = { viewModel.signInWithGoogle(context) },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !isAuthenticating,
+                                colors = ButtonDefaults.buttonColors(containerColor = Color.White),
+                                shape = RoundedCornerShape(12.dp),
+                                elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color.Black.copy(alpha = 0.1f))
+                            ) {
+                                if (isAuthenticating) {
+                                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = DarkTeal)
+                                } else {
+                                    Icon(
+                                        painterResource(R.drawable.ic_google),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                        tint = Color.Unspecified
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Text("Sign in with Google to Back Up", fontWeight = FontWeight.Bold, color = TextDarkGrey)
+                                }
+                            }
+
+                            OutlinedButton(
+                                onClick = onNavigateToEmailAuth,
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !isAuthenticating,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkTeal)
+                            ) {
+                                Icon(Icons.Default.Email, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text("Sign in with Email to Back Up", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                    com.davidkirsch.snapreturn.presentation.ui.viewmodel.UserAuthState.Unauthenticated -> {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(
+                                text = "Sign in to sync your data across devices and keep your returns safe.",
+                                fontSize = 12.sp,
+                                color = TextMutedGrey
+                            )
+                            Button(
+                                onClick = { viewModel.signInWithGoogle(context) },
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !isAuthenticating,
+                                colors = ButtonDefaults.buttonColors(containerColor = Color.White),
+                                shape = RoundedCornerShape(12.dp),
+                                elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color.Black.copy(alpha = 0.1f))
+                            ) {
+                                if (isAuthenticating) {
+                                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = DarkTeal)
+                                } else {
+                                    Icon(
+                                        painterResource(R.drawable.ic_google),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                        tint = Color.Unspecified
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Text("Sign in with Google to Back Up", fontWeight = FontWeight.Bold, color = TextDarkGrey)
+                                }
+                            }
+
+                            OutlinedButton(
+                                onClick = onNavigateToEmailAuth,
+                                modifier = Modifier.fillMaxWidth(),
+                                enabled = !isAuthenticating,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkTeal)
+                            ) {
+                                Icon(Icons.Default.Email, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text("Sign in with Email to Back Up", fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Premium Section
+        SettingsCard(title = "SnapReturn Premium") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (isSubscribed) {
+                            Modifier.clickable {
+                                try {
+                                    val intent = android.content.Intent(
+                                        android.content.Intent.ACTION_VIEW,
+                                        android.net.Uri.parse("https://play.google.com/store/account/subscriptions?package=${context.packageName}")
+                                    )
+                                    context.startActivity(intent)
+                                } catch (e: Exception) {
+                                    android.widget.Toast.makeText(context, "Could not open Play Store", android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        } else Modifier
+                    ),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (isSubscribed) "Active Subscription" else "Get Premium",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = TextDarkGrey
+                    )
+                    Text(
+                        text = if (isSubscribed) "Tap to manage in Google Play Store" else "Unlimited scans, AI warranty tracking & more.",
+                        fontSize = 12.sp,
+                        color = TextMutedGrey
+                    )
+                }
+                if (!isSubscribed) {
+                    TextButton(onClick = { showPaywall = true }) {
+                        Text("Upgrade", color = DarkTeal, fontWeight = FontWeight.Bold)
+                    }
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.Star,
+                        contentDescription = "Premium",
+                        tint = Color(0xFFFACC15), // Gold color
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
             }
         }
 
@@ -169,7 +398,7 @@ fun SettingsScreen(
                     Slider(
                         value = remindersDaysBefore.toFloat(),
                         onValueChange = { viewModel.setRemindersDaysBefore(it.toInt()) },
-                        valueRange = 1f..14f,
+                        valueRange = 3f..14f,
                         steps = 13,
                         colors = SliderDefaults.colors(
                             thumbColor = DarkTeal,
@@ -182,7 +411,10 @@ fun SettingsScreen(
                 HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = Color.Black.copy(alpha = 0.05f))
 
                 Row(
-                    modifier = Modifier.fillMaxWidth().clickable { showTimePicker = true }.padding(vertical = 4.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showTimePicker = true }
+                        .padding(vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -204,62 +436,85 @@ fun SettingsScreen(
             }
         }
 
-        // Priority Thresholds
-        SettingsCard(title = "Priority Thresholds") {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("Define your priority levels based on item price.", fontSize = 12.sp, color = TextMutedGrey)
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("High (H) ≥", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
-                        Spacer(modifier = Modifier.height(4.dp))
-                        OutlinedTextField(
-                            value = highThresholdText,
-                            onValueChange = { 
-                                highThresholdText = it
-                                it.toIntOrNull()?.let { amt -> viewModel.setPriorityHighThreshold(amt) }
-                            },
-                            prefix = { Text("$", color = DarkTeal, fontWeight = FontWeight.Bold) },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            singleLine = true,
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = DarkTeal,
-                                unfocusedBorderColor = Color.Black.copy(alpha = 0.1f),
-                                focusedContainerColor = Color.White,
-                                unfocusedContainerColor = Color.White
-                            )
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Medium (M) ≥", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
-                        Spacer(modifier = Modifier.height(4.dp))
-                        OutlinedTextField(
-                            value = mediumThresholdText,
-                            onValueChange = { 
-                                mediumThresholdText = it
-                                it.toIntOrNull()?.let { amt -> viewModel.setPriorityMediumThreshold(amt) }
-                            },
-                            prefix = { Text("$", color = DarkTeal, fontWeight = FontWeight.Bold) },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            singleLine = true,
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = DarkTeal,
-                                unfocusedBorderColor = Color.Black.copy(alpha = 0.1f),
-                                focusedContainerColor = Color.White,
-                                unfocusedContainerColor = Color.White
-                            )
-                        )
-                    }
-                }
-            }
-        }
+        // No longer using this - For now
+//        // Priority Thresholds
+//        SettingsCard(title = "Priority Thresholds") {
+//            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+//                Text("Define your priority levels based on item price.", fontSize = 12.sp, color = TextMutedGrey)
+//                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+//                    Column(modifier = Modifier.weight(1f)) {
+//                        Text("High (H) ≥", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
+//                        Spacer(modifier = Modifier.height(4.dp))
+//                        OutlinedTextField(
+//                            value = highThresholdText,
+//                            onValueChange = {
+//                                highThresholdText = it
+//                                it.toIntOrNull()?.let { amt -> viewModel.setPriorityHighThreshold(amt) }
+//                            },
+//                            prefix = { Text("$", color = DarkTeal, fontWeight = FontWeight.Bold) },
+//                            modifier = Modifier.fillMaxWidth(),
+//                            shape = RoundedCornerShape(12.dp),
+//                            singleLine = true,
+//                            colors = OutlinedTextFieldDefaults.colors(
+//                                focusedBorderColor = DarkTeal,
+//                                unfocusedBorderColor = Color.Black.copy(alpha = 0.1f),
+//                                focusedContainerColor = Color.White,
+//                                unfocusedContainerColor = Color.White
+//                            )
+//                        )
+//                    }
+//                    Column(modifier = Modifier.weight(1f)) {
+//                        Text("Medium (M) ≥", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
+//                        Spacer(modifier = Modifier.height(4.dp))
+//                        OutlinedTextField(
+//                            value = mediumThresholdText,
+//                            onValueChange = {
+//                                mediumThresholdText = it
+//                                it.toIntOrNull()?.let { amt -> viewModel.setPriorityMediumThreshold(amt) }
+//                            },
+//                            prefix = { Text("$", color = DarkTeal, fontWeight = FontWeight.Bold) },
+//                            modifier = Modifier.fillMaxWidth(),
+//                            shape = RoundedCornerShape(12.dp),
+//                            singleLine = true,
+//                            colors = OutlinedTextFieldDefaults.colors(
+//                                focusedBorderColor = DarkTeal,
+//                                unfocusedBorderColor = Color.Black.copy(alpha = 0.1f),
+//                                focusedContainerColor = Color.White,
+//                                unfocusedContainerColor = Color.White
+//                            )
+//                        )
+//                    }
+//                }
+//            }
+//        }
 
         // App Info
         SettingsCard(title = "App Info") {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Version", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = TextDarkGrey)
                 Text(appVersion, fontSize = 16.sp, color = TextMutedGrey)
+            }
+        }
+
+        // Delete Account Section
+        if (authState is com.davidkirsch.snapreturn.presentation.ui.viewmodel.UserAuthState.Authenticated) {
+            SettingsCard(title = "Privacy") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = "Permanently delete your account and all scanned receipts from our servers. This action cannot be undone.",
+                        fontSize = 12.sp,
+                        color = TextMutedGrey
+                    )
+                    OutlinedButton(
+                        onClick = { viewModel.showDeleteConfirmation() },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB91C1C)),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB91C1C).copy(alpha = 0.5f)),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Delete My Account & Data", fontWeight = FontWeight.Bold)
+                    }
+                }
             }
         }
 
@@ -311,13 +566,71 @@ fun SettingsScreen(
 
         // Credits
         Column(
-            modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text("Crafted with ❤️ in New York City by:", fontSize = 14.sp, color = TextMutedGrey)
             Text("David Kirsch", fontSize = 14.sp, color = TextMutedGrey)
         }
-        Spacer(modifier = Modifier.height(70.dp))
+        Spacer(modifier = Modifier.height(90.dp))
+    }
+
+    if (showPaywall) {
+        PaywallBottomSheet(
+            onDismiss = { showPaywall = false },
+            billingRepository = billingRepository,
+            activity = context as android.app.Activity
+        )
+    }
+
+    if (showMergeDialog) {
+        AlertDialog(
+            onDismissRequest = { viewModel.onCancelMerge() },
+            title = { Text("Merge Guest Receipts?") },
+            text = { 
+                Text("You have receipts scanned as a guest. Would you like to merge them into ${pendingMergeEmail ?: "your Google account"} or keep them separate?") 
+            },
+            confirmButton = {
+                Button(
+                    onClick = { viewModel.onConfirmMerge() },
+                    colors = ButtonDefaults.buttonColors(containerColor = DarkTeal)
+                ) {
+                    Text("Merge Receipts")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.onKeepSeparate() }) {
+                    Text("Keep Separate", color = TextMutedGrey)
+                }
+            },
+            containerColor = Color.White
+        )
+    }
+
+    if (showDeleteConfirmation) {
+        AlertDialog(
+            onDismissRequest = { viewModel.hideDeleteConfirmation() },
+            title = { Text("Delete Account & Data?", color = Color(0xFFB91C1C)) },
+            text = { 
+                Text("This will permanently remove all your scanned receipts from our cloud servers and delete your account. This action is irreversible.") 
+            },
+            confirmButton = {
+                Button(
+                    onClick = { viewModel.deleteAccount() },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB91C1C))
+                ) {
+                    Text("Delete Everything")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.hideDeleteConfirmation() }) {
+                    Text("Cancel", color = TextMutedGrey)
+                }
+            },
+            containerColor = Color.White
+        )
     }
 
     if (showTimePicker) {

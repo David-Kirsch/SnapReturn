@@ -1,5 +1,7 @@
 package com.davidkirsch.snapreturn.domain.model
 
+import com.google.firebase.firestore.Exclude
+import com.google.firebase.firestore.PropertyName
 import java.time.LocalDate
 
 enum class CoverageType {
@@ -11,11 +13,11 @@ enum class CoverageType {
 }
 
 data class CoverageLayer(
-    val type: CoverageType,
-    val providerName: String,
-    val durationMonths: Int,
-    val startDate: LocalDate,
-    val expiryDate: LocalDate,
+    val type: CoverageType = CoverageType.RETAILER_RETURN,
+    val providerName: String = "",
+    val durationMonths: Int = 0,
+    val startDateString: String = LocalDate.now().toString(),
+    val expiryDateString: String = LocalDate.now().toString(),
     val claimPortalUrl: String? = null,
     val supportPhone: String? = null,
     val coversAccidental: Boolean = false,
@@ -23,9 +25,18 @@ data class CoverageLayer(
     val claimSteps: List<String> = emptyList(),
     val coveredSummary: String? = null,
     val exclusionsSummary: String? = null
-)
+) {
+    @get:Exclude
+    val startDate: LocalDate
+        get() = try { LocalDate.parse(startDateString) } catch (e: Exception) { LocalDate.now() }
+
+    @get:Exclude
+    val expiryDate: LocalDate
+        get() = try { LocalDate.parse(expiryDateString) } catch (e: Exception) { LocalDate.now() }
+}
 
 sealed interface CoverageStatus {
+// ... (rest of CoverageStatus)
     data class StoreReturnWindowActive(val expiry: LocalDate) : CoverageStatus
     data class PrimaryStorePlanActive(val provider: String, val expiry: LocalDate, val coversAccidental: Boolean) : CoverageStatus
     data class ManufacturerWarrantyActive(val provider: String, val expiry: LocalDate, val coversAccidental: Boolean) : CoverageStatus
@@ -37,34 +48,37 @@ sealed interface CoverageStatus {
  * Domain model representing a single line item from a receipt.
  */
 data class ReceiptItem(
-    val id: String,
-    val receiptId: String,
-    val itemName: String,
-    val description: String?,
-    val quantity: Int,
-    val unitPrice: Double,
-    val totalPrice: Double,
-    val returnDeadlineDate: LocalDate,
-    val returnPolicyDays: Int,
+    val id: String = "",
+    val receiptId: String = "",
+    val itemName: String = "",
+    val description: String? = null,
+    val quantity: Int = 1,
+    val unitPrice: Double = 0.0,
+    val totalPrice: Double = 0.0,
+    val returnDeadlineDateString: String = LocalDate.now().toString(),
+    val returnPolicyDays: Int = 30,
     val category: String = "Other",
     val originalCategory: String? = null,
-    val notes: String?,
+    val notes: String? = null,
     val imageUri: String? = null,
     val barcodeValue: String? = null,
     val barcodeFormat: String? = null,
     val confidence: String? = null,
+    @get:PropertyName("isDeadlineManuallyEdited")
     val isDeadlineManuallyEdited: Boolean = false,
     val merchantName: String = "",
     val brand: String? = null,
-    val purchaseDate: LocalDate = LocalDate.now(),
+    val purchaseDateString: String = LocalDate.now().toString(),
     val calendarEventId: Long? = null,
+    @get:PropertyName("isReturned")
     val isReturned: Boolean = false,
     val returnedAt: Long? = null,
 
     // --- Actionable Warranty Fields ---
+    @get:PropertyName("hasWarranty")
     val hasWarranty: Boolean = false,
     val warrantyMonths: Int = 0,
-    val warrantyExpiryDate: LocalDate? = null,
+    val warrantyExpiryDateString: String? = null,
     val warrantyType: String? = null, // "MANUFACTURER", "STORE_PLAN", "NONE"
     val warrantyProviderName: String? = null,
     val claimPortalUrl: String? = null,
@@ -74,12 +88,25 @@ data class ReceiptItem(
     val whatIsCovered: String? = "Covers hardware failure, mechanical defects, and parts & labor.",
     val whatIsExcluded: String? = "Excludes accidental drops, liquid submersion, and cosmetic wear.",
     val coverageLayers: List<CoverageLayer> = emptyList(),
+    @get:PropertyName("isWarrantyManuallyEdited")
     val isWarrantyManuallyEdited: Boolean = false,
     val serialNumber: String? = null,
     val paymentMethod: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 ) {
+    @get:Exclude
+    val returnDeadlineDate: LocalDate
+        get() = try { LocalDate.parse(returnDeadlineDateString) } catch (e: Exception) { LocalDate.now() }
+
+    @get:Exclude
+    val purchaseDate: LocalDate
+        get() = try { LocalDate.parse(purchaseDateString) } catch (e: Exception) { LocalDate.now() }
+
+    @get:Exclude
+    val warrantyExpiryDate: LocalDate?
+        get() = warrantyExpiryDateString?.let { try { LocalDate.parse(it) } catch (e: Exception) { null } }
+
     /**
      * Dynamically anchors start and expiry dates to [purchaseDate] to prevent stale dates.
      */
@@ -90,8 +117,8 @@ data class ReceiptItem(
                     type = CoverageType.RETAILER_RETURN,
                     providerName = merchantName,
                     durationMonths = 0,
-                    startDate = purchaseDate,
-                    expiryDate = returnDeadlineDate,
+                    startDateString = purchaseDateString,
+                    expiryDateString = returnDeadlineDateString,
                     coversAccidental = true,
                     requirements = listOf("Original Receipt", "Original Packaging"),
                     claimSteps = listOf("Bring item and receipt to store", "Request full refund or exchange")
@@ -103,8 +130,8 @@ data class ReceiptItem(
                     type = if (warrantyType == "STORE_PLAN") CoverageType.STORE_PROTECTION_PLAN else CoverageType.MANUFACTURER_LIMITED,
                     providerName = warrantyProviderName ?: merchantName,
                     durationMonths = warrantyMonths,
-                    startDate = purchaseDate,
-                    expiryDate = purchaseDate.plusMonths(warrantyMonths.toLong()),
+                    startDateString = purchaseDateString,
+                    expiryDateString = purchaseDate.plusMonths(warrantyMonths.toLong()).toString(),
                     claimPortalUrl = claimPortalUrl,
                     supportPhone = supportPhone,
                     coversAccidental = warrantyType == "STORE_PLAN",
@@ -133,28 +160,28 @@ data class ReceiptItem(
         val mappedLayers = filteredLayers.map { layer ->
             when (layer.type) {
                 CoverageType.RETAILER_RETURN -> layer.copy(
-                    startDate = purchaseDate,
-                    expiryDate = returnDeadlineDate
+                    startDateString = purchaseDateString,
+                    expiryDateString = returnDeadlineDateString
                 )
                 CoverageType.STORE_PROTECTION_PLAN -> layer.copy(
-                    startDate = purchaseDate,
-                    expiryDate = purchaseDate.plusMonths(layer.durationMonths.toLong())
+                    startDateString = purchaseDateString,
+                    expiryDateString = purchaseDate.plusMonths(layer.durationMonths.toLong()).toString()
                 )
                 CoverageType.MANUFACTURER_LIMITED -> layer.copy(
-                    startDate = purchaseDate,
-                    expiryDate = purchaseDate.plusMonths(layer.durationMonths.toLong())
+                    startDateString = purchaseDateString,
+                    expiryDateString = purchaseDate.plusMonths(layer.durationMonths.toLong()).toString()
                 )
                 CoverageType.CREDIT_CARD_EXTENDED -> {
                     // Per user clarification: CC extension starts immediately after Manufacturer ends
                     val effectiveStart = purchaseDate.plusMonths(mfrMonths.toLong())
                     layer.copy(
-                        startDate = effectiveStart,
-                        expiryDate = effectiveStart.plusMonths(layer.durationMonths.toLong())
+                        startDateString = effectiveStart.toString(),
+                        expiryDateString = effectiveStart.plusMonths(layer.durationMonths.toLong()).toString()
                     )
                 }
                 CoverageType.CREDIT_CARD_PURCHASE_PROTECTION -> layer.copy(
-                    startDate = purchaseDate,
-                    expiryDate = purchaseDate.plusDays(90)
+                    startDateString = purchaseDateString,
+                    expiryDateString = purchaseDate.plusDays(90).toString()
                 )
             }
         }

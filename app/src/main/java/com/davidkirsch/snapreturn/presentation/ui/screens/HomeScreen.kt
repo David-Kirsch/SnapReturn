@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -66,7 +67,8 @@ data class StateContainer(
 @Composable
 fun HomeScreen(
     viewModel: EmptyStateViewModel,
-    settingsViewModel: SettingsViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+    settingsViewModel: SettingsViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
+    onNavigateToEmailAuth: () -> Unit = {}
 ) {
     val selectedNavItem by viewModel.selectedNavigationItem.collectAsState()
     val tasks by viewModel.tasks.collectAsState()
@@ -76,6 +78,7 @@ fun HomeScreen(
     val searchQuery by viewModel.searchQuery.collectAsState()
     val remindersDaysBefore by settingsViewModel.remindersDaysBefore.collectAsState()
     val autoOpenGallery by viewModel.autoOpenGallery.collectAsState()
+    val isSubscribed by viewModel.isSubscribed.collectAsState()
 
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -115,6 +118,7 @@ fun HomeScreen(
 
     val currentTab = selectedNavItem?.id ?: "home"
     var showManualEntryDialog by remember { mutableStateOf(false) }
+    var showLimitPaywall by remember { mutableStateOf(false) }
 
     val scanNavItem = remember {
         NavigationItem("scan", "Scan", Icons.Filled.DocumentScanner, "Scan")
@@ -156,6 +160,15 @@ fun HomeScreen(
     val isNotOnHome = currentTab != "home"
     val hasOverlayActive = selectedTaskForEdit != null || selectedTaskForView != null || selectedTaskForWarranty != null
     
+    // Guarded navigation helper to enforce free tier limits
+    val navigateToScan = {
+        if (!isSubscribed && tasks.isNotEmpty()) {
+            showLimitPaywall = true
+        } else {
+            viewModel.updateSelectedNavItem(scanNavItem)
+        }
+    }
+
     BackHandler(enabled = isNotOnHome || hasOverlayActive) {
         when {
             selectedTaskForWarranty != null -> viewModel.selectTaskForWarranty(null)
@@ -213,11 +226,15 @@ fun HomeScreen(
             BottomNavigationBar(
                 selectedItem = selectedNavItem,
                 onNavigationItemClick = { 
-                    if (it.id == "tasks") {
-                        viewModel.updateTaskTypeFilter("Returns")
-                        viewModel.updateCategoryFilter("All")
+                    if (it.id == "scan") {
+                        navigateToScan()
+                    } else {
+                        if (it.id == "tasks") {
+                            viewModel.updateTaskTypeFilter("Returns")
+                            viewModel.updateCategoryFilter("All")
+                        }
+                        viewModel.updateSelectedNavItem(it) 
                     }
-                    viewModel.updateSelectedNavItem(it) 
                 }
             )
         }
@@ -341,11 +358,37 @@ fun HomeScreen(
                         val returnedTasks = remember(tasks) { tasks.filter { it.isReturned } }
 
                         if (activeTasks.isEmpty() && returnedTasks.isEmpty()) {
-                            Column(
-                                modifier = Modifier.fillMaxSize().padding(20.dp),
-                                verticalArrangement = Arrangement.spacedBy(24.dp)
-                            ) {
-                                EmptyStateContent(onScanReceiptClick = { viewModel.updateSelectedNavItem(scanNavItem) })
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                // 1. Fixed Header (Sticky)
+                                if (!isSubscribed) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(LightCanvas)
+                                            .zIndex(1f)
+                                            .padding(horizontal = 20.dp)
+                                            .padding(top = 16.dp, bottom = 8.dp)
+                                    ) {
+                                        FreeTierUsageCard(
+                                            trackedItem = tasks.firstOrNull(),
+                                            onUpgradeClick = { showLimitPaywall = true },
+                                            onScanClick = navigateToScan
+                                        )
+                                    }
+                                }
+
+                                // 2. Scrollable Body
+                                val scrollPadding = if (!isSubscribed) 180.dp else 16.dp
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .verticalScroll(rememberScrollState())
+                                        .padding(horizontal = 20.dp)
+                                        .padding(top = scrollPadding, bottom = 120.dp),
+                                    verticalArrangement = Arrangement.spacedBy(24.dp)
+                                ) {
+                                    EmptyStateContent(onScanReceiptClick = navigateToScan)
+                                }
                             }
                         } else {
                             Box(modifier = Modifier.fillMaxSize()) {
@@ -366,6 +409,14 @@ fun HomeScreen(
                                     ) {
                                         val daysUntilNext = activeTasks.minOfOrNull { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate).toInt() }
 
+                                        if (!isSubscribed) {
+                                            FreeTierUsageCard(
+                                                trackedItem = tasks.firstOrNull(),
+                                                onUpgradeClick = { showLimitPaywall = true },
+                                                onScanClick = navigateToScan
+                                            )
+                                        }
+
                                         FinancialSummaryHero(
                                             pendingValue = activeTasks.sumOf { it.totalPrice },
                                             recoveredValue = returnedTasks.sumOf { it.totalPrice },
@@ -374,10 +425,20 @@ fun HomeScreen(
                                         )
 
                                         DashboardQuickActions(
-                                            onManualClick = { showManualEntryDialog = true },
+                                            onManualClick = { 
+                                                if (!isSubscribed && tasks.isNotEmpty()) {
+                                                    showLimitPaywall = true
+                                                } else {
+                                                    showManualEntryDialog = true 
+                                                }
+                                            },
                                             onImportClick = {
-                                                viewModel.updateSelectedNavItem(scanNavItem)
-                                                viewModel.triggerAutoOpenGallery()
+                                                if (!isSubscribed && tasks.isNotEmpty()) {
+                                                    showLimitPaywall = true
+                                                } else {
+                                                    viewModel.triggerAutoOpenGallery()
+                                                    navigateToScan()
+                                                }
                                             }
                                         )
 
@@ -399,7 +460,10 @@ fun HomeScreen(
                                 val lastChance = activeTasks.filter { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate) <= lastChanceWindow }
                                     .sortedBy { it.returnDeadlineDate }
 
-                                val headerPadding = if (warrantiesCount > 0) 330.dp else 270.dp
+                                var headerPadding = if (warrantiesCount > 0) 330.dp else 270.dp
+                                if (!isSubscribed) {
+                                    headerPadding += 160.dp // Accommodate FreeTierUsageCard
+                                }
 
                                 LazyColumn(
                                     modifier = Modifier.fillMaxSize(),
@@ -419,11 +483,15 @@ fun HomeScreen(
                                         }
 
                                         if (lastChance.isNotEmpty()) {
-                                            items(lastChance) { item ->
+                                            itemsIndexed(lastChance) { index, item ->
+                                                val isLocked = !isSubscribed && tasks.indexOfFirst { it.id == item.id } > 0
                                                 Box(modifier = Modifier.padding(horizontal = 20.dp)) {
                                                     TaskListItem(
-                                                        task = item.toUiModel(currentDate, lastChanceWindow),
-                                                        onTaskClick = { viewModel.selectTaskForView(item) }
+                                                        task = item.toUiModel(currentDate, lastChanceWindow, isLocked = isLocked),
+                                                        onTaskClick = { 
+                                                            if (isLocked) showLimitPaywall = true
+                                                            else viewModel.selectTaskForView(item) 
+                                                        }
                                                     )
                                                 }
                                             }
@@ -457,7 +525,7 @@ fun HomeScreen(
                                                                         val highlightStyle = SpanStyle(color = DarkTeal, fontWeight = FontWeight.SemiBold)
                                                                         withStyle(bodyStyle) { append("You’re all set with a ") }
                                                                         withStyle(highlightStyle) { append("comfortable return window") }
-                                                                        withStyle(bodyStyle) { append(". We’ll remind you ") }
+                                                                        withStyle(bodyStyle) { append(". We’ll remind you starting ") }
                                                                         val dayLabel = if (remindersDaysBefore == 1) "day" else "days"
                                                                         withStyle(highlightStyle) { append("$remindersDaysBefore $dayLabel") }
                                                                         withStyle(bodyStyle) { append(" before your return window closes on ") }
@@ -667,11 +735,14 @@ fun HomeScreen(
                                 Box(modifier = Modifier.padding(horizontal = 20.dp)) {
                                     TaskListSection(
                                         tasks = filteredTasks,
+                                        allTasks = tasks,
                                         currentDate = currentDate,
                                         remindersDaysBefore = remindersDaysBefore,
+                                        isSubscribed = isSubscribed,
                                         onTaskClick = { viewModel.selectTaskForView(it) },
                                         onTaskEdit = { viewModel.selectTaskForEdit(it) },
-                                        onTaskDelete = { viewModel.deleteTask(it) }
+                                        onTaskDelete = { viewModel.deleteTask(it) },
+                                        onLockedTaskClick = { showLimitPaywall = true }
                                     )
                                 }
                             }
@@ -681,8 +752,14 @@ fun HomeScreen(
                         ScanScreen(
                             autoOpenGallery = autoOpenGallery,
                             onGalleryOpened = { viewModel.resetAutoOpenGallery() },
-                            onReceiptScanned = { viewModel.updateSelectedNavItem(homeNavItem) },
-                            onBack = { viewModel.updateSelectedNavItem(homeNavItem) }
+                            onReceiptScanned = { 
+                                // Reset filters and navigate to Tracking (tasks) tab
+                                viewModel.updateTaskTypeFilter("Returns")
+                                viewModel.updateCategoryFilter("All")
+                                viewModel.updateSelectedNavItem(tasksNavItem) 
+                            },
+                            onBack = { viewModel.updateSelectedNavItem(homeNavItem) },
+                            emptyStateViewModel = viewModel
                         )
                     }
                     tab == "stores" -> {
@@ -695,7 +772,8 @@ fun HomeScreen(
                     tab == "settings" -> {
                         SettingsScreen(
                             viewModel = settingsViewModel,
-                            emptyStateViewModel = viewModel
+                            emptyStateViewModel = viewModel,
+                            onNavigateToEmailAuth = onNavigateToEmailAuth
                         )
                     }
                     else -> {}
@@ -712,6 +790,14 @@ fun HomeScreen(
                 viewModel.createManualEntry(name, merchant, price, date, cat)
                 showManualEntryDialog = false
             }
+        )
+    }
+
+    if (showLimitPaywall) {
+        PaywallBottomSheet(
+            onDismiss = { showLimitPaywall = false },
+            billingRepository = androidx.hilt.navigation.compose.hiltViewModel<com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel>().billingRepository,
+            activity = context as android.app.Activity
         )
     }
 }
@@ -1183,6 +1269,94 @@ fun ManualEntryDialog(
                 state = datePickerState,
                 colors = datePickerColors
             )
+        }
+    }
+}
+
+@Composable
+fun FreeTierUsageCard(
+    trackedItem: ReceiptItem?,
+    onUpgradeClick: () -> Unit,
+    onScanClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        onClick = if (trackedItem == null) onScanClick else ({}),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, if (trackedItem == null) DarkTeal.copy(alpha = 0.1f) else Color.Red.copy(alpha = 0.1f)),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "FREE TRACKING SLOT",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = DarkTeal,
+                    letterSpacing = 1.sp
+                )
+                
+                Surface(
+                    color = if (trackedItem == null) MintAccent.copy(alpha = 0.15f) else Color.Red.copy(alpha = 0.1f),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        text = if (trackedItem == null) "AVAILABLE" else "FULL",
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (trackedItem == null) DarkTeal else Color.Red
+                    )
+                }
+            }
+            
+            Spacer(modifier = Modifier.height(16.dp))
+            
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .background(if (trackedItem == null) MintAccent.copy(alpha = 0.15f) else Color.LightGray.copy(alpha = 0.2f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(if (trackedItem == null) "🔓" else "🔒", fontSize = 18.sp)
+                }
+                
+                Spacer(modifier = Modifier.width(16.dp))
+                
+                Column {
+                    Text(
+                        text = trackedItem?.itemName ?: "Track Your First Item",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextDarkGrey,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = if (trackedItem == null) "You have 1 free tracking slot." else "Delete this item to track another.",
+                        fontSize = 12.sp,
+                        color = TextMutedGrey
+                    )
+                }
+            }
+            
+            if (trackedItem != null) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Button(
+                    onClick = onUpgradeClick,
+                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = DarkTeal),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Unlock Unlimited tracking", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                }
+            }
         }
     }
 }

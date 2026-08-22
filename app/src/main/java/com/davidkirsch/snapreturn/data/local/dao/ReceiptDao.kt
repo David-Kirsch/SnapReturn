@@ -25,6 +25,9 @@ interface ReceiptDao {
     @Update
     suspend fun updateReceipt(receipt: ReceiptEntity)
 
+    @Query("UPDATE receipts SET updatedAt = :timestamp WHERE id = :receiptId")
+    suspend fun updateReceiptTimestamp(receiptId: Long, timestamp: Long)
+
     @Delete
     suspend fun deleteReceipt(receipt: ReceiptEntity)
 
@@ -33,6 +36,12 @@ interface ReceiptDao {
 
     @Query("SELECT COUNT(*) FROM receipts")
     fun getReceiptCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM receipt_items")
+    fun getItemCount(): Flow<Int>
+
+    @Query("SELECT COUNT(*) FROM receipt_items WHERE receiptId = :receiptId")
+    suspend fun getItemCountByReceiptId(receiptId: Long): Int
 
     // ===== Receipt Item Operations =====
 
@@ -50,6 +59,9 @@ interface ReceiptDao {
 
     @Update
     suspend fun updateReceiptItem(item: ReceiptItemEntity)
+
+    @Update
+    suspend fun updateReceiptItems(items: List<ReceiptItemEntity>)
 
     @Delete
     suspend fun deleteReceiptItem(item: ReceiptItemEntity)
@@ -77,4 +89,12 @@ interface ReceiptDao {
 
     @Query("SELECT COUNT(*) FROM receipt_items WHERE imageUri = :imageUri")
     suspend fun countItemsWithImageUri(imageUri: String): Int
+
+    @Transaction
+    suspend fun upsertReceiptWithItems(receipt: ReceiptEntity, items: List<ReceiptItemEntity>): Long {
+        val receiptId = insertReceipt(receipt)
+        val itemsToInsert = items.map { it.copy(receiptId = receiptId) }
+        insertReceiptItems(itemsToInsert)
+        return receiptId
+    }
 }

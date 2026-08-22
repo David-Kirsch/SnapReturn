@@ -30,7 +30,9 @@ import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.RESULT_FORMAT_JPEG
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.SCANNER_MODE_FULL
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
+import com.davidkirsch.snapreturn.data.repository.BillingRepository
 import com.davidkirsch.snapreturn.domain.model.Receipt
+import com.davidkirsch.snapreturn.presentation.ui.components.PaywallBottomSheet
 import com.davidkirsch.snapreturn.presentation.ui.screens.scan.*
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.ScanState
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.ScanViewModel
@@ -42,11 +44,24 @@ fun ScanScreen(
     onReceiptScanned: (Receipt) -> Unit = { Log.d("ScanScreen", "Default onReceiptScanned called") },
     onBack: () -> Unit = { Log.d("ScanScreen", "Default onBack called") },
     autoOpenGallery: Boolean = false,
-    onGalleryOpened: () -> Unit = {}
+    onGalleryOpened: () -> Unit = {},
+    billingRepository: BillingRepository = androidx.hilt.navigation.compose.hiltViewModel<com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel>().billingRepository,
+    emptyStateViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.EmptyStateViewModel = androidx.hilt.navigation.compose.hiltViewModel()
 ) {
     val context = LocalContext.current
     val viewModel: ScanViewModel = hiltViewModel()
     val scanState by viewModel.scanState.collectAsState()
+    
+    val isSubscribed by billingRepository.isSubscribed.collectAsState()
+    val tasks by emptyStateViewModel.tasks.collectAsState()
+    
+    var showPaywall by remember { mutableStateOf(false) }
+    var showLimitReachedPaywall by remember { mutableStateOf(false) }
+
+    // Start billing connection on entry
+    LaunchedEffect(Unit) {
+        billingRepository.startConnection()
+    }
 
     // 1. Configure the Document Scanner (Camera Only path)
     val options = remember {
@@ -139,7 +154,9 @@ fun ScanScreen(
     // 4. Success Hand-off
     LaunchedEffect(scanState) {
         if (scanState is ScanState.ScanSuccess) {
-            onReceiptScanned((scanState as ScanState.ScanSuccess).receipt)
+            val receipt = (scanState as ScanState.ScanSuccess).receipt
+            // If premium or it's their first item, just finish
+            onReceiptScanned(receipt)
             viewModel.reset()
         }
     }
@@ -168,12 +185,18 @@ fun ScanScreen(
                 ItemSelectionScreen(
                     receipt = (scanState as ScanState.SelectItems).receipt,
                     onConfirm = { selectedItems, merchantName, purchaseDate ->
-                        viewModel.confirmItemSelection(selectedItems, merchantName, purchaseDate)
+                        if (!isSubscribed && tasks.isNotEmpty()) {
+                            // If free user already has 1+ items, block and show paywall
+                            showLimitReachedPaywall = true
+                        } else {
+                            viewModel.confirmItemSelection(selectedItems, merchantName, purchaseDate)
+                        }
                     },
                     onCancel = {
                         viewModel.reset()
                         onBack()
-                    }
+                    },
+                    isSubscribed = isSubscribed
                 )
             }
             is ScanState.SavingItems, is ScanState.ProcessingImage, 
@@ -193,6 +216,18 @@ fun ScanScreen(
             else -> {
                 Box(modifier = Modifier.fillMaxSize().background(Color.Black))
             }
+        }
+
+        if (showPaywall || showLimitReachedPaywall) {
+            PaywallBottomSheet(
+                onDismiss = {
+                    showPaywall = false
+                    showLimitReachedPaywall = false
+                    // If we were showing the success paywall, navigation already happened or should happen
+                },
+                billingRepository = billingRepository,
+                activity = context as Activity
+            )
         }
     }
 }

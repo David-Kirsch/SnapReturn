@@ -1,0 +1,30 @@
+package com.davidkirsch.snapreturn.data.repository
+
+import android.app.Activity
+import com.android.billingclient.api.ProductDetails
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * BillingRepository - Handles Google Play Billing integration
+ */
+interface BillingRepository {
+    /**
+     * Observable state of the user's subscription status
+     */
+    val isSubscribed: StateFlow<Boolean>
+
+    /**
+     * List of available products (subscriptions)
+     */
+    val products: StateFlow<List<ProductDetails>>
+
+    /**
+     * Starts the connection to Google Play Billing
+     */
+    fun startConnection()
+
+    /**
+     * Launches the billing flow for a specific product
+     */
+    fun launchBillingFlow(activity: Activity, productDetails: ProductDetails)
+}

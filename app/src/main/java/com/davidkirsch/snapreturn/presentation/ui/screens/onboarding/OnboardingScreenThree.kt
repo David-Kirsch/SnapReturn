@@ -95,7 +95,7 @@ fun OnboardingScreenThree(
                             contentAlignment = Alignment.Center
                         ) {
                             Image(
-                                painter = painterResource(id = R.drawable.shield_logo),
+                                painter = painterResource(id = R.drawable.icon_small),
                                 contentDescription = "Frustrated shopper missing a return deadline",
                                 contentScale = ContentScale.Fit
                             )
@@ -239,7 +239,7 @@ fun OnboardingScreenThree(
                     Spacer(modifier = Modifier.height(14.dp))
 
                     Text(
-                        text = "We automatically research the store’s policy, add the deadline to your calendar, and send you smart alerts before it’s too late.",
+                        text = "SnapReturn will automatically research the store’s policy, add the deadline to your calendar, and send you smart alerts before it’s too late.",
                         style = MaterialTheme.typography.bodyLarge.copy(
                             color = Color.White.copy(alpha = 0.85f),
                             fontSize = 15.sp,

@@ -25,6 +25,8 @@ class PreferenceManager @Inject constructor(
         const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
         const val KEY_PRIORITY_HIGH_THRESHOLD = "priority_high_threshold"
         const val KEY_PRIORITY_MEDIUM_THRESHOLD = "priority_medium_threshold"
+        const val KEY_IS_SUBSCRIBED = "is_subscribed"
+        const val KEY_STORE_POLICIES_LAST_SYNC = "store_policies_last_sync"
     }
 
     val remindersEnabledFlow: Flow<Boolean> = callbackFlow {
@@ -40,7 +42,7 @@ class PreferenceManager @Inject constructor(
     val remindersDaysBeforeFlow: Flow<Int> = callbackFlow {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
             if (key == KEY_REMINDERS_DAYS_BEFORE) {
-                trySend(prefs.getInt(KEY_REMINDERS_DAYS_BEFORE, 1))
+                trySend(prefs.getInt(KEY_REMINDERS_DAYS_BEFORE, 3))
             }
         }
         sharedPreferences.registerOnSharedPreferenceChangeListener(listener)
@@ -92,7 +94,7 @@ class PreferenceManager @Inject constructor(
         set(value) = sharedPreferences.edit().putBoolean(KEY_REMINDERS_ENABLED, value).apply()
 
     var remindersDaysBefore: Int
-        get() = sharedPreferences.getInt(KEY_REMINDERS_DAYS_BEFORE, 1)
+        get() = sharedPreferences.getInt(KEY_REMINDERS_DAYS_BEFORE, 3)
         set(value) = sharedPreferences.edit().putInt(KEY_REMINDERS_DAYS_BEFORE, value).apply()
 
     var reminderHour: Int
@@ -114,4 +116,12 @@ class PreferenceManager @Inject constructor(
     var priorityMediumThreshold: Int
         get() = sharedPreferences.getInt(KEY_PRIORITY_MEDIUM_THRESHOLD, 25)
         set(value) = sharedPreferences.edit().putInt(KEY_PRIORITY_MEDIUM_THRESHOLD, value).apply()
+
+    var isSubscribed: Boolean
+        get() = sharedPreferences.getBoolean(KEY_IS_SUBSCRIBED, false)
+        set(value) = sharedPreferences.edit().putBoolean(KEY_IS_SUBSCRIBED, value).apply()
+
+    var storePoliciesLastSync: Long
+        get() = sharedPreferences.getLong(KEY_STORE_POLICIES_LAST_SYNC, 0L)
+        set(value) = sharedPreferences.edit().putLong(KEY_STORE_POLICIES_LAST_SYNC, value).apply()
 }

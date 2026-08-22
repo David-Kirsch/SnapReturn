@@ -38,6 +38,11 @@ interface ReceiptRepository {
     fun getReceiptById(receiptId: Long): Flow<Receipt?>
 
     /**
+     * Retrieve a single item by ID.
+     */
+    suspend fun getItemById(itemId: Long): ReceiptItem?
+
+    /**
      * Retrieve all receipts, ordered by creation date (newest first).
      */
     fun getAllReceipts(): Flow<List<Receipt>>
@@ -61,6 +66,11 @@ interface ReceiptRepository {
      * Update an existing receipt item (e.g., price, deadline, notes).
      */
     suspend fun updateReceiptItem(item: ReceiptItem): Result<Unit>
+
+    /**
+     * Update multiple receipt items in a single transaction.
+     */
+    suspend fun updateReceiptItems(items: List<ReceiptItem>): Result<Unit>
 
     /**
      * Mark an item as returned/completed by receipt and item ID.
@@ -118,6 +128,11 @@ interface ReceiptRepository {
      * Get receipt count (for UI empty state checks).
      */
     fun getReceiptCount(): Flow<Int>
+
+    /**
+     * Get total item count.
+     */
+    fun getItemCount(): Flow<Int>
 
     /**
      * Clear all cached receipts (user logout, cache reset).

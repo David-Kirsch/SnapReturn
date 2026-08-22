@@ -8,6 +8,7 @@ val TealBackgroundEnd = Color(0xFF287983)
 val CardSurfaceColor = Color(0x99BDE0E2) // Semi-translucent panel color
 val TaskTileBackground = Color(0xFFEBF3F5)
 val AccentTeal = Color(0xFF23767E)
+val LightGrey = Color(0xFFB7BABA)
 
 // Overview Chart Colors
 val PieColor1 = Color(0xFF1E7582)

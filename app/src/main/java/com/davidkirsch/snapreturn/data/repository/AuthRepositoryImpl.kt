@@ -1,0 +1,284 @@
+package com.davidkirsch.snapreturn.data.repository
+
+import com.davidkirsch.snapreturn.data.local.dao.ReceiptDao
+import com.davidkirsch.snapreturn.domain.model.Receipt
+import com.google.firebase.auth.*
+import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.tasks.await
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Implementation of [AuthRepository] using Firebase Authentication.
+ */
+@Singleton
+class AuthRepositoryImpl @Inject constructor(
+    private val auth: FirebaseAuth,
+    private val firestore: FirebaseFirestore,
+    private val receiptDao: ReceiptDao,
+    private val storageRepository: StorageRepository
+) : AuthRepository {
+
+    override val currentUser: FirebaseUser?
+        get() = auth.currentUser
+
+    override val authStateFlow: Flow<FirebaseUser?> = callbackFlow {
+        val authListener = FirebaseAuth.AuthStateListener {
+            trySend(it.currentUser)
+        }
+        val tokenListener = FirebaseAuth.IdTokenListener {
+            trySend(it.currentUser)
+        }
+        auth.addAuthStateListener(authListener)
+        auth.addIdTokenListener(tokenListener)
+        awaitClose {
+            auth.removeAuthStateListener(authListener)
+            auth.removeIdTokenListener(tokenListener)
+        }
+    }
+
+    override suspend fun initializeAuth(): Result<FirebaseUser> {
+        return try {
+            val user = auth.currentUser
+            if (user != null) {
+                Result.success(user)
+            } else {
+                val authResult = auth.signInAnonymously().await()
+                authResult.user?.let {
+                    Result.success(it)
+                } ?: Result.failure(Exception("Failed to sign in anonymously: User is null"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun signInWithGoogle(googleIdToken: String): Result<FirebaseUser> {
+        return try {
+            val credential = GoogleAuthProvider.getCredential(googleIdToken, null)
+            val user = auth.currentUser
+            
+            if (user != null && user.isAnonymous) {
+                // SAFETY DOUBLE-CHECK: Ensure we really are empty before wiping
+                val localItemCount = try { receiptDao.getItemCount().first() } catch (e: Exception) { 0 }
+                val localReceiptCount = try { receiptDao.getReceiptCount().first() } catch (e: Exception) { 0 }
+                
+                val hasRemoteData = try {
+                    !firestore.collection("users").document(user.uid)
+                        .collection("receipts").limit(1).get().await().isEmpty
+                } catch (e: Exception) { false }
+
+                android.util.Log.d("AuthRepository", "Guest check - Local Items: $localItemCount, Local Receipts: $localReceiptCount, Remote: $hasRemoteData")
+
+                // Only perform the "Safe Switch" if we are absolutely certain there is no data
+                if (localItemCount == 0 && localReceiptCount == 0 && !hasRemoteData) {
+                    android.util.Log.d("AuthRepository", "Verified empty guest shell. Switching to Google account.")
+                    auth.signOut()
+                    val authResult = auth.signInWithCredential(credential).await()
+                    val newUser = authResult.user
+                    if (newUser != null) {
+                        Result.success(newUser)
+                    } else {
+                        Result.failure(Exception("Standard Google Sign-In failed"))
+                    }
+                } else {
+                    // If there is ANY data (even just 1 receipt or 1 remote record), 
+                    // we MUST NOT wipe. We attempt to link.
+                    android.util.Log.d("AuthRepository", "Guest has data or verification failed. Attempting to link.")
+                    try {
+                        val authResult = user.linkWithCredential(credential).await()
+                        authResult.user?.let {
+                            Result.success(it)
+                        } ?: Result.failure(Exception("Linking failed"))
+                    } catch (e: FirebaseAuthUserCollisionException) {
+                        // ... existing collision logic
+                        android.util.Log.w("AuthRepository", "Collision detected. Google account already in use.")
+                        
+                        // RESILIENCE FIX: If local data is empty, we don't care about the collision.
+                        // We sign out of the guest and sign into the existing account.
+                        if (localItemCount == 0) {
+                            android.util.Log.i("AuthRepository", "Local data is empty despite remote collision. Forcing account switch.")
+                            auth.signOut()
+                            if (localReceiptCount > 0) receiptDao.deleteAllReceipts()
+                            
+                            val authResult = auth.signInWithCredential(credential).await()
+                            authResult.user?.let {
+                                Result.success(it)
+                            } ?: Result.failure(Exception("Forced sign-in failed: User is null"))
+                        } else {
+                            // Collision: Google account is already used and guest HAS data.
+                            // Return failure so UI can inform user (manual merge or data loss required).
+                            Result.failure(Exception("This Google account is already linked to another profile."))
+                        }
+                    }
+                }
+            } else {
+                // No user or already permanent: Standard sign-in
+                val authResult = auth.signInWithCredential(credential).await()
+                authResult.user?.let {
+                    Result.success(it)
+                } ?: Result.failure(Exception("Google Sign-In failed: User is null"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun hasGuestData(): Boolean {
+        val user = auth.currentUser ?: return false
+        if (!user.isAnonymous) return false
+
+        val localItemCount = try { receiptDao.getItemCount().first() } catch (e: Exception) { 0 }
+        if (localItemCount > 0) return true
+
+        val hasRemoteData = try {
+            !firestore.collection("users").document(user.uid)
+                .collection("receipts").limit(1).get().await().isEmpty
+        } catch (e: Exception) { false }
+
+        return hasRemoteData
+    }
+
+    override suspend fun signInAndMerge(googleIdToken: String): Result<FirebaseUser> {
+        return try {
+            val credential = GoogleAuthProvider.getCredential(googleIdToken, null)
+            val guestUser = auth.currentUser ?: return Result.failure(IllegalStateException("No guest user to merge"))
+            val guestUid = guestUser.uid
+
+            // 1. Fetch Guest Data from Firestore before switching accounts
+            val guestReceipts = firestore.collection("users").document(guestUid)
+                .collection("receipts").get().await().toObjects(Receipt::class.java)
+
+            // 2. Sign in to Google account
+            val authResult = auth.signInWithCredential(credential).await()
+            val permanentUser = authResult.user ?: return Result.failure(Exception("Google Sign-In failed"))
+            val permanentUid = permanentUser.uid
+
+            // 3. Migrate cloud data if needed
+            if (guestReceipts.isNotEmpty() && guestUid != permanentUid) {
+                val batch = firestore.batch()
+                guestReceipts.forEach { receipt ->
+                    val newDocRef = firestore.collection("users").document(permanentUid).collection("receipts").document(receipt.id)
+                    batch.set(newDocRef, receipt)
+                    
+                    val oldDocRef = firestore.collection("users").document(guestUid).collection("receipts").document(receipt.id)
+                    batch.delete(oldDocRef)
+                }
+                batch.commit().await()
+                android.util.Log.i("AuthRepository", "Successfully migrated ${guestReceipts.size} receipts to permanent account.")
+            }
+
+            Result.success(permanentUser)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun signInWithEmail(email: String, password: String): Result<FirebaseUser> {
+        return try {
+            val user = auth.currentUser
+            
+            // Similar logic to Google: if current guest is empty, sign out first
+            if (user != null && user.isAnonymous) {
+                val localItemCount = try { receiptDao.getItemCount().first() } catch (e: Exception) { 0 }
+                val hasRemoteData = try {
+                    !firestore.collection("users").document(user.uid)
+                        .collection("receipts").limit(1).get().await().isEmpty
+                } catch (e: Exception) { false }
+
+                if (localItemCount == 0 && !hasRemoteData) {
+                    auth.signOut()
+                    receiptDao.deleteAllReceipts()
+                }
+            }
+
+            val authResult = auth.signInWithEmailAndPassword(email, password).await()
+            authResult.user?.let {
+                Result.success(it)
+            } ?: Result.failure(Exception("Sign-in failed"))
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun signUpWithEmail(email: String, password: String): Result<FirebaseUser> {
+        return try {
+            val user = auth.currentUser
+            val credential = EmailAuthProvider.getCredential(email, password)
+
+            if (user != null) {
+                // Link existing user (Guest or Google) to new email account
+                val authResult = user.linkWithCredential(credential).await()
+                authResult.user?.let {
+                    Result.success(it)
+                } ?: Result.failure(Exception("Linking failed"))
+            } else {
+                // Create new account (shouldn't happen if initialized properly)
+                val authResult = auth.createUserWithEmailAndPassword(email, password).await()
+                authResult.user?.let {
+                    Result.success(it)
+                } ?: Result.failure(Exception("Sign-up failed"))
+            }
+        } catch (e: FirebaseAuthUserCollisionException) {
+            Result.failure(e)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun signOut() {
+        try {
+            // 1. Clear local Room database to prevent data residue
+            receiptDao.deleteAllReceipts()
+            
+            // 2. Sign out of Firebase
+            auth.signOut()
+            
+            // 3. Immediately establish a fresh anonymous guest session
+            auth.signInAnonymously().await()
+            
+            android.util.Log.i("AuthRepository", "Sign-out complete. Local data cleared and fresh guest session established.")
+        } catch (e: Exception) {
+            android.util.Log.e("AuthRepository", "Error during sign-out/guest restoration", e)
+        }
+    }
+
+    override suspend fun deleteAccount(): Result<Unit> {
+        return try {
+            val user = auth.currentUser ?: return Result.failure(IllegalStateException("No user logged in"))
+            
+            // 1. Delete all images from Storage
+            storageRepository.deleteAllUserImages()
+            
+            // 2. Delete all receipts from Firestore
+            val receiptsCollection = firestore.collection("users").document(user.uid).collection("receipts")
+            val snapshot = receiptsCollection.get().await()
+            val batch = firestore.batch()
+            for (doc in snapshot.documents) {
+                batch.delete(doc.reference)
+            }
+            // Also delete the user document if it exists
+            batch.delete(firestore.collection("users").document(user.uid))
+            batch.commit().await()
+            
+            // 3. Delete from local database
+            receiptDao.deleteAllReceipts()
+            
+            // 4. Delete the Firebase Auth user account
+            // Note: This may fail if the user hasn't logged in recently.
+            user.delete().await()
+            
+            // 5. Restore a fresh guest session
+            auth.signInAnonymously().await()
+            
+            Result.success(Unit)
+        } catch (e: Exception) {
+            android.util.Log.e("AuthRepository", "Failed to delete account", e)
+            Result.failure(e)
+        }
+    }
+}

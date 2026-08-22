@@ -2,6 +2,7 @@ package com.davidkirsch.snapreturn.presentation.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -14,24 +15,36 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.davidkirsch.snapreturn.data.model.StorePolicy
+import com.davidkirsch.snapreturn.presentation.ui.components.PaywallBottomSheet
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.StorePoliciesViewModel
 import com.davidkirsch.snapreturn.ui.theme.*
+import com.davidkirsch.snapreturn.R
 
 @Composable
 fun StorePoliciesScreen(
     viewModel: StorePoliciesViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
+    billingViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
     onScanReceiptForStore: (String) -> Unit
 ) {
     val searchQuery by viewModel.searchQuery.collectAsState()
     val selectedCategory by viewModel.selectedCategory.collectAsState()
     val policies by viewModel.filteredPolicies.collectAsState()
+    val categories by viewModel.categories.collectAsState()
+    val isSyncing by viewModel.isSyncing.collectAsState()
+    val isSubscribed by billingViewModel.billingRepository.isSubscribed.collectAsState()
+    
+    var showPaywall by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -41,12 +54,40 @@ fun StorePoliciesScreen(
     ) {
         // Header
         Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = "Instant return windows & rules before you buy",
-            fontSize = 16.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = TextDarkGrey,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Instant return windows & rules",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = TextDarkGrey,
+            )
+            
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isSyncing) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = DarkTeal
+                    )
+                } else {
+                    IconButton(
+                        onClick = { viewModel.refreshPolicies() },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Refresh Policies",
+                            tint = DarkTeal,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+        }
 
         Spacer(modifier = Modifier.height(24.dp))
 
@@ -81,7 +122,7 @@ fun StorePoliciesScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(bottom = 8.dp)
         ) {
-            items(viewModel.categories) { category ->
+            items(categories) { category ->
                 FilterChip(
                     selected = selectedCategory == category,
                     onClick = { viewModel.onCategorySelected(category) },
@@ -116,10 +157,21 @@ fun StorePoliciesScreen(
                 items(policies) { policy ->
                     PolicyCard(
                         policy = policy,
-                        onScanClick = { onScanReceiptForStore(policy.storeName) }
+                        isSubscribed = isSubscribed,
+                        onScanClick = { onScanReceiptForStore(policy.storeName) },
+                        onLockedClick = { showPaywall = true }
                     )
                 }
             }
+        }
+
+        if (showPaywall) {
+            val context = LocalContext.current
+            PaywallBottomSheet(
+                onDismiss = { showPaywall = false },
+                billingRepository = billingViewModel.billingRepository,
+                activity = context as android.app.Activity
+            )
         }
         Spacer(modifier = Modifier.height(80.dp))
     }
@@ -128,10 +180,14 @@ fun StorePoliciesScreen(
 @Composable
 fun PolicyCard(
     policy: StorePolicy,
-    onScanClick: () -> Unit
+    isSubscribed: Boolean,
+    onScanClick: () -> Unit,
+    onLockedClick: () -> Unit
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = !isSubscribed) { onLockedClick() },
         shape = RoundedCornerShape(16.dp),
         color = Color.White,
         border = BorderStroke(1.dp, Color(0xFFE5E7EB))
@@ -159,55 +215,125 @@ fun PolicyCard(
                 
                 // Return Window Badge
                 Surface(
-                    color = DarkTeal,
+                    color = if (isSubscribed) DarkTeal else Color.LightGray.copy(alpha = 0.3f),
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Text(
-                        text = policy.windowDisplay,
-                        color = Color.White,
+                        text = if (isSubscribed) policy.windowDisplay else "Locked",
+                        color = if (isSubscribed) Color.White else TextMutedGrey,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        modifier = Modifier
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .blur(if (isSubscribed) 0.dp else 4.dp)
                     )
                 }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Restocking Fee Alert
-            policy.restockingFeeAlert?.let { alert ->
-                Row(
+            Box {
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Color(0xFFFEF3C7), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        .blur(if (isSubscribed) 0.dp else 12.dp)
                 ) {
-                    Icon(
-                        Icons.Default.Warning,
-                        contentDescription = null,
-                        tint = Color(0xFF92400E),
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = alert,
-                        fontSize = 12.sp,
-                        color = Color(0xFF92400E),
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-                Spacer(modifier = Modifier.height(12.dp))
-            }
+                    // Restocking Fee Alert
+                    if (policy.restockingFeeAlert != null || !isSubscribed) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(if (isSubscribed) Color(0xFFFEF3C7) else Color.LightGray.copy(alpha = 0.1f), RoundedCornerShape(8.dp))
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Warning,
+                                contentDescription = null,
+                                tint = if (isSubscribed) Color(0xFF92400E) else Color.Gray.copy(alpha = 0.5f),
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = if (isSubscribed) policy.restockingFeeAlert ?: "" else "Restocking fee info locked",
+                                fontSize = 12.sp,
+                                color = if (isSubscribed) Color(0xFF92400E) else Color.Gray.copy(alpha = 0.5f),
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
 
-            // Key Rules
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                RuleItem(text = if (policy.receiptRequired) "Receipt Required" else "No Receipt Needed")
-                if (policy.freeReturnShipping) {
-                    RuleItem(text = "Free Return Shipping")
+                    // Key Rules
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (isSubscribed) {
+                            RuleItem(text = if (policy.receiptRequired) "Receipt Required" else "No Receipt Needed")
+                            if (policy.freeReturnShipping) {
+                                RuleItem(text = "Free Return Shipping")
+                            }
+                            policy.keyRules.forEach { rule ->
+                                RuleItem(text = rule)
+                            }
+                        } else {
+                            RuleItem(text = "Return requirements locked", isLocked = true)
+                            RuleItem(text = "Shipping policy locked", isLocked = true)
+                        }
+                    }
+
+                    // Holiday Extension Note
+                    if (isSubscribed && !policy.holidayExtensionNote.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Surface(
+                            color = Color(0xFFF3F4F6),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Event,
+                                    contentDescription = null,
+                                    tint = Color(0xFF4B5563),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = policy.holidayExtensionNote,
+                                    fontSize = 12.sp,
+                                    color = Color(0xFF4B5563),
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
                 }
-                policy.keyRules.take(2).forEach { rule ->
-                    RuleItem(text = rule)
+
+                if (!isSubscribed) {
+                    Surface(
+                        onClick = onLockedClick,
+                        color = Color.Transparent,
+                        modifier = Modifier.matchParentSize()
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = null,
+                                tint = DarkTeal,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Text(
+                                text = "Premium Feature",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = DarkTeal
+                            )
+                        }
+                    }
                 }
             }
 
@@ -215,7 +341,7 @@ fun PolicyCard(
 
             // CTA Button
             TextButton(
-                onClick = onScanClick,
+                onClick = if (isSubscribed) onScanClick else onLockedClick,
                 modifier = Modifier.align(Alignment.End),
                 contentPadding = PaddingValues(horizontal = 12.dp)
             ) {
@@ -238,21 +364,21 @@ fun PolicyCard(
 }
 
 @Composable
-fun RuleItem(text: String) {
+fun RuleItem(text: String, isLocked: Boolean = false) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Icon(
-            Icons.Default.Check,
+            imageVector = if (isLocked) Icons.Default.Lock else Icons.Default.Check,
             contentDescription = null,
-            tint = PrimaryEmerald,
+            tint = if (isLocked) Color.Gray.copy(alpha = 0.5f) else PrimaryEmerald,
             modifier = Modifier.size(14.dp)
         )
         Text(
             text = text,
             fontSize = 13.sp,
-            color = TextDarkGrey
+            color = if (isLocked) Color.Gray.copy(alpha = 0.5f) else TextDarkGrey
         )
     }
 }
@@ -333,7 +459,35 @@ fun PreviewPolicyCard() {
                     keyRules = listOf("Original packaging required", "Opened software non-refundable"),
                     holidayExtensionNote = null
                 ),
-                onScanClick = {}
+                isSubscribed = true,
+                onScanClick = {},
+                onLockedClick = {}
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun PreviewPolicyCardLocked() {
+    SnapReturnTheme {
+        Box(modifier = Modifier.background(LightCanvas).padding(20.dp)) {
+            PolicyCard(
+                policy = StorePolicy(
+                    id = "apple",
+                    storeName = "Apple",
+                    category = "Electronics",
+                    returnWindowDays = 14,
+                    windowDisplay = "14 Days",
+                    receiptRequired = true,
+                    restockingFeeAlert = null,
+                    freeReturnShipping = true,
+                    keyRules = listOf("Original packaging required", "Opened software non-refundable"),
+                    holidayExtensionNote = null
+                ),
+                isSubscribed = false,
+                onScanClick = {},
+                onLockedClick = {}
             )
         }
     }
@@ -357,7 +511,9 @@ fun PreviewPolicyCardWithAlert() {
                     keyRules = listOf("Must be in like-new condition"),
                     holidayExtensionNote = null
                 ),
-                onScanClick = {}
+                isSubscribed = true,
+                onScanClick = {},
+                onLockedClick = {}
             )
         }
     }

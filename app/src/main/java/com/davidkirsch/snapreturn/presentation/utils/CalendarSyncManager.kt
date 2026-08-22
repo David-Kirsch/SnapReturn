@@ -129,14 +129,13 @@ class CalendarSyncManager(private val context: Context) {
     private fun findDuplicateEvent(values: ContentValues): Long? = runCatching {
         val title = values.getAsString(CalendarContract.Events.TITLE)
         val start = values.getAsLong(CalendarContract.Events.DTSTART)
-        val calendarId = values.getAsLong(CalendarContract.Events.CALENDAR_ID)
-
+        
+        // Search globally across all calendars for an event with same title and start time
         val selection = "${CalendarContract.Events.TITLE} = ? AND " +
                 "${CalendarContract.Events.DTSTART} = ? AND " +
-                "${CalendarContract.Events.CALENDAR_ID} = ? AND " +
                 "${CalendarContract.Events.DELETED} != 1"
         
-        val selectionArgs = arrayOf(title, start.toString(), calendarId.toString())
+        val selectionArgs = arrayOf(title, start.toString())
 
         context.contentResolver.query(
             CalendarContract.Events.CONTENT_URI,
@@ -145,7 +144,11 @@ class CalendarSyncManager(private val context: Context) {
             selectionArgs,
             null
         )?.use { cursor ->
-            if (cursor.moveToFirst()) cursor.getLong(0) else null
+            if (cursor.moveToFirst()) {
+                val foundId = cursor.getLong(0)
+                Log.d(TAG, "🔍 foundDuplicateEvent: Match found! ID: $foundId")
+                foundId 
+            } else null
         }
     }.getOrNull()
 
