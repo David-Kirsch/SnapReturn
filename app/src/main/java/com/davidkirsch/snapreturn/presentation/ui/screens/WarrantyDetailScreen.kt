@@ -210,6 +210,10 @@ fun WarrantyDetailScreen(
                                 color = DarkTeal
                             )
                         }
+                        CoverageStatus.Returned -> {
+                            CoverageHeader("Item Returned", "Completed", Color(0xFF047857))
+                            Text("This item has been marked as returned. Coverage tracking is no longer active.", fontSize = 13.sp, color = TextMutedGrey)
+                        }
                         CoverageStatus.Expired -> {
                             CoverageHeader("Coverage Expired", "Ended", Color.Gray)
                             Text("All known warranty and return windows for this item have concluded.", fontSize = 13.sp, color = TextMutedGrey)

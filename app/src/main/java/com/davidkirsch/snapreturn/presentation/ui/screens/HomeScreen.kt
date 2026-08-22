@@ -975,7 +975,7 @@ fun FinancialSummaryHero(
                     Icon(
                         imageVector = Icons.Default.Timer,
                         contentDescription = null,
-                        tint = if (daysUntilNext <= remindersDaysBefore) Color(0xFFE11D48) else MintAccent,
+                        tint = if (daysUntilNext <= remindersDaysBefore) Color(0xFFE5395A) else MintAccent,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -987,7 +987,7 @@ fun FinancialSummaryHero(
                     )
                     Text(
                         text = if (daysUntilNext == 0) "Today!" else "$daysUntilNext ${if (daysUntilNext == 1) "Day" else "Days"} Left",
-                        color = if (daysUntilNext <= remindersDaysBefore) Color(0xFFE11D48) else Color.White,
+                        color = if (daysUntilNext <= remindersDaysBefore) Color(0xFFE5395A) else Color.White,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
                     )

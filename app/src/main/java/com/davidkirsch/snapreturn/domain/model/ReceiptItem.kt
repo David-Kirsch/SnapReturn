@@ -41,6 +41,7 @@ sealed interface CoverageStatus {
     data class PrimaryStorePlanActive(val provider: String, val expiry: LocalDate, val coversAccidental: Boolean) : CoverageStatus
     data class ManufacturerWarrantyActive(val provider: String, val expiry: LocalDate, val coversAccidental: Boolean) : CoverageStatus
     data class CreditCardExtendedActive(val provider: String, val expiry: LocalDate, val requiresOemDenial: Boolean) : CoverageStatus
+    data object Returned : CoverageStatus
     data object Expired : CoverageStatus
 }
 
@@ -202,6 +203,8 @@ data class ReceiptItem(
      * Determines which coverage is the primary active layer for [currentDate].
      */
     fun determineActiveCoverage(currentDate: LocalDate = LocalDate.now()): CoverageStatus {
+        if (isReturned) return CoverageStatus.Returned
+        
         val layers = getCalculatedCoverageLayers()
 
         // Check explicit coverage layers in priority order
@@ -216,11 +219,6 @@ data class ReceiptItem(
         }
 
         for (layer in sortedLayers) {
-            val isReturnLayer = layer.type == CoverageType.RETAILER_RETURN
-            
-            // Skip return window if item is already marked as returned
-            if (isReturnLayer && isReturned) continue
-            
             if (!currentDate.isBefore(layer.startDate) && !currentDate.isAfter(layer.expiryDate)) {
                 return when (layer.type) {
                     CoverageType.RETAILER_RETURN -> CoverageStatus.StoreReturnWindowActive(layer.expiryDate)
