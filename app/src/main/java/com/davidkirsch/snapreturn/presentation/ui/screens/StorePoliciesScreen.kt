@@ -159,7 +159,10 @@ fun StorePoliciesScreen(
                         policy = policy,
                         isSubscribed = isSubscribed,
                         onScanClick = { onScanReceiptForStore(policy.storeName) },
-                        onLockedClick = { showPaywall = true }
+                        onLockedClick = { 
+                            viewModel.analyticsManager.logLockedPolicyTapped(policy.storeName)
+                            showPaywall = true 
+                        }
                     )
                 }
             }

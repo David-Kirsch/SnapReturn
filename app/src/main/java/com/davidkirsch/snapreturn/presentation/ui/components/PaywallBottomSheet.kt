@@ -23,6 +23,8 @@ import androidx.compose.ui.unit.sp
 import com.android.billingclient.api.ProductDetails
 import com.davidkirsch.snapreturn.data.repository.BillingRepository
 import com.davidkirsch.snapreturn.presentation.ui.utils.BillingUtils
+import com.davidkirsch.snapreturn.presentation.utils.AnalyticsManager
+import androidx.hilt.navigation.compose.hiltViewModel
 import com.davidkirsch.snapreturn.ui.theme.DarkTeal
 import com.davidkirsch.snapreturn.ui.theme.LightCanvas
 import com.davidkirsch.snapreturn.ui.theme.MintAccent
@@ -34,11 +36,17 @@ import com.davidkirsch.snapreturn.ui.theme.TextMutedGrey
 fun PaywallBottomSheet(
     onDismiss: () -> Unit,
     billingRepository: BillingRepository,
-    activity: Activity
+    activity: Activity,
+    analyticsManager: AnalyticsManager = hiltViewModel<com.davidkirsch.snapreturn.presentation.ui.viewmodel.EmptyStateViewModel>().analyticsManager
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val products by billingRepository.products.collectAsState()
     
+    // Track Paywall Impression
+    LaunchedEffect(Unit) {
+        analyticsManager.logPaywallOpened("unknown") // Default if not specified
+    }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -48,6 +56,7 @@ fun PaywallBottomSheet(
         PaywallContent(
             products = products,
             onProductSelected = { 
+                analyticsManager.logSubscriptionOptionClicked(it.productId)
                 billingRepository.launchBillingFlow(activity, it)
                 onDismiss()
             },

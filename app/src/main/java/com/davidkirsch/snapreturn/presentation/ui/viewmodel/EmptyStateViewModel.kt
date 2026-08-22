@@ -14,6 +14,7 @@ import com.davidkirsch.snapreturn.domain.usecase.UpdateReceiptItemsUseCase
 import com.davidkirsch.snapreturn.domain.usecase.DeleteReceiptItemUseCase
 import com.davidkirsch.snapreturn.domain.usecase.MarkItemAsReturnedUseCase
 import com.davidkirsch.snapreturn.presentation.ui.screens.NavigationItem
+import com.davidkirsch.snapreturn.presentation.utils.AnalyticsManager
 import com.davidkirsch.snapreturn.presentation.utils.CalendarSyncManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
@@ -38,6 +39,7 @@ class EmptyStateViewModel @Inject constructor(
     private val repository: ReceiptRepository,
     private val receiptParser: com.davidkirsch.snapreturn.data.local.dao.GeminiReceiptParser,
     private val billingRepository: com.davidkirsch.snapreturn.data.repository.BillingRepository,
+    val analyticsManager: AnalyticsManager,
     val barcodeManager: BarcodeManager
 ) : ViewModel() {
 
@@ -501,6 +503,7 @@ class EmptyStateViewModel @Inject constructor(
      */
     fun deleteTask(task: ReceiptItem) {
         viewModelScope.launch {
+            analyticsManager.logItemDeleted()
             deleteReceiptItemUseCase.execute(task)
         }
     }
@@ -543,6 +546,7 @@ class EmptyStateViewModel @Inject constructor(
         category: String
     ) {
         viewModelScope.launch {
+            analyticsManager.logReceiptManualAdded()
             val receipt = com.davidkirsch.snapreturn.domain.model.Receipt(
                 id = "${System.currentTimeMillis()}",
                 merchantName = merchantName,

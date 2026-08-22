@@ -46,6 +46,7 @@ import com.davidkirsch.snapreturn.domain.model.ReceiptItem
 import com.davidkirsch.snapreturn.presentation.ui.components.*
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.EmptyStateViewModel
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.SettingsViewModel
+import com.davidkirsch.snapreturn.presentation.utils.AnalyticsManager
 import com.davidkirsch.snapreturn.ui.theme.*
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -86,6 +87,13 @@ fun HomeScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
 
     var currentDate by remember { mutableStateOf(LocalDate.now()) }
+
+    // Screen tracking
+    LaunchedEffect(selectedNavItem) {
+        selectedNavItem?.let {
+            viewModel.analyticsManager.logScreenView(it.label)
+        }
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->

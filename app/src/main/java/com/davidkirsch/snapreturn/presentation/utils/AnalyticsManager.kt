@@ -23,6 +23,17 @@ class AnalyticsManager @Inject constructor(
     }
 
     /**
+     * Track screen views.
+     */
+    fun logScreenView(screenName: String) {
+        val bundle = Bundle().apply {
+            putString(FirebaseAnalytics.Param.SCREEN_NAME, screenName)
+            putString(FirebaseAnalytics.Param.SCREEN_CLASS, screenName)
+        }
+        logEvent(FirebaseAnalytics.Event.SCREEN_VIEW, bundle)
+    }
+
+    /**
      * Specifically track paywall interactions.
      */
     fun logPaywallOpened(source: String) {
@@ -33,14 +44,59 @@ class AnalyticsManager @Inject constructor(
     }
 
     /**
+     * Track which subscription option was clicked.
+     */
+    fun logSubscriptionOptionClicked(planType: String) {
+        val bundle = Bundle().apply {
+            putString("plan_type", planType)
+        }
+        logEvent("subscription_option_clicked", bundle)
+    }
+
+    /**
      * Track receipt scanning success/failure.
      */
-    fun logReceiptScanned(success: Boolean, merchant: String? = null) {
+    fun logReceiptScanned(success: Boolean, merchant: String? = null, method: String = "camera") {
         val bundle = Bundle().apply {
             putBoolean("success", success)
+            putString("method", method)
             merchant?.let { putString("merchant", it) }
         }
         logEvent("receipt_scanned", bundle)
+    }
+
+    /**
+     * Track manual receipt entry.
+     */
+    fun logReceiptManualAdded() {
+        logEvent("receipt_manual_added")
+    }
+
+    /**
+     * Track item deletion.
+     */
+    fun logItemDeleted() {
+        logEvent("item_deleted")
+    }
+
+    /**
+     * Track store policy searches.
+     */
+    fun logStorePolicySearched(query: String) {
+        val bundle = Bundle().apply {
+            putString(FirebaseAnalytics.Param.SEARCH_TERM, query)
+        }
+        logEvent(FirebaseAnalytics.Event.SEARCH, bundle)
+    }
+
+    /**
+     * Track clicks on locked store policies.
+     */
+    fun logLockedPolicyTapped(storeName: String) {
+        val bundle = Bundle().apply {
+            putString("store_name", storeName)
+        }
+        logEvent("locked_policy_tapped", bundle)
     }
 
     /**
@@ -51,6 +107,16 @@ class AnalyticsManager @Inject constructor(
             putString("product_id", productId)
         }
         logEvent("trial_started", bundle)
+    }
+
+    /**
+     * Track billing flow cancellation.
+     */
+    fun logBillingFlowCanceled(productId: String) {
+        val bundle = Bundle().apply {
+            putString("product_id", productId)
+        }
+        logEvent("billing_flow_canceled", bundle)
     }
 
     /**

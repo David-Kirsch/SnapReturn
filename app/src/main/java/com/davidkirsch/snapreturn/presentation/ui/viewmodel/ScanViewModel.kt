@@ -10,6 +10,7 @@ import com.davidkirsch.snapreturn.domain.model.Receipt
 import com.davidkirsch.snapreturn.domain.model.ReceiptItem
 import com.davidkirsch.snapreturn.domain.usecase.ScanReceiptUseCase
 import com.davidkirsch.snapreturn.domain.usecase.SaveReceiptWithSelectedItemsUseCase
+import com.davidkirsch.snapreturn.presentation.utils.AnalyticsManager
 import com.davidkirsch.snapreturn.presentation.utils.ReceiptImageManager
 import com.davidkirsch.snapreturn.presentation.utils.BarcodeManager
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -45,7 +46,8 @@ class ScanViewModel @Inject constructor(
     private val barcodeManager: BarcodeManager,
     private val receiptParser: GeminiReceiptParser,
     private val firestoreRepository: FirestoreRepository,
-    private val storageRepository: StorageRepository
+    private val storageRepository: StorageRepository,
+    private val analyticsManager: AnalyticsManager
 ) : ViewModel() {
 
     private val _scanState = MutableStateFlow<ScanState>(ScanState.Idle)
@@ -77,6 +79,7 @@ class ScanViewModel @Inject constructor(
 
                 if (result.isSuccess) {
                     val receipt = result.getOrNull()!!
+                    analyticsManager.logReceiptScanned(success = true, merchant = receipt.merchantName)
                     // Prioritize ML Kit barcode, fallback to Gemini's OCR extraction
                     val finalBarcodeValue = barcodeData?.first ?: receipt.barcodeValue
                     val finalBarcodeFormat = barcodeData?.second ?: receipt.barcodeFormat
@@ -90,9 +93,11 @@ class ScanViewModel @Inject constructor(
                     _scanState.value = ScanState.SelectItems(receiptWithDetails)
                 } else {
                     val error = result.exceptionOrNull()?.message ?: "Unknown error"
+                    analyticsManager.logReceiptScanned(success = false)
                     _scanState.value = ScanState.ScanError(error)
                 }
             } catch (e: Exception) {
+                analyticsManager.logReceiptScanned(success = false)
                 _scanState.value = ScanState.ScanError(e.message ?: "Failed to process image")
             }
         }

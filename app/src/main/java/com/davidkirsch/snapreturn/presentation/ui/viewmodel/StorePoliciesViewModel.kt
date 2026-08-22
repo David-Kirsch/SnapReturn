@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.davidkirsch.snapreturn.data.model.StorePolicy
 import com.davidkirsch.snapreturn.data.repository.StorePolicyRepository
+import com.davidkirsch.snapreturn.presentation.utils.AnalyticsManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -11,7 +12,8 @@ import javax.inject.Inject
 
 @HiltViewModel
 class StorePoliciesViewModel @Inject constructor(
-    private val repository: StorePolicyRepository
+    private val repository: StorePolicyRepository,
+    val analyticsManager: AnalyticsManager
 ) : ViewModel() {
 
     private val _searchQuery = MutableStateFlow("")
@@ -50,6 +52,9 @@ class StorePoliciesViewModel @Inject constructor(
 
     fun onSearchQueryChanged(query: String) {
         _searchQuery.value = query
+        if (query.length >= 3) {
+            analyticsManager.logStorePolicySearched(query)
+        }
     }
 
     fun onCategorySelected(category: String) {

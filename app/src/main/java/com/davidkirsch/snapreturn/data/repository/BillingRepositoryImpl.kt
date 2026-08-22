@@ -151,6 +151,9 @@ class BillingRepositoryImpl @Inject constructor(
             for (purchase in purchases) {
                 handlePurchase(purchase)
             }
+        } else if (billingResult.responseCode == BillingClient.BillingResponseCode.USER_CANCELED) {
+            analyticsManager.logBillingFlowCanceled("unknown")
+            Log.d(TAG, "User canceled the purchase flow")
         } else {
             Log.e(TAG, "Purchases Updated Error: ${billingResult.debugMessage}")
         }
