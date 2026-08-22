@@ -69,7 +69,8 @@ fun HomeScreen(
     viewModel: EmptyStateViewModel,
     settingsViewModel: SettingsViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
     onNavigateToEmailAuth: () -> Unit = {},
-    onNavigateToReportIssue: () -> Unit = {}
+    onNavigateToReportIssue: () -> Unit = {},
+    onNavigateToHelpFAQ: () -> Unit = {}
 ) {
     val selectedNavItem by viewModel.selectedNavigationItem.collectAsState()
     val tasks by viewModel.tasks.collectAsState()
@@ -775,7 +776,8 @@ fun HomeScreen(
                             viewModel = settingsViewModel,
                             emptyStateViewModel = viewModel,
                             onNavigateToEmailAuth = onNavigateToEmailAuth,
-                            onNavigateToReportIssue = onNavigateToReportIssue
+                            onNavigateToReportIssue = onNavigateToReportIssue,
+                            onNavigateToHelpFAQ = onNavigateToHelpFAQ
                         )
                     }
                     else -> {}

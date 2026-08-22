@@ -18,6 +18,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.davidkirsch.snapreturn.data.local.PreferenceManager
 import com.davidkirsch.snapreturn.presentation.ui.screens.HomeScreen
+import com.davidkirsch.snapreturn.presentation.ui.screens.HelpFAQScreen
 import com.davidkirsch.snapreturn.presentation.ui.screens.ReportIssueScreen
 import com.davidkirsch.snapreturn.presentation.ui.screens.SplashScreen
 import com.davidkirsch.snapreturn.presentation.ui.screens.auth.EmailAuthScreen
@@ -107,12 +108,19 @@ fun AppNavigation(preferenceManager: PreferenceManager) {
             HomeScreen(
                 viewModel = homeViewModel,
                 onNavigateToEmailAuth = { navController.navigate("email_auth") },
-                onNavigateToReportIssue = { navController.navigate("report_issue") }
+                onNavigateToReportIssue = { navController.navigate("report_issue") },
+                onNavigateToHelpFAQ = { navController.navigate("help_faq") }
             )
         }
 
         composable("report_issue") {
             ReportIssueScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable("help_faq") {
+            HelpFAQScreen(
                 onNavigateBack = { navController.popBackStack() }
             )
         }

@@ -38,7 +38,8 @@ fun SettingsScreen(
     emptyStateViewModel: EmptyStateViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
     billingViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
     onNavigateToEmailAuth: () -> Unit = {},
-    onNavigateToReportIssue: () -> Unit = {}
+    onNavigateToReportIssue: () -> Unit = {},
+    onNavigateToHelpFAQ: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val billingRepository = billingViewModel.billingRepository
@@ -571,6 +572,17 @@ fun SettingsScreen(
                     fontSize = 12.sp,
                     color = TextMutedGrey
                 )
+                
+                OutlinedButton(
+                    onClick = onNavigateToHelpFAQ,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkTeal),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, DarkTeal.copy(alpha = 0.5f)),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Help & FAQ", fontWeight = FontWeight.Bold)
+                }
+
                 OutlinedButton(
                     onClick = onNavigateToReportIssue,
                     modifier = Modifier.fillMaxWidth(),
