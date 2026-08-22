@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.billingclient.api.ProductDetails
 import com.davidkirsch.snapreturn.data.repository.BillingRepository
+import com.davidkirsch.snapreturn.presentation.ui.utils.BillingUtils
 import com.davidkirsch.snapreturn.ui.theme.DarkTeal
 import com.davidkirsch.snapreturn.ui.theme.LightCanvas
 import com.davidkirsch.snapreturn.ui.theme.MintAccent
@@ -152,11 +153,12 @@ fun PaywallContent(
                 products.sortedBy { it.productId.contains("monthly") }.forEach { product ->
                     val isAnnual = product.productId.contains("annual")
                     val isSelected = selectedProductId == product.productId
+                    val offerInfo = BillingUtils.parseSubscriptionOffer(product)
                     
                     PricingCard(
-                        title = if (isAnnual) "Yearly" else "Monthly",
-                        price = product.subscriptionOfferDetails?.firstOrNull()?.pricingPhases?.pricingPhaseList?.firstOrNull()?.formattedPrice ?: "...",
-                        subtitle = if (isAnnual) "Best Value" else "Flexible",
+                        title = offerInfo?.title ?: (if (isAnnual) "Yearly" else "Monthly"),
+                        price = offerInfo?.formattedPrice ?: "...",
+                        subtitle = offerInfo?.subtitle ?: (if (isAnnual) "Best Value" else "Flexible"),
                         isSelected = isSelected,
                         badgeText = if (isAnnual) "SAVE 44%" else null,
                         modifier = Modifier.weight(1f),
@@ -184,8 +186,22 @@ fun PaywallContent(
             shape = RoundedCornerShape(16.dp),
             enabled = selectedProductId != null
         ) {
+            val buttonText = remember(selectedProductId, products) {
+                if (selectedProductId == null) return@remember "Select a Plan"
+                if (isDemoMode) {
+                    if (selectedProductId?.contains("annual") == true) "Subscribe Annually" else "Subscribe Monthly"
+                } else {
+                    val product = products.find { it.productId == selectedProductId }
+                    if (product != null) {
+                        BillingUtils.parseSubscriptionOffer(product)?.ctaText ?: "Subscribe"
+                    } else {
+                        "Subscribe"
+                    }
+                }
+            }
+
             Text(
-                text = if (selectedProductId?.contains("annual") == true) "Subscribe Annually" else "Subscribe Monthly",
+                text = buttonText,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold
             )

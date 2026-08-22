@@ -5,6 +5,7 @@ import android.content.Context
 import android.util.Log
 import com.android.billingclient.api.*
 import com.davidkirsch.snapreturn.data.local.PreferenceManager
+import com.davidkirsch.snapreturn.presentation.ui.utils.BillingUtils
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -89,6 +90,12 @@ class BillingRepositoryImpl @Inject constructor(
             if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
                 _products.value = productDetailsList
                 Log.d(TAG, "Product details received: ${productDetailsList.size}")
+                productDetailsList.forEach { product ->
+                    Log.d(TAG, "Product: ${product.productId}")
+                    product.subscriptionOfferDetails?.forEach { offer ->
+                        Log.d(TAG, "  Offer: ${offer.offerId}, Token: ${offer.offerToken.take(10)}...")
+                    }
+                }
             } else {
                 Log.e(TAG, "Query Product Details Failed: ${billingResult.debugMessage}")
             }
@@ -113,9 +120,9 @@ class BillingRepositoryImpl @Inject constructor(
     }
 
     override fun launchBillingFlow(activity: Activity, productDetails: ProductDetails) {
-        // Find the first offer token available
-        val offerToken = productDetails.subscriptionOfferDetails?.firstOrNull()?.offerToken
-        
+        // Use BillingUtils to find the best offer token (e.g. trial if available)
+        val offerToken = BillingUtils.parseSubscriptionOffer(productDetails)?.offerToken
+        Log.d("BillingDebug", "Attempting purchase for ${productDetails.productId} with Token: $offerToken")
         if (offerToken == null) {
             Log.e(TAG, "No offer token found for product: ${productDetails.productId}")
             return
