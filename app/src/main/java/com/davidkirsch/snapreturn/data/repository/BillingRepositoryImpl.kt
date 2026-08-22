@@ -6,6 +6,7 @@ import android.util.Log
 import com.android.billingclient.api.*
 import com.davidkirsch.snapreturn.data.local.PreferenceManager
 import com.davidkirsch.snapreturn.presentation.ui.utils.BillingUtils
+import com.davidkirsch.snapreturn.presentation.utils.AnalyticsManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,7 +23,8 @@ import javax.inject.Singleton
 @Singleton
 class BillingRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val preferenceManager: PreferenceManager
+    private val preferenceManager: PreferenceManager,
+    private val analyticsManager: AnalyticsManager
 ) : BillingRepository, PurchasesUpdatedListener {
 
     private val TAG = "BillingRepository"
@@ -114,12 +116,14 @@ class BillingRepositoryImpl @Inject constructor(
                 }
                 _isSubscribed.value = hasSub
                 preferenceManager.isSubscribed = hasSub
+                analyticsManager.setUserSubscriptionStatus(hasSub)
                 Log.d(TAG, "Purchases queried. Is Subscribed: $hasSub")
             }
         }
     }
 
     override fun launchBillingFlow(activity: Activity, productDetails: ProductDetails) {
+        analyticsManager.logTrialStarted(productDetails.productId)
         // Use BillingUtils to find the best offer token (e.g. trial if available)
         val offerToken = BillingUtils.parseSubscriptionOffer(productDetails)?.offerToken
         Log.d("BillingDebug", "Attempting purchase for ${productDetails.productId} with Token: $offerToken")
@@ -161,6 +165,8 @@ class BillingRepositoryImpl @Inject constructor(
                 if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
                     _isSubscribed.value = true
                     preferenceManager.isSubscribed = true
+                    analyticsManager.setUserSubscriptionStatus(true)
+                    analyticsManager.logEvent("subscription_purchased")
                     Log.i(TAG, "Purchase acknowledged")
                 }
             }
