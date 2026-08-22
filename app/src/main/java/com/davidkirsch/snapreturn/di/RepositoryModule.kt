@@ -4,6 +4,8 @@ import com.davidkirsch.snapreturn.data.repository.AuthRepository
 import com.davidkirsch.snapreturn.data.repository.AuthRepositoryImpl
 import com.davidkirsch.snapreturn.data.repository.BillingRepository
 import com.davidkirsch.snapreturn.data.repository.BillingRepositoryImpl
+import com.davidkirsch.snapreturn.data.repository.FeedbackRepository
+import com.davidkirsch.snapreturn.data.repository.FeedbackRepositoryImpl
 import com.davidkirsch.snapreturn.data.repository.FirestoreRepository
 import com.davidkirsch.snapreturn.data.repository.FirestoreRepositoryImpl
 import com.davidkirsch.snapreturn.data.repository.ReceiptRepository
@@ -49,4 +51,10 @@ abstract class RepositoryModule {
     abstract fun bindBillingRepository(
         billingRepositoryImpl: BillingRepositoryImpl
     ): BillingRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindFeedbackRepository(
+        feedbackRepositoryImpl: FeedbackRepositoryImpl
+    ): FeedbackRepository
 }

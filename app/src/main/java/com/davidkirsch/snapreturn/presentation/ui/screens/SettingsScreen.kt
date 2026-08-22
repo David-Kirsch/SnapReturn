@@ -37,7 +37,8 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     emptyStateViewModel: EmptyStateViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
     billingViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
-    onNavigateToEmailAuth: () -> Unit = {}
+    onNavigateToEmailAuth: () -> Unit = {},
+    onNavigateToReportIssue: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val billingRepository = billingViewModel.billingRepository
@@ -558,6 +559,26 @@ fun SettingsScreen(
                         color = TextMutedGrey,
                         modifier = Modifier.padding(top = 4.dp)
                     )
+                }
+            }
+        }
+
+        // Help & Feedback Section
+        SettingsCard(title = "Help & Feedback") {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Encountered a bug or have a suggestion? We'd love to hear from you.",
+                    fontSize = 12.sp,
+                    color = TextMutedGrey
+                )
+                OutlinedButton(
+                    onClick = onNavigateToReportIssue,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkTeal),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, DarkTeal.copy(alpha = 0.5f)),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Report an Issue", fontWeight = FontWeight.Bold)
                 }
             }
         }

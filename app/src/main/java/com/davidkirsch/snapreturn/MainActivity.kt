@@ -18,6 +18,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.davidkirsch.snapreturn.data.local.PreferenceManager
 import com.davidkirsch.snapreturn.presentation.ui.screens.HomeScreen
+import com.davidkirsch.snapreturn.presentation.ui.screens.ReportIssueScreen
 import com.davidkirsch.snapreturn.presentation.ui.screens.SplashScreen
 import com.davidkirsch.snapreturn.presentation.ui.screens.auth.EmailAuthScreen
 import com.davidkirsch.snapreturn.presentation.ui.screens.onboarding.*
@@ -105,7 +106,14 @@ fun AppNavigation(preferenceManager: PreferenceManager) {
         composable("home") {
             HomeScreen(
                 viewModel = homeViewModel,
-                onNavigateToEmailAuth = { navController.navigate("email_auth") }
+                onNavigateToEmailAuth = { navController.navigate("email_auth") },
+                onNavigateToReportIssue = { navController.navigate("report_issue") }
+            )
+        }
+
+        composable("report_issue") {
+            ReportIssueScreen(
+                onNavigateBack = { navController.popBackStack() }
             )
         }
 
