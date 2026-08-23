@@ -9,6 +9,10 @@ plugins {
     id("com.google.firebase.crashlytics")
 }
 
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 android {
     namespace = "com.davidkirsch.snapreturn"
     compileSdk = 37

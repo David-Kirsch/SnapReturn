@@ -22,8 +22,11 @@ import com.davidkirsch.snapreturn.data.local.entities.ReceiptItemEntity
  */
 @Database(
     entities = [ReceiptEntity::class, ReceiptItemEntity::class],
-    version = 9, // Incrementing to force schema refresh after complex additions
-    exportSchema = true
+    version = 9,
+    exportSchema = true,
+    // Add autoMigrations here whenever you increment the version.
+    // Example: autoMigrations = [AutoMigration(from = 9, to = 10)]
+    autoMigrations = []
 )
 @androidx.room.TypeConverters(RoomConverters::class)
 abstract class ReceiptDatabase : RoomDatabase() {
@@ -54,7 +57,7 @@ abstract class ReceiptDatabase : RoomDatabase() {
                 ReceiptDatabase::class.java,
                 DATABASE_NAME
             )
-                .fallbackToDestructiveMigration() // For dev; use proper migrations in production
+                // .fallbackToDestructiveMigration() // Removed to prevent data loss during schema changes
                 .build()
         }
 
