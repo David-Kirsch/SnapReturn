@@ -452,7 +452,7 @@ class EmptyStateViewModel @Inject constructor(
                         // Small delay to ensure DB consistency
                         kotlinx.coroutines.delay(50)
                         val latestItem = repository.getItemById(task.id.toLongOrNull() ?: -1L)
-                        if (latestItem != null && latestItem.calendarEventId != null) {
+                        if (latestItem != null && latestItem.calendarEventId != null && !force) {
                             continue
                         }
 

@@ -225,14 +225,14 @@ class CalendarSyncManager(private val context: Context) {
                 CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
                 CalendarContract.Calendars.ACCOUNT_NAME,
                 CalendarContract.Calendars.IS_PRIMARY,
-                CalendarContract.Calendars.VISIBLE
+                CalendarContract.Calendars.VISIBLE,
+                CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL
             ),
             selection,
             null,
             "${CalendarContract.Calendars.IS_PRIMARY} DESC, ${CalendarContract.Calendars._ID} ASC"
         )?.use { c -> 
             if (c.moveToFirst()) {
-                // Iterate to find a visible one if possible, but fallback to first available
                 var bestId: Long? = null
                 do {
                     val id = c.getLong(0)
@@ -240,10 +240,11 @@ class CalendarSyncManager(private val context: Context) {
                     val account = c.getString(2)
                     val isPrimary = c.getInt(3) == 1
                     val isVisible = c.getInt(4) == 1
+                    val access = c.getInt(5)
                     
                     if (bestId == null) bestId = id
                     
-                    Log.d(TAG, "Found calendar: '$name' (account: $account, ID: $id, primary: $isPrimary, visible: $isVisible)")
+                    Log.d(TAG, "Found writable calendar: '$name' (account: $account, ID: $id, primary: $isPrimary, visible: $isVisible, access: $access)")
                     
                     // If we find a primary visible calendar, that's the absolute best
                     if (isPrimary && isVisible) {
@@ -255,13 +256,43 @@ class CalendarSyncManager(private val context: Context) {
                 Log.d(TAG, "Using first available writable calendar: $bestId")
                 bestId
             } else {
-                Log.w(TAG, "No writable calendars found at all. Check if a Google/system account is signed in.")
+                Log.w(TAG, "No writable calendars found with access level >= CONTRIBUTOR.")
+                
+                // Fallback: Query all calendars to see what's available for debugging
+                logAllCalendars()
                 null
             }
         }
     }.getOrElse { e ->
         Log.e(TAG, "Error finding writable calendar", e)
         null
+    }
+
+    private fun logAllCalendars() {
+        runCatching {
+            context.contentResolver.query(
+                CalendarContract.Calendars.CONTENT_URI,
+                arrayOf(
+                    CalendarContract.Calendars._ID,
+                    CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
+                    CalendarContract.Calendars.ACCOUNT_NAME,
+                    CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL,
+                    CalendarContract.Calendars.VISIBLE
+                ),
+                null, null, null
+            )?.use { c ->
+                Log.d(TAG, "--- Listing all available calendars ---")
+                while (c.moveToNext()) {
+                    val id = c.getLong(0)
+                    val name = c.getString(1)
+                    val account = c.getString(2)
+                    val access = c.getInt(3)
+                    val visible = c.getInt(4)
+                    Log.d(TAG, "Calendar ID: $id, Name: $name, Account: $account, Access: $access, Visible: $visible")
+                }
+                Log.d(TAG, "--- End of calendar list ---")
+            }
+        }
     }
 
     private fun logCalendarInfo(calendarId: Long) {
