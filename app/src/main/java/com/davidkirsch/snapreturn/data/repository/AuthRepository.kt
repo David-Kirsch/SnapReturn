@@ -48,6 +48,11 @@ interface AuthRepository {
     suspend fun signInAndMerge(googleIdToken: String): Result<FirebaseUser>
 
     /**
+     * Signs in with email/password and merges existing guest data into the account.
+     */
+    suspend fun signInAndMergeWithEmail(email: String, password: String): Result<FirebaseUser>
+
+    /**
      * Signs in with email and password.
      */
     suspend fun signInWithEmail(email: String, password: String): Result<FirebaseUser>
