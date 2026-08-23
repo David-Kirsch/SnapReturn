@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.billingclient.api.BillingClient
 import com.android.billingclient.api.ProductDetails
 import com.davidkirsch.snapreturn.data.repository.BillingRepository
 import com.davidkirsch.snapreturn.presentation.ui.utils.BillingUtils
@@ -41,6 +42,9 @@ fun PaywallBottomSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val products by billingRepository.products.collectAsState()
+    val subscriptionProducts = remember(products) {
+        products.filter { it.productType == BillingClient.ProductType.SUBS }
+    }
     
     // Track Paywall Impression
     LaunchedEffect(Unit) {
@@ -54,7 +58,7 @@ fun PaywallBottomSheet(
         containerColor = Color.White
     ) {
         PaywallContent(
-            products = products,
+            products = subscriptionProducts,
             onProductSelected = { 
                 analyticsManager.logSubscriptionOptionClicked(it.productId)
                 billingRepository.launchBillingFlow(activity, it)
