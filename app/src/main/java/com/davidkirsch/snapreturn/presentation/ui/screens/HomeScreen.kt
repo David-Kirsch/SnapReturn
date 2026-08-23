@@ -298,7 +298,17 @@ fun HomeScreen(
                             },
                             onCallPhone = { phone ->
                                 try {
-                                    val intent = android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:$phone"))
+                                    // Clean up phone number: take the first part before any extra info in parentheses or after delimiters
+                                    // e.g. "1-800-SAMSUNG (1-800-726-7864)" -> "1-800-SAMSUNG"
+                                    val dialable = if (phone.contains(" (")) {
+                                        phone.substringBefore(" (")
+                                    } else if (phone.contains("(") && !phone.startsWith("(")) {
+                                        phone.substringBefore("(")
+                                    } else {
+                                        phone
+                                    }.trim().substringBefore("/").substringBefore(",")
+
+                                    val intent = android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:$dialable"))
                                     context.startActivity(intent)
                                 } catch (e: Exception) {
                                     android.util.Log.e("HomeScreen", "Failed to call phone", e)

@@ -226,7 +226,7 @@ fun WarrantyDetailScreen(
                         Spacer(modifier = Modifier.height(16.dp))
                         OutlinedButton(
                             onClick = { if (!isSearching) onLookupWarranty?.invoke() },
-                            modifier = Modifier.fillMaxWidth().height(44.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                             shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.dp, DarkTeal.copy(alpha = 0.2f)),
                             enabled = !isSearching
@@ -392,7 +392,7 @@ fun WarrantyDetailScreen(
                         Spacer(modifier = Modifier.height(6.dp))
                         Button(
                             onClick = onExportReceipt,
-                            modifier = Modifier.fillMaxWidth().height(46.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = DarkTeal),
                             shape = RoundedCornerShape(12.dp)
                         ) {
@@ -451,7 +451,7 @@ fun WarrantyDetailScreen(
                         if (!portalUrl.isNullOrBlank()) {
                             OutlinedButton(
                                 onClick = { onOpenSupportUrl(portalUrl) },
-                                modifier = Modifier.fillMaxWidth().height(48.dp),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                 shape = RoundedCornerShape(12.dp),
                                 border = BorderStroke(1.dp, DarkTeal)
                             ) {
@@ -464,13 +464,16 @@ fun WarrantyDetailScreen(
                         if (!phone.isNullOrBlank()) {
                             OutlinedButton(
                                 onClick = { onCallPhone(phone) },
-                                modifier = Modifier.fillMaxWidth().height(48.dp),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                 shape = RoundedCornerShape(12.dp),
                                 border = BorderStroke(1.dp, Color(0xFFE5E7EB))
                             ) {
                                 Icon(Icons.Default.Phone, null, tint = TextDarkGrey, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Call Support ($phone)", color = TextDarkGrey)
+                                Text(
+                                    text = if (phone.contains("(")) "Call $phone" else "Call Support ($phone)",
+                                    color = TextDarkGrey
+                                )
                             }
                         }
                     }
