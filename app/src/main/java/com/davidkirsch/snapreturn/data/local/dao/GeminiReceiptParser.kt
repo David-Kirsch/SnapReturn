@@ -351,8 +351,8 @@ class GeminiReceiptParser @Inject constructor(
         val productItems = items.filter { !it.is_protection_plan && it.price > 0.0 }
 
         val domainItems = productItems.map { item ->
-            // Use -1 as sentinel for "unknown policy" to skip follow-up call if known (>= 0)
-            val itemReturnDays = item.return_days ?: -1
+            // Use item-specific return days, fallback to global receipt return days, else -1 sentinel
+            val itemReturnDays = item.return_days ?: return_policy_days ?: -1
             
             // Check if an explicit store plan on the receipt belongs to this product
             val matchingPlan = protectionPlans.firstOrNull { plan ->
@@ -371,7 +371,8 @@ class GeminiReceiptParser @Inject constructor(
                 quantity = 1,
                 unitPrice = item.price,
                 totalPrice = item.price,
-                returnDeadlineDateString = (if (itemReturnDays >= 0) purchaseDate.plusDays(itemReturnDays.toLong()) else purchaseDate.minusDays(1)).toString(),
+                // Default to purchase date if unknown (instead of minus 1 day) to avoid immediate archival
+                returnDeadlineDateString = (if (itemReturnDays >= 0) purchaseDate.plusDays(itemReturnDays.toLong()) else purchaseDate).toString(),
                 returnPolicyDays = itemReturnDays,
                 factualReturnDate = item.return_days != null || return_policy_days != null,
                 category = item.category,
@@ -402,7 +403,7 @@ class GeminiReceiptParser @Inject constructor(
                 // but items isn't empty, map them all as basic items.
                 if (items.isNotEmpty()) {
                     items.map { item ->
-                        val itemReturnDays = item.return_days ?: -1
+                        val itemReturnDays = item.return_days ?: return_policy_days ?: -1
                         ReceiptItem(
                             id = "${System.nanoTime()}",
                             receiptId = "${System.currentTimeMillis()}",
@@ -411,7 +412,7 @@ class GeminiReceiptParser @Inject constructor(
                             quantity = 1,
                             unitPrice = item.price,
                             totalPrice = item.price,
-                            returnDeadlineDateString = (if (itemReturnDays >= 0) purchaseDate.plusDays(itemReturnDays.toLong()) else purchaseDate.minusDays(1)).toString(),
+                            returnDeadlineDateString = (if (itemReturnDays >= 0) purchaseDate.plusDays(itemReturnDays.toLong()) else purchaseDate).toString(),
                             returnPolicyDays = itemReturnDays,
                             factualReturnDate = item.return_days != null || return_policy_days != null,
                             category = item.category,
