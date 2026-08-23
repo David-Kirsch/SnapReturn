@@ -339,10 +339,10 @@ fun WarrantyDetailScreen(
                                         method.contains("MASTERCARD") -> "Mastercard"
                                         method.contains("AMEX") -> "Amex"
                                         method.contains("DISCOVER") -> "Discover"
-                                        else -> "Rewards Card"
+                                        else -> "Rewards"
                                     }
                                 }
-                                Text("Paid with $cardBrand?", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
+                                Text("Paid with $cardBrand Credit Card?", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
                                 Text("Add +1 Year Extended Warranty", fontSize = 11.sp, color = TextMutedGrey)
                             }
                         }
