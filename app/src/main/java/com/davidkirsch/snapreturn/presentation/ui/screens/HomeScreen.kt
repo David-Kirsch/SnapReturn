@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,6 +47,8 @@ import com.davidkirsch.snapreturn.domain.model.ReceiptItem
 import com.davidkirsch.snapreturn.presentation.ui.components.*
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.EmptyStateViewModel
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.SettingsViewModel
+import com.davidkirsch.snapreturn.presentation.utils.horizontalFadingEdges
+import com.davidkirsch.snapreturn.presentation.utils.horizontalScrollbar
 import com.davidkirsch.snapreturn.ui.theme.*
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -641,9 +644,14 @@ fun HomeScreen(
                                         )
                                     )
 
+                                    val typeFilterState = rememberLazyListState()
                                     LazyRow(
+                                        state = typeFilterState,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .horizontalFadingEdges(typeFilterState, edgeColor = LightCanvas)
+                                            .horizontalScrollbar(typeFilterState)
                                     ) {
                                         item {
                                             FilterChip(
@@ -709,9 +717,14 @@ fun HomeScreen(
                                         }
                                     }
 
+                                    val categoryFilterState = rememberLazyListState()
                                     LazyRow(
+                                        state = categoryFilterState,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .horizontalFadingEdges(categoryFilterState, edgeColor = LightCanvas)
+                                            .horizontalScrollbar(categoryFilterState)
                                     ) {
                                         items(categories) { category ->
                                             val count = if (category == "All") {
