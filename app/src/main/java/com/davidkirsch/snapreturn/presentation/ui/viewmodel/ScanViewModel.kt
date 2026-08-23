@@ -153,7 +153,7 @@ class ScanViewModel @Inject constructor(
                             barcodeFormat = currentState.receipt.barcodeFormat
                         )
 
-                        if (item.returnPolicyDays >= 0) {
+                        if (item.factualReturnDate) {
                             // Return policy was already explicitly printed on the receipt and extracted
                             // Update deadline based on new purchase date if needed
                             baseItem.copy(

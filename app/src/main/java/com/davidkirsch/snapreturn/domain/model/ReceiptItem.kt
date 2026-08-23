@@ -74,6 +74,7 @@ data class ReceiptItem(
     @get:PropertyName("isReturned")
     val isReturned: Boolean = false,
     val returnedAt: Long? = null,
+    val factualReturnDate: Boolean = false,
 
     // --- Actionable Warranty Fields ---
     @get:PropertyName("hasWarranty")

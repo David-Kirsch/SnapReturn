@@ -44,6 +44,7 @@ data class ReceiptItemEntity(
     val purchaseDate: Long = System.currentTimeMillis(),
     val isReturned: Boolean = false,
     val returnedAt: Long? = null,
+    val factualReturnDate: Boolean = false,
 
     // --- Actionable Warranty Fields ---
     val hasWarranty: Boolean = false,

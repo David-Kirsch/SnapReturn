@@ -391,8 +391,8 @@ class EmptyStateViewModel @Inject constructor(
                             )
                         }
 
-                        // Also re-verify return policy if it wasn't manually edited
-                        if (!task.isDeadlineManuallyEdited) {
+                        // Also re-verify return policy if it wasn't already factual (e.g. found on receipt or manually edited)
+                        if (!enhancedTask.factualReturnDate) {
                             val policyResult = receiptParser.findReturnPolicy(task.itemName, task.merchantName)
                             if (policyResult.returnDays > 0) {
                                 enhancedTask = enhancedTask.copy(
@@ -557,6 +557,7 @@ class EmptyStateViewModel @Inject constructor(
                 merchantName = merchantName,
                 purchaseDateString = java.time.LocalDate.now().toString(),
                 isDeadlineManuallyEdited = true,
+                factualReturnDate = true,
                 notes = "Added manually"
             )
 
