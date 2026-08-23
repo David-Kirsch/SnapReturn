@@ -254,6 +254,33 @@ fun EmailAuthScreen(
             }
         }
     }
+
+    val showMergeDialog by viewModel.showMergeDialog.collectAsState()
+    val pendingMergeEmail by viewModel.pendingMergeEmail.collectAsState()
+
+    if (showMergeDialog) {
+        AlertDialog(
+            onDismissRequest = { viewModel.onCancelMerge() },
+            title = { Text("Merge Guest Receipts?") },
+            text = { 
+                Text("You have receipts scanned as a guest. Would you like to merge them into ${pendingMergeEmail ?: "your account"} or keep them separate?") 
+            },
+            confirmButton = {
+                Button(
+                    onClick = { viewModel.onConfirmMerge() },
+                    colors = ButtonDefaults.buttonColors(containerColor = DarkTeal)
+                ) {
+                    Text("Merge Receipts")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.onKeepSeparate() }) {
+                    Text("Keep Separate", color = TextMutedGrey)
+                }
+            },
+            containerColor = Color.White
+        )
+    }
 }
 
 @Composable

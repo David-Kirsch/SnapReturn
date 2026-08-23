@@ -27,17 +27,74 @@ class EmailAuthViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(EmailAuthState())
     val uiState: StateFlow<EmailAuthState> = _uiState.asStateFlow()
 
+    // --- Merge Flow State ---
+    private val _showMergeDialog = MutableStateFlow(false)
+    val showMergeDialog: StateFlow<Boolean> = _showMergeDialog.asStateFlow()
+
+    private val _pendingMergeEmail = MutableStateFlow<String?>(null)
+    val pendingMergeEmail: StateFlow<String?> = _pendingMergeEmail.asStateFlow()
+
+    private var pendingCredentials: Pair<String, String>? = null
+    // ------------------------
+
     fun signIn(email: String, password: String) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true, error = null)
-            val result = authRepository.signInWithEmail(email, password)
-            result.onSuccess {
-                syncCloudReceiptsUseCase.execute()
-                _uiState.value = _uiState.value.copy(isLoading = false, isSuccess = true)
-            }.onFailure { error ->
-                _uiState.value = _uiState.value.copy(isLoading = false, error = error.message)
+            
+            // Check if guest has data that needs merging
+            if (authRepository.hasGuestData()) {
+                android.util.Log.d("EmailAuthViewModel", "Guest has data. Pausing flow for merge confirmation.")
+                pendingCredentials = email to password
+                _pendingMergeEmail.value = email
+                _showMergeDialog.value = true
+                _uiState.value = _uiState.value.copy(isLoading = false)
+            } else {
+                executeSignIn(email, password)
             }
         }
+    }
+
+    private suspend fun executeSignIn(email: String, password: String) {
+        val result = authRepository.signInWithEmail(email, password)
+        handleSignInResult(result)
+    }
+
+    fun onConfirmMerge() {
+        val (email, password) = pendingCredentials ?: return
+        _showMergeDialog.value = false
+        _uiState.value = _uiState.value.copy(isLoading = true)
+        
+        viewModelScope.launch {
+            val result = authRepository.signInAndMergeWithEmail(email, password)
+            handleSignInResult(result)
+            clearPendingMergeState()
+        }
+    }
+
+    fun onCancelMerge() {
+        clearPendingMergeState()
+        _showMergeDialog.value = false
+    }
+
+    fun onKeepSeparate() {
+        android.util.Log.d("EmailAuthViewModel", "User chose to keep items separate. Canceling sign-in and remaining anonymous.")
+        clearPendingMergeState()
+        _showMergeDialog.value = false
+        _uiState.value = _uiState.value.copy(isLoading = false)
+    }
+
+    private suspend fun handleSignInResult(result: Result<com.google.firebase.auth.FirebaseUser>) {
+        result.onSuccess {
+            syncCloudReceiptsUseCase.execute()
+            _uiState.value = _uiState.value.copy(isLoading = false, isSuccess = true)
+        }.onFailure { error ->
+            _uiState.value = _uiState.value.copy(isLoading = false, error = error.message)
+        }
+    }
+
+    private fun clearPendingMergeState() {
+        pendingCredentials = null
+        _pendingMergeEmail.value = null
     }
 
     fun signUp(email: String, password: String) {
