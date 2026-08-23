@@ -37,7 +37,8 @@ fun WarrantyDetailScreen(
     onCallPhone: (String) -> Unit,
     onUpdateSerialNumber: (String) -> Unit,
     onToggleCreditCardCoverage: ((Boolean) -> Unit)? = null,
-    onLookupWarranty: (() -> Unit)? = null
+    onLookupWarranty: (() -> Unit)? = null,
+    isSearching: Boolean = false
 ) {
     val today = LocalDate.now()
     
@@ -224,12 +225,23 @@ fun WarrantyDetailScreen(
                     if (!item.hasWarranty || item.coverageLayers.none { it.type == CoverageType.MANUFACTURER_LIMITED }) {
                         Spacer(modifier = Modifier.height(16.dp))
                         OutlinedButton(
-                            onClick = { onLookupWarranty?.invoke() },
+                            onClick = { if (!isSearching) onLookupWarranty?.invoke() },
                             modifier = Modifier.fillMaxWidth().height(44.dp),
                             shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, DarkTeal.copy(alpha = 0.2f))
+                            border = BorderStroke(1.dp, DarkTeal.copy(alpha = 0.2f)),
+                            enabled = !isSearching
                         ) {
-                            Text("🔎 Missing Warranty Info? Search Official Coverage", fontSize = 12.sp, color = DarkTeal, fontWeight = FontWeight.Bold)
+                            if (isSearching) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    color = DarkTeal,
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Text("Searching Official Data...", fontSize = 12.sp, color = DarkTeal, fontWeight = FontWeight.Bold)
+                            } else {
+                                Text("🔎 Missing Warranty Info? Search Official Coverage", fontSize = 12.sp, color = DarkTeal, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
 

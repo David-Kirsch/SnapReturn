@@ -97,6 +97,9 @@ class EmptyStateViewModel @Inject constructor(
     private val _autoOpenGallery = MutableStateFlow(false)
     val autoOpenGallery: StateFlow<Boolean> = _autoOpenGallery.asStateFlow()
 
+    private val _isSearchingWarranty = MutableStateFlow(false)
+    val isSearchingWarranty: StateFlow<Boolean> = _isSearchingWarranty.asStateFlow()
+
     private val _showPastItems = MutableStateFlow(false)
     val showPastItems: StateFlow<Boolean> = _showPastItems.asStateFlow()
 
@@ -269,6 +272,7 @@ class EmptyStateViewModel @Inject constructor(
     fun lookupWarrantyForItem(taskId: String) {
         viewModelScope.launch {
             val task = tasks.value.find { it.id == taskId } ?: return@launch
+            _isSearchingWarranty.value = true
             try {
                 val warranty = receiptParser.findDetailedWarrantyInfo(
                     task.itemName,
@@ -311,6 +315,8 @@ class EmptyStateViewModel @Inject constructor(
                 }
             } catch (e: Exception) {
                 android.util.Log.e("EmptyStateViewModel", "Failed to lookup warranty for ${task.itemName}", e)
+            } finally {
+                _isSearchingWarranty.value = false
             }
         }
     }

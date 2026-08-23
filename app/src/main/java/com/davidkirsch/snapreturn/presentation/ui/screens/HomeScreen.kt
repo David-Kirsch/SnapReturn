@@ -82,6 +82,7 @@ fun HomeScreen(
     val autoOpenGallery by viewModel.autoOpenGallery.collectAsState()
     val isSubscribed by viewModel.isSubscribed.collectAsState()
     val swipeHintShown by settingsViewModel.swipeHintShown.collectAsState()
+    val isSearchingWarranty by viewModel.isSearchingWarranty.collectAsState()
 
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -308,7 +309,8 @@ fun HomeScreen(
                             },
                             onLookupWarranty = {
                                 viewModel.lookupWarrantyForItem(warrantyTask.id)
-                            }
+                            },
+                            isSearching = isSearchingWarranty
                         )
                     }
                     editTask != null -> {
