@@ -68,6 +68,9 @@ class SettingsViewModel @Inject constructor(
     val remindersEnabled: StateFlow<Boolean> = preferenceManager.remindersEnabledFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preferenceManager.remindersEnabled)
 
+    val swipeHintShown: StateFlow<Boolean> = preferenceManager.swipeHintShownFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preferenceManager.swipeHintShown)
+
     val remindersDaysBefore: StateFlow<Int> = preferenceManager.remindersDaysBeforeFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preferenceManager.remindersDaysBefore)
 
@@ -114,6 +117,11 @@ class SettingsViewModel @Inject constructor(
 
     fun resetOnboarding() {
         preferenceManager.onboardingCompleted = false
+        preferenceManager.swipeHintShown = false
+    }
+
+    fun markSwipeHintShown() {
+        preferenceManager.swipeHintShown = true
     }
 
     fun signInWithGoogle(activityContext: Context) {

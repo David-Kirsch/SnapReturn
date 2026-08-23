@@ -81,6 +81,7 @@ fun HomeScreen(
     val remindersDaysBefore by settingsViewModel.remindersDaysBefore.collectAsState()
     val autoOpenGallery by viewModel.autoOpenGallery.collectAsState()
     val isSubscribed by viewModel.isSubscribed.collectAsState()
+    val swipeHintShown by settingsViewModel.swipeHintShown.collectAsState()
 
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -742,17 +743,24 @@ fun HomeScreen(
 
                             item {
                                 Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                                    TaskListSection(
-                                        tasks = filteredTasks,
-                                        allTasks = tasks,
-                                        currentDate = currentDate,
-                                        remindersDaysBefore = remindersDaysBefore,
-                                        isSubscribed = isSubscribed,
-                                        onTaskClick = { viewModel.selectTaskForView(it) },
-                                        onTaskEdit = { viewModel.selectTaskForEdit(it) },
-                                        onTaskDelete = { viewModel.deleteTask(it) },
-                                        onLockedTaskClick = { showLimitPaywall = true }
-                                    )
+                                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                        if (!swipeHintShown && filteredTasks.isNotEmpty()) {
+                                            SwipeGuideCard(onDismiss = { settingsViewModel.markSwipeHintShown() })
+                                        }
+                                        
+                                        TaskListSection(
+                                            tasks = filteredTasks,
+                                            allTasks = tasks,
+                                            currentDate = currentDate,
+                                            remindersDaysBefore = remindersDaysBefore,
+                                            isSubscribed = isSubscribed,
+                                            showSwipeHint = !swipeHintShown && filteredTasks.isNotEmpty(),
+                                            onTaskClick = { viewModel.selectTaskForView(it) },
+                                            onTaskEdit = { viewModel.selectTaskForEdit(it) },
+                                            onTaskDelete = { viewModel.deleteTask(it) },
+                                            onLockedTaskClick = { showLimitPaywall = true }
+                                        )
+                                    }
                                 }
                             }
                         }
