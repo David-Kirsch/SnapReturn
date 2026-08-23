@@ -343,6 +343,7 @@ class GeminiReceiptParser @Inject constructor(
 
     private fun ParsedReceipt.toDomainModel(): Receipt {
         val purchaseDate = parsePurchaseDateOrDefault(purchase_date)
+        val isDateFound = purchase_date != null
         val merchantNameValue = merchant.takeUnless { it.isNullOrBlank() } ?: "Unknown Merchant"
 
         // Separate standalone purchased protection plans from actual products
@@ -432,6 +433,7 @@ class GeminiReceiptParser @Inject constructor(
             barcodeValue = barcode_value,
             barcodeFormat = barcode_format,
             rawOcrText = "",
+            isPurchaseDateFound = isDateFound,
             returnPolicy = finalReturnPolicy,
             paymentMethod = payment_method,
             createdAt = System.currentTimeMillis()

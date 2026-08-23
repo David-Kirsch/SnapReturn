@@ -2,6 +2,7 @@ package com.davidkirsch.snapreturn.presentation.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -43,7 +44,10 @@ fun ItemSelectionScreen(
     var itemsState by remember { mutableStateOf(receipt.items) }
     var merchantName by remember { mutableStateOf(receipt.merchantName) }
     var purchaseDate by remember { mutableStateOf(receipt.purchaseDate) }
+    var dateAdjusted by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
+
+    val showDateWarning = !receipt.isPurchaseDateFound && !dateAdjusted
 
     Column(
         modifier = modifier
@@ -90,6 +94,13 @@ fun ItemSelectionScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp)
+                        .then(
+                            if (showDateWarning) {
+                                Modifier.border(1.5.dp, Color.Red, RoundedCornerShape(12.dp))
+                            } else {
+                                Modifier
+                            }
+                        )
                         .background(LightCanvas, RoundedCornerShape(12.dp))
                         .clickable { showDatePicker = true }
                         .padding(horizontal = 12.dp),
@@ -117,6 +128,15 @@ fun ItemSelectionScreen(
                             )
                         }
                     }
+                }
+
+                if (showDateWarning) {
+                    Text(
+                        text = "Purchase date was not found, please adjust if needed.",
+                        color = Color.Red,
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(start = 4.dp, top = 4.dp)
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -262,6 +282,7 @@ fun ItemSelectionScreen(
                     datePickerState.selectedDateMillis?.let { millis ->
                         val newDate = java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.of("UTC")).toLocalDate()
                         purchaseDate = newDate
+                        dateAdjusted = true
 
                         // Automatically update all item deadlines/expiries based on the new purchase date
                         itemsState = itemsState.map { item ->
