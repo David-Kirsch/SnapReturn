@@ -43,7 +43,12 @@ class BillingRepositoryImpl @Inject constructor(
     private fun setupBillingClient() {
         billingClient = BillingClient.newBuilder(context)
             .setListener(this)
-            .enablePendingPurchases()
+            .enablePendingPurchases(
+                PendingPurchasesParams.newBuilder()
+                    .enableOneTimeProducts()
+                    .build()
+            )
+            .enableAutoServiceReconnection()
             .build()
     }
 
@@ -66,8 +71,8 @@ class BillingRepositoryImpl @Inject constructor(
             }
 
             override fun onBillingServiceDisconnected() {
-                Log.w(TAG, "Billing Service Disconnected. Retrying...")
-                startConnection() // Attempt to reconnect
+                Log.w(TAG, "Billing Service Disconnected.")
+                // No need to manually retry if enableAutoServiceReconnection() is used.
             }
         })
     }
@@ -88,8 +93,9 @@ class BillingRepositoryImpl @Inject constructor(
             .setProductList(productList)
             .build()
 
-        billingClient.queryProductDetailsAsync(params) { billingResult, productDetailsList ->
+        billingClient.queryProductDetailsAsync(params) { billingResult, queryProductDetailsResult ->
             if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
+                val productDetailsList = queryProductDetailsResult.productDetailsList
                 _products.value = productDetailsList
                 Log.d(TAG, "Product details received: ${productDetailsList.size}")
                 productDetailsList.forEach { product ->
@@ -97,6 +103,10 @@ class BillingRepositoryImpl @Inject constructor(
                     product.subscriptionOfferDetails?.forEach { offer ->
                         Log.d(TAG, "  Offer: ${offer.offerId}, Token: ${offer.offerToken.take(10)}...")
                     }
+                }
+
+                queryProductDetailsResult.unfetchedProductList.forEach { unfetched ->
+                    Log.w(TAG, "Unfetched product: ${unfetched.productId}, Reason: ${unfetched.statusCode}")
                 }
             } else {
                 Log.e(TAG, "Query Product Details Failed: ${billingResult.debugMessage}")
