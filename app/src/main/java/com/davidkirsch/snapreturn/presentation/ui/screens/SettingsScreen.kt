@@ -490,36 +490,6 @@ fun SettingsScreen(
 //            }
 //        }
 
-        // App Info
-        SettingsCard(title = "App Info") {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Version", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = TextDarkGrey)
-                Text(appVersion, fontSize = 16.sp, color = TextMutedGrey)
-            }
-        }
-
-        // Delete Account Section
-        if (authState is com.davidkirsch.snapreturn.presentation.ui.viewmodel.UserAuthState.Authenticated) {
-            SettingsCard(title = "Privacy") {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        text = "Permanently delete your account and all scanned receipts from our servers. This action cannot be undone.",
-                        fontSize = 12.sp,
-                        color = TextMutedGrey
-                    )
-                    OutlinedButton(
-                        onClick = { viewModel.showDeleteConfirmation() },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB91C1C)),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB91C1C).copy(alpha = 0.5f)),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text("Delete My Account & Data", fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        }
-
         if (showTriggerButton) {
             SettingsCard(title = "Debug Tools") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -594,6 +564,38 @@ fun SettingsScreen(
                 }
             }
         }
+
+
+        // Delete Account Section
+        if (authState is com.davidkirsch.snapreturn.presentation.ui.viewmodel.UserAuthState.Authenticated) {
+            SettingsCard(title = "Privacy") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = "Permanently delete your account and all scanned receipts from our servers. This action cannot be undone.",
+                        fontSize = 12.sp,
+                        color = TextMutedGrey
+                    )
+                    OutlinedButton(
+                        onClick = { viewModel.showDeleteConfirmation() },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB91C1C)),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB91C1C).copy(alpha = 0.5f)),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Delete My Account & Data", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        // App Info
+        SettingsCard(title = "App Info") {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Version", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = TextDarkGrey)
+                Text(appVersion, fontSize = 16.sp, color = TextMutedGrey)
+            }
+        }
+
 
         Spacer(modifier = Modifier.height(24.dp))
 
