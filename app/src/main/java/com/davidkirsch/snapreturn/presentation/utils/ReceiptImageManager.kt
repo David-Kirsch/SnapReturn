@@ -35,6 +35,36 @@ class ReceiptImageManager @Inject constructor(
     }
 
     /**
+     * Combines multiple bitmaps into a single vertical bitmap.
+     * Useful for stitching multi-part scans of long receipts.
+     */
+    fun combineBitmaps(bitmaps: List<Bitmap>): Bitmap? {
+        if (bitmaps.isEmpty()) return null
+        if (bitmaps.size == 1) return bitmaps[0]
+
+        try {
+            val width = bitmaps.maxOf { it.width }
+            val height = bitmaps.sumOf { it.height }
+
+            // Create a large enough bitmap to hold all segments
+            val combinedBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            val canvas = android.graphics.Canvas(combinedBitmap)
+            
+            var currentY = 0f
+            for (bitmap in bitmaps) {
+                canvas.drawBitmap(bitmap, 0f, currentY, null)
+                currentY += bitmap.height
+            }
+            return combinedBitmap
+        } catch (e: OutOfMemoryError) {
+            // If stitching fails due to size, fallback to the first bitmap to avoid crash
+            return bitmaps.firstOrNull()
+        } catch (e: Exception) {
+            return bitmaps.firstOrNull()
+        }
+    }
+
+    /**
      * Loads a bitmap from a URI string.
      */
     suspend fun loadReceiptImage(uriString: String): Bitmap? = withContext(Dispatchers.IO) {

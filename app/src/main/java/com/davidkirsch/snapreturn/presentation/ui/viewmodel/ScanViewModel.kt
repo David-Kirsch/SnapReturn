@@ -69,10 +69,9 @@ class ScanViewModel @Inject constructor(
             try {
                 _scanState.value = ScanState.ExtractingText
 
-                // Save only the first image to local storage as the primary reference for now
-                // In the future, we could stitch them or save all of them
-                val primaryBitmap = bitmaps.first()
-                val imageUri = imageManager.saveReceiptImage(primaryBitmap)
+                // Stitch multiple bitmaps together for long receipts
+                val combinedBitmap = imageManager.combineBitmaps(bitmaps) ?: bitmaps.first()
+                val imageUri = imageManager.saveReceiptImage(combinedBitmap)
 
                 // Try to extract barcode data from any of the images
                 var barcodeData: Pair<String, String>? = null
