@@ -44,6 +44,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     val billingRepository = billingViewModel.billingRepository
     val isSubscribed by billingRepository.isSubscribed.collectAsState()
+    val products by billingRepository.products.collectAsState()
     
     var showPaywall by remember { mutableStateOf(false) }
 
@@ -586,6 +587,19 @@ fun SettingsScreen(
             }
         }
 
+        // Tip Jar Section
+        TipJarSection(
+            products = products,
+            onTipSelected = { productId ->
+                val product = products.find { it.productId == productId }
+                if (product != null) {
+                    billingRepository.launchBillingFlow(context as android.app.Activity, product)
+                } else {
+                    android.widget.Toast.makeText(context, "Tip product not found", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+        )
+
 
         // Delete Account Section
         if (authState is com.davidkirsch.snapreturn.presentation.ui.viewmodel.UserAuthState.Authenticated) {
@@ -699,6 +713,74 @@ fun SettingsScreen(
             dismissButton = { TextButton(onClick = { showTimePicker = false }) { Text("Cancel", color = TextMutedGrey) } },
             text = { Column(horizontalAlignment = Alignment.CenterHorizontally) { TimePicker(state = timePickerState) } }
         )
+    }
+}
+
+@Composable
+fun TipJarSection(
+    products: List<com.android.billingclient.api.ProductDetails>,
+    onTipSelected: (String) -> Unit
+) {
+    val tipProducts = remember(products) {
+        products.filter { it.productId.startsWith("tip_") }
+            .sortedBy {
+                when (it.productId) {
+                    "tip_small" -> 1
+                    "tip_medium" -> 2
+                    "tip_large" -> 3
+                    else -> 4
+                }
+            }
+    }
+
+    if (tipProducts.isEmpty()) return
+
+    SettingsCard(title = "Fuel the Code ⚡") {
+        Text(
+            text = "Enjoying SnapReturn? Buy the developer a snack to keep late-night development sessions going. Thank you for your support!",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            tipProducts.forEach { product ->
+                val price = product.oneTimePurchaseOfferDetails?.formattedPrice ?: "???"
+                val label = when (product.productId) {
+                    "tip_small" -> "Buy the developer coffee"
+                    "tip_medium" -> "Buy the developer lunch"
+                    "tip_large" -> "Fuel a coding session"
+                    else -> "Support the project"
+                }
+
+                OutlinedButton(
+                    onClick = { onTipSelected(product.productId) },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkTeal),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, DarkTeal.copy(alpha = 0.5f)),
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = label,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = TextDarkGrey
+                        )
+                        Text(
+                            text = price,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = DarkTeal
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
