@@ -37,7 +37,8 @@ fun WarrantyDetailScreen(
     onCallPhone: (String) -> Unit,
     onUpdateSerialNumber: (String) -> Unit,
     onToggleCreditCardCoverage: ((Boolean) -> Unit)? = null,
-    onLookupWarranty: (() -> Unit)? = null
+    onLookupWarranty: (() -> Unit)? = null,
+    isSearching: Boolean = false
 ) {
     val today = LocalDate.now()
     
@@ -210,6 +211,10 @@ fun WarrantyDetailScreen(
                                 color = DarkTeal
                             )
                         }
+                        CoverageStatus.Returned -> {
+                            CoverageHeader("Item Returned", "Completed", Color(0xFF047857))
+                            Text("This item has been marked as returned. Coverage tracking is no longer active.", fontSize = 13.sp, color = TextMutedGrey)
+                        }
                         CoverageStatus.Expired -> {
                             CoverageHeader("Coverage Expired", "Ended", Color.Gray)
                             Text("All known warranty and return windows for this item have concluded.", fontSize = 13.sp, color = TextMutedGrey)
@@ -220,12 +225,23 @@ fun WarrantyDetailScreen(
                     if (!item.hasWarranty || item.coverageLayers.none { it.type == CoverageType.MANUFACTURER_LIMITED }) {
                         Spacer(modifier = Modifier.height(16.dp))
                         OutlinedButton(
-                            onClick = { onLookupWarranty?.invoke() },
+                            onClick = { if (!isSearching) onLookupWarranty?.invoke() },
                             modifier = Modifier.fillMaxWidth().height(44.dp),
                             shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, DarkTeal.copy(alpha = 0.2f))
+                            border = BorderStroke(1.dp, DarkTeal.copy(alpha = 0.2f)),
+                            enabled = !isSearching
                         ) {
-                            Text("🔎 Missing Warranty Info? Search Official Coverage", fontSize = 12.sp, color = DarkTeal, fontWeight = FontWeight.Bold)
+                            if (isSearching) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    color = DarkTeal,
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Text("Searching Official Data...", fontSize = 12.sp, color = DarkTeal, fontWeight = FontWeight.Bold)
+                            } else {
+                                Text("🔎 Missing Warranty Info? Search Official Coverage", fontSize = 12.sp, color = DarkTeal, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
 
@@ -323,10 +339,10 @@ fun WarrantyDetailScreen(
                                         method.contains("MASTERCARD") -> "Mastercard"
                                         method.contains("AMEX") -> "Amex"
                                         method.contains("DISCOVER") -> "Discover"
-                                        else -> "Rewards Card"
+                                        else -> "Rewards"
                                     }
                                 }
-                                Text("Paid with $cardBrand?", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
+                                Text("Paid with $cardBrand Credit Card?", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
                                 Text("Add +1 Year Extended Warranty", fontSize = 11.sp, color = TextMutedGrey)
                             }
                         }

@@ -10,6 +10,7 @@ import com.davidkirsch.snapreturn.domain.model.Receipt
 import com.davidkirsch.snapreturn.domain.model.ReceiptItem
 import com.davidkirsch.snapreturn.domain.usecase.ScanReceiptUseCase
 import com.davidkirsch.snapreturn.domain.usecase.SaveReceiptWithSelectedItemsUseCase
+import com.davidkirsch.snapreturn.presentation.utils.AnalyticsManager
 import com.davidkirsch.snapreturn.presentation.utils.ReceiptImageManager
 import com.davidkirsch.snapreturn.presentation.utils.BarcodeManager
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -45,38 +46,45 @@ class ScanViewModel @Inject constructor(
     private val barcodeManager: BarcodeManager,
     private val receiptParser: GeminiReceiptParser,
     private val firestoreRepository: FirestoreRepository,
-    private val storageRepository: StorageRepository
+    private val storageRepository: StorageRepository,
+    private val analyticsManager: AnalyticsManager
 ) : ViewModel() {
 
     private val _scanState = MutableStateFlow<ScanState>(ScanState.Idle)
     val scanState: StateFlow<ScanState> = _scanState
 
-    private val _scannedBitmap = MutableStateFlow<Bitmap?>(null)
-    val scannedBitmap: StateFlow<Bitmap?> = _scannedBitmap
+    private val _scannedBitmaps = MutableStateFlow<List<Bitmap>>(emptyList())
+    val scannedBitmaps: StateFlow<List<Bitmap>> = _scannedBitmaps
 
     /**
-     * Process captured image through OCR and Gemini pipeline
+     * Process captured images through OCR and Gemini pipeline
      * Shows item selection screen instead of auto-saving
-     * @param bitmap Image from CameraX
+     * @param bitmaps List of images from CameraX (supports multiple pages for long receipts)
      */
-    fun processImage(bitmap: Bitmap) {
-        _scannedBitmap.value = bitmap
+    fun processImages(bitmaps: List<Bitmap>) {
+        _scannedBitmaps.value = bitmaps
         _scanState.value = ScanState.ProcessingImage
 
         viewModelScope.launch {
             try {
                 _scanState.value = ScanState.ExtractingText
 
-                // Save image to local storage first
-                val imageUri = imageManager.saveReceiptImage(bitmap)
+                // Stitch multiple bitmaps together for long receipts
+                val combinedBitmap = imageManager.combineBitmaps(bitmaps) ?: bitmaps.first()
+                val imageUri = imageManager.saveReceiptImage(combinedBitmap)
 
-                // Try to extract barcode data
-                val barcodeData = barcodeManager.extractBarcode(bitmap)
+                // Try to extract barcode data from any of the images
+                var barcodeData: Pair<String, String>? = null
+                for (bitmap in bitmaps) {
+                    barcodeData = barcodeManager.extractBarcode(bitmap)
+                    if (barcodeData != null) break
+                }
 
-                val result = scanReceiptUseCase.execute(bitmap)
+                val result = scanReceiptUseCase.execute(bitmaps)
 
                 if (result.isSuccess) {
                     val receipt = result.getOrNull()!!
+                    analyticsManager.logReceiptScanned(success = true, merchant = receipt.merchantName)
                     // Prioritize ML Kit barcode, fallback to Gemini's OCR extraction
                     val finalBarcodeValue = barcodeData?.first ?: receipt.barcodeValue
                     val finalBarcodeFormat = barcodeData?.second ?: receipt.barcodeFormat
@@ -90,9 +98,11 @@ class ScanViewModel @Inject constructor(
                     _scanState.value = ScanState.SelectItems(receiptWithDetails)
                 } else {
                     val error = result.exceptionOrNull()?.message ?: "Unknown error"
+                    analyticsManager.logReceiptScanned(success = false)
                     _scanState.value = ScanState.ScanError(error)
                 }
             } catch (e: Exception) {
+                analyticsManager.logReceiptScanned(success = false)
                 _scanState.value = ScanState.ScanError(e.message ?: "Failed to process image")
             }
         }
@@ -142,7 +152,7 @@ class ScanViewModel @Inject constructor(
                             barcodeFormat = currentState.receipt.barcodeFormat
                         )
 
-                        if (item.returnPolicyDays >= 0) {
+                        if (item.factualReturnDate) {
                             // Return policy was already explicitly printed on the receipt and extracted
                             // Update deadline based on new purchase date if needed
                             baseItem.copy(
@@ -211,7 +221,7 @@ class ScanViewModel @Inject constructor(
      */
     fun reset() {
         _scanState.value = ScanState.Idle
-        _scannedBitmap.value = null
+        _scannedBitmaps.value = emptyList()
     }
 
     /**

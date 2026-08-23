@@ -18,14 +18,13 @@ import kotlinx.coroutines.flow.Flow
 interface ReceiptRepository {
 
     /**
-     * Scan a receipt from OCR text:
-     * 1. Send OCR text to Gemini API for structured parsing
+     * Scan a receipt from a list of bitmaps (supports multi-page long receipts).
+     * 1. Send images to Gemini API for structured parsing
      * 2. Extract merchant, items, return deadlines
      * 3. Persist to local database
      * 4. Return parsed receipt or throw exception
      */
-//    suspend fun scanReceipt(ocrText: String): Result<Receipt>
-    suspend fun scanReceipt(bitmap: Bitmap): Result<Receipt>
+    suspend fun scanReceipt(bitmaps: List<Bitmap>): Result<Receipt>
 
     /**
      * Scan a receipt that's already been parsed

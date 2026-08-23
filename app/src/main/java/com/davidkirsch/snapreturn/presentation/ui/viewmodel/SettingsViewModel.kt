@@ -68,6 +68,9 @@ class SettingsViewModel @Inject constructor(
     val remindersEnabled: StateFlow<Boolean> = preferenceManager.remindersEnabledFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preferenceManager.remindersEnabled)
 
+    val swipeHintShown: StateFlow<Boolean> = preferenceManager.swipeHintShownFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preferenceManager.swipeHintShown)
+
     val remindersDaysBefore: StateFlow<Int> = preferenceManager.remindersDaysBeforeFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preferenceManager.remindersDaysBefore)
 
@@ -114,6 +117,11 @@ class SettingsViewModel @Inject constructor(
 
     fun resetOnboarding() {
         preferenceManager.onboardingCompleted = false
+        preferenceManager.swipeHintShown = false
+    }
+
+    fun markSwipeHintShown() {
+        preferenceManager.swipeHintShown = true
     }
 
     fun signInWithGoogle(activityContext: Context) {
@@ -172,25 +180,10 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun onKeepSeparate() {
-        val token = pendingIdToken ?: return
+        android.util.Log.d("SettingsViewModel", "User chose to keep items separate. Canceling sign-in and remaining anonymous.")
+        clearPendingMergeState()
         _showMergeDialog.value = false
-        _isAuthenticating.value = true
-
-        viewModelScope.launch {
-            try {
-                // "Keep Separate" means standard sign-in which will replace the guest session
-                // Our signOut logic clears local data, but here we are switching users.
-                // We should probably clear local data if we aren't merging.
-                authRepository.signOut() 
-                val result = authRepository.signInWithGoogle(token)
-                handleSignInResult(result)
-            } catch (e: Exception) {
-                android.util.Log.e("SettingsViewModel", "Sign-in without merge failed", e)
-                _isAuthenticating.value = false
-            } finally {
-                clearPendingMergeState()
-            }
-        }
+        _isAuthenticating.value = false
     }
 
     fun onCancelMerge() {

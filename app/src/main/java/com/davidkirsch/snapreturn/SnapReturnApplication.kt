@@ -5,6 +5,7 @@ import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import com.davidkirsch.snapreturn.data.local.PreferenceManager
 import com.davidkirsch.snapreturn.data.repository.SyncManager
+import com.davidkirsch.snapreturn.presentation.utils.AnalyticsManager
 import com.davidkirsch.snapreturn.presentation.utils.DeadlineReminderWorker
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
@@ -24,6 +25,9 @@ class SnapReturnApplication : Application(), Configuration.Provider {
     @Inject
     lateinit var syncManager: SyncManager
 
+    @Inject
+    lateinit var analyticsManager: AnalyticsManager
+
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
             .setWorkerFactory(workerFactory)
@@ -32,7 +36,11 @@ class SnapReturnApplication : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         
-        // 1. Start Real-time Cloud Sync
+        // 1. Initialize Analytics with current state
+        analyticsManager.setUserSubscriptionStatus(preferenceManager.isSubscribed)
+        analyticsManager.logEvent("app_opened")
+
+        // 2. Start Real-time Cloud Sync
         syncManager.startRealTimeSync()
 
         // 2. Schedule daily check for expiring return deadlines based on user preference

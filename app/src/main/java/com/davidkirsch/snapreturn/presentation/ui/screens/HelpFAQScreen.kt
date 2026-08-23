@@ -1,0 +1,184 @@
+package com.davidkirsch.snapreturn.presentation.ui.screens
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.davidkirsch.snapreturn.ui.theme.DarkTeal
+import com.davidkirsch.snapreturn.ui.theme.LightCanvas
+import com.davidkirsch.snapreturn.ui.theme.TextDarkGrey
+import com.davidkirsch.snapreturn.ui.theme.TextMutedGrey
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HelpFAQScreen(
+    onNavigateBack: () -> Unit
+) {
+    val faqItems = remember {
+        listOf(
+            FAQItem(
+                question = "How do I delete an item?",
+                answer = "To delete an item, you can either swipe left on the item in your home list, or tap the item to open its details and click the 'Delete' button at the bottom of the screen."
+            ),
+            FAQItem(
+                question = "How do I edit an item's details?",
+                answer = "Tap on any item in your list to open the View mode. From there, tap the pencil (Edit) icon in the top right corner. You can then modify the item name, merchant, price, or return deadline."
+            ),
+            FAQItem(
+                question = "How do I view warranty information?",
+                answer = "If an item has warranty coverage, it will show a 'Shield' icon in the list. Tap the item to open its details. If AI detected a warranty, you'll see a 'Warranty & Protection' section with details on coverage, claim steps, and provider info."
+            ),
+            FAQItem(
+                question = "How do reminders work?",
+                answer = "Reminders are designed to ensure you never miss a return window. You can enable them in Settings -> Reminders. You can choose to be notified between 3 and 14 days before a deadline. The app will send you a push notification at your preferred time."
+            ),
+            FAQItem(
+                question = "What is the 'Sync to Calendar' feature?",
+                answer = "This feature automatically adds your return deadlines as events in your personal phone calendar (Google Calendar, etc.). This gives you an extra layer of visibility across your devices."
+            ),
+            FAQItem(
+                question = "Is my data backed up?",
+                answer = "If you sign in with Google or Email, your receipts and items are securely backed up to our cloud. If you use Guest Mode, your data is only saved locally on your device and will be lost if you uninstall the app."
+            ),
+            FAQItem(
+                question = "How does the Free tier work?",
+                answer = "In the Free tier, you can track 1 active item at a time (your first scan). All subsequent items will be 'Locked,' meaning you won't be able to view their detailed deadlines, edit them, or view their warranty info until you upgrade to SnapReturn Premium. Advanced features like AI-powered warranty tracking and access to your full archive (Returned and Expired items) are also exclusive to Premium members."
+            )
+        )
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Help & FAQ") },
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = LightCanvas
+                )
+            )
+        },
+        containerColor = LightCanvas
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(top = 16.dp, bottom = 32.dp)
+        ) {
+            item {
+                Text(
+                    text = "Common Questions",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = DarkTeal,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+            }
+            
+            items(faqItems) { item ->
+                FAQExpandableCard(item)
+            }
+            
+            item {
+                Spacer(modifier = Modifier.height(24.dp))
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(20.dp)) {
+                        Text(
+                            "Still need help?",
+                            fontWeight = FontWeight.Bold,
+                            color = TextDarkGrey
+                        )
+                        Text(
+                            "If you couldn't find the answer you're looking for, please use the 'Report an Issue' feature to contact us directly.",
+                            fontSize = 14.sp,
+                            color = TextMutedGrey,
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+data class FAQItem(val question: String, val answer: String)
+
+@Composable
+fun FAQExpandableCard(item: FAQItem) {
+    var expanded by remember { mutableStateOf(false) }
+    val rotationState by animateFloatAsState(targetValue = if (expanded) 180f else 0f, label = "rotation")
+
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { expanded = !expanded }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = item.question,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextDarkGrey,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(
+                    imageVector = Icons.Default.ExpandMore,
+                    contentDescription = null,
+                    modifier = Modifier.rotate(rotationState),
+                    tint = DarkTeal
+                )
+            }
+            
+            AnimatedVisibility(visible = expanded) {
+                Column {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = item.answer,
+                        fontSize = 14.sp,
+                        color = TextMutedGrey,
+                        lineHeight = 20.sp
+                    )
+                }
+            }
+        }
+    }
+}

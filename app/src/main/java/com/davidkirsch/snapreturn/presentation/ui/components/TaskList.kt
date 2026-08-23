@@ -42,6 +42,7 @@ fun TaskListSection(
     currentDate: LocalDate = LocalDate.now(),
     remindersDaysBefore: Int = 3,
     isSubscribed: Boolean = true,
+    showSwipeHint: Boolean = false,
     onTaskClick: (ReceiptItem) -> Unit = {},
     onTaskEdit: (ReceiptItem) -> Unit = {},
     onTaskDelete: (ReceiptItem) -> Unit = {},
@@ -82,14 +83,15 @@ fun TaskListSection(
                     .animateContentSize(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                displayTasks.forEach { task ->
+                displayTasks.forEachIndexed { index, task ->
                     val isLocked = !isSubscribed && allTasks.indexOfFirst { it.id == task.id } > 0
                     
                     SwipeableTaskItem(
                         key = task.id,
                         onEdit = { if (!isLocked) onTaskEdit(task) },
                         onDelete = { onTaskDelete(task) },
-                        enabled = !isLocked
+                        enabled = !isLocked,
+                        triggerHint = showSwipeHint && index == 0
                     ) {
                         TaskListItem(
                             task = task.toUiModel(currentDate, remindersDaysBefore, isLocked = isLocked),
@@ -135,29 +137,31 @@ fun ReceiptItem.toUiModel(currentDate: LocalDate, remindersDaysBefore: Int = 3, 
     var warrantyDateStr: String? = null
     
     // Extract warranty specific info even if return window is currently primary
-    val layers = getCalculatedCoverageLayers()
-    val activeWarranty = layers.find { 
-        it.type != com.davidkirsch.snapreturn.domain.model.CoverageType.RETAILER_RETURN &&
-        !currentDate.isBefore(it.startDate) && !currentDate.isAfter(it.expiryDate) 
-    }
-    
-    if (activeWarranty != null) {
-        val daysUntilWarranty = ChronoUnit.DAYS.between(currentDate, activeWarranty.expiryDate)
-        val label = when(activeWarranty.type) {
-            com.davidkirsch.snapreturn.domain.model.CoverageType.STORE_PROTECTION_PLAN -> "Store Plan"
-            com.davidkirsch.snapreturn.domain.model.CoverageType.CREDIT_CARD_EXTENDED -> "CC Extension"
-            else -> "Warranty"
+    if (!this.isReturned) {
+        val layers = getCalculatedCoverageLayers()
+        val activeWarranty = layers.find { 
+            it.type != com.davidkirsch.snapreturn.domain.model.CoverageType.RETAILER_RETURN &&
+            !currentDate.isBefore(it.startDate) && !currentDate.isAfter(it.expiryDate) 
         }
-        warrantyStatus = "Active $label ($daysUntilWarranty days left)"
-        warrantyDateStr = activeWarranty.expiryDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))
-    } else if (this.hasWarranty) {
-        // Fallback for expired or not-yet-started warranties
-        val latestExpiry = layers.filter { it.type != com.davidkirsch.snapreturn.domain.model.CoverageType.RETAILER_RETURN }
-            .map { it.expiryDate }.maxOrNull()
         
-        if (latestExpiry != null && currentDate.isAfter(latestExpiry)) {
-            warrantyStatus = "Expired Warranty"
-            warrantyDateStr = latestExpiry.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))
+        if (activeWarranty != null) {
+            val daysUntilWarranty = ChronoUnit.DAYS.between(currentDate, activeWarranty.expiryDate)
+            val label = when(activeWarranty.type) {
+                com.davidkirsch.snapreturn.domain.model.CoverageType.STORE_PROTECTION_PLAN -> "Store Plan"
+                com.davidkirsch.snapreturn.domain.model.CoverageType.CREDIT_CARD_EXTENDED -> "CC Extension"
+                else -> "Warranty"
+            }
+            warrantyStatus = "Active $label ($daysUntilWarranty days left)"
+            warrantyDateStr = activeWarranty.expiryDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))
+        } else if (this.hasWarranty) {
+            // Fallback for expired or not-yet-started warranties
+            val latestExpiry = layers.filter { it.type != com.davidkirsch.snapreturn.domain.model.CoverageType.RETAILER_RETURN }
+                .map { it.expiryDate }.maxOrNull()
+            
+            if (latestExpiry != null && currentDate.isAfter(latestExpiry)) {
+                warrantyStatus = "Expired Warranty"
+                warrantyDateStr = latestExpiry.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))
+            }
         }
     }
 
@@ -237,6 +241,7 @@ fun SwipeableTaskItem(
     onEdit: () -> Unit = {},
     onDelete: () -> Unit,
     enabled: Boolean = true,
+    triggerHint: Boolean = false,
     content: @Composable () -> Unit
 ) {
     var showDeleteConfirm by remember(key) { mutableStateOf(false) }
@@ -246,6 +251,24 @@ fun SwipeableTaskItem(
     
     // Thresholds: Swipe 70% of the item width to trigger
     val triggerThreshold = componentSize.width * 0.7f
+
+    // Peek animation hint
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    LaunchedEffect(triggerHint, componentSize) {
+        if (triggerHint && componentSize.width > 0) {
+            val peekDistance = with(density) { 80.dp.toPx() }
+            kotlinx.coroutines.delay(800) // Wait for screen transition
+            // Peek Right (Edit)
+            offsetX.animateTo(peekDistance, tween(600))
+            kotlinx.coroutines.delay(300)
+            offsetX.animateTo(0f, tween(400))
+            kotlinx.coroutines.delay(200)
+            // Peek Left (Delete)
+            offsetX.animateTo(-peekDistance, tween(600))
+            kotlinx.coroutines.delay(300)
+            offsetX.animateTo(0f, tween(400))
+        }
+    }
     
     if (showDeleteConfirm) {
         // ... (existing AlertDialog code)

@@ -6,13 +6,13 @@ import android.util.Log
 import com.android.billingclient.api.*
 import com.davidkirsch.snapreturn.data.local.PreferenceManager
 import com.davidkirsch.snapreturn.presentation.ui.utils.BillingUtils
+import com.davidkirsch.snapreturn.presentation.utils.AnalyticsManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -22,7 +22,8 @@ import javax.inject.Singleton
 @Singleton
 class BillingRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val preferenceManager: PreferenceManager
+    private val preferenceManager: PreferenceManager,
+    private val analyticsManager: AnalyticsManager
 ) : BillingRepository, PurchasesUpdatedListener {
 
     private val TAG = "BillingRepository"
@@ -34,6 +35,11 @@ class BillingRepositoryImpl @Inject constructor(
     private val _products = MutableStateFlow<List<ProductDetails>>(emptyList())
     override val products: StateFlow<List<ProductDetails>> = _products.asStateFlow()
 
+    private val _tipEvent = kotlinx.coroutines.flow.MutableSharedFlow<String>()
+    override val tipEvent = _tipEvent.asSharedFlow()
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
     init {
         setupBillingClient()
     }
@@ -41,7 +47,12 @@ class BillingRepositoryImpl @Inject constructor(
     private fun setupBillingClient() {
         billingClient = BillingClient.newBuilder(context)
             .setListener(this)
-            .enablePendingPurchases()
+            .enablePendingPurchases(
+                PendingPurchasesParams.newBuilder()
+                    .enableOneTimeProducts()
+                    .build()
+            )
+            .enableAutoServiceReconnection()
             .build()
     }
 
@@ -64,14 +75,14 @@ class BillingRepositoryImpl @Inject constructor(
             }
 
             override fun onBillingServiceDisconnected() {
-                Log.w(TAG, "Billing Service Disconnected. Retrying...")
-                startConnection() // Attempt to reconnect
+                Log.w(TAG, "Billing Service Disconnected.")
+                // No need to manually retry if enableAutoServiceReconnection() is used.
             }
         })
     }
 
     private fun queryProductDetails() {
-        val productList = listOf(
+        val subsList = listOf(
             QueryProductDetailsParams.Product.newBuilder()
                 .setProductId("snapreturn_premium_monthly")
                 .setProductType(BillingClient.ProductType.SUBS)
@@ -82,23 +93,52 @@ class BillingRepositoryImpl @Inject constructor(
                 .build()
         )
 
-        val params = QueryProductDetailsParams.newBuilder()
-            .setProductList(productList)
-            .build()
+        val inAppList = listOf(
+            QueryProductDetailsParams.Product.newBuilder()
+                .setProductId("tip_small")
+                .setProductType(BillingClient.ProductType.INAPP)
+                .build(),
+            QueryProductDetailsParams.Product.newBuilder()
+                .setProductId("tip_medium")
+                .setProductType(BillingClient.ProductType.INAPP)
+                .build(),
+            QueryProductDetailsParams.Product.newBuilder()
+                .setProductId("tip_large")
+                .setProductType(BillingClient.ProductType.INAPP)
+                .build()
+        )
 
-        billingClient.queryProductDetailsAsync(params) { billingResult, productDetailsList ->
-            if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
-                _products.value = productDetailsList
-                Log.d(TAG, "Product details received: ${productDetailsList.size}")
-                productDetailsList.forEach { product ->
-                    Log.d(TAG, "Product: ${product.productId}")
-                    product.subscriptionOfferDetails?.forEach { offer ->
-                        Log.d(TAG, "  Offer: ${offer.offerId}, Token: ${offer.offerToken.take(10)}...")
-                    }
-                }
-            } else {
-                Log.e(TAG, "Query Product Details Failed: ${billingResult.debugMessage}")
+        // Clear existing products before re-querying
+        _products.value = emptyList()
+
+        // Query Subscriptions
+        val subsParams = QueryProductDetailsParams.newBuilder().setProductList(subsList).build()
+        billingClient.queryProductDetailsAsync(subsParams) { billingResult, result ->
+            Log.d(TAG, "Subs Query Result: ${billingResult.responseCode}")
+            processQueryResult(billingResult, result.productDetailsList)
+        }
+
+        // Query In-App Products (Tips)
+        val inAppParams = QueryProductDetailsParams.newBuilder().setProductList(inAppList).build()
+        billingClient.queryProductDetailsAsync(inAppParams) { billingResult, result ->
+            Log.d(TAG, "In-App Query Result: ${billingResult.responseCode}")
+            processQueryResult(billingResult, result.productDetailsList)
+        }
+    }
+
+    private fun processQueryResult(billingResult: BillingResult, productDetailsList: List<ProductDetails>?) {
+        if (billingResult.responseCode == BillingClient.BillingResponseCode.OK && productDetailsList != null) {
+            synchronized(this) {
+                val currentList = _products.value
+                _products.value = (currentList + productDetailsList).distinctBy { it.productId }
             }
+            
+            Log.d(TAG, "Total products now: ${_products.value.size}")
+            productDetailsList.forEach { product ->
+                Log.d(TAG, "  Loaded: ${product.productId} (${product.productType})")
+            }
+        } else {
+            Log.e(TAG, "Query Product Details Failed: ${billingResult.debugMessage} (Code: ${billingResult.responseCode})")
         }
     }
 
@@ -114,29 +154,40 @@ class BillingRepositoryImpl @Inject constructor(
                 }
                 _isSubscribed.value = hasSub
                 preferenceManager.isSubscribed = hasSub
+                analyticsManager.setUserSubscriptionStatus(hasSub)
                 Log.d(TAG, "Purchases queried. Is Subscribed: $hasSub")
             }
         }
+
+        // Also query one-time products if needed, but for tip jars we usually just handle them in onPurchasesUpdated
     }
 
     override fun launchBillingFlow(activity: Activity, productDetails: ProductDetails) {
-        // Use BillingUtils to find the best offer token (e.g. trial if available)
-        val offerToken = BillingUtils.parseSubscriptionOffer(productDetails)?.offerToken
-        Log.d("BillingDebug", "Attempting purchase for ${productDetails.productId} with Token: $offerToken")
-        if (offerToken == null) {
-            Log.e(TAG, "No offer token found for product: ${productDetails.productId}")
-            return
+        val isSubscription = productDetails.productType == BillingClient.ProductType.SUBS
+        
+        if (isSubscription) {
+            analyticsManager.logTrialStarted(productDetails.productId)
+        } else {
+            val bundle = android.os.Bundle().apply {
+                putString("product_id", productDetails.productId)
+            }
+            analyticsManager.logEvent("tip_jar_clicked", bundle)
+        }
+
+        val productDetailsParamsBuilder = BillingFlowParams.ProductDetailsParams.newBuilder()
+            .setProductDetails(productDetails)
+
+        if (isSubscription) {
+            val offerToken = BillingUtils.parseSubscriptionOffer(productDetails)?.offerToken
+            if (offerToken == null) {
+                Log.e(TAG, "No offer token found for subscription: ${productDetails.productId}")
+                return
+            }
+            productDetailsParamsBuilder.setOfferToken(offerToken)
         }
         
         val billingFlowParams = BillingFlowParams.newBuilder()
-            .setProductDetailsParamsList(
-                listOf(
-                    BillingFlowParams.ProductDetailsParams.newBuilder()
-                        .setProductDetails(productDetails)
-                        .setOfferToken(offerToken)
-                        .build()
-                )
-            )
+            .setProductDetailsParamsList(listOf(productDetailsParamsBuilder.build()))
             .build()
 
         billingClient.launchBillingFlow(activity, billingFlowParams)
@@ -147,26 +198,68 @@ class BillingRepositoryImpl @Inject constructor(
             for (purchase in purchases) {
                 handlePurchase(purchase)
             }
+        } else if (billingResult.responseCode == BillingClient.BillingResponseCode.USER_CANCELED) {
+            analyticsManager.logBillingFlowCanceled("unknown")
+            Log.d(TAG, "User canceled the purchase flow")
         } else {
             Log.e(TAG, "Purchases Updated Error: ${billingResult.debugMessage}")
         }
     }
 
     private fun handlePurchase(purchase: Purchase) {
-        if (purchase.purchaseState == Purchase.PurchaseState.PURCHASED && !purchase.isAcknowledged) {
-            val params = AcknowledgePurchaseParams.newBuilder()
-                .setPurchaseToken(purchase.purchaseToken)
-                .build()
-            billingClient.acknowledgePurchase(params) { billingResult ->
-                if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
-                    _isSubscribed.value = true
-                    preferenceManager.isSubscribed = true
-                    Log.i(TAG, "Purchase acknowledged")
+        if (purchase.purchaseState == Purchase.PurchaseState.PURCHASED) {
+            // Check if it's a tip (one-time product) or a subscription
+            // Note: In a real app, you might want to query product details to be sure, 
+            // but here we can check the product ID or use a simpler check if we know our IDs.
+            val isTip = purchase.products.any { it.startsWith("tip_") }
+
+            if (isTip) {
+                consumeTip(purchase)
+            } else if (!purchase.isAcknowledged) {
+                acknowledgeSubscription(purchase)
+            } else {
+                _isSubscribed.value = true
+                preferenceManager.isSubscribed = true
+            }
+        }
+    }
+
+    private fun consumeTip(purchase: Purchase) {
+        val consumeParams = ConsumeParams.newBuilder()
+            .setPurchaseToken(purchase.purchaseToken)
+            .build()
+        
+        billingClient.consumeAsync(consumeParams) { billingResult, _ ->
+            if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
+                val productId = purchase.products.firstOrNull()
+                val bundle = android.os.Bundle().apply {
+                    putString("product_id", productId)
+                }
+                analyticsManager.logEvent("tip_received", bundle)
+                Log.i(TAG, "Tip consumed successfully")
+                
+                // Emit event to UI
+                productId?.let {
+                    scope.launch {
+                        _tipEvent.emit(it)
+                    }
                 }
             }
-        } else if (purchase.purchaseState == Purchase.PurchaseState.PURCHASED) {
-            _isSubscribed.value = true
-            preferenceManager.isSubscribed = true
+        }
+    }
+
+    private fun acknowledgeSubscription(purchase: Purchase) {
+        val params = AcknowledgePurchaseParams.newBuilder()
+            .setPurchaseToken(purchase.purchaseToken)
+            .build()
+        billingClient.acknowledgePurchase(params) { billingResult ->
+            if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
+                _isSubscribed.value = true
+                preferenceManager.isSubscribed = true
+                analyticsManager.setUserSubscriptionStatus(true)
+                analyticsManager.logEvent("subscription_purchased")
+                Log.i(TAG, "Purchase acknowledged")
+            }
         }
     }
 }

@@ -45,7 +45,7 @@ fun OnboardingScreenOne(
                 contentAlignment = Alignment.BottomCenter
             ) {
                 Image(
-                    painter = painterResource(id = R.drawable.onboarding_hook),
+                    painter = painterResource(id = R.drawable.onboarding_image),
                     contentDescription = "Frustrated shopper missing a return deadline",
                     contentScale = ContentScale.FillHeight,
                     modifier = Modifier

@@ -2,6 +2,7 @@ package com.davidkirsch.snapreturn.presentation.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -43,7 +44,10 @@ fun ItemSelectionScreen(
     var itemsState by remember { mutableStateOf(receipt.items) }
     var merchantName by remember { mutableStateOf(receipt.merchantName) }
     var purchaseDate by remember { mutableStateOf(receipt.purchaseDate) }
+    var dateAdjusted by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
+
+    val showDateWarning = !receipt.isPurchaseDateFound && !dateAdjusted
 
     Column(
         modifier = modifier
@@ -90,6 +94,13 @@ fun ItemSelectionScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp)
+                        .then(
+                            if (showDateWarning) {
+                                Modifier.border(1.5.dp, Color.Red, RoundedCornerShape(12.dp))
+                            } else {
+                                Modifier
+                            }
+                        )
                         .background(LightCanvas, RoundedCornerShape(12.dp))
                         .clickable { showDatePicker = true }
                         .padding(horizontal = 12.dp),
@@ -117,6 +128,15 @@ fun ItemSelectionScreen(
                             )
                         }
                     }
+                }
+
+                if (showDateWarning) {
+                    Text(
+                        text = "Purchase date was not found, please adjust if needed.",
+                        color = Color.Red,
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(start = 4.dp, top = 4.dp)
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -262,6 +282,7 @@ fun ItemSelectionScreen(
                     datePickerState.selectedDateMillis?.let { millis ->
                         val newDate = java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.of("UTC")).toLocalDate()
                         purchaseDate = newDate
+                        dateAdjusted = true
 
                         // Automatically update all item deadlines/expiries based on the new purchase date
                         itemsState = itemsState.map { item ->
@@ -390,6 +411,8 @@ private fun ItemSelectionRow(
         // Warranty Card
         val durableCategories = listOf("Electronics", "Home", "Jewelry", "Accessories")
         if (item.hasWarranty || item.category in durableCategories) {
+            var showCustomDialog by remember { mutableStateOf(false) }
+
             Spacer(modifier = Modifier.height(12.dp))
 
             Surface(
@@ -398,15 +421,58 @@ private fun ItemSelectionRow(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("🛡️", fontSize = 16.sp)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            "Warranty Protection",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TextDarkGrey
-                        )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("🛡️", fontSize = 16.sp)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                "Warranty Protection",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = TextDarkGrey
+                            )
+                        }
+
+                        if (item.hasWarranty) {
+                            // Toggle between Manufacturer and Store Plan
+                            Row(
+                                modifier = Modifier
+                                    .background(Color.White, RoundedCornerShape(12.dp))
+                                    .padding(2.dp),
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                val isMfr = item.warrantyType != "STORE_PLAN"
+                                val activeColor = DarkTeal
+                                val inactiveColor = Color.Transparent
+                                val activeTextColor = Color.White
+                                val inactiveTextColor = TextMutedGrey
+
+                                Box(
+                                    modifier = Modifier
+                                        .background(if (isMfr) activeColor else inactiveColor, RoundedCornerShape(10.dp))
+                                        .clickable {
+                                            onItemUpdated(item.copy(warrantyType = "MANUFACTURER"))
+                                        }
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                ) {
+                                    Text("Mfr", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = if (isMfr) activeTextColor else inactiveTextColor)
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .background(if (!isMfr) activeColor else inactiveColor, RoundedCornerShape(10.dp))
+                                        .clickable {
+                                            onItemUpdated(item.copy(warrantyType = "STORE_PLAN"))
+                                        }
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                ) {
+                                    Text("Store", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = if (!isMfr) activeTextColor else inactiveTextColor)
+                                }
+                            }
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
@@ -415,7 +481,7 @@ private fun ItemSelectionRow(
                         Checkbox(
                             checked = item.hasWarranty,
                             onCheckedChange = { checked ->
-                                val newMonths = if (checked && item.warrantyMonths == 0) 12 else item.warrantyMonths
+                                val newMonths = if (checked && item.warrantyMonths <= 0) 12 else item.warrantyMonths
                                 val newType = if (checked && item.warrantyType == null) "MANUFACTURER" else item.warrantyType
 
                                 // Sync coverage layers list if it exists
@@ -438,12 +504,16 @@ private fun ItemSelectionRow(
                             colors = CheckboxDefaults.colors(checkedColor = DarkTeal)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
+                        
+                        val displayType = if (item.warrantyType == "STORE_PLAN") "Store Protection" else "Manufacturer Warranty"
+                        val displayMonths = if (item.warrantyMonths <= 0) 12 else item.warrantyMonths
+                        
                         Text(
-                            text = if (item.warrantyMonths >= 12) {
-                                val yrs = item.warrantyMonths / 12
-                                "Track $yrs-Year ${item.warrantyType ?: "Manufacturer"} Warranty"
+                            text = if (displayMonths >= 12 && displayMonths % 12 == 0) {
+                                val yrs = displayMonths / 12
+                                "Track $yrs-Year $displayType"
                             } else {
-                                "Track ${item.warrantyMonths}-Month ${item.warrantyType ?: "Manufacturer"} Warranty"
+                                "Track $displayMonths-Month $displayType"
                             },
                             fontSize = 13.sp,
                             color = TextDarkGrey
@@ -453,7 +523,8 @@ private fun ItemSelectionRow(
                     if (item.hasWarranty) {
                         Spacer(modifier = Modifier.height(8.dp))
 
-                        val expiryDate = item.warrantyExpiryDate ?: purchaseDate.plusMonths(item.warrantyMonths.toLong())
+                        val displayMonths = if (item.warrantyMonths <= 0) 12 else item.warrantyMonths
+                        val expiryDate = item.warrantyExpiryDate ?: purchaseDate.plusMonths(displayMonths.toLong())
                         Text(
                             "Expires: ${expiryDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}",
                             fontSize = 12.sp,
@@ -468,45 +539,32 @@ private fun ItemSelectionRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             WarrantyChip("1 Yr", item.warrantyMonths == 12) {
-                                val updatedLayers = item.coverageLayers.map { layer ->
-                                    if (layer.type == com.davidkirsch.snapreturn.domain.model.CoverageType.STORE_PROTECTION_PLAN ||
-                                        layer.type == com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED) {
-                                        layer.copy(durationMonths = 12)
-                                    } else layer
-                                }
-                                onItemUpdated(item.copy(
-                                    warrantyMonths = 12,
-                                    warrantyExpiryDateString = purchaseDate.plusMonths(12).toString(),
-                                    coverageLayers = updatedLayers
-                                ))
+                                updateWarrantyDuration(12, item, purchaseDate, onItemUpdated)
                             }
                             WarrantyChip("2 Yrs", item.warrantyMonths == 24) {
-                                val updatedLayers = item.coverageLayers.map { layer ->
-                                    if (layer.type == com.davidkirsch.snapreturn.domain.model.CoverageType.STORE_PROTECTION_PLAN ||
-                                        layer.type == com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED) {
-                                        layer.copy(durationMonths = 24)
-                                    } else layer
-                                }
-                                onItemUpdated(item.copy(
-                                    warrantyMonths = 24,
-                                    warrantyExpiryDateString = purchaseDate.plusMonths(24).toString(),
-                                    coverageLayers = updatedLayers
-                                ))
+                                updateWarrantyDuration(24, item, purchaseDate, onItemUpdated)
                             }
-                            WarrantyChip("Custom", item.warrantyMonths != 12 && item.warrantyMonths != 24) {
-                                val updatedLayers = item.coverageLayers.map { layer ->
-                                    if (layer.type == com.davidkirsch.snapreturn.domain.model.CoverageType.STORE_PROTECTION_PLAN ||
-                                        layer.type == com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED) {
-                                        layer.copy(durationMonths = 36)
-                                    } else layer
-                                }
-                                onItemUpdated(item.copy(
-                                    warrantyMonths = 36,
-                                    warrantyExpiryDateString = purchaseDate.plusMonths(36).toString(),
-                                    coverageLayers = updatedLayers
-                                ))
+                            val isCustom = item.warrantyMonths != 12 && item.warrantyMonths != 24
+                            WarrantyChip(
+                                label = if (isCustom && item.warrantyMonths > 0) {
+                                    if (item.warrantyMonths % 12 == 0) "${item.warrantyMonths / 12} Yrs" else "${item.warrantyMonths} Mo"
+                                } else "Custom",
+                                selected = isCustom
+                            ) {
+                                showCustomDialog = true
                             }
                         }
+                    }
+
+                    if (showCustomDialog) {
+                        CustomWarrantyDialog(
+                            initialMonths = item.warrantyMonths,
+                            onDismiss = { showCustomDialog = false },
+                            onConfirm = { months ->
+                                updateWarrantyDuration(months, item, purchaseDate, onItemUpdated)
+                                showCustomDialog = false
+                            }
+                        )
                     }
                 }
             }
@@ -530,4 +588,100 @@ fun WarrantyChip(label: String, selected: Boolean, onClick: () -> Unit) {
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
         )
     }
+}
+
+private fun updateWarrantyDuration(
+    months: Int,
+    item: com.davidkirsch.snapreturn.domain.model.ReceiptItem,
+    purchaseDate: LocalDate,
+    onItemUpdated: (com.davidkirsch.snapreturn.domain.model.ReceiptItem) -> Unit
+) {
+    val updatedLayers = item.coverageLayers.map { layer ->
+        if (layer.type == com.davidkirsch.snapreturn.domain.model.CoverageType.STORE_PROTECTION_PLAN ||
+            layer.type == com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED) {
+            layer.copy(durationMonths = months, expiryDateString = purchaseDate.plusMonths(months.toLong()).toString())
+        } else layer
+    }
+    onItemUpdated(item.copy(
+        warrantyMonths = months,
+        warrantyExpiryDateString = purchaseDate.plusMonths(months.toLong()).toString(),
+        coverageLayers = updatedLayers
+    ))
+}
+
+@Composable
+fun CustomWarrantyDialog(
+    initialMonths: Int,
+    onDismiss: () -> Unit,
+    onConfirm: (Int) -> Unit
+) {
+    var textValue by remember { mutableStateOf(if (initialMonths > 0) (initialMonths / 12).toString() else "3") }
+    var unitIsYears by remember { mutableStateOf(true) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = LightCanvas,
+        title = { Text("Custom Duration") },
+        text = {
+            Column {
+                Text("Enter the length of protection:", fontSize = 14.sp, color = TextMutedGrey)
+                Spacer(modifier = Modifier.height(16.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = textValue,
+                        onValueChange = { if (it.all { char -> char.isDigit() }) textValue = it },
+                        modifier = Modifier.width(100.dp),
+                        singleLine = true,
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                            keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                        )
+                    )
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Row(
+                        modifier = Modifier
+                            .background(Color.White, RoundedCornerShape(8.dp))
+                            .padding(4.dp)
+                    ) {
+                        Text(
+                            "Years",
+                            modifier = Modifier
+                                .background(if (unitIsYears) DarkTeal else Color.Transparent, RoundedCornerShape(6.dp))
+                                .clickable { unitIsYears = true }
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            color = if (unitIsYears) Color.White else TextMutedGrey,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            "Months",
+                            modifier = Modifier
+                                .background(if (!unitIsYears) DarkTeal else Color.Transparent, RoundedCornerShape(6.dp))
+                                .clickable { unitIsYears = false }
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            color = if (!unitIsYears) Color.White else TextMutedGrey,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val num = textValue.toIntOrNull() ?: 0
+                    val totalMonths = if (unitIsYears) num * 12 else num
+                    if (totalMonths > 0) onConfirm(totalMonths)
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = DarkTeal)
+            ) {
+                Text("Confirm")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = TextMutedGrey)
+            }
+        }
+    )
 }

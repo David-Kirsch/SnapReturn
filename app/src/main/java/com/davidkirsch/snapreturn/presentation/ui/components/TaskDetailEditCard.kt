@@ -43,6 +43,7 @@ fun TaskDetailEditCard(
     var notesText by remember(task) { mutableStateOf(task.notes ?: "") }
     var selectedDate by remember(task) { mutableStateOf(task.returnDeadlineDate) }
     var isDeadlineEdited by remember(task) { mutableStateOf(task.isDeadlineManuallyEdited) }
+    var factualReturnDate by remember(task) { mutableStateOf(task.factualReturnDate) }
     
     // Warranty & Payment States
     var hasWarranty by remember(task) { mutableStateOf(task.hasWarranty) }
@@ -364,6 +365,7 @@ fun TaskDetailEditCard(
                     notes = notesText.ifBlank { null },
                     returnDeadlineDateString = selectedDate.toString(),
                     isDeadlineManuallyEdited = isDeadlineEdited,
+                    factualReturnDate = factualReturnDate,
                     hasWarranty = hasWarranty,
                     warrantyMonths = warrantyMonths,
                     warrantyExpiryDateString = if (hasWarranty) task.purchaseDate.plusMonths(warrantyMonths.toLong()).toString() else null,
@@ -413,6 +415,7 @@ fun TaskDetailEditCard(
                         if (newDate != selectedDate) {
                             selectedDate = newDate
                             isDeadlineEdited = true
+                            factualReturnDate = true
                         }
                     }
                     showDatePicker = false

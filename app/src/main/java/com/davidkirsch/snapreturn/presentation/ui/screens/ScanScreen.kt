@@ -69,7 +69,7 @@ fun ScanScreen(
             .setScannerMode(SCANNER_MODE_FULL)
             .setResultFormats(RESULT_FORMAT_JPEG)
             .setGalleryImportAllowed(false) 
-            .setPageLimit(1) // Limit to 1 receipt scan at a time
+            .setPageLimit(5) // Allow up to 5 pages for long receipts
             .build()
     }
     val scanner = remember { GmsDocumentScanning.getClient(options) }
@@ -80,17 +80,22 @@ fun ScanScreen(
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             val scanningResult = GmsDocumentScanningResult.fromActivityResultIntent(result.data)
-            scanningResult?.pages?.firstOrNull()?.let { page ->
-                val uri = page.imageUri
-                try {
-                    val bitmap = context.contentResolver.openInputStream(uri)?.use { inputStream ->
-                        android.graphics.BitmapFactory.decodeStream(inputStream)
+            val pages = scanningResult?.pages ?: emptyList()
+            
+            if (pages.isNotEmpty()) {
+                val bitmaps = pages.mapNotNull { page ->
+                    try {
+                        context.contentResolver.openInputStream(page.imageUri)?.use { inputStream ->
+                            android.graphics.BitmapFactory.decodeStream(inputStream)
+                        }
+                    } catch (e: Exception) {
+                        Log.e("ScanScreen", "Failed to load scanned page", e)
+                        null
                     }
-                    if (bitmap != null) {
-                        viewModel.processImage(bitmap)
-                    }
-                } catch (e: Exception) {
-                    Log.e("ScanScreen", "Failed to load scanned image", e)
+                }
+                
+                if (bitmaps.isNotEmpty()) {
+                    viewModel.processImages(bitmaps)
                 }
             }
         } else if (scanState is ScanState.Idle || scanState is ScanState.CameraReady) {
@@ -108,7 +113,7 @@ fun ScanScreen(
                     android.graphics.BitmapFactory.decodeStream(inputStream)
                 }
                 if (bitmap != null) {
-                    viewModel.processImage(bitmap)
+                    viewModel.processImages(listOf(bitmap))
                 }
             } catch (e: Exception) {
                 Log.e("ScanScreen", "Failed to load gallery image", e)

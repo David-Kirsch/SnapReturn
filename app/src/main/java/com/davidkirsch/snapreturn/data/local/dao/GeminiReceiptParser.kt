@@ -82,12 +82,15 @@ class GeminiReceiptParser @Inject constructor(
     )
 
     /**
-     * Parse receipt directly from Image Bitmap using Gemini Vision
+     * Parse receipt directly from Image Bitmaps using Gemini Vision.
+     * Supports multiple images for long receipts.
      */
-    suspend fun parseReceiptImage(bitmap: Bitmap): Receipt {
+    suspend fun parseReceiptImage(bitmaps: List<Bitmap>): Receipt {
         return try {
             val promptText = """
-                Extract purchasable items from this receipt image into strict JSON format.
+                Extract purchasable items from these receipt images into strict JSON format.
+                I have provided ${bitmaps.size} images of the same receipt, possibly capturing different sections. 
+                Combine the information from all images, ensuring no duplicate items are added if they appear in multiple overlaps.
                 
                RETURN POLICY EXTRACTION RULES:
     1. PRINTED RECEIPT ONLY: Extract the "return_days" or "return_policy_days" ONLY if a specific return window or "Return by" date is explicitly printed on the receipt (either for the whole receipt or for individual items).
@@ -157,9 +160,9 @@ class GeminiReceiptParser @Inject constructor(
                 Respond ONLY with valid JSON.
             """.trimIndent()
 
-            // Pass both prompt text and bitmap directly to Gemini
+            // Pass all bitmaps directly to Gemini
             val inputContent = content {
-                image(bitmap)
+                bitmaps.forEach { image(it) }
                 text(promptText)
             }
 
@@ -329,7 +332,7 @@ class GeminiReceiptParser @Inject constructor(
         }
     }
 
-    fun parsePurchaseDateOrDefault(rawDateString: String?): LocalDate {
+    private fun parsePurchaseDateOrDefault(rawDateString: String?): LocalDate {
         if (rawDateString.isNullOrBlank()) return LocalDate.now()
         return try {
             LocalDate.parse(rawDateString.trim(), DateTimeFormatter.ISO_LOCAL_DATE)
@@ -340,6 +343,7 @@ class GeminiReceiptParser @Inject constructor(
 
     private fun ParsedReceipt.toDomainModel(): Receipt {
         val purchaseDate = parsePurchaseDateOrDefault(purchase_date)
+        val isDateFound = purchase_date != null
         val merchantNameValue = merchant.takeUnless { it.isNullOrBlank() } ?: "Unknown Merchant"
 
         // Separate standalone purchased protection plans from actual products
@@ -347,8 +351,8 @@ class GeminiReceiptParser @Inject constructor(
         val productItems = items.filter { !it.is_protection_plan && it.price > 0.0 }
 
         val domainItems = productItems.map { item ->
-            // Use -1 as sentinel for "unknown policy" to skip follow-up call if known (>= 0)
-            val itemReturnDays = item.return_days ?: -1
+            // Use item-specific return days, fallback to global receipt return days, else -1 sentinel
+            val itemReturnDays = item.return_days ?: return_policy_days ?: -1
             
             // Check if an explicit store plan on the receipt belongs to this product
             val matchingPlan = protectionPlans.firstOrNull { plan ->
@@ -367,8 +371,10 @@ class GeminiReceiptParser @Inject constructor(
                 quantity = 1,
                 unitPrice = item.price,
                 totalPrice = item.price,
-                returnDeadlineDateString = (if (itemReturnDays >= 0) purchaseDate.plusDays(itemReturnDays.toLong()) else purchaseDate.minusDays(1)).toString(),
+                // Default to purchase date if unknown (instead of minus 1 day) to avoid immediate archival
+                returnDeadlineDateString = (if (itemReturnDays >= 0) purchaseDate.plusDays(itemReturnDays.toLong()) else purchaseDate).toString(),
                 returnPolicyDays = itemReturnDays,
+                factualReturnDate = item.return_days != null || return_policy_days != null,
                 category = item.category,
                 notes = if (matchingPlan != null) "Covered by ${matchingPlan.name}" else null,
                 merchantName = merchantNameValue,
@@ -397,7 +403,7 @@ class GeminiReceiptParser @Inject constructor(
                 // but items isn't empty, map them all as basic items.
                 if (items.isNotEmpty()) {
                     items.map { item ->
-                        val itemReturnDays = item.return_days ?: -1
+                        val itemReturnDays = item.return_days ?: return_policy_days ?: -1
                         ReceiptItem(
                             id = "${System.nanoTime()}",
                             receiptId = "${System.currentTimeMillis()}",
@@ -406,8 +412,9 @@ class GeminiReceiptParser @Inject constructor(
                             quantity = 1,
                             unitPrice = item.price,
                             totalPrice = item.price,
-                            returnDeadlineDateString = (if (itemReturnDays >= 0) purchaseDate.plusDays(itemReturnDays.toLong()) else purchaseDate.minusDays(1)).toString(),
+                            returnDeadlineDateString = (if (itemReturnDays >= 0) purchaseDate.plusDays(itemReturnDays.toLong()) else purchaseDate).toString(),
                             returnPolicyDays = itemReturnDays,
+                            factualReturnDate = item.return_days != null || return_policy_days != null,
                             category = item.category,
                             notes = null,
                             merchantName = merchantNameValue,
@@ -427,6 +434,7 @@ class GeminiReceiptParser @Inject constructor(
             barcodeValue = barcode_value,
             barcodeFormat = barcode_format,
             rawOcrText = "",
+            isPurchaseDateFound = isDateFound,
             returnPolicy = finalReturnPolicy,
             paymentMethod = payment_method,
             createdAt = System.currentTimeMillis()

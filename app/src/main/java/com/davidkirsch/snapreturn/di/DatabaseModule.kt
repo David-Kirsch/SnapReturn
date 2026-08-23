@@ -23,7 +23,7 @@ object DatabaseModule {
             ReceiptDatabase::class.java,
             "snapreturn_db"
         )
-        .fallbackToDestructiveMigration()
+        // .fallbackToDestructiveMigration() // Removed to avoid losing user data. Use migrations instead.
         .build()
     }
 

@@ -68,7 +68,9 @@ data class StateContainer(
 fun HomeScreen(
     viewModel: EmptyStateViewModel,
     settingsViewModel: SettingsViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
-    onNavigateToEmailAuth: () -> Unit = {}
+    onNavigateToEmailAuth: () -> Unit = {},
+    onNavigateToReportIssue: () -> Unit = {},
+    onNavigateToHelpFAQ: () -> Unit = {}
 ) {
     val selectedNavItem by viewModel.selectedNavigationItem.collectAsState()
     val tasks by viewModel.tasks.collectAsState()
@@ -79,11 +81,20 @@ fun HomeScreen(
     val remindersDaysBefore by settingsViewModel.remindersDaysBefore.collectAsState()
     val autoOpenGallery by viewModel.autoOpenGallery.collectAsState()
     val isSubscribed by viewModel.isSubscribed.collectAsState()
+    val swipeHintShown by settingsViewModel.swipeHintShown.collectAsState()
+    val isSearchingWarranty by viewModel.isSearchingWarranty.collectAsState()
 
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
     var currentDate by remember { mutableStateOf(LocalDate.now()) }
+
+    // Screen tracking
+    LaunchedEffect(selectedNavItem) {
+        selectedNavItem?.let {
+            viewModel.analyticsManager.logScreenView(it.label)
+        }
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -298,7 +309,8 @@ fun HomeScreen(
                             },
                             onLookupWarranty = {
                                 viewModel.lookupWarrantyForItem(warrantyTask.id)
-                            }
+                            },
+                            isSearching = isSearchingWarranty
                         )
                     }
                     editTask != null -> {
@@ -733,17 +745,24 @@ fun HomeScreen(
 
                             item {
                                 Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                                    TaskListSection(
-                                        tasks = filteredTasks,
-                                        allTasks = tasks,
-                                        currentDate = currentDate,
-                                        remindersDaysBefore = remindersDaysBefore,
-                                        isSubscribed = isSubscribed,
-                                        onTaskClick = { viewModel.selectTaskForView(it) },
-                                        onTaskEdit = { viewModel.selectTaskForEdit(it) },
-                                        onTaskDelete = { viewModel.deleteTask(it) },
-                                        onLockedTaskClick = { showLimitPaywall = true }
-                                    )
+                                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                        if (!swipeHintShown && filteredTasks.isNotEmpty()) {
+                                            SwipeGuideCard(onDismiss = { settingsViewModel.markSwipeHintShown() })
+                                        }
+                                        
+                                        TaskListSection(
+                                            tasks = filteredTasks,
+                                            allTasks = tasks,
+                                            currentDate = currentDate,
+                                            remindersDaysBefore = remindersDaysBefore,
+                                            isSubscribed = isSubscribed,
+                                            showSwipeHint = !swipeHintShown && filteredTasks.isNotEmpty(),
+                                            onTaskClick = { viewModel.selectTaskForView(it) },
+                                            onTaskEdit = { viewModel.selectTaskForEdit(it) },
+                                            onTaskDelete = { viewModel.deleteTask(it) },
+                                            onLockedTaskClick = { showLimitPaywall = true }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -773,7 +792,9 @@ fun HomeScreen(
                         SettingsScreen(
                             viewModel = settingsViewModel,
                             emptyStateViewModel = viewModel,
-                            onNavigateToEmailAuth = onNavigateToEmailAuth
+                            onNavigateToEmailAuth = onNavigateToEmailAuth,
+                            onNavigateToReportIssue = onNavigateToReportIssue,
+                            onNavigateToHelpFAQ = onNavigateToHelpFAQ
                         )
                     }
                     else -> {}
@@ -964,7 +985,7 @@ fun FinancialSummaryHero(
                     Icon(
                         imageVector = Icons.Default.Timer,
                         contentDescription = null,
-                        tint = if (daysUntilNext <= remindersDaysBefore) Color(0xFFE11D48) else MintAccent,
+                        tint = if (daysUntilNext <= remindersDaysBefore) Color(0xFFE5395A) else MintAccent,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -976,7 +997,7 @@ fun FinancialSummaryHero(
                     )
                     Text(
                         text = if (daysUntilNext == 0) "Today!" else "$daysUntilNext ${if (daysUntilNext == 1) "Day" else "Days"} Left",
-                        color = if (daysUntilNext <= remindersDaysBefore) Color(0xFFE11D48) else Color.White,
+                        color = if (daysUntilNext <= remindersDaysBefore) Color(0xFFE5395A) else Color.White,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
                     )

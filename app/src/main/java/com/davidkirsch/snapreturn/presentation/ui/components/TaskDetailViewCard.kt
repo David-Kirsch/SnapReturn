@@ -172,6 +172,15 @@ fun TaskDetailViewCard(
                                 subtitle = "All standard return and warranty windows have passed"
                             )
                         }
+                        CoverageStatus.Returned -> {
+                            // This branch is technically redundant due to the if (task.isReturned) check above,
+                            // but required for exhaustiveness.
+                            CoverageRow(
+                                title = "Item Returned",
+                                color = statusColor,
+                                subtitle = "Returned on ${task.returnedAt?.let { java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("MMM dd, yyyy")) } ?: "Unknown"}"
+                            )
+                        }
                     }
                 }
                 

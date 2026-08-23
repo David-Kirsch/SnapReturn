@@ -23,11 +23,11 @@ class ReceiptRepositoryImpl @Inject constructor(
 
     private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    // Updated to take a Bitmap and invoke parseReceiptImage
-    override suspend fun scanReceipt(bitmap: Bitmap): Result<Receipt> = withContext(Dispatchers.IO) {
+    // Updated to take a List of Bitmaps and invoke parseReceiptImage
+    override suspend fun scanReceipt(bitmaps: List<Bitmap>): Result<Receipt> = withContext(Dispatchers.IO) {
         try {
-            // Parse receipt image directly using Gemini Vision
-            val receipt = geminiParser.parseReceiptImage(bitmap)
+            // Parse receipt images directly using Gemini Vision
+            val receipt = geminiParser.parseReceiptImage(bitmaps)
 
             // Save to local database
             val receiptEntity = receipt.toEntity()
@@ -433,6 +433,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             barcodeValue = this.barcodeValue,
             barcodeFormat = this.barcodeFormat,
             rawOcrText = this.rawOcrText,
+            isPurchaseDateFound = this.isPurchaseDateFound,
             returnPolicy = this.returnPolicy,
             paymentMethod = this.paymentMethod,
             createdAt = this.createdAt,
@@ -451,6 +452,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             barcodeValue = this.barcodeValue,
             barcodeFormat = this.barcodeFormat,
             rawOcrText = this.rawOcrText,
+            isPurchaseDateFound = this.isPurchaseDateFound,
             returnPolicy = this.returnPolicy,
             paymentMethod = this.paymentMethod,
             createdAt = this.createdAt,
@@ -476,6 +478,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             barcodeFormat = this.barcodeFormat,
             confidence = this.confidence,
             isDeadlineManuallyEdited = this.isDeadlineManuallyEdited,
+            factualReturnDate = this.factualReturnDate,
             merchantName = this.merchantName,
             brand = this.brand,
             purchaseDate = this.purchaseDate.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(),
@@ -519,6 +522,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             barcodeFormat = this.barcodeFormat,
             confidence = this.confidence,
             isDeadlineManuallyEdited = this.isDeadlineManuallyEdited,
+            factualReturnDate = this.factualReturnDate,
             merchantName = this.merchantName,
             brand = this.brand,
             purchaseDateString = java.time.Instant.ofEpochMilli(this.purchaseDate).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString(),

@@ -5,10 +5,8 @@ import com.davidkirsch.snapreturn.data.local.dao.GeminiReceiptParser
 import com.davidkirsch.snapreturn.data.repository.BillingRepository
 import com.davidkirsch.snapreturn.data.repository.ReceiptRepository
 import com.davidkirsch.snapreturn.domain.model.ReceiptItem
-import com.davidkirsch.snapreturn.domain.usecase.DeleteReceiptItemUseCase
-import com.davidkirsch.snapreturn.domain.usecase.GetUpcomingDeadlinesUseCase
-import com.davidkirsch.snapreturn.domain.usecase.MarkItemAsReturnedUseCase
-import com.davidkirsch.snapreturn.domain.usecase.UpdateReceiptItemUseCase
+import com.davidkirsch.snapreturn.domain.usecase.*
+import com.davidkirsch.snapreturn.presentation.utils.AnalyticsManager
 import com.davidkirsch.snapreturn.presentation.utils.BarcodeManager
 import com.davidkirsch.snapreturn.presentation.utils.CalendarSyncManager
 import io.mockk.*
@@ -29,12 +27,14 @@ class EmptyStateViewModelTest {
     
     private val getUpcomingDeadlinesUseCase = mockk<GetUpcomingDeadlinesUseCase>()
     private val updateReceiptItemUseCase = mockk<UpdateReceiptItemUseCase>()
+    private val updateReceiptItemsUseCase = mockk<UpdateReceiptItemsUseCase>()
     private val calendarSync = mockk<CalendarSyncManager>(relaxed = true)
     private val deleteReceiptItemUseCase = mockk<DeleteReceiptItemUseCase>()
     private val markItemAsReturnedUseCase = mockk<MarkItemAsReturnedUseCase>()
     private val repository = mockk<ReceiptRepository>()
     private val receiptParser = mockk<GeminiReceiptParser>()
     private val billingRepository = mockk<BillingRepository>(relaxed = true)
+    private val analyticsManager = mockk<AnalyticsManager>(relaxed = true)
     private val barcodeManager = mockk<BarcodeManager>()
 
     private lateinit var viewModel: EmptyStateViewModel
@@ -46,18 +46,22 @@ class EmptyStateViewModelTest {
         every { billingRepository.isSubscribed } returns MutableStateFlow(false)
         every { getUpcomingDeadlinesUseCase.execute(any(), any(), any(), any()) } returns flowOf(emptyList())
         
-        viewModel = EmptyStateViewModel(
-            getUpcomingDeadlinesUseCase,
-            updateReceiptItemUseCase,
-            calendarSync,
-            deleteReceiptItemUseCase,
-            markItemAsReturnedUseCase,
-            repository,
-            receiptParser,
-            billingRepository,
-            barcodeManager
-        )
+        viewModel = createViewModel()
     }
+
+    private fun createViewModel() = EmptyStateViewModel(
+        getUpcomingDeadlinesUseCase,
+        updateReceiptItemUseCase,
+        updateReceiptItemsUseCase,
+        calendarSync,
+        deleteReceiptItemUseCase,
+        markItemAsReturnedUseCase,
+        repository,
+        receiptParser,
+        billingRepository,
+        analyticsManager,
+        barcodeManager
+    )
 
     @After
     fun tearDown() {
@@ -73,12 +77,8 @@ class EmptyStateViewModelTest {
         val tasksFlow = MutableStateFlow(listOf(initialTask))
         every { getUpcomingDeadlinesUseCase.execute(any(), any(), any(), any()) } returns tasksFlow
 
-        // We need to re-init viewModel to pick up the new tasksFlow mock if it was already initialized
-        viewModel = EmptyStateViewModel(
-            getUpcomingDeadlinesUseCase, updateReceiptItemUseCase, calendarSync,
-            deleteReceiptItemUseCase, markItemAsReturnedUseCase, repository,
-            receiptParser, billingRepository, barcodeManager
-        )
+        // We need to re-init viewModel to pick up the new tasksFlow mock
+        viewModel = createViewModel()
 
         viewModel.selectedTaskForView.test {
             assertEquals(null, awaitItem())

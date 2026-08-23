@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.SettingsViewModel
@@ -37,16 +38,25 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     emptyStateViewModel: EmptyStateViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
     billingViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
-    onNavigateToEmailAuth: () -> Unit = {}
+    onNavigateToEmailAuth: () -> Unit = {},
+    onNavigateToReportIssue: () -> Unit = {},
+    onNavigateToHelpFAQ: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val billingRepository = billingViewModel.billingRepository
     val isSubscribed by billingRepository.isSubscribed.collectAsState()
+    val products by billingRepository.products.collectAsState()
     
     var showPaywall by remember { mutableStateOf(false) }
+    var showThankYouDialog by remember { mutableStateOf(false) }
+    var tippedProductId by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         billingRepository.startConnection()
+        billingRepository.tipEvent.collect { productId ->
+            tippedProductId = productId
+            showThankYouDialog = true
+        }
     }
     val remindersEnabled by viewModel.remindersEnabled.collectAsState()
 //...
@@ -488,36 +498,6 @@ fun SettingsScreen(
 //            }
 //        }
 
-        // App Info
-        SettingsCard(title = "App Info") {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Version", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = TextDarkGrey)
-                Text(appVersion, fontSize = 16.sp, color = TextMutedGrey)
-            }
-        }
-
-        // Delete Account Section
-        if (authState is com.davidkirsch.snapreturn.presentation.ui.viewmodel.UserAuthState.Authenticated) {
-            SettingsCard(title = "Privacy") {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        text = "Permanently delete your account and all scanned receipts from our servers. This action cannot be undone.",
-                        fontSize = 12.sp,
-                        color = TextMutedGrey
-                    )
-                    OutlinedButton(
-                        onClick = { viewModel.showDeleteConfirmation() },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB91C1C)),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB91C1C).copy(alpha = 0.5f)),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text("Delete My Account & Data", fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        }
-
         if (showTriggerButton) {
             SettingsCard(title = "Debug Tools") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -561,6 +541,103 @@ fun SettingsScreen(
                 }
             }
         }
+
+        // Help & Feedback Section
+        SettingsCard(title = "Help & Feedback") {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Encountered a bug or have a suggestion? We'd love to hear from you.",
+                    fontSize = 12.sp,
+                    color = TextMutedGrey
+                )
+                
+                OutlinedButton(
+                    onClick = onNavigateToHelpFAQ,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkTeal),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, DarkTeal.copy(alpha = 0.5f)),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Help & FAQ", fontWeight = FontWeight.Bold)
+                }
+
+                OutlinedButton(
+                    onClick = onNavigateToReportIssue,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkTeal),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, DarkTeal.copy(alpha = 0.5f)),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Report an Issue", fontWeight = FontWeight.Bold)
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        val intent = android.content.Intent(android.content.Intent.ACTION_SENDTO).apply {
+                            data = android.net.Uri.parse("mailto:")
+                            putExtra(android.content.Intent.EXTRA_EMAIL, arrayOf("DavidKirschllc@gmail.com"))
+                            putExtra(android.content.Intent.EXTRA_SUBJECT, "Contacting you via SnapReturn ")
+                        }
+                        try {
+                            context.startActivity(intent)
+                        } catch (e: Exception) {
+                            android.widget.Toast.makeText(context, "No email client found", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkTeal),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, DarkTeal.copy(alpha = 0.5f)),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Contact Developer", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
+        // Tip Jar Section
+        TipJarSection(
+            products = products,
+            onTipSelected = { productId ->
+                val product = products.find { it.productId == productId }
+                if (product != null) {
+                    billingRepository.launchBillingFlow(context as android.app.Activity, product)
+                } else {
+                    android.widget.Toast.makeText(context, "Tip product not found", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+        )
+
+
+        // Delete Account Section
+        if (authState is com.davidkirsch.snapreturn.presentation.ui.viewmodel.UserAuthState.Authenticated) {
+            SettingsCard(title = "Privacy") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = "Permanently delete your account and all scanned receipts from our servers. This action cannot be undone.",
+                        fontSize = 12.sp,
+                        color = TextMutedGrey
+                    )
+                    OutlinedButton(
+                        onClick = { viewModel.showDeleteConfirmation() },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFB91C1C)),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFB91C1C).copy(alpha = 0.5f)),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Delete My Account & Data", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        // App Info
+        SettingsCard(title = "App Info") {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Version", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = TextDarkGrey)
+                Text(appVersion, fontSize = 16.sp, color = TextMutedGrey)
+            }
+        }
+
 
         Spacer(modifier = Modifier.height(24.dp))
 
@@ -633,6 +710,44 @@ fun SettingsScreen(
         )
     }
 
+    if (showThankYouDialog) {
+        AlertDialog(
+            onDismissRequest = { showThankYouDialog = false },
+            title = { 
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                    Text("❤️ You're Awesome!", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = DarkTeal)
+                }
+            },
+            text = {
+                val message = when (tippedProductId) {
+                    "tip_small" -> "Thank you so much for the coffee! It really helps keep the coding sessions going."
+                    "tip_medium" -> "Wow, thank you for the lunch! I really appreciate your generous support."
+                    "tip_large" -> "You're a legend! Thank you for fueling a full coding session. Your support means everything."
+                    else -> "Thank you so much for your support! It means a lot to me as an independent developer."
+                }
+                Text(
+                    text = message,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                    fontSize = 15.sp,
+                    color = TextDarkGrey
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = { showThankYouDialog = false },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = DarkTeal),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("You're welcome!", fontWeight = FontWeight.Bold)
+                }
+            },
+            containerColor = Color.White,
+            shape = RoundedCornerShape(24.dp)
+        )
+    }
+
     if (showTimePicker) {
         val timePickerState = rememberTimePickerState(initialHour = reminderHour, initialMinute = reminderMinute)
         AlertDialog(
@@ -643,6 +758,74 @@ fun SettingsScreen(
             dismissButton = { TextButton(onClick = { showTimePicker = false }) { Text("Cancel", color = TextMutedGrey) } },
             text = { Column(horizontalAlignment = Alignment.CenterHorizontally) { TimePicker(state = timePickerState) } }
         )
+    }
+}
+
+@Composable
+fun TipJarSection(
+    products: List<com.android.billingclient.api.ProductDetails>,
+    onTipSelected: (String) -> Unit
+) {
+    val tipProducts = remember(products) {
+        products.filter { it.productId.startsWith("tip_") }
+            .sortedBy {
+                when (it.productId) {
+                    "tip_small" -> 1
+                    "tip_medium" -> 2
+                    "tip_large" -> 3
+                    else -> 4
+                }
+            }
+    }
+
+    if (tipProducts.isEmpty()) return
+
+    SettingsCard(title = "Fuel the Code ⚡") {
+        Text(
+            text = "Enjoying SnapReturn? Buy the developer a snack to keep late-night development sessions going. Thank you for your support!",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            tipProducts.forEach { product ->
+                val price = product.oneTimePurchaseOfferDetails?.formattedPrice ?: "???"
+                val label = when (product.productId) {
+                    "tip_small" -> "Buy the developer coffee"
+                    "tip_medium" -> "Buy the developer lunch"
+                    "tip_large" -> "Fuel a coding session"
+                    else -> "Support the project"
+                }
+
+                OutlinedButton(
+                    onClick = { onTipSelected(product.productId) },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkTeal),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, DarkTeal.copy(alpha = 0.5f)),
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = label,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = TextDarkGrey
+                        )
+                        Text(
+                            text = price,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = DarkTeal
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

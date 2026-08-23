@@ -23,6 +23,7 @@ class PreferenceManager @Inject constructor(
         const val KEY_REMINDER_HOUR = "reminder_hour"
         const val KEY_REMINDER_MINUTE = "reminder_minute"
         const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
+        const val KEY_SWIPE_HINT_SHOWN = "swipe_hint_shown"
         const val KEY_PRIORITY_HIGH_THRESHOLD = "priority_high_threshold"
         const val KEY_PRIORITY_MEDIUM_THRESHOLD = "priority_medium_threshold"
         const val KEY_IS_SUBSCRIBED = "is_subscribed"
@@ -38,6 +39,16 @@ class PreferenceManager @Inject constructor(
         sharedPreferences.registerOnSharedPreferenceChangeListener(listener)
         awaitClose { sharedPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
     }.onStart { emit(remindersEnabled) }
+
+    val swipeHintShownFlow: Flow<Boolean> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+            if (key == KEY_SWIPE_HINT_SHOWN) {
+                trySend(prefs.getBoolean(KEY_SWIPE_HINT_SHOWN, false))
+            }
+        }
+        sharedPreferences.registerOnSharedPreferenceChangeListener(listener)
+        awaitClose { sharedPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.onStart { emit(swipeHintShown) }
 
     val remindersDaysBeforeFlow: Flow<Int> = callbackFlow {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
@@ -108,6 +119,10 @@ class PreferenceManager @Inject constructor(
     var onboardingCompleted: Boolean
         get() = sharedPreferences.getBoolean(KEY_ONBOARDING_COMPLETED, false)
         set(value) = sharedPreferences.edit().putBoolean(KEY_ONBOARDING_COMPLETED, value).apply()
+
+    var swipeHintShown: Boolean
+        get() = sharedPreferences.getBoolean(KEY_SWIPE_HINT_SHOWN, false)
+        set(value) = sharedPreferences.edit().putBoolean(KEY_SWIPE_HINT_SHOWN, value).apply()
 
     var priorityHighThreshold: Int
         get() = sharedPreferences.getInt(KEY_PRIORITY_HIGH_THRESHOLD, 100)

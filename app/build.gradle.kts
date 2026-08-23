@@ -6,6 +6,11 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt.android)
     id("com.google.gms.google-services")
+    id("com.google.firebase.crashlytics")
+}
+
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 android {
@@ -15,9 +20,9 @@ android {
     defaultConfig {
         applicationId = "com.davidkirsch.snapreturn"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 15
-        versionName = "1.0.15"
+        targetSdk = 36
+        versionCode = 18
+        versionName = "1.0.18"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -176,9 +181,9 @@ dependencies {
     implementation("nl.dionsegijn:konfetti-compose:2.0.4")
 
     //Firebase
-    implementation("com.google.firebase:firebase-analytics")
-    // Import the Firebase BoM
     implementation(platform("com.google.firebase:firebase-bom:34.17.0"))
+    implementation("com.google.firebase:firebase-analytics")
+    implementation("com.google.firebase:firebase-crashlytics")
 
     // Firebase Authentication
     implementation("com.google.firebase:firebase-auth")
