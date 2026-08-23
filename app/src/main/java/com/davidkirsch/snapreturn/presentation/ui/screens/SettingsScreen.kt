@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.SettingsViewModel
@@ -47,9 +48,15 @@ fun SettingsScreen(
     val products by billingRepository.products.collectAsState()
     
     var showPaywall by remember { mutableStateOf(false) }
+    var showThankYouDialog by remember { mutableStateOf(false) }
+    var tippedProductId by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         billingRepository.startConnection()
+        billingRepository.tipEvent.collect { productId ->
+            tippedProductId = productId
+            showThankYouDialog = true
+        }
     }
     val remindersEnabled by viewModel.remindersEnabled.collectAsState()
 //...
@@ -700,6 +707,44 @@ fun SettingsScreen(
                 }
             },
             containerColor = Color.White
+        )
+    }
+
+    if (showThankYouDialog) {
+        AlertDialog(
+            onDismissRequest = { showThankYouDialog = false },
+            title = { 
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                    Text("❤️ You're Awesome!", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = DarkTeal)
+                }
+            },
+            text = {
+                val message = when (tippedProductId) {
+                    "tip_small" -> "Thank you so much for the coffee! It really helps keep the coding sessions going."
+                    "tip_medium" -> "Wow, thank you for the lunch! I really appreciate your generous support."
+                    "tip_large" -> "You're a legend! Thank you for fueling a full coding session. Your support means everything."
+                    else -> "Thank you so much for your support! It means a lot to me as an independent developer."
+                }
+                Text(
+                    text = message,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                    fontSize = 15.sp,
+                    color = TextDarkGrey
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = { showThankYouDialog = false },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = DarkTeal),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("You're welcome!", fontWeight = FontWeight.Bold)
+                }
+            },
+            containerColor = Color.White,
+            shape = RoundedCornerShape(24.dp)
         )
     }
 

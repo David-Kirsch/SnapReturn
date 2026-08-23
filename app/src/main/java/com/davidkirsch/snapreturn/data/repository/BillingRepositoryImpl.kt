@@ -11,9 +11,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -35,6 +34,11 @@ class BillingRepositoryImpl @Inject constructor(
 
     private val _products = MutableStateFlow<List<ProductDetails>>(emptyList())
     override val products: StateFlow<List<ProductDetails>> = _products.asStateFlow()
+
+    private val _tipEvent = kotlinx.coroutines.flow.MutableSharedFlow<String>()
+    override val tipEvent = _tipEvent.asSharedFlow()
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     init {
         setupBillingClient()
@@ -227,11 +231,19 @@ class BillingRepositoryImpl @Inject constructor(
         
         billingClient.consumeAsync(consumeParams) { billingResult, _ ->
             if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
+                val productId = purchase.products.firstOrNull()
                 val bundle = android.os.Bundle().apply {
-                    putString("product_id", purchase.products.firstOrNull())
+                    putString("product_id", productId)
                 }
                 analyticsManager.logEvent("tip_received", bundle)
                 Log.i(TAG, "Tip consumed successfully")
+                
+                // Emit event to UI
+                productId?.let {
+                    scope.launch {
+                        _tipEvent.emit(it)
+                    }
+                }
             }
         }
     }

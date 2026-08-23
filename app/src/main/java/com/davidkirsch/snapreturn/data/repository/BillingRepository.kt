@@ -27,4 +27,9 @@ interface BillingRepository {
      * Launches the billing flow for a specific product
      */
     fun launchBillingFlow(activity: Activity, productDetails: ProductDetails)
+
+    /**
+     * Flow that emits product IDs of successfully purchased tips
+     */
+    val tipEvent: kotlinx.coroutines.flow.SharedFlow<String>
 }
