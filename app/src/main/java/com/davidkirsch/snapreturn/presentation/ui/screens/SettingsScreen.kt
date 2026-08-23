@@ -562,6 +562,27 @@ fun SettingsScreen(
                 ) {
                     Text("Report an Issue", fontWeight = FontWeight.Bold)
                 }
+
+                OutlinedButton(
+                    onClick = {
+                        val intent = android.content.Intent(android.content.Intent.ACTION_SENDTO).apply {
+                            data = android.net.Uri.parse("mailto:")
+                            putExtra(android.content.Intent.EXTRA_EMAIL, arrayOf("DavidKirschllc@gmail.com"))
+                            putExtra(android.content.Intent.EXTRA_SUBJECT, "Contacting you via SnapReturn ")
+                        }
+                        try {
+                            context.startActivity(intent)
+                        } catch (e: Exception) {
+                            android.widget.Toast.makeText(context, "No email client found", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkTeal),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, DarkTeal.copy(alpha = 0.5f)),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Contact Developer", fontWeight = FontWeight.Bold)
+                }
             }
         }
 
