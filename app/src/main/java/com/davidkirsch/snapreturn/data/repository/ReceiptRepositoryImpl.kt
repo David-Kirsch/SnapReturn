@@ -23,11 +23,11 @@ class ReceiptRepositoryImpl @Inject constructor(
 
     private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    // Updated to take a Bitmap and invoke parseReceiptImage
-    override suspend fun scanReceipt(bitmap: Bitmap): Result<Receipt> = withContext(Dispatchers.IO) {
+    // Updated to take a List of Bitmaps and invoke parseReceiptImage
+    override suspend fun scanReceipt(bitmaps: List<Bitmap>): Result<Receipt> = withContext(Dispatchers.IO) {
         try {
-            // Parse receipt image directly using Gemini Vision
-            val receipt = geminiParser.parseReceiptImage(bitmap)
+            // Parse receipt images directly using Gemini Vision
+            val receipt = geminiParser.parseReceiptImage(bitmaps)
 
             // Save to local database
             val receiptEntity = receipt.toEntity()

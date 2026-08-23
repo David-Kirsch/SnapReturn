@@ -53,29 +53,35 @@ class ScanViewModel @Inject constructor(
     private val _scanState = MutableStateFlow<ScanState>(ScanState.Idle)
     val scanState: StateFlow<ScanState> = _scanState
 
-    private val _scannedBitmap = MutableStateFlow<Bitmap?>(null)
-    val scannedBitmap: StateFlow<Bitmap?> = _scannedBitmap
+    private val _scannedBitmaps = MutableStateFlow<List<Bitmap>>(emptyList())
+    val scannedBitmaps: StateFlow<List<Bitmap>> = _scannedBitmaps
 
     /**
-     * Process captured image through OCR and Gemini pipeline
+     * Process captured images through OCR and Gemini pipeline
      * Shows item selection screen instead of auto-saving
-     * @param bitmap Image from CameraX
+     * @param bitmaps List of images from CameraX (supports multiple pages for long receipts)
      */
-    fun processImage(bitmap: Bitmap) {
-        _scannedBitmap.value = bitmap
+    fun processImages(bitmaps: List<Bitmap>) {
+        _scannedBitmaps.value = bitmaps
         _scanState.value = ScanState.ProcessingImage
 
         viewModelScope.launch {
             try {
                 _scanState.value = ScanState.ExtractingText
 
-                // Save image to local storage first
-                val imageUri = imageManager.saveReceiptImage(bitmap)
+                // Save only the first image to local storage as the primary reference for now
+                // In the future, we could stitch them or save all of them
+                val primaryBitmap = bitmaps.first()
+                val imageUri = imageManager.saveReceiptImage(primaryBitmap)
 
-                // Try to extract barcode data
-                val barcodeData = barcodeManager.extractBarcode(bitmap)
+                // Try to extract barcode data from any of the images
+                var barcodeData: Pair<String, String>? = null
+                for (bitmap in bitmaps) {
+                    barcodeData = barcodeManager.extractBarcode(bitmap)
+                    if (barcodeData != null) break
+                }
 
-                val result = scanReceiptUseCase.execute(bitmap)
+                val result = scanReceiptUseCase.execute(bitmaps)
 
                 if (result.isSuccess) {
                     val receipt = result.getOrNull()!!
@@ -216,7 +222,7 @@ class ScanViewModel @Inject constructor(
      */
     fun reset() {
         _scanState.value = ScanState.Idle
-        _scannedBitmap.value = null
+        _scannedBitmaps.value = emptyList()
     }
 
     /**

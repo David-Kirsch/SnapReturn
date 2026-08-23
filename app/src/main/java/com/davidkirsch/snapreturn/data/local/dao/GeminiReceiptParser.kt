@@ -82,12 +82,15 @@ class GeminiReceiptParser @Inject constructor(
     )
 
     /**
-     * Parse receipt directly from Image Bitmap using Gemini Vision
+     * Parse receipt directly from Image Bitmaps using Gemini Vision.
+     * Supports multiple images for long receipts.
      */
-    suspend fun parseReceiptImage(bitmap: Bitmap): Receipt {
+    suspend fun parseReceiptImage(bitmaps: List<Bitmap>): Receipt {
         return try {
             val promptText = """
-                Extract purchasable items from this receipt image into strict JSON format.
+                Extract purchasable items from these receipt images into strict JSON format.
+                I have provided ${bitmaps.size} images of the same receipt, possibly capturing different sections. 
+                Combine the information from all images, ensuring no duplicate items are added if they appear in multiple overlaps.
                 
                RETURN POLICY EXTRACTION RULES:
     1. PRINTED RECEIPT ONLY: Extract the "return_days" or "return_policy_days" ONLY if a specific return window or "Return by" date is explicitly printed on the receipt (either for the whole receipt or for individual items).
@@ -157,9 +160,9 @@ class GeminiReceiptParser @Inject constructor(
                 Respond ONLY with valid JSON.
             """.trimIndent()
 
-            // Pass both prompt text and bitmap directly to Gemini
+            // Pass all bitmaps directly to Gemini
             val inputContent = content {
-                image(bitmap)
+                bitmaps.forEach { image(it) }
                 text(promptText)
             }
 
@@ -329,7 +332,7 @@ class GeminiReceiptParser @Inject constructor(
         }
     }
 
-    fun parsePurchaseDateOrDefault(rawDateString: String?): LocalDate {
+    private fun parsePurchaseDateOrDefault(rawDateString: String?): LocalDate {
         if (rawDateString.isNullOrBlank()) return LocalDate.now()
         return try {
             LocalDate.parse(rawDateString.trim(), DateTimeFormatter.ISO_LOCAL_DATE)

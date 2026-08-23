@@ -15,10 +15,10 @@ import javax.inject.Inject
 class ScanReceiptUseCase @Inject constructor(
     private val geminiReceiptParser: GeminiReceiptParser
 ) {
-    suspend fun execute(bitmap: Bitmap): Result<Receipt> = withContext(Dispatchers.IO) {
+    suspend fun execute(bitmaps: List<Bitmap>): Result<Receipt> = withContext(Dispatchers.IO) {
         try {
-            // Call parseReceiptImage directly passing the image Bitmap
-            val parsedReceipt = geminiReceiptParser.parseReceiptImage(bitmap)
+            // Call parseReceiptImage directly passing the list of bitmaps
+            val parsedReceipt = geminiReceiptParser.parseReceiptImage(bitmaps)
             val cleanItems = filterPurchasedItemsOnly(parsedReceipt.items)
             
             val durableCategories = listOf("Electronics", "Home", "Jewelry", "Accessories")
