@@ -188,7 +188,7 @@ fun TaskDetailViewCard(
                     Spacer(modifier = Modifier.height(16.dp))
                     Button(
                         onClick = { onViewWarranty(task) },
-                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = DarkTeal.copy(alpha = 0.08f), contentColor = DarkTeal),
                         shape = RoundedCornerShape(12.dp),
                         elevation = null

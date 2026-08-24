@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,8 +47,12 @@ import com.davidkirsch.snapreturn.domain.model.ReceiptItem
 import com.davidkirsch.snapreturn.presentation.ui.components.*
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.EmptyStateViewModel
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.SettingsViewModel
+import com.davidkirsch.snapreturn.presentation.utils.horizontalFadingEdges
+import com.davidkirsch.snapreturn.presentation.utils.horizontalScrollbar
 import com.davidkirsch.snapreturn.ui.theme.*
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
@@ -295,7 +300,17 @@ fun HomeScreen(
                             },
                             onCallPhone = { phone ->
                                 try {
-                                    val intent = android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:$phone"))
+                                    // Clean up phone number: take the first part before any extra info in parentheses or after delimiters
+                                    // e.g. "1-800-SAMSUNG (1-800-726-7864)" -> "1-800-SAMSUNG"
+                                    val dialable = if (phone.contains(" (")) {
+                                        phone.substringBefore(" (")
+                                    } else if (phone.contains("(") && !phone.startsWith("(")) {
+                                        phone.substringBefore("(")
+                                    } else {
+                                        phone
+                                    }.trim().substringBefore("/").substringBefore(",")
+
+                                    val intent = android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:$dialable"))
                                     context.startActivity(intent)
                                 } catch (e: Exception) {
                                     android.util.Log.e("HomeScreen", "Failed to call phone", e)
@@ -369,6 +384,24 @@ fun HomeScreen(
                         val activeTasks = remember(tasks, currentDate) { tasks.filter { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) } }
                         val returnedTasks = remember(tasks) { tasks.filter { it.isReturned } }
 
+                        val lifetimeRecovered = remember(returnedTasks) { returnedTasks.sumOf { it.totalPrice } }
+                        val ytdRecovered = remember(returnedTasks, currentDate) {
+                            returnedTasks.filter {
+                                it.returnedAt?.let { ts ->
+                                    val date = Instant.ofEpochMilli(ts).atZone(ZoneId.systemDefault()).toLocalDate()
+                                    date.year == currentDate.year
+                                } ?: false
+                            }.sumOf { it.totalPrice }
+                        }
+                        val monthlyRecovered = remember(returnedTasks, currentDate) {
+                            returnedTasks.filter {
+                                it.returnedAt?.let { ts ->
+                                    val date = Instant.ofEpochMilli(ts).atZone(ZoneId.systemDefault()).toLocalDate()
+                                    date.year == currentDate.year && date.month == currentDate.month
+                                } ?: false
+                            }.sumOf { it.totalPrice }
+                        }
+
                         if (activeTasks.isEmpty() && returnedTasks.isEmpty()) {
                             Box(modifier = Modifier.fillMaxSize()) {
                                 // 1. Fixed Header (Sticky)
@@ -431,7 +464,9 @@ fun HomeScreen(
 
                                         FinancialSummaryHero(
                                             pendingValue = activeTasks.sumOf { it.totalPrice },
-                                            recoveredValue = returnedTasks.sumOf { it.totalPrice },
+                                            lifetimeRecovered = lifetimeRecovered,
+                                            ytdRecovered = ytdRecovered,
+                                            monthlyRecovered = monthlyRecovered,
                                             daysUntilNext = daysUntilNext,
                                             remindersDaysBefore = maxOf(3, remindersDaysBefore)
                                         )
@@ -641,9 +676,14 @@ fun HomeScreen(
                                         )
                                     )
 
+                                    val typeFilterState = rememberLazyListState()
                                     LazyRow(
+                                        state = typeFilterState,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .horizontalFadingEdges(typeFilterState, edgeColor = LightCanvas)
+                                            .horizontalScrollbar(typeFilterState)
                                     ) {
                                         item {
                                             FilterChip(
@@ -709,9 +749,14 @@ fun HomeScreen(
                                         }
                                     }
 
+                                    val categoryFilterState = rememberLazyListState()
                                     LazyRow(
+                                        state = categoryFilterState,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .horizontalFadingEdges(categoryFilterState, edgeColor = LightCanvas)
+                                            .horizontalScrollbar(categoryFilterState)
                                     ) {
                                         items(categories) { category ->
                                             val count = if (category == "All") {
@@ -946,14 +991,34 @@ fun DashboardQuickActions(
     }
 }
 
+enum class RecoveredTimeframe {
+    LIFETIME, YTD, MONTHLY
+}
+
 @Composable
 fun FinancialSummaryHero(
     pendingValue: Double,
-    recoveredValue: Double,
+    lifetimeRecovered: Double,
+    ytdRecovered: Double,
+    monthlyRecovered: Double,
     daysUntilNext: Int?,
     remindersDaysBefore: Int,
     modifier: Modifier = Modifier
 ) {
+    var timeframe by rememberSaveable { mutableStateOf(RecoveredTimeframe.LIFETIME) }
+
+    val recoveredValue = when (timeframe) {
+        RecoveredTimeframe.LIFETIME -> lifetimeRecovered
+        RecoveredTimeframe.YTD -> ytdRecovered
+        RecoveredTimeframe.MONTHLY -> monthlyRecovered
+    }
+
+    val timeframeLabel = when (timeframe) {
+        RecoveredTimeframe.LIFETIME -> "Total Money Recovered"
+        RecoveredTimeframe.YTD -> "YTD Recovered"
+        RecoveredTimeframe.MONTHLY -> "Monthly Recovered"
+    }
+
     Card(
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = DarkTeal),
@@ -970,8 +1035,17 @@ fun FinancialSummaryHero(
                     Text("$" + String.format(Locale.US, "%.2f", pendingValue), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                 }
                 Box(modifier = Modifier.width(1.dp).height(40.dp).background(Color.White.copy(alpha = 0.2f)))
-                Column(horizontalAlignment = Alignment.End) {
-                    Text("Money Recovered", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    modifier = Modifier.clickable {
+                        timeframe = when (timeframe) {
+                            RecoveredTimeframe.LIFETIME -> RecoveredTimeframe.YTD
+                            RecoveredTimeframe.YTD -> RecoveredTimeframe.MONTHLY
+                            RecoveredTimeframe.MONTHLY -> RecoveredTimeframe.LIFETIME
+                        }
+                    }
+                ) {
+                    Text(timeframeLabel, color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
                     Text("$" + String.format(Locale.US, "%.2f", recoveredValue), color = MintAccent, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                 }
             }
@@ -1400,7 +1474,9 @@ fun PreviewEmptyStateWithReturned() {
             Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 FinancialSummaryHero(
                     pendingValue = 0.0, 
-                    recoveredValue = 124.50,
+                    lifetimeRecovered = 124.50,
+                    ytdRecovered = 50.0,
+                    monthlyRecovered = 25.0,
                     daysUntilNext = 5,
                     remindersDaysBefore = 3
                 )

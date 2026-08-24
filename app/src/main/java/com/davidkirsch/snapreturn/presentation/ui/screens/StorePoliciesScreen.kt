@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -28,6 +29,8 @@ import androidx.compose.ui.unit.sp
 import com.davidkirsch.snapreturn.data.model.StorePolicy
 import com.davidkirsch.snapreturn.presentation.ui.components.PaywallBottomSheet
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.StorePoliciesViewModel
+import com.davidkirsch.snapreturn.presentation.utils.horizontalFadingEdges
+import com.davidkirsch.snapreturn.presentation.utils.horizontalScrollbar
 import com.davidkirsch.snapreturn.ui.theme.*
 import com.davidkirsch.snapreturn.R
 
@@ -118,9 +121,14 @@ fun StorePoliciesScreen(
         Spacer(modifier = Modifier.height(16.dp))
 
         // Filter Chips
+        val categoryScrollState = rememberLazyListState()
         LazyRow(
+            state = categoryScrollState,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(bottom = 8.dp)
+            contentPadding = PaddingValues(bottom = 8.dp),
+            modifier = Modifier
+                .horizontalFadingEdges(categoryScrollState, edgeColor = LightCanvas)
+                .horizontalScrollbar(categoryScrollState, bottomPadding = 4.dp)
         ) {
             items(categories) { category ->
                 FilterChip(

@@ -308,8 +308,8 @@ fun SettingsScreen(
                         color = TextDarkGrey
                     )
                     Text(
-                        text = if (isSubscribed) "Tap to manage in Google Play Store" else "Unlimited scans, AI warranty tracking & more.",
-                        fontSize = 12.sp,
+                        text = if (isSubscribed) "Tap to manage in Google Play Store" else "Just one saved return window pays for your entire year of SnapReturn.",
+                        fontSize = 14.sp,
                         color = TextMutedGrey
                     )
                 }
@@ -333,7 +333,7 @@ fun SettingsScreen(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     text = "Automatically add return deadlines to your personal calendar.",
-                    fontSize = 12.sp,
+                    fontSize = 14.sp,
                     color = TextMutedGrey
                 )
                 Button(
@@ -547,7 +547,7 @@ fun SettingsScreen(
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     text = "Encountered a bug or have a suggestion? We'd love to hear from you.",
-                    fontSize = 12.sp,
+                    fontSize = 14.sp,
                     color = TextMutedGrey
                 )
                 
@@ -614,7 +614,7 @@ fun SettingsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         text = "Permanently delete your account and all scanned receipts from our servers. This action cannot be undone.",
-                        fontSize = 12.sp,
+                        fontSize = 14.sp,
                         color = TextMutedGrey
                     )
                     OutlinedButton(
@@ -784,16 +784,16 @@ fun TipJarSection(
         Text(
             text = "Enjoying SnapReturn? Buy the developer a snack to keep late-night development sessions going. Thank you for your support!",
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = TextMutedGrey,
         )
         Spacer(modifier = Modifier.height(12.dp))
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             tipProducts.forEach { product ->
                 val price = product.oneTimePurchaseOfferDetails?.formattedPrice ?: "???"
                 val label = when (product.productId) {
-                    "tip_small" -> "Buy the developer coffee"
-                    "tip_medium" -> "Buy the developer lunch"
-                    "tip_large" -> "Fuel a coding session"
+                    "tip_small" -> "Buy the developer coffee ☕️"
+                    "tip_medium" -> "Buy the developer lunch 🥙"
+                    "tip_large" -> "Fuel a coding session 💻"
                     else -> "Support the project"
                 }
 

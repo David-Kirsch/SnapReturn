@@ -1,19 +1,58 @@
 package com.davidkirsch.snapreturn.presentation.ui.screens.scan
 
+import androidx.compose.animation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.ScanState
 import com.davidkirsch.snapreturn.ui.theme.DarkTeal
+import kotlinx.coroutines.delay
 
 @Composable
 fun ScanProcessingView(scanState: ScanState) {
+    val scanMessages = listOf(
+        "Extracting items...",
+        "Reading receipt details...",
+        "Identifying merchant...",
+        "Finding purchase date...",
+        "Analyzing prices...",
+        "Polishing up item details..."
+    )
+
+    val saveMessages = listOf(
+        "Saving selected items...",
+        "Uploading to cloud...",
+        "Calculating return windows...",
+        "Securing your data...",
+        "Locking in return countdowns...",
+        "Activating warranty passport...",
+        "Finalizing tasks..."
+    )
+
+    val messages = when (scanState) {
+        is ScanState.ProcessingImage,
+        is ScanState.ExtractingText,
+        is ScanState.ParsingReceipt -> scanMessages
+        is ScanState.SavingItems -> saveMessages
+        else -> listOf("Processing...")
+    }
+
+    var currentMessageIndex by remember(messages) { mutableIntStateOf(0) }
+
+    LaunchedEffect(messages) {
+        while (true) {
+            delay(3000)
+            currentMessageIndex = (currentMessageIndex + 1) % messages.size
+        }
+    }
+
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
@@ -30,18 +69,22 @@ fun ScanProcessingView(scanState: ScanState) {
                 strokeWidth = 4.dp
             )
 
-            Text(
-                text = when (scanState) {
-                    is ScanState.ProcessingImage -> "Processing image..."
-                    is ScanState.ExtractingText -> "Extracting items..."
-                    is ScanState.ParsingReceipt -> "Parsing receipt..."
-                    is ScanState.SavingItems -> "Saving selected items..."
-                    else -> "Processing..."
+            AnimatedContent(
+                targetState = messages[currentMessageIndex],
+                transitionSpec = {
+                    fadeIn() + slideInVertically { it } togetherWith
+                            fadeOut() + slideOutVertically { -it }
                 },
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = DarkTeal
-            )
+                label = "LoadingMessageAnimation"
+            ) { text ->
+                Text(
+                    text = text,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = DarkTeal,
+                    textAlign = TextAlign.Center
+                )
+            }
         }
     }
 }

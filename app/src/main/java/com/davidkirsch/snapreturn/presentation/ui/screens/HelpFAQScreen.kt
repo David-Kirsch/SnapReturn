@@ -34,11 +34,11 @@ fun HelpFAQScreen(
         listOf(
             FAQItem(
                 question = "How do I delete an item?",
-                answer = "To delete an item, you can either swipe left on the item in your home list, or tap the item to open its details and click the 'Delete' button at the bottom of the screen."
+                answer = "To delete an item, you can swipe left on the item in your list on the Tracking tab."
             ),
             FAQItem(
                 question = "How do I edit an item's details?",
-                answer = "Tap on any item in your list to open the View mode. From there, tap the pencil (Edit) icon in the top right corner. You can then modify the item name, merchant, price, or return deadline."
+                answer = "To edit an item, you can swipe right on the item in your list on the Tracking tab. You can then modify the item name, price, or return deadline."
             ),
             FAQItem(
                 question = "How do I view warranty information?",
@@ -46,19 +46,27 @@ fun HelpFAQScreen(
             ),
             FAQItem(
                 question = "How do reminders work?",
-                answer = "Reminders are designed to ensure you never miss a return window. You can enable them in Settings -> Reminders. You can choose to be notified between 3 and 14 days before a deadline. The app will send you a push notification at your preferred time."
+                answer = "Reminders are designed to ensure you never miss a return window. You can enable them in Settings -> Reminders. You can choose to be notified daily between 3 and 14 days before the return window closes. The app will send you a push notification at your preferred time."
             ),
             FAQItem(
-                question = "What is the 'Sync to Calendar' feature?",
+                question = "What is the 'Sync Now' feature?",
                 answer = "This feature automatically adds your return deadlines as events in your personal phone calendar (Google Calendar, etc.). This gives you an extra layer of visibility across your devices."
             ),
             FAQItem(
                 question = "Is my data backed up?",
-                answer = "If you sign in with Google or Email, your receipts and items are securely backed up to our cloud. If you use Guest Mode, your data is only saved locally on your device and will be lost if you uninstall the app."
+                answer = "If you sign in with Google Sign-In or Email/Password, your receipts and items are securely backed up to the cloud. If you use Guest Mode, your data is only saved locally on your device and will be lost if you uninstall or clear the storage the app."
             ),
             FAQItem(
                 question = "How does the Free tier work?",
                 answer = "In the Free tier, you can track 1 active item at a time (your first scan). All subsequent items will be 'Locked,' meaning you won't be able to view their detailed deadlines, edit them, or view their warranty info until you upgrade to SnapReturn Premium. Advanced features like AI-powered warranty tracking and access to your full archive (Returned and Expired items) are also exclusive to Premium members."
+            ),
+            FAQItem(
+                question = "What if I accidentally clicked on 'Mark as Returned' in the Details screen?",
+                answer = "You can view your items that were returned or past the return window in the Tracking tab when you select the Archive chip. Once you click on that item and are viewing the Detail screen, you can scroll to the bottom of the card and tap 'Revert to Active' "
+            ),
+            FAQItem(
+                question = "Can I view my money recovered by year or month?",
+                answer = "Yes! Tapping on the Total Money Recovered column in the Home screen will cycle through Yearly and Monthly Money Recovered as well."
             )
         )
     }

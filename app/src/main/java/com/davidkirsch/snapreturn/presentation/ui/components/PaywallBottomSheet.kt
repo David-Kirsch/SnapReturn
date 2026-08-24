@@ -119,7 +119,7 @@ fun PaywallContent(
         Spacer(modifier = Modifier.height(4.dp))
         
         Text(
-            text = "Track unlimited receipts and get advanced warranty protection.",
+            text = "Track unlimited receipts, unlock full store return policies, and get advanced warranty protection",
             fontSize = 14.sp,
             color = TextMutedGrey,
             textAlign = TextAlign.Center
@@ -130,7 +130,7 @@ fun PaywallContent(
         // Features List
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             FeatureItem("Unlimited receipt scans")
-            FeatureItem("Cloud sync across all devices")
+            FeatureItem("Instant store-specific policies")
             FeatureItem("Advanced AI warranty tracking")
             FeatureItem("Priority smart notifications")
         }
