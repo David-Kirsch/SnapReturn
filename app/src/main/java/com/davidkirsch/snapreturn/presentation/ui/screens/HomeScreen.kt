@@ -50,7 +50,9 @@ import com.davidkirsch.snapreturn.presentation.ui.viewmodel.SettingsViewModel
 import com.davidkirsch.snapreturn.presentation.utils.horizontalFadingEdges
 import com.davidkirsch.snapreturn.presentation.utils.horizontalScrollbar
 import com.davidkirsch.snapreturn.ui.theme.*
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
@@ -382,6 +384,24 @@ fun HomeScreen(
                         val activeTasks = remember(tasks, currentDate) { tasks.filter { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) } }
                         val returnedTasks = remember(tasks) { tasks.filter { it.isReturned } }
 
+                        val lifetimeRecovered = remember(returnedTasks) { returnedTasks.sumOf { it.totalPrice } }
+                        val ytdRecovered = remember(returnedTasks, currentDate) {
+                            returnedTasks.filter {
+                                it.returnedAt?.let { ts ->
+                                    val date = Instant.ofEpochMilli(ts).atZone(ZoneId.systemDefault()).toLocalDate()
+                                    date.year == currentDate.year
+                                } ?: false
+                            }.sumOf { it.totalPrice }
+                        }
+                        val monthlyRecovered = remember(returnedTasks, currentDate) {
+                            returnedTasks.filter {
+                                it.returnedAt?.let { ts ->
+                                    val date = Instant.ofEpochMilli(ts).atZone(ZoneId.systemDefault()).toLocalDate()
+                                    date.year == currentDate.year && date.month == currentDate.month
+                                } ?: false
+                            }.sumOf { it.totalPrice }
+                        }
+
                         if (activeTasks.isEmpty() && returnedTasks.isEmpty()) {
                             Box(modifier = Modifier.fillMaxSize()) {
                                 // 1. Fixed Header (Sticky)
@@ -444,7 +464,9 @@ fun HomeScreen(
 
                                         FinancialSummaryHero(
                                             pendingValue = activeTasks.sumOf { it.totalPrice },
-                                            recoveredValue = returnedTasks.sumOf { it.totalPrice },
+                                            lifetimeRecovered = lifetimeRecovered,
+                                            ytdRecovered = ytdRecovered,
+                                            monthlyRecovered = monthlyRecovered,
                                             daysUntilNext = daysUntilNext,
                                             remindersDaysBefore = maxOf(3, remindersDaysBefore)
                                         )
@@ -969,14 +991,34 @@ fun DashboardQuickActions(
     }
 }
 
+enum class RecoveredTimeframe {
+    LIFETIME, YTD, MONTHLY
+}
+
 @Composable
 fun FinancialSummaryHero(
     pendingValue: Double,
-    recoveredValue: Double,
+    lifetimeRecovered: Double,
+    ytdRecovered: Double,
+    monthlyRecovered: Double,
     daysUntilNext: Int?,
     remindersDaysBefore: Int,
     modifier: Modifier = Modifier
 ) {
+    var timeframe by rememberSaveable { mutableStateOf(RecoveredTimeframe.LIFETIME) }
+
+    val recoveredValue = when (timeframe) {
+        RecoveredTimeframe.LIFETIME -> lifetimeRecovered
+        RecoveredTimeframe.YTD -> ytdRecovered
+        RecoveredTimeframe.MONTHLY -> monthlyRecovered
+    }
+
+    val timeframeLabel = when (timeframe) {
+        RecoveredTimeframe.LIFETIME -> "Total Money Recovered"
+        RecoveredTimeframe.YTD -> "YTD Recovered"
+        RecoveredTimeframe.MONTHLY -> "Monthly Recovered"
+    }
+
     Card(
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = DarkTeal),
@@ -993,8 +1035,17 @@ fun FinancialSummaryHero(
                     Text("$" + String.format(Locale.US, "%.2f", pendingValue), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                 }
                 Box(modifier = Modifier.width(1.dp).height(40.dp).background(Color.White.copy(alpha = 0.2f)))
-                Column(horizontalAlignment = Alignment.End) {
-                    Text("Money Recovered", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    modifier = Modifier.clickable {
+                        timeframe = when (timeframe) {
+                            RecoveredTimeframe.LIFETIME -> RecoveredTimeframe.YTD
+                            RecoveredTimeframe.YTD -> RecoveredTimeframe.MONTHLY
+                            RecoveredTimeframe.MONTHLY -> RecoveredTimeframe.LIFETIME
+                        }
+                    }
+                ) {
+                    Text(timeframeLabel, color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
                     Text("$" + String.format(Locale.US, "%.2f", recoveredValue), color = MintAccent, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                 }
             }
@@ -1423,7 +1474,9 @@ fun PreviewEmptyStateWithReturned() {
             Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 FinancialSummaryHero(
                     pendingValue = 0.0, 
-                    recoveredValue = 124.50,
+                    lifetimeRecovered = 124.50,
+                    ytdRecovered = 50.0,
+                    monthlyRecovered = 25.0,
                     daysUntilNext = 5,
                     remindersDaysBefore = 3
                 )
