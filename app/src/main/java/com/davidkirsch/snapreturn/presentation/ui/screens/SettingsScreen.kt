@@ -308,7 +308,7 @@ fun SettingsScreen(
                         color = TextDarkGrey
                     )
                     Text(
-                        text = if (isSubscribed) "Tap to manage in Google Play Store" else "Unlimited scans, AI warranty tracking & more.",
+                        text = if (isSubscribed) "Tap to manage in Google Play Store" else "Just one saved return window pays for your entire year of SnapReturn.",
                         fontSize = 12.sp,
                         color = TextMutedGrey
                     )
