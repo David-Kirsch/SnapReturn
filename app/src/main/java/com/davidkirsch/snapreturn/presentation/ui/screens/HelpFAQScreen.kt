@@ -63,6 +63,10 @@ fun HelpFAQScreen(
             FAQItem(
                 question = "What if I accidentally clicked on 'Mark as Returned' in the Details screen?",
                 answer = "You can view your items that were returned or past the return window in the Tracking tab when you select the Archive chip. Once you click on that item and are viewing the Detail screen, you can scroll to the bottom of the card and tap 'Revert to Active' "
+            ),
+            FAQItem(
+                question = "Can I view my money recovered by year or month?",
+                answer = "Yes! Tapping on the Total Money Recovered column in the Home screen will cycle through Yearly and Monthly Money Recovered as well."
             )
         )
     }
