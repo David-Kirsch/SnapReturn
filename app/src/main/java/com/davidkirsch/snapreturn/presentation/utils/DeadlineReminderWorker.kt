@@ -58,14 +58,15 @@ class DeadlineReminderWorker @AssistedInject constructor(
         if (expiringItems.isNotEmpty()) {
             val totalCount = expiringItems.size
             
-            val finalMessage = if (totalCount == 1) {
+            val (finalMessage, notificationId) = if (totalCount == 1) {
                 val item = expiringItems.first()
                 val daysLeft = java.time.temporal.ChronoUnit.DAYS.between(today, item.returnDeadlineDate).toInt()
-                when (daysLeft) {
+                val msg = when (daysLeft) {
                     0 -> "Today is the last day to return your ${item.itemName} to ${item.merchantName}."
                     1 -> "Tomorrow is the last day to return your ${item.itemName} to ${item.merchantName}."
                     else -> "$daysLeft days left to return your ${item.itemName} to ${item.merchantName}."
                 }
+                msg to (100000 + (item.id.filter { it.isDigit() }.toIntOrNull() ?: 0))
             } else {
                 // Group items by days remaining
                 val summaryParts = expiringItems
@@ -81,10 +82,11 @@ class DeadlineReminderWorker @AssistedInject constructor(
                     }
                 
                 // Join parts (e.g., "1 item due today, 2 items due in 3 days")
-                summaryParts.joinToString(", ").replaceFirstChar { it.uppercase() } + "!"
+                val msg = summaryParts.joinToString(", ").replaceFirstChar { it.uppercase() } + "!"
+                msg to 100001
             }
 
-            notificationHelper.showDeadlineReminderWithMessage(finalMessage)
+            notificationHelper.showDeadlineReminderWithMessage(finalMessage, notificationId = notificationId)
         }
 
         // --- Warranty Expiry Reminders (Step 5) ---
@@ -107,12 +109,13 @@ class DeadlineReminderWorker @AssistedInject constructor(
         }
 
         if (warrantyExpiringItems.isNotEmpty()) {
-            val warrantyMessage = if (warrantyExpiringItems.size == 1) {
-                "Your ${warrantyExpiringItems.first().itemName} warranty expires in 30 days. Test them now for any defects before coverage ends."
+            val (warrantyMessage, notificationId) = if (warrantyExpiringItems.size == 1) {
+                val item = warrantyExpiringItems.first()
+                "Your ${item.itemName} warranty expires in 30 days. Test them now for any defects before coverage ends." to (200000 + (item.id.filter { it.isDigit() }.toIntOrNull() ?: 0))
             } else {
-                "You have ${warrantyExpiringItems.size} warranties expiring in 30 days. Check your items for any defects now."
+                "You have ${warrantyExpiringItems.size} warranties expiring in 30 days. Check your items for any defects now." to 200001
             }
-            notificationHelper.showDeadlineReminderWithMessage(warrantyMessage, "Warranty Deadline Approaching")
+            notificationHelper.showDeadlineReminderWithMessage(warrantyMessage, "Warranty Deadline Approaching", notificationId = notificationId)
         }
 
         return Result.success()
@@ -137,7 +140,7 @@ class DeadlineReminderWorker @AssistedInject constructor(
             }
         }
 
-        fun scheduleDaily(context: Context, hour: Int = 9, minute: Int = 0) {
+        fun scheduleDaily(context: Context, hour: Int = 9, minute: Int = 0, forceReplace: Boolean = false) {
             val currentTime = LocalDateTime.now()
             var targetTime = LocalDateTime.now()
                 .withHour(hour)
@@ -166,7 +169,7 @@ class DeadlineReminderWorker @AssistedInject constructor(
 
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 WORK_NAME,
-                ExistingPeriodicWorkPolicy.REPLACE, // Use REPLACE to force a complete reset of the timer
+                if (forceReplace) ExistingPeriodicWorkPolicy.REPLACE else ExistingPeriodicWorkPolicy.KEEP, 
                 workRequest
             )
         }

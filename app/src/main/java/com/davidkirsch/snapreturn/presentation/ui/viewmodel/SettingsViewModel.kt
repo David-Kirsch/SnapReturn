@@ -303,7 +303,8 @@ class SettingsViewModel @Inject constructor(
         DeadlineReminderWorker.scheduleDaily(
             context,
             preferenceManager.reminderHour,
-            preferenceManager.reminderMinute
+            preferenceManager.reminderMinute,
+            forceReplace = true
         )
     }
 }
