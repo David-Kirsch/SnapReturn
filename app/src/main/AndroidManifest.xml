@@ -18,7 +18,11 @@
     <!-- Required for WorkManager background execution -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    
+
+    <!-- Required for exact alarms on Android 12+ -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+
     <!-- Permission for accessing photo album -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
 
@@ -79,6 +83,16 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <receiver
+            android:name=".presentation.utils.ReminderReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="com.davidkirsch.snapreturn.ACTION_SHOW_REMINDER" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>
