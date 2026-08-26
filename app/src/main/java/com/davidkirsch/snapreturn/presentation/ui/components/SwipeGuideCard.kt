@@ -24,8 +24,8 @@ fun SwipeGuideCard(
 ) {
     Card(
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MintAccent.copy(alpha = 0.08f)),
-        border = BorderStroke(1.dp, DarkTeal.copy(alpha = 0.12f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -38,14 +38,14 @@ fun SwipeGuideCard(
                     Icon(
                         imageVector = Icons.Default.Lightbulb,
                         contentDescription = null,
-                        tint = DarkTeal,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(20.dp)
                     )
                     Text(
                         text = "PRO TIP: SWIPING",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = DarkTeal,
+                        color = MaterialTheme.colorScheme.primary,
                         letterSpacing = 1.sp
                     )
                 }
@@ -53,7 +53,7 @@ fun SwipeGuideCard(
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = "Dismiss",
-                        tint = DarkTeal.copy(alpha = 0.4f),
+                        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
                         modifier = Modifier.size(16.dp)
                     )
                 }
@@ -65,19 +65,19 @@ fun SwipeGuideCard(
                 text = "Manage items faster with gestures:",
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
-                color = DarkTeal
+                color = MaterialTheme.colorScheme.primary
             )
             
             Spacer(modifier = Modifier.height(8.dp))
             
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Swipe Right ➡️", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = DarkTeal)
-                    Text("to quickly Edit details", fontSize = 12.sp, color = DarkTeal.copy(alpha = 0.7f))
+                    Text("Swipe Right ➡️", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    Text("to quickly Edit details", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f))
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text("⬅️ Swipe Left", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE11D48))
-                    Text("to Delete an item", fontSize = 12.sp, color = DarkTeal.copy(alpha = 0.7f))
+                    Text("to Delete an item", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f))
                 }
             }
         }

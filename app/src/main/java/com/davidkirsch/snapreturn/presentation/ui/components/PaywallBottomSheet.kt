@@ -26,11 +26,6 @@ import com.davidkirsch.snapreturn.data.repository.BillingRepository
 import com.davidkirsch.snapreturn.presentation.ui.utils.BillingUtils
 import com.davidkirsch.snapreturn.presentation.utils.AnalyticsManager
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.davidkirsch.snapreturn.ui.theme.DarkTeal
-import com.davidkirsch.snapreturn.ui.theme.LightCanvas
-import com.davidkirsch.snapreturn.ui.theme.MintAccent
-import com.davidkirsch.snapreturn.ui.theme.TextDarkGrey
-import com.davidkirsch.snapreturn.ui.theme.TextMutedGrey
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,7 +50,7 @@ fun PaywallBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         dragHandle = { BottomSheetDefaults.DragHandle() },
-        containerColor = Color.White
+        containerColor = MaterialTheme.colorScheme.surface
     ) {
         PaywallContent(
             products = subscriptionProducts,
@@ -104,7 +99,7 @@ fun PaywallContent(
                 onClick = onDismiss,
                 modifier = Modifier.align(Alignment.TopEnd)
             ) {
-                Icon(Icons.Default.Close, contentDescription = "Close", tint = TextMutedGrey)
+                Icon(Icons.Default.Close, contentDescription = "Close", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
@@ -112,7 +107,7 @@ fun PaywallContent(
             text = "Get SnapReturn Premium",
             fontSize = 24.sp,
             fontWeight = FontWeight.ExtraBold,
-            color = TextDarkGrey,
+            color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center
         )
         
@@ -121,7 +116,7 @@ fun PaywallContent(
         Text(
             text = "Track unlimited receipts, unlock full store return policies, and get advanced warranty protection",
             fontSize = 14.sp,
-            color = TextMutedGrey,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
 
@@ -195,7 +190,10 @@ fun PaywallContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = DarkTeal),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = Color.Black
+            ),
             shape = RoundedCornerShape(16.dp),
             enabled = selectedProductId != null
         ) {
@@ -225,7 +223,7 @@ fun PaywallContent(
         Text(
             text = "Subscription automatically renews. Cancel anytime in Google Play.",
             fontSize = 11.sp,
-            color = TextMutedGrey,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
     }
@@ -240,14 +238,14 @@ fun FeatureItem(text: String) {
     ) {
         Surface(
             shape = CircleShape,
-            color = MintAccent.copy(alpha = 0.2f),
+            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
             modifier = Modifier.size(24.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.Default.Check,
                     contentDescription = null,
-                    tint = DarkTeal,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(14.dp)
                 )
             }
@@ -255,7 +253,7 @@ fun FeatureItem(text: String) {
         Text(
             text = text,
             fontSize = 14.sp,
-            color = TextDarkGrey,
+            color = MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight.Medium
         )
     }
@@ -279,12 +277,12 @@ fun PricingCard(
                 .height(120.dp)
                 .border(
                     width = if (isSelected) 2.dp else 1.dp,
-                    color = if (isSelected) DarkTeal else Color.LightGray.copy(alpha = 0.5f),
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f),
                     shape = RoundedCornerShape(16.dp)
                 ),
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(
-                containerColor = if (isSelected) LightCanvas else Color.White
+                containerColor = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.1f) else MaterialTheme.colorScheme.surface
             )
         ) {
             Column(
@@ -298,20 +296,20 @@ fun PricingCard(
                     text = title,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (isSelected) DarkTeal else TextMutedGrey
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = price,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = TextDarkGrey
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = subtitle,
                     fontSize = 10.sp,
-                    color = if (isSelected) DarkTeal.copy(alpha = 0.7f) else TextMutedGrey
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }

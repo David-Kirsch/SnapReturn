@@ -26,9 +26,9 @@ fun SnapReturnText(
     modifier: Modifier = Modifier,
     addShadow: Boolean = false
 ) {
-    val snapColor = Color(0xFF1E2022)
+    val snapColor = MaterialTheme.colorScheme.onSurface
     // Use a slightly more vibrant teal on dark backgrounds for legibility
-    val returnColor = TealBackgroundEnd
+    val returnColor = MaterialTheme.colorScheme.primary
 
     val annotatedString = buildAnnotatedString {
         withStyle(style = SpanStyle(color = snapColor)) {
@@ -84,7 +84,7 @@ fun TopNavigationBar(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back",
-                            tint = DarkTeal
+                            tint = MaterialTheme.colorScheme.primary
                         )
                     }
                     Spacer(modifier = Modifier.width(4.dp))
@@ -97,7 +97,7 @@ fun TopNavigationBar(
                         text = title,
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
-                        color = DarkTeal
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
             }
@@ -122,7 +122,7 @@ fun TopNavigationBar(
                         Icon(
                             imageVector = Icons.Default.Search,
                             contentDescription = "Search",
-                            tint = DarkTeal
+                            tint = MaterialTheme.colorScheme.primary
                         )
                     }
                 }

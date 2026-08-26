@@ -22,25 +22,27 @@ val TextDarkPrimary = Color(0xFF0F171B)
 val TextMutedSecondary = Color(0xFF5A6E75)
 
 private val DarkColorScheme = darkColorScheme(
-    primary = TealSecondary,
-    secondary = TealPrimary,
-    background = TealBackground,
-    surface = TealSurface,
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onBackground = Color.White,
-    onSurface = TextDarkPrimary
+    primary = DarkAccentTeal,
+    secondary = DarkMutedTeal,
+    background = DarkBackgroundMain,
+    surface = DarkSurfaceCard,
+    onPrimary = Color.Black,
+    onSecondary = Color.Black,
+    onBackground = DarkTextPrimary,
+    onSurface = DarkTextPrimary,
+    onSurfaceVariant = DarkMutedTeal
 )
 
 private val LightColorScheme = lightColorScheme(
     primary = TealPrimary,
     secondary = TealSecondary,
-    background = TealBackground,
-    surface = TealSurface,
+    background = LightCanvas,
+    surface = Color.White,
     onPrimary = Color.White,
     onSecondary = Color.White,
     onBackground = TextDarkPrimary,
-    onSurface = TextDarkPrimary
+    onSurface = TextDarkPrimary,
+    onSurfaceVariant = TextMutedSecondary
 )
 
 @Composable

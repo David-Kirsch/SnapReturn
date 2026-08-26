@@ -20,10 +20,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.davidkirsch.snapreturn.ui.theme.DarkTeal
-import com.davidkirsch.snapreturn.ui.theme.LightCanvas
-import com.davidkirsch.snapreturn.ui.theme.TextDarkGrey
-import com.davidkirsch.snapreturn.ui.theme.TextMutedGrey
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -81,11 +77,13 @@ fun HelpFAQScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = LightCanvas
+                    containerColor = MaterialTheme.colorScheme.background,
+                    titleContentColor = MaterialTheme.colorScheme.primary,
+                    navigationIconContentColor = MaterialTheme.colorScheme.primary
                 )
             )
         },
-        containerColor = LightCanvas
+        containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
         LazyColumn(
             modifier = Modifier
@@ -100,7 +98,7 @@ fun HelpFAQScreen(
                     text = "Common Questions",
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    color = DarkTeal,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
             }
@@ -113,7 +111,7 @@ fun HelpFAQScreen(
                 Spacer(modifier = Modifier.height(24.dp))
                 Card(
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -121,12 +119,12 @@ fun HelpFAQScreen(
                         Text(
                             "Still need help?",
                             fontWeight = FontWeight.Bold,
-                            color = TextDarkGrey
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             "If you couldn't find the answer you're looking for, please use the 'Report an Issue' feature to contact us directly.",
                             fontSize = 14.sp,
-                            color = TextMutedGrey,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 8.dp)
                         )
                     }
@@ -145,7 +143,7 @@ fun FAQExpandableCard(item: FAQItem) {
 
     Card(
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         modifier = Modifier
             .fillMaxWidth()
@@ -165,14 +163,14 @@ fun FAQExpandableCard(item: FAQItem) {
                     text = item.question,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = TextDarkGrey,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
                 )
                 Icon(
                     imageVector = Icons.Default.ExpandMore,
                     contentDescription = null,
                     modifier = Modifier.rotate(rotationState),
-                    tint = DarkTeal
+                    tint = MaterialTheme.colorScheme.primary
                 )
             }
             
@@ -182,7 +180,7 @@ fun FAQExpandableCard(item: FAQItem) {
                     Text(
                         text = item.answer,
                         fontSize = 14.sp,
-                        color = TextMutedGrey,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         lineHeight = 20.sp
                     )
                 }

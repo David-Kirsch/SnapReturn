@@ -177,7 +177,7 @@ fun ScanScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(LightCanvas)
+            .background(MaterialTheme.colorScheme.background)
     ) {
         when (scanState) {
             is ScanState.Idle, is ScanState.CameraReady -> {
@@ -253,13 +253,13 @@ fun ScanChoiceScreen(
             text = "Capture Receipt",
             fontSize = 24.sp,
             fontWeight = FontWeight.Bold,
-            color = DarkTeal,
+            color = MaterialTheme.colorScheme.primary,
             textAlign = TextAlign.Center
         )
         Text(
             text = "Choose a method to scan your receipt and track your return deadline.",
             fontSize = 14.sp,
-            color = Color.Gray,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 8.dp, bottom = 40.dp)
         )
@@ -274,8 +274,8 @@ fun ScanChoiceScreen(
                 icon = Icons.Default.CameraAlt,
                 onClick = onCameraClick,
                 modifier = Modifier.weight(1f),
-                containerColor = DarkTeal,
-                contentColor = Color.White
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = Color.Black
             )
             ScanOptionCard(
                 title = "Gallery",
@@ -283,8 +283,8 @@ fun ScanChoiceScreen(
                 icon = Icons.Default.PhotoLibrary,
                 onClick = onGalleryClick,
                 modifier = Modifier.weight(1f),
-                containerColor = Color.White,
-                contentColor = DarkTeal
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.onSurface
             )
         }
     }
@@ -322,7 +322,7 @@ fun ScanOptionCard(
                 imageVector = icon,
                 contentDescription = null,
                 modifier = Modifier.size(40.dp),
-                tint = if (containerColor == Color.White) DarkTeal else Color.White
+                tint = if (containerColor != MaterialTheme.colorScheme.primary) MaterialTheme.colorScheme.primary else Color.Black
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(

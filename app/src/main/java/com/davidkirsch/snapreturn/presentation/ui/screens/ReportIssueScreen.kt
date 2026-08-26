@@ -18,8 +18,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.ReportIssueViewModel
-import com.davidkirsch.snapreturn.ui.theme.LightCanvas
-import com.davidkirsch.snapreturn.ui.theme.TealBackgroundStart
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -48,15 +46,20 @@ fun ReportIssueScreen(
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    titleContentColor = MaterialTheme.colorScheme.primary,
+                    navigationIconContentColor = MaterialTheme.colorScheme.primary
+                )
             )
-        }
+        },
+        containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
         if (uiState.isSuccess) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(LightCanvas)
                     .padding(padding),
                 contentAlignment = Alignment.Center
             ) {
@@ -74,17 +77,25 @@ fun ReportIssueScreen(
                     Text(
                         "Thank You!",
                         fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         "Your feedback has been submitted successfully. We'll look into it as soon as possible.",
                         style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(32.dp))
-                    Button(onClick = onNavigateBack) {
+                    Button(
+                        onClick = onNavigateBack,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        )
+                    ) {
                         Text("Back to App")
                     }
                 }
@@ -93,7 +104,6 @@ fun ReportIssueScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(LightCanvas)
                     .padding(padding)
                     .padding(16.dp)
                     .verticalScroll(scrollState)
@@ -101,7 +111,8 @@ fun ReportIssueScreen(
                 Text(
                     "Tell us what happened",
                     style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
@@ -115,7 +126,8 @@ fun ReportIssueScreen(
                 Text(
                     "Category",
                     style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 
@@ -130,7 +142,14 @@ fun ReportIssueScreen(
                         readOnly = true,
                         placeholder = { Text("Select a category") },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surface,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+                        ),
                         modifier = Modifier
                             .menuAnchor()
                             .fillMaxWidth()
@@ -139,7 +158,7 @@ fun ReportIssueScreen(
                     ExposedDropdownMenu(
                         expanded = expanded,
                         onDismissRequest = { expanded = false },
-                        modifier = Modifier.background(LightCanvas)
+                        modifier = Modifier.background(MaterialTheme.colorScheme.surface)
                     ) {
                         categories.forEach { category ->
                             DropdownMenuItem(
@@ -147,7 +166,10 @@ fun ReportIssueScreen(
                                 onClick = {
                                     viewModel.onCategoryChange(category)
                                     expanded = false
-                                }
+                                },
+                                colors = MenuDefaults.itemColors(
+                                    textColor = MaterialTheme.colorScheme.onSurface
+                                )
                             )
                         }
                     }
@@ -158,7 +180,8 @@ fun ReportIssueScreen(
                 Text(
                     "Description",
                     style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 
@@ -169,7 +192,15 @@ fun ReportIssueScreen(
                         .fillMaxWidth()
                         .height(180.dp),
                     placeholder = { Text("What were you trying to do? What went wrong?") },
-                    minLines = 5
+                    minLines = 5,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+                    )
                 )
                 
                 if (uiState.error != null) {
@@ -187,7 +218,11 @@ fun ReportIssueScreen(
                     onClick = viewModel::submitReport,
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !uiState.isLoading,
-                    shape = RoundedCornerShape(8.dp)
+                    shape = RoundedCornerShape(8.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    )
                 ) {
                     if (uiState.isLoading) {
                         CircularProgressIndicator(

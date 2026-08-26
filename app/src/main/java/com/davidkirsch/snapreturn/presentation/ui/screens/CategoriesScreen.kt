@@ -1,5 +1,7 @@
 package com.davidkirsch.snapreturn.presentation.ui.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
@@ -116,9 +118,9 @@ fun CategoriesScreen(
         var newCategoryName by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = onDismissAddCategoryDialog,
-            containerColor = Color.White,
+            containerColor = MaterialTheme.colorScheme.surface,
             tonalElevation = 0.dp,
-            title = { Text("New Category", fontWeight = FontWeight.Bold, color = DarkTeal) },
+            title = { Text("New Category", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) },
             text = {
                 OutlinedTextField(
                     value = newCategoryName,
@@ -126,7 +128,11 @@ fun CategoriesScreen(
                     label = { Text("Category Name") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface
+                    )
                 )
             },
             confirmButton = {
@@ -137,14 +143,17 @@ fun CategoriesScreen(
                             onDismissAddCategoryDialog()
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = DarkTeal)
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = Color.Black
+                    )
                 ) {
                     Text("Create")
                 }
             },
             dismissButton = {
                 TextButton(onClick = onDismissAddCategoryDialog) {
-                    Text("Cancel", color = TextMutedGrey)
+                    Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -153,6 +162,7 @@ fun CategoriesScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .onGloballyPositioned { rootCoordinates = it }
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -163,7 +173,7 @@ fun CategoriesScreen(
                 ) {
                     Text(
                         text = "No items scanned yet.\nScan a receipt to see categories!",
-                        color = TextMutedGrey,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontWeight = FontWeight.Bold,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
@@ -242,15 +252,16 @@ fun CategorySection(
     val categoryColor = when (category) {
         "Expired Items" -> Color(0xFFE11D48)
         "Returned Items" -> Color(0xFF059669)
-        else -> DarkTeal
+        else -> MaterialTheme.colorScheme.primary
     }
 
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isTarget) categoryColor.copy(alpha = 0.1f) else Color.White
+            containerColor = if (isTarget) categoryColor.copy(alpha = 0.1f) else MaterialTheme.colorScheme.surface
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = if (isTarget) 4.dp else 1.dp),
+        border = if (isTarget) BorderStroke(1.dp, categoryColor) else null,
         modifier = Modifier
             .fillMaxWidth()
             .onGloballyPositioned { coordinates ->
@@ -274,7 +285,7 @@ fun CategorySection(
                         text = category,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = TextDarkGrey
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Badge(
@@ -291,7 +302,7 @@ fun CategorySection(
                 Icon(
                     imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                     contentDescription = null,
-                    tint = TextMutedGrey,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp)
                 )
             }

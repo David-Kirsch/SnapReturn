@@ -4,6 +4,7 @@ import android.graphics.BlurMaskFilter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -14,6 +15,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -136,10 +138,10 @@ fun BottomNavigationBar(
                         canvas.nativeCanvas.restore()
                     }
                 }
-                .background(Color.White, shape = cradleShape)
+                .background(MaterialTheme.colorScheme.surface, shape = cradleShape)
                 .border(
                     width = 0.75.dp,
-                    color = Color(0xFFE2E8F0),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f),
                     shape = cradleShape
                 )
                 .windowInsetsPadding(WindowInsets.navigationBars)
@@ -177,7 +179,7 @@ fun BottomNavigationBar(
                         text = "Scan",
                         fontSize = 11.sp,
                         fontWeight = if (selectedItem?.id == "scan") FontWeight.Bold else FontWeight.Medium,
-                        color = if (selectedItem?.id == "scan") DarkTeal else TextMutedGrey,
+                        color = if (selectedItem?.id == "scan") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         letterSpacing = 0.2.sp
                     )
                     Spacer(modifier = Modifier.height(2.dp))
@@ -202,10 +204,10 @@ fun BottomNavigationBar(
                     elevation = 16.dp,
                     shape = CircleShape,
                     ambientColor = Color.Black.copy(alpha = 0.35f),
-                    spotColor = DarkTeal.copy(alpha = 0.6f)
+                    spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
                 )
-                .background(DarkTeal, CircleShape)
-                .border(2.5.dp, Color.White, CircleShape)
+                .background(MaterialTheme.colorScheme.primary, CircleShape)
+                .border(2.5.dp, MaterialTheme.colorScheme.surface, CircleShape)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null
@@ -216,7 +218,7 @@ fun BottomNavigationBar(
                 imageVector = Icons.Default.DocumentScanner,
                 contentDescription = "Scan",
                 modifier = Modifier.size(34.dp),
-                tint = Color.White
+                tint = if (isSystemInDarkTheme()) Color.Black else Color.White
             )
         }
     }
@@ -228,8 +230,8 @@ fun RowScope.BottomNavItem(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
-    val activeColor = DarkTeal
-    val inactiveColor = TextMutedGrey
+    val activeColor = MaterialTheme.colorScheme.primary
+    val inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant
 
     Column(
         modifier = Modifier

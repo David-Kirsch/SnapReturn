@@ -2,6 +2,14 @@ package com.davidkirsch.snapreturn.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
+// Dark Mode Specific Colors (to match requested look)
+val DarkBackgroundMain = Color(0xFF000000)
+val DarkSurfaceCard = Color(0xFF0A0C0C)
+val DarkAccentTeal = Color(0xFF78B7BB) // Vibrant teal for headers and icons
+val DarkMutedTeal = Color(0xFF5A9CA0)  // Slightly muted teal for sub-headers
+val DarkTextPrimary = Color(0xFFFFFFFF)
+val DarkTextMuted = Color(0xFFB7BABA)
+
 // Teal Palette Constants
 val TealBackgroundStart = Color(0xFF339DA5)
 val TealBackgroundEnd = Color(0xFF287983)

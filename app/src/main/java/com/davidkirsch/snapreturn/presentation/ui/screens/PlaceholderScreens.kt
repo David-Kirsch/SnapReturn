@@ -1,5 +1,6 @@
 package com.davidkirsch.snapreturn.presentation.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -35,7 +36,11 @@ fun PlaceholderScreen(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -50,12 +55,12 @@ fun PlaceholderScreen(
                     text = "$title Coming Soon",
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 
                 Text(
                     text = "We're working on this feature!",
-                    color = Color.White.copy(alpha = 0.7f)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 if (title == "Settings" && showTriggerButton) {
@@ -63,7 +68,10 @@ fun PlaceholderScreen(
                     
                     Button(
                         onClick = { DeadlineReminderWorker.runOnceNow(context) },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF287983))
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = Color.Black
+                        )
                     ) {
                         Text("Trigger Test Notification")
                     }
@@ -71,7 +79,7 @@ fun PlaceholderScreen(
                     Text(
                         text = "(Requires a task expiring tomorrow)",
                         fontSize = 12.sp,
-                        color = Color.White.copy(alpha = 0.6f)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                     )
                 }
             }
