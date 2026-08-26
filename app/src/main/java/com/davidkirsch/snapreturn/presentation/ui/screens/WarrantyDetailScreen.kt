@@ -21,10 +21,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.davidkirsch.snapreturn.domain.model.*
-import com.davidkirsch.snapreturn.ui.theme.DarkTeal
-import com.davidkirsch.snapreturn.ui.theme.MintAccent
-import com.davidkirsch.snapreturn.ui.theme.TextDarkGrey
-import com.davidkirsch.snapreturn.ui.theme.TextMutedGrey
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -102,7 +98,7 @@ fun WarrantyDetailScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF6F8F7))
+            .background(MaterialTheme.colorScheme.background)
     ) {
         Column(
             modifier = Modifier
@@ -117,8 +113,8 @@ fun WarrantyDetailScreen(
             // 0. Item Header Summary
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = Color.White,
-                border = BorderStroke(1.dp, Color(0xFFE5E7EB)),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
@@ -126,12 +122,12 @@ fun WarrantyDetailScreen(
                         text = item.itemName,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = TextDarkGrey
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = "Purchased: ${item.purchaseDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))} at ${item.merchantName} • $${String.format(java.util.Locale.US, "%.2f", item.totalPrice)}",
                         fontSize = 13.sp,
-                        color = TextMutedGrey
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -139,12 +135,12 @@ fun WarrantyDetailScreen(
             // 1. SMART COVERAGE ADVISOR
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = Color.White,
-                border = BorderStroke(1.dp, Color(0xFFE5E7EB)),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
-                    Text("🛡️ ACTIVE PRIMARY COVERAGE", fontWeight = FontWeight.ExtraBold, color = DarkTeal, fontSize = 12.sp)
+                    Text("🛡️ ACTIVE PRIMARY COVERAGE", fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
                     Spacer(modifier = Modifier.height(12.dp))
 
                     when (coverageStatus) {
@@ -153,7 +149,7 @@ fun WarrantyDetailScreen(
                             Text(
                                 "You are still within the standard store return window. Always try a store return/exchange first for instant resolution.",
                                 fontSize = 13.sp,
-                                color = TextDarkGrey
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
@@ -170,11 +166,11 @@ fun WarrantyDetailScreen(
                             Text(
                                 "Status: Active ($days Days Left • Expires ${coverageStatus.expiry.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))})",
                                 fontSize = 13.sp,
-                                color = TextMutedGrey
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(modifier = Modifier.height(12.dp))
                             Text("✓ Covers: Drops, spills, battery, and hardware failure", fontSize = 12.sp, color = Color(0xFF047857), fontWeight = FontWeight.Medium)
-                            Text("📍 Claim At: ${item.merchantName} Service Desk or online portal", fontSize = 12.sp, color = TextDarkGrey)
+                            Text("📍 Claim At: ${item.merchantName} Service Desk or online portal", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
                         }
                         is CoverageStatus.ManufacturerWarrantyActive -> {
                             CoverageHeader(coverageStatus.provider, "Active", Color(0xFF047857))
@@ -182,7 +178,7 @@ fun WarrantyDetailScreen(
                             Text(
                                 "Status: Active ($days Days Left • Expires ${coverageStatus.expiry.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))})",
                                 fontSize = 13.sp,
-                                color = TextMutedGrey
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(modifier = Modifier.height(12.dp))
                             val currentLayer = calculatedLayers.find { it.type == CoverageType.MANUFACTURER_LIMITED }
@@ -201,23 +197,23 @@ fun WarrantyDetailScreen(
                             Text(
                                 "Your credit card's extended warranty is now active. This coverage extends the manufacturer warranty and requires proof that the original OEM warranty has expired.",
                                 fontSize = 12.sp,
-                                color = TextDarkGrey
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 "Expires: ${coverageStatus.expiry.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}",
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
-                                color = DarkTeal
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                         CoverageStatus.Returned -> {
                             CoverageHeader("Item Returned", "Completed", Color(0xFF047857))
-                            Text("This item has been marked as returned. Coverage tracking is no longer active.", fontSize = 13.sp, color = TextMutedGrey)
+                            Text("This item has been marked as returned. Coverage tracking is no longer active.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         CoverageStatus.Expired -> {
                             CoverageHeader("Coverage Expired", "Ended", Color.Gray)
-                            Text("All known warranty and return windows for this item have concluded.", fontSize = 13.sp, color = TextMutedGrey)
+                            Text("All known warranty and return windows for this item have concluded.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
 
@@ -228,26 +224,26 @@ fun WarrantyDetailScreen(
                             onClick = { if (!isSearching) onLookupWarranty?.invoke() },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
                             shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, DarkTeal.copy(alpha = 0.2f)),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)),
                             enabled = !isSearching
                         ) {
                             if (isSearching) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(20.dp),
-                                    color = DarkTeal,
+                                    color = MaterialTheme.colorScheme.primary,
                                     strokeWidth = 2.dp
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
-                                Text("Searching Official Data...", fontSize = 12.sp, color = DarkTeal, fontWeight = FontWeight.Bold)
+                                Text("Searching Official Data...", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                             } else {
-                                Text("🔎 Missing Warranty Info? Search Official Coverage", fontSize = 12.sp, color = DarkTeal, fontWeight = FontWeight.Bold)
+                                Text("🔎 Missing Warranty Info? Search Official Coverage", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
 
                     if (calculatedLayers.size > 1) {
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp), color = Color(0xFFF3F4F6))
-                        Text("OTHER COVERAGE LAYERS", fontWeight = FontWeight.ExtraBold, color = TextMutedGrey, fontSize = 11.sp)
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+                        Text("OTHER COVERAGE LAYERS", fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                         Spacer(modifier = Modifier.height(12.dp))
 
                         calculatedLayers.forEach { layer ->
@@ -277,7 +273,7 @@ fun WarrantyDetailScreen(
                                             "$yearLabel${layer.providerName}",
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = TextDarkGrey
+                                            color = MaterialTheme.colorScheme.onSurface
                                         )
                                         val subtitle = when (layer.type) {
                                             CoverageType.CREDIT_CARD_EXTENDED -> "Activates ${layer.startDate.format(DateTimeFormatter.ofPattern("MMM yyyy"))}"
@@ -287,14 +283,14 @@ fun WarrantyDetailScreen(
                                             else -> ""
                                         }
                                         if (subtitle.isNotEmpty()) {
-                                            Text(subtitle, fontSize = 11.sp, color = TextMutedGrey)
+                                            Text(subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     }
                                     Text(
                                         text = status,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (status == "[ Queued ]") DarkTeal else TextMutedGrey
+                                        color = if (status == "[ Queued ]") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(10.dp))
@@ -308,8 +304,8 @@ fun WarrantyDetailScreen(
             if (showCreditCardOptIn) {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, Color(0xFFE5E7EB)),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -324,11 +320,11 @@ fun WarrantyDetailScreen(
                         ) {
                             Surface(
                                 shape = CircleShape,
-                                color = DarkTeal.copy(alpha = 0.1f),
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
                                 modifier = Modifier.size(36.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Default.CreditCard, contentDescription = null, tint = DarkTeal, modifier = Modifier.size(20.dp))
+                                    Icon(Icons.Default.CreditCard, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                                 }
                             }
                             Column {
@@ -342,8 +338,8 @@ fun WarrantyDetailScreen(
                                         else -> "Rewards"
                                     }
                                 }
-                                Text("Paid with $cardBrand Credit Card?", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
-                                Text("Add +1 Year Extended Warranty", fontSize = 11.sp, color = TextMutedGrey)
+                                Text("Paid with $cardBrand Credit Card?", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                                Text("Add +1 Year Extended Warranty", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                         Switch(
@@ -353,7 +349,7 @@ fun WarrantyDetailScreen(
                             },
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = Color.White,
-                                checkedTrackColor = DarkTeal
+                                checkedTrackColor = MaterialTheme.colorScheme.primary
                             )
                         )
                     }
@@ -363,15 +359,15 @@ fun WarrantyDetailScreen(
             // 3. What You Need for the Claim
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = Color.White,
-                border = BorderStroke(1.dp, Color(0xFFE5E7EB)),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("What You Need to File", fontWeight = FontWeight.Bold, color = DarkTeal, fontSize = 15.sp)
+                    Text("What You Need to File", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 15.sp)
 
                     Column {
-                        Text("1. Device Serial Number", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = TextDarkGrey)
+                        Text("1. Device Serial Number", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                         Spacer(modifier = Modifier.height(6.dp))
                         var serialText by remember { mutableStateOf(item.serialNumber ?: "") }
                         OutlinedTextField(
@@ -383,17 +379,26 @@ fun WarrantyDetailScreen(
                             placeholder = { Text("e.g. S/N from box or device settings") },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
-                            singleLine = true
+                            singleLine = true,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+                            )
                         )
                     }
 
                     Column {
-                        Text("2. Proof of Purchase", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = TextDarkGrey)
+                        Text("2. Proof of Purchase", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                         Spacer(modifier = Modifier.height(6.dp))
                         Button(
                             onClick = onExportReceipt,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = DarkTeal),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ),
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             Icon(Icons.Outlined.Share, null, modifier = Modifier.size(18.dp))
@@ -409,25 +414,25 @@ fun WarrantyDetailScreen(
             if (currentSteps.isNotEmpty()) {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, Color(0xFFE5E7EB)),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("How to File a Claim", fontWeight = FontWeight.Bold, color = DarkTeal, fontSize = 15.sp)
+                        Text("How to File a Claim", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 15.sp)
 
                         currentSteps.forEachIndexed { index, step ->
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
                                 Surface(
                                     shape = CircleShape,
-                                    color = MintAccent.copy(alpha = 0.3f),
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
                                     modifier = Modifier.size(22.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
-                                        Text("${index + 1}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = DarkTeal)
+                                        Text("${index + 1}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                                     }
                                 }
-                                Text(step, fontSize = 13.sp, color = TextDarkGrey, lineHeight = 18.sp, modifier = Modifier.weight(1f))
+                                Text(step, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface, lineHeight = 18.sp, modifier = Modifier.weight(1f))
                             }
                         }
                     }
@@ -441,23 +446,23 @@ fun WarrantyDetailScreen(
             if (!portalUrl.isNullOrBlank() || !phone.isNullOrBlank()) {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, Color(0xFFE5E7EB)),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Official Support Channels", fontWeight = FontWeight.Bold, color = DarkTeal, fontSize = 15.sp)
+                        Text("Official Support Channels", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 15.sp)
 
                         if (!portalUrl.isNullOrBlank()) {
                             OutlinedButton(
                                 onClick = { onOpenSupportUrl(portalUrl) },
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                 shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, DarkTeal)
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
                             ) {
-                                Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, tint = DarkTeal, modifier = Modifier.size(18.dp))
+                                Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Open Official Support Portal", color = DarkTeal, fontWeight = FontWeight.SemiBold)
+                                Text("Open Official Support Portal", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                             }
                         }
 
@@ -466,13 +471,13 @@ fun WarrantyDetailScreen(
                                 onClick = { onCallPhone(phone) },
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                                 shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, Color(0xFFE5E7EB))
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
                             ) {
-                                Icon(Icons.Default.Phone, null, tint = TextDarkGrey, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Default.Phone, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = if (phone.contains("(")) "Call $phone" else "Call Support ($phone)",
-                                    color = TextDarkGrey
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
                         }
@@ -491,7 +496,7 @@ private fun CoverageHeader(title: String, status: String, statusColor: Color) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(text = title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = TextDarkGrey, modifier = Modifier.weight(1f))
+        Text(text = title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
         Surface(
             shape = RoundedCornerShape(8.dp),
             color = statusColor.copy(alpha = 0.1f)

@@ -4,6 +4,7 @@ import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -140,13 +141,13 @@ fun SettingsScreen(
                                 Text(
                                     text = "Signed in as",
                                     fontSize = 12.sp,
-                                    color = TextMutedGrey
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(
                                     text = state.user.email ?: "User",
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = TextDarkGrey
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
                             TextButton(onClick = { viewModel.signOut() }) {
@@ -160,7 +161,7 @@ fun SettingsScreen(
                                 onClick = onNavigateToEmailAuth,
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkTeal)
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary)
                             ) {
                                 Icon(Icons.Default.Email, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(10.dp))
@@ -171,7 +172,7 @@ fun SettingsScreen(
                     is com.davidkirsch.snapreturn.presentation.ui.viewmodel.UserAuthState.Guest -> {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Surface(
-                                color = MintAccent.copy(alpha = 0.1f),
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -180,10 +181,10 @@ fun SettingsScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    Icon(Icons.Default.Sync, contentDescription = null, tint = DarkTeal, modifier = Modifier.size(24.dp))
+                                    Icon(Icons.Default.Sync, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
                                     Column {
-                                        Text("Guest Mode Active", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = DarkTeal)
-                                        Text("Your data is saved locally on this device.", fontSize = 12.sp, color = TextDarkGrey.copy(alpha = 0.8f))
+                                        Text("Guest Mode Active", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                        Text("Your data is saved locally on this device.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f))
                                     }
                                 }
                             }
@@ -191,20 +192,23 @@ fun SettingsScreen(
                             Text(
                                 text = "Sign in with Google to back up your receipts and sync them across all your devices.",
                                 fontSize = 12.sp,
-                                color = TextMutedGrey
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             
                             Button(
                                 onClick = { viewModel.signInWithGoogle(context) },
                                 modifier = Modifier.fillMaxWidth(),
                                 enabled = !isAuthenticating,
-                                colors = ButtonDefaults.buttonColors(containerColor = Color.White),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (isSystemInDarkTheme()) Color(0xFF1F1F1F) else Color.White,
+                                    contentColor = MaterialTheme.colorScheme.onSurface
+                                ),
                                 shape = RoundedCornerShape(12.dp),
                                 elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color.Black.copy(alpha = 0.1f))
+                                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
                             ) {
                                 if (isAuthenticating) {
-                                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = DarkTeal)
+                                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.primary)
                                 } else {
                                     Icon(
                                         painterResource(R.drawable.ic_google),
@@ -213,7 +217,7 @@ fun SettingsScreen(
                                         tint = Color.Unspecified
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
-                                    Text("Sign in with Google to Back Up", fontWeight = FontWeight.Bold, color = TextDarkGrey)
+                                    Text("Sign in with Google to Back Up", fontWeight = FontWeight.Bold)
                                 }
                             }
 
@@ -222,7 +226,7 @@ fun SettingsScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 enabled = !isAuthenticating,
                                 shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkTeal)
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary)
                             ) {
                                 Icon(Icons.Default.Email, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(10.dp))
@@ -235,19 +239,22 @@ fun SettingsScreen(
                             Text(
                                 text = "Sign in to sync your data across devices and keep your returns safe.",
                                 fontSize = 12.sp,
-                                color = TextMutedGrey
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Button(
                                 onClick = { viewModel.signInWithGoogle(context) },
                                 modifier = Modifier.fillMaxWidth(),
                                 enabled = !isAuthenticating,
-                                colors = ButtonDefaults.buttonColors(containerColor = Color.White),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (isSystemInDarkTheme()) Color(0xFF1F1F1F) else Color.White,
+                                    contentColor = MaterialTheme.colorScheme.onSurface
+                                ),
                                 shape = RoundedCornerShape(12.dp),
                                 elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color.Black.copy(alpha = 0.1f))
+                                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
                             ) {
                                 if (isAuthenticating) {
-                                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = DarkTeal)
+                                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.primary)
                                 } else {
                                     Icon(
                                         painterResource(R.drawable.ic_google),
@@ -256,7 +263,7 @@ fun SettingsScreen(
                                         tint = Color.Unspecified
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
-                                    Text("Sign in with Google to Back Up", fontWeight = FontWeight.Bold, color = TextDarkGrey)
+                                    Text("Sign in with Google to Back Up", fontWeight = FontWeight.Bold)
                                 }
                             }
 
@@ -265,7 +272,7 @@ fun SettingsScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 enabled = !isAuthenticating,
                                 shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkTeal)
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary)
                             ) {
                                 Icon(Icons.Default.Email, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(10.dp))
@@ -305,17 +312,17 @@ fun SettingsScreen(
                         text = if (isSubscribed) "Active Subscription" else "Get Premium",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = TextDarkGrey
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = if (isSubscribed) "Tap to manage in Google Play Store" else "Just one saved return window pays for your entire year of SnapReturn.",
                         fontSize = 14.sp,
-                        color = TextMutedGrey
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 if (!isSubscribed) {
                     TextButton(onClick = { showPaywall = true }) {
-                        Text("Upgrade", color = DarkTeal, fontWeight = FontWeight.Bold)
+                        Text("Upgrade", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     }
                 } else {
                     Icon(
@@ -334,7 +341,7 @@ fun SettingsScreen(
                 Text(
                     text = "Automatically add return deadlines to your personal calendar.",
                     fontSize = 14.sp,
-                    color = TextMutedGrey
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Button(
                     onClick = {
@@ -347,7 +354,7 @@ fun SettingsScreen(
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = DarkTeal),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = Color.Black),
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -365,21 +372,21 @@ fun SettingsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Enable Notifications", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = TextDarkGrey)
-                    Text("Receive alerts before return deadlines", fontSize = 12.sp, color = TextMutedGrey)
+                    Text("Enable Notifications", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                    Text("Receive alerts before return deadlines", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(
                     checked = remindersEnabled,
                     onCheckedChange = { viewModel.toggleReminders(it) },
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = Color.White,
-                        checkedTrackColor = DarkTeal
+                        checkedTrackColor = MaterialTheme.colorScheme.primary
                     )
                 )
             }
 
             if (remindersEnabled) {
-                HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = Color.Black.copy(alpha = 0.05f))
+                HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
                 
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(
@@ -387,17 +394,17 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Days Before Deadline", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = TextDarkGrey)
+                        Text("Days Before Deadline", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
                         
                         // Dynamic Chip/Badge displaying selected value
                         Surface(
-                            color = DarkTeal,
+                            color = MaterialTheme.colorScheme.primary,
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.padding(bottom = 4.dp)
                         ) {
                             Text(
                                 text = "$remindersDaysBefore ${if (remindersDaysBefore == 1) "Day" else "Days"}",
-                                color = Color.White,
+                                color = Color.Black,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -411,14 +418,14 @@ fun SettingsScreen(
                         valueRange = 3f..14f,
                         steps = 13,
                         colors = SliderDefaults.colors(
-                            thumbColor = DarkTeal,
-                            activeTrackColor = DarkTeal,
-                            inactiveTrackColor = Color.Black.copy(alpha = 0.05f)
+                            thumbColor = MaterialTheme.colorScheme.primary,
+                            activeTrackColor = MaterialTheme.colorScheme.primary,
+                            inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)
                         )
                     )
                 }
                 
-                HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = Color.Black.copy(alpha = 0.05f))
+                HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
 
                 Row(
                     modifier = Modifier
@@ -429,7 +436,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column {
-                        Text("Reminder Time", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = TextDarkGrey)
+                        Text("Reminder Time", fontSize = 14.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
                         Text(
                             text = remember(reminderHour, reminderMinute) {
                                 val hour = if (reminderHour % 12 == 0) 12 else reminderHour % 12
@@ -438,10 +445,10 @@ fun SettingsScreen(
                             },
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
-                            color = DarkTeal
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
-                    Text("Edit", fontSize = 14.sp, color = DarkTeal, fontWeight = FontWeight.Bold)
+                    Text("Edit", fontSize = 14.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -548,14 +555,14 @@ fun SettingsScreen(
                 Text(
                     text = "Encountered a bug or have a suggestion? We'd love to hear from you.",
                     fontSize = 14.sp,
-                    color = TextMutedGrey
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 
                 OutlinedButton(
                     onClick = onNavigateToHelpFAQ,
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkTeal),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, DarkTeal.copy(alpha = 0.5f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Text("Help & FAQ", fontWeight = FontWeight.Bold)
@@ -564,8 +571,8 @@ fun SettingsScreen(
                 OutlinedButton(
                     onClick = onNavigateToReportIssue,
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkTeal),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, DarkTeal.copy(alpha = 0.5f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Text("Report an Issue", fontWeight = FontWeight.Bold)
@@ -585,8 +592,8 @@ fun SettingsScreen(
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkTeal),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, DarkTeal.copy(alpha = 0.5f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Text("Contact Developer", fontWeight = FontWeight.Bold)
@@ -615,7 +622,7 @@ fun SettingsScreen(
                     Text(
                         text = "Permanently delete your account and all scanned receipts from our servers. This action cannot be undone.",
                         fontSize = 14.sp,
-                        color = TextMutedGrey
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     OutlinedButton(
                         onClick = { viewModel.showDeleteConfirmation() },
@@ -633,8 +640,8 @@ fun SettingsScreen(
         // App Info
         SettingsCard(title = "App Info") {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Version", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = TextDarkGrey)
-                Text(appVersion, fontSize = 16.sp, color = TextMutedGrey)
+                Text("Version", fontSize = 16.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
+                Text(appVersion, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
@@ -648,8 +655,8 @@ fun SettingsScreen(
                 .padding(bottom = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text("Crafted with ❤️ in New York City by:", fontSize = 14.sp, color = TextMutedGrey)
-            Text("David Kirsch", fontSize = 14.sp, color = TextMutedGrey)
+            Text("Crafted with ❤️ in New York City by:", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("David Kirsch", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(modifier = Modifier.height(90.dp))
     }
@@ -784,7 +791,7 @@ fun TipJarSection(
         Text(
             text = "Enjoying SnapReturn? Buy the developer a snack to keep late-night development sessions going. Thank you for your support!",
             style = MaterialTheme.typography.bodyMedium,
-            color = TextMutedGrey,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(modifier = Modifier.height(12.dp))
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -800,8 +807,8 @@ fun TipJarSection(
                 OutlinedButton(
                     onClick = { onTipSelected(product.productId) },
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkTeal),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, DarkTeal.copy(alpha = 0.5f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
                     shape = RoundedCornerShape(12.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
                 ) {
@@ -814,13 +821,13 @@ fun TipJarSection(
                             text = label,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
-                            color = TextDarkGrey
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = price,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            color = DarkTeal
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
                 }
@@ -832,10 +839,16 @@ fun TipJarSection(
 @Composable
 fun SettingsCard(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(text = title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = DarkTeal, modifier = Modifier.padding(start = 4.dp))
+        Text(
+            text = title, 
+            fontSize = 14.sp, 
+            fontWeight = FontWeight.Bold, 
+            color = MaterialTheme.colorScheme.onSurfaceVariant, 
+            modifier = Modifier.padding(start = 4.dp)
+        )
         Card(
             shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
             modifier = Modifier.fillMaxWidth()
         ) {

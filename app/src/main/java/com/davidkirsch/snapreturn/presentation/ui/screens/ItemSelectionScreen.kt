@@ -52,7 +52,7 @@ fun ItemSelectionScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(LightCanvas)
+            .background(MaterialTheme.colorScheme.background)
     ) {
         // Header with receipt info
         Surface(
@@ -60,7 +60,7 @@ fun ItemSelectionScreen(
                 .fillMaxWidth()
                 .padding(16.dp),
             shape = RoundedCornerShape(12.dp),
-            color = Color.White,
+            color = MaterialTheme.colorScheme.surface,
             shadowElevation = 2.dp
         ) {
             Column(
@@ -70,7 +70,7 @@ fun ItemSelectionScreen(
                     text = "Review Receipt Items",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
-                    color = TextDarkGrey
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(12.dp))
 
@@ -82,8 +82,10 @@ fun ItemSelectionScreen(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = DarkTeal,
-                        focusedLabelColor = DarkTeal
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        focusedLabelColor = MaterialTheme.colorScheme.primary,
+                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface
                     )
                 )
 
@@ -101,7 +103,7 @@ fun ItemSelectionScreen(
                                 Modifier
                             }
                         )
-                        .background(LightCanvas, RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.background, RoundedCornerShape(12.dp))
                         .clickable { showDatePicker = true }
                         .padding(horizontal = 12.dp),
                     contentAlignment = Alignment.CenterStart
@@ -111,20 +113,20 @@ fun ItemSelectionScreen(
                             imageVector = Icons.Default.CalendarToday,
                             contentDescription = "Edit Purchase Date",
                             modifier = Modifier.size(20.dp),
-                            tint = DarkTeal
+                            tint = MaterialTheme.colorScheme.primary
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
                                 text = "Purchase Date",
                                 fontSize = 10.sp,
-                                color = TextMutedGrey
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
                                 text = purchaseDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy")),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = TextDarkGrey
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
@@ -144,7 +146,7 @@ fun ItemSelectionScreen(
                 Text(
                     text = "Select items you want to create tasks for:",
                     fontSize = 13.sp,
-                    color = TextMutedGrey,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
                 )
                 
@@ -201,7 +203,7 @@ fun ItemSelectionScreen(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shadowElevation = 8.dp,
-            color = Color.White
+            color = MaterialTheme.colorScheme.surface
         ) {
             Row(
                 modifier = Modifier
@@ -216,7 +218,7 @@ fun ItemSelectionScreen(
                         .weight(1f)
                         .height(48.dp),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = TextMutedGrey
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 ) {
                     Icon(
@@ -239,7 +241,8 @@ fun ItemSelectionScreen(
                         .height(48.dp),
                     enabled = selectedIndices.isNotEmpty() && merchantName.isNotBlank() && (isSubscribed || selectedIndices.size == 1),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isSubscribed || selectedIndices.size <= 1) DarkTeal else Color.Gray
+                        containerColor = if (isSubscribed || selectedIndices.size <= 1) MaterialTheme.colorScheme.primary else Color.Gray,
+                        contentColor = if (isSubscribed || selectedIndices.size <= 1) Color.Black else Color.White
                     )
                 ) {
                     val btnText = if (!isSubscribed && selectedIndices.size > 1) "Limit Reached" else "Create Tasks (${selectedIndices.size})"
@@ -248,8 +251,7 @@ fun ItemSelectionScreen(
                         contentDescription = "Confirm",
                         modifier = Modifier
                             .size(18.dp)
-                            .padding(end = 4.dp),
-                        tint = Color.White
+                            .padding(end = 4.dp)
                     )
                     Text(btnText)
                 }
@@ -344,7 +346,7 @@ private fun ItemSelectionRow(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(Color.White, shape = RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp))
             .padding(12.dp)
     ) {
         Row(
@@ -356,7 +358,7 @@ private fun ItemSelectionRow(
                 onCheckedChange = onSelectionChanged,
                 modifier = Modifier.size(24.dp),
                 colors = CheckboxDefaults.colors(
-                    checkedColor = DarkTeal
+                    checkedColor = MaterialTheme.colorScheme.primary
                 )
             )
 
@@ -374,18 +376,18 @@ private fun ItemSelectionRow(
                         text = item.itemName,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TextDarkGrey,
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f)
                     )
 
                     Surface(
-                        color = com.davidkirsch.snapreturn.ui.theme.TaskTileBackground,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
                         shape = RoundedCornerShape(4.dp)
                     ) {
                         Text(
                             text = item.category,
                             fontSize = 10.sp,
-                            color = DarkTeal,
+                            color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
@@ -402,7 +404,7 @@ private fun ItemSelectionRow(
                 Text(
                     text = deadlineText,
                     fontSize = 12.sp,
-                    color = if (item.returnPolicyDays >= 0) TextMutedGrey else DarkTeal,
+                    color = if (item.returnPolicyDays >= 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
                     fontWeight = if (item.returnPolicyDays >= 0) FontWeight.Normal else FontWeight.Medium
                 )
             }
@@ -416,7 +418,7 @@ private fun ItemSelectionRow(
             Spacer(modifier = Modifier.height(12.dp))
 
             Surface(
-                color = LightCanvas,
+                color = MaterialTheme.colorScheme.background,
                 shape = RoundedCornerShape(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -433,7 +435,7 @@ private fun ItemSelectionRow(
                                 "Warranty Protection",
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = TextDarkGrey
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
 
@@ -441,15 +443,15 @@ private fun ItemSelectionRow(
                             // Toggle between Manufacturer and Store Plan
                             Row(
                                 modifier = Modifier
-                                    .background(Color.White, RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))
                                     .padding(2.dp),
                                 horizontalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 val isMfr = item.warrantyType != "STORE_PLAN"
-                                val activeColor = DarkTeal
+                                val activeColor = MaterialTheme.colorScheme.primary
                                 val inactiveColor = Color.Transparent
-                                val activeTextColor = Color.White
-                                val inactiveTextColor = TextMutedGrey
+                                val activeTextColor = Color.Black
+                                val inactiveTextColor = MaterialTheme.colorScheme.onSurfaceVariant
 
                                 Box(
                                     modifier = Modifier
@@ -501,7 +503,7 @@ private fun ItemSelectionRow(
                                 ))
                             },
                             modifier = Modifier.size(24.dp),
-                            colors = CheckboxDefaults.colors(checkedColor = DarkTeal)
+                            colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         
@@ -516,7 +518,7 @@ private fun ItemSelectionRow(
                                 "Track $displayMonths-Month $displayType"
                             },
                             fontSize = 13.sp,
-                            color = TextDarkGrey
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
 
@@ -528,7 +530,7 @@ private fun ItemSelectionRow(
                         Text(
                             "Expires: ${expiryDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}",
                             fontSize = 12.sp,
-                            color = TextMutedGrey,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(start = 32.dp)
                         )
 
@@ -575,16 +577,16 @@ private fun ItemSelectionRow(
 @Composable
 fun WarrantyChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Surface(
-        color = if (selected) DarkTeal else Color.White,
+        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(16.dp),
-        border = if (selected) null else BorderStroke(1.dp, Color.Black.copy(alpha = 0.1f)),
+        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)),
         modifier = Modifier.clickable { onClick() }
     ) {
         Text(
             text = label,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
-            color = if (selected) Color.White else TextMutedGrey,
+            color = if (selected) Color.Black else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
         )
     }
@@ -620,11 +622,11 @@ fun CustomWarrantyDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = LightCanvas,
-        title = { Text("Custom Duration") },
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = { Text("Custom Duration", color = MaterialTheme.colorScheme.onSurface) },
         text = {
             Column {
-                Text("Enter the length of protection:", fontSize = 14.sp, color = TextMutedGrey)
+                Text("Enter the length of protection:", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
@@ -634,31 +636,35 @@ fun CustomWarrantyDialog(
                         singleLine = true,
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                             keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                        ),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                            unfocusedTextColor = MaterialTheme.colorScheme.onSurface
                         )
                     )
                     Spacer(modifier = Modifier.width(16.dp))
                     Row(
                         modifier = Modifier
-                            .background(Color.White, RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.background, RoundedCornerShape(8.dp))
                             .padding(4.dp)
                     ) {
                         Text(
                             "Years",
                             modifier = Modifier
-                                .background(if (unitIsYears) DarkTeal else Color.Transparent, RoundedCornerShape(6.dp))
+                                .background(if (unitIsYears) MaterialTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(6.dp))
                                 .clickable { unitIsYears = true }
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
-                            color = if (unitIsYears) Color.White else TextMutedGrey,
+                            color = if (unitIsYears) Color.Black else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
                             "Months",
                             modifier = Modifier
-                                .background(if (!unitIsYears) DarkTeal else Color.Transparent, RoundedCornerShape(6.dp))
+                                .background(if (!unitIsYears) MaterialTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(6.dp))
                                 .clickable { unitIsYears = false }
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
-                            color = if (!unitIsYears) Color.White else TextMutedGrey,
+                            color = if (!unitIsYears) Color.Black else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -673,14 +679,17 @@ fun CustomWarrantyDialog(
                     val totalMonths = if (unitIsYears) num * 12 else num
                     if (totalMonths > 0) onConfirm(totalMonths)
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = DarkTeal)
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = Color.Black
+                )
             ) {
                 Text("Confirm")
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = TextMutedGrey)
+                Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     )

@@ -71,12 +71,12 @@ fun TaskDetailEditCard(
         // 1. Item Header Section (Title & Price)
         Surface(
             shape = RoundedCornerShape(20.dp),
-            color = Color.White,
-            border = BorderStroke(1.dp, Color(0xFFE5E7EB)),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("GENERAL INFORMATION", fontWeight = FontWeight.ExtraBold, color = DarkTeal, fontSize = 11.sp)
+                Text("GENERAL INFORMATION", fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary, fontSize = 11.sp)
                 
                 OutlinedTextField(
                     value = title,
@@ -86,8 +86,10 @@ fun TaskDetailEditCard(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = DarkTeal,
-                        focusedLabelColor = DarkTeal
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        focusedLabelColor = MaterialTheme.colorScheme.primary,
+                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface
                     )
                 )
 
@@ -100,8 +102,10 @@ fun TaskDetailEditCard(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = DarkTeal,
-                        focusedLabelColor = DarkTeal
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        focusedLabelColor = MaterialTheme.colorScheme.primary,
+                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface
                     )
                 )
 
@@ -113,14 +117,16 @@ fun TaskDetailEditCard(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = DarkTeal,
-                        focusedLabelColor = DarkTeal
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        focusedLabelColor = MaterialTheme.colorScheme.primary,
+                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface
                     )
                 )
 
                 // Payment Method Selector
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("PAYMENT METHOD", fontWeight = FontWeight.ExtraBold, color = DarkTeal, fontSize = 11.sp)
+                    Text("PAYMENT METHOD", fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary, fontSize = 11.sp)
                     val paymentOptions = listOf("VISA", "MASTERCARD", "AMEX", "DISCOVER", "CASH", "GIFT_CARD", "OTHER")
                     var expanded by remember { mutableStateOf(false) }
                     
@@ -136,14 +142,16 @@ fun TaskDetailEditCard(
                             modifier = Modifier.menuAnchor().fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = DarkTeal,
-                                focusedLabelColor = DarkTeal
+                                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                focusedLabelColor = MaterialTheme.colorScheme.primary,
+                                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                unfocusedTextColor = MaterialTheme.colorScheme.onSurface
                             )
                         )
                         ExposedDropdownMenu(
                             expanded = expanded,
                             onDismissRequest = { expanded = false },
-                            modifier = Modifier.background(Color.White)
+                            modifier = Modifier.background(MaterialTheme.colorScheme.surface)
                         ) {
                             paymentOptions.forEach { option ->
                                 DropdownMenuItem(
@@ -151,7 +159,10 @@ fun TaskDetailEditCard(
                                     onClick = {
                                         paymentMethod = option
                                         expanded = false
-                                    }
+                                    },
+                                    colors = MenuDefaults.itemColors(
+                                        textColor = MaterialTheme.colorScheme.onSurface
+                                    )
                                 )
                             }
                         }
@@ -163,21 +174,21 @@ fun TaskDetailEditCard(
         // 2. Warranty Enrollment Section
         Surface(
             shape = RoundedCornerShape(20.dp),
-            color = Color.White,
-            border = BorderStroke(1.dp, Color(0xFFE5E7EB)),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("WARRANTY PROTECTION", fontWeight = FontWeight.ExtraBold, color = DarkTeal, fontSize = 11.sp)
+                Text("WARRANTY PROTECTION", fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary, fontSize = 11.sp)
                 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
                         checked = hasWarranty,
                         onCheckedChange = { hasWarranty = it },
-                        colors = CheckboxDefaults.colors(checkedColor = DarkTeal)
+                        colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Track Warranty for this item", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
+                    Text("Track Warranty for this item", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                 }
                 
                 if (hasWarranty) {
@@ -195,7 +206,7 @@ fun TaskDetailEditCard(
                     Text(
                         "Tracking a $warrantyMonths-month coverage window starting from purchase date.",
                         fontSize = 11.sp,
-                        color = TextMutedGrey
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -204,12 +215,12 @@ fun TaskDetailEditCard(
         // 3. Return Deadline Section
         Surface(
             shape = RoundedCornerShape(20.dp),
-            color = Color.White,
-            border = BorderStroke(1.dp, Color(0xFFE5E7EB)),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("RETURN DEADLINE", fontWeight = FontWeight.ExtraBold, color = DarkTeal, fontSize = 11.sp)
+                Text("RETURN DEADLINE", fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary, fontSize = 11.sp)
                 
                 Surface(
                     modifier = Modifier
@@ -217,22 +228,22 @@ fun TaskDetailEditCard(
                         .height(56.dp)
                         .clickable { showDatePicker = true },
                     shape = RoundedCornerShape(12.dp),
-                    color = LightCanvas,
-                    border = BorderStroke(1.dp, Color(0xFFE5E7EB))
+                    color = MaterialTheme.colorScheme.background,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(Icons.Default.CalendarToday, null, tint = DarkTeal, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.CalendarToday, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                         Column {
-                            Text("Current Deadline", fontSize = 10.sp, color = TextMutedGrey)
+                            Text("Current Deadline", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
                                 text = selectedDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy")),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = TextDarkGrey
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
@@ -241,7 +252,7 @@ fun TaskDetailEditCard(
                 Text(
                     "Tap to manually adjust the return window if the AI extraction was incorrect.",
                     fontSize = 11.sp,
-                    color = TextMutedGrey,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 16.sp
                 )
             }
@@ -250,12 +261,12 @@ fun TaskDetailEditCard(
         // 3. Notes Section
         Surface(
             shape = RoundedCornerShape(20.dp),
-            color = Color.White,
-            border = BorderStroke(1.dp, Color(0xFFE5E7EB)),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("NOTES / RETURN INSTRUCTIONS", fontWeight = FontWeight.ExtraBold, color = DarkTeal, fontSize = 11.sp)
+                Text("NOTES / RETURN INSTRUCTIONS", fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary, fontSize = 11.sp)
                 
                 OutlinedTextField(
                     value = notesText,
@@ -264,8 +275,10 @@ fun TaskDetailEditCard(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = DarkTeal,
-                        focusedLabelColor = DarkTeal
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        focusedLabelColor = MaterialTheme.colorScheme.primary,
+                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface
                     )
                 )
             }
@@ -275,12 +288,12 @@ fun TaskDetailEditCard(
         if (task.imageUri != null || barcodeBitmap != null) {
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = Color.White,
-                border = BorderStroke(1.dp, Color(0xFFE5E7EB)),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text("PROOF OF PURCHASE", fontWeight = FontWeight.ExtraBold, color = DarkTeal, fontSize = 11.sp)
+                    Text("PROOF OF PURCHASE", fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary, fontSize = 11.sp)
                     
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         task.imageUri?.let { uri ->
@@ -289,7 +302,7 @@ fun TaskDetailEditCard(
                                     .weight(1f)
                                     .height(100.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(LightCanvas)
+                                    .background(MaterialTheme.colorScheme.background)
                                     .clickable { showFullImage = true }
                             ) {
                                 AsyncImage(
@@ -314,8 +327,8 @@ fun TaskDetailEditCard(
                                     .weight(1f)
                                     .height(100.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(Color.White)
-                                    .border(1.dp, LightCanvas, RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.surface)
+                                    .border(1.dp, MaterialTheme.colorScheme.background, RoundedCornerShape(12.dp))
                                     .clickable { showFullBarcode = true }
                                     .padding(8.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -328,7 +341,7 @@ fun TaskDetailEditCard(
                                     contentScale = ContentScale.FillBounds,
                                     filterQuality = FilterQuality.None
                                 )
-                                Text("Ref: ${task.barcodeValue?.take(10) ?: "..."}", fontSize = 10.sp, color = TextMutedGrey)
+                                Text("Ref: ${task.barcodeValue?.take(10) ?: "..."}", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
@@ -375,7 +388,10 @@ fun TaskDetailEditCard(
                 onSaveTask(updatedTask)
             },
             modifier = Modifier.fillMaxWidth().height(56.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = DarkTeal),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = Color.Black
+            ),
             shape = RoundedCornerShape(16.dp)
         ) {
             Icon(Icons.Default.Check, null)
@@ -392,16 +408,16 @@ fun TaskDetailEditCard(
             initialSelectedDateMillis = selectedDate.atStartOfDay(java.time.ZoneId.of("UTC")).toInstant().toEpochMilli()
         )
         val datePickerColors = DatePickerDefaults.colors(
-            containerColor = Color.White,
-            titleContentColor = DarkTeal,
-            headlineContentColor = DarkTeal,
-            todayContentColor = DarkTeal,
-            todayDateBorderColor = DarkTeal,
-            selectedDayContainerColor = DarkTeal,
-            selectedDayContentColor = Color.White,
-            dayContentColor = TextDarkGrey,
-            weekdayContentColor = TextMutedGrey,
-            navigationContentColor = DarkTeal
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.colorScheme.primary,
+            headlineContentColor = MaterialTheme.colorScheme.primary,
+            todayContentColor = MaterialTheme.colorScheme.primary,
+            todayDateBorderColor = MaterialTheme.colorScheme.primary,
+            selectedDayContainerColor = MaterialTheme.colorScheme.primary,
+            selectedDayContentColor = Color.Black,
+            dayContentColor = MaterialTheme.colorScheme.onSurface,
+            weekdayContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            navigationContentColor = MaterialTheme.colorScheme.primary
         )
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },

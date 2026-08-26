@@ -12,6 +12,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -195,7 +196,7 @@ fun HomeScreen(
     }
 
     Scaffold(
-        containerColor = LightCanvas,
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             when {
                 selectedTaskForWarranty != null -> {
@@ -409,7 +410,7 @@ fun HomeScreen(
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .background(LightCanvas)
+                                            .background(MaterialTheme.colorScheme.background)
                                             .zIndex(1f)
                                             .padding(horizontal = 20.dp)
                                             .padding(top = 16.dp, bottom = 8.dp)
@@ -441,7 +442,7 @@ fun HomeScreen(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .background(LightCanvas)
+                                        .background(MaterialTheme.colorScheme.background)
                                         .zIndex(1f)
                                         .padding(bottom = 8.dp)
                                 ) {
@@ -524,7 +525,7 @@ fun HomeScreen(
                                                 text = if (lastChance.isNotEmpty()) "Last Chance Returns" else "Status Update",
                                                 fontSize = 16.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = TextDarkGrey,
+                                                color = MaterialTheme.colorScheme.onSurface,
                                                 modifier = Modifier.padding(horizontal = 20.dp)
                                             )
                                         }
@@ -551,8 +552,8 @@ fun HomeScreen(
                                                     Box(modifier = Modifier.padding(horizontal = 20.dp)) {
                                                         Card(
                                                             shape = RoundedCornerShape(16.dp),
-                                                            colors = CardDefaults.cardColors(containerColor = MintAccent.copy(alpha = 0.1f)),
-                                                            border = BorderStroke(1.dp, DarkTeal.copy(alpha = 0.12f)),
+                                                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
+                                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
                                                             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                                                             modifier = Modifier.fillMaxWidth()
                                                         ) {
@@ -561,15 +562,15 @@ fun HomeScreen(
                                                                 verticalAlignment = Alignment.Top,
                                                                 horizontalArrangement = Arrangement.spacedBy(16.dp)
                                                             ) {
-                                                                Surface(modifier = Modifier.size(40.dp), shape = CircleShape, color = MintAccent.copy(alpha = 0.2f)) {
+                                                                Surface(modifier = Modifier.size(40.dp), shape = CircleShape, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)) {
                                                                     Box(contentAlignment = Alignment.Center) {
-                                                                        Icon(imageVector = Icons.Default.CheckCircle, contentDescription = null, tint = DarkTeal, modifier = Modifier.size(20.dp))
+                                                                        Icon(imageVector = Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                                                                     }
                                                                 }
                                                                 Text(
                                                                     text = buildAnnotatedString {
-                                                                        val bodyStyle = SpanStyle(color = Color(0xFF374151))
-                                                                        val highlightStyle = SpanStyle(color = DarkTeal, fontWeight = FontWeight.SemiBold)
+                                                                        val bodyStyle = SpanStyle(color = MaterialTheme.colorScheme.onSurface)
+                                                                        val highlightStyle = SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                                                                         withStyle(bodyStyle) { append("You’re all set with a ") }
                                                                         withStyle(highlightStyle) { append("comfortable return window") }
                                                                         withStyle(bodyStyle) { append(". We’ll remind you starting ") }
@@ -648,7 +649,7 @@ fun HomeScreen(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .background(LightCanvas)
+                                        .background(MaterialTheme.colorScheme.background)
                                         .padding(horizontal = 20.dp)
                                         .padding(top = 16.dp, bottom = 8.dp),
                                     verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -656,23 +657,23 @@ fun HomeScreen(
                                     OutlinedTextField(
                                         value = searchQuery,
                                         onValueChange = { viewModel.updateSearchQuery(it) },
-                                        placeholder = { Text("Search by item or merchant...", color = TextMutedGrey) },
+                                        placeholder = { Text("Search by item or merchant...", color = MaterialTheme.colorScheme.onSurfaceVariant) },
                                         modifier = Modifier.fillMaxWidth(),
                                         shape = RoundedCornerShape(16.dp),
                                         singleLine = true,
-                                        leadingIcon = { Icon(Icons.Default.Search, null, tint = DarkTeal) },
+                                        leadingIcon = { Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.primary) },
                                         trailingIcon = {
                                             if (searchQuery.isNotEmpty()) {
                                                 IconButton(onClick = { viewModel.updateSearchQuery("") }) {
-                                                    Icon(Icons.Default.Close, null, tint = TextMutedGrey)
+                                                    Icon(Icons.Default.Close, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                                                 }
                                             }
                                         },
                                         colors = OutlinedTextFieldDefaults.colors(
-                                            focusedBorderColor = DarkTeal,
-                                            unfocusedBorderColor = Color.Black.copy(alpha = 0.05f),
-                                            focusedContainerColor = Color.White,
-                                            unfocusedContainerColor = Color.White
+                                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                            unfocusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
+                                            focusedContainerColor = MaterialTheme.colorScheme.surface,
+                                            unfocusedContainerColor = MaterialTheme.colorScheme.surface
                                         )
                                     )
 
@@ -682,7 +683,7 @@ fun HomeScreen(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         modifier = Modifier
-                                            .horizontalFadingEdges(typeFilterState, edgeColor = LightCanvas)
+                                            .horizontalFadingEdges(typeFilterState, edgeColor = MaterialTheme.colorScheme.background)
                                             .horizontalScrollbar(typeFilterState)
                                     ) {
                                         item {
@@ -691,13 +692,13 @@ fun HomeScreen(
                                                 onClick = { viewModel.updateTaskTypeFilter("Returns"); viewModel.updateCategoryFilter("All") },
                                                 label = { Text("⏱️ Returnable ($returnsCount)") },
                                                 colors = FilterChipDefaults.filterChipColors(
-                                                    selectedContainerColor = DarkTeal.copy(alpha = 0.1f),
-                                                    selectedLabelColor = DarkTeal,
-                                                    containerColor = Color.White,
-                                                    labelColor = TextMutedGrey
+                                                    selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                                                    selectedLabelColor = MaterialTheme.colorScheme.primary,
+                                                    containerColor = MaterialTheme.colorScheme.surface,
+                                                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant
                                                 ),
                                                 border = FilterChipDefaults.filterChipBorder(
-                                                    borderColor = if (selectedTypeFilter == "Returns") DarkTeal else Color.Black.copy(alpha = 0.05f),
+                                                    borderColor = if (selectedTypeFilter == "Returns") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
                                                     enabled = true,
                                                     selected = selectedTypeFilter == "Returns",
                                                     borderWidth = 1.dp
@@ -712,13 +713,13 @@ fun HomeScreen(
                                                 onClick = { viewModel.updateTaskTypeFilter("Warranties"); viewModel.updateCategoryFilter("All") },
                                                 label = { Text("🛡️ Warranties ($warrantiesCount)") },
                                                 colors = FilterChipDefaults.filterChipColors(
-                                                    selectedContainerColor = DarkTeal.copy(alpha = 0.1f),
-                                                    selectedLabelColor = DarkTeal,
-                                                    containerColor = Color.White,
-                                                    labelColor = TextMutedGrey
+                                                    selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                                                    selectedLabelColor = MaterialTheme.colorScheme.primary,
+                                                    containerColor = MaterialTheme.colorScheme.surface,
+                                                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant
                                                 ),
                                                 border = FilterChipDefaults.filterChipBorder(
-                                                    borderColor = if (selectedTypeFilter == "Warranties") DarkTeal else Color.Black.copy(alpha = 0.05f),
+                                                    borderColor = if (selectedTypeFilter == "Warranties") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
                                                     enabled = true,
                                                     selected = selectedTypeFilter == "Warranties",
                                                     borderWidth = 1.dp
@@ -733,13 +734,13 @@ fun HomeScreen(
                                                 onClick = { viewModel.updateTaskTypeFilter("Archive"); viewModel.updateCategoryFilter("All") },
                                                 label = { Text("📦 Archive ($archiveCount)") },
                                                 colors = FilterChipDefaults.filterChipColors(
-                                                    selectedContainerColor = DarkTeal.copy(alpha = 0.1f),
-                                                    selectedLabelColor = DarkTeal,
-                                                    containerColor = Color.White,
-                                                    labelColor = TextMutedGrey
+                                                    selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                                                    selectedLabelColor = MaterialTheme.colorScheme.primary,
+                                                    containerColor = MaterialTheme.colorScheme.surface,
+                                                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant
                                                 ),
                                                 border = FilterChipDefaults.filterChipBorder(
-                                                    borderColor = if (selectedTypeFilter == "Archive") DarkTeal else Color.Black.copy(alpha = 0.05f),
+                                                    borderColor = if (selectedTypeFilter == "Archive") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
                                                     enabled = true,
                                                     selected = selectedTypeFilter == "Archive",
                                                     borderWidth = 1.dp
@@ -755,7 +756,7 @@ fun HomeScreen(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         modifier = Modifier
-                                            .horizontalFadingEdges(categoryFilterState, edgeColor = LightCanvas)
+                                            .horizontalFadingEdges(categoryFilterState, edgeColor = MaterialTheme.colorScheme.background)
                                             .horizontalScrollbar(categoryFilterState)
                                     ) {
                                         items(categories) { category ->
@@ -770,13 +771,13 @@ fun HomeScreen(
                                                 onClick = { viewModel.updateCategoryFilter(category) },
                                                 label = { Text("$category ($count)") },
                                                 colors = FilterChipDefaults.filterChipColors(
-                                                    selectedContainerColor = DarkTeal,
-                                                    selectedLabelColor = Color.White,
-                                                    containerColor = Color.White,
-                                                    labelColor = TextMutedGrey
+                                                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                                    selectedLabelColor = if (isSystemInDarkTheme()) Color.Black else Color.White,
+                                                    containerColor = MaterialTheme.colorScheme.surface,
+                                                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant
                                                 ),
                                                 border = FilterChipDefaults.filterChipBorder(
-                                                    borderColor = if (selectedCategory == category) DarkTeal else Color.Black.copy(alpha = 0.05f),
+                                                    borderColor = if (selectedCategory == category) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
                                                     enabled = true,
                                                     selected = selectedCategory == category,
                                                     borderWidth = 1.dp
@@ -876,8 +877,8 @@ fun StorePolicyShortcutCard(
     Card(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Color.Black.copy(alpha = 0.05f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = modifier.fillMaxWidth()
     ) {
@@ -889,7 +890,7 @@ fun StorePolicyShortcutCard(
             Surface(
                 modifier = Modifier.size(44.dp),
                 shape = CircleShape,
-                color = DarkTeal.copy(alpha = 0.05f)
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.05f)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text("🏪", fontSize = 20.sp)
@@ -901,12 +902,12 @@ fun StorePolicyShortcutCard(
                     text = "Know Before You Buy",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = TextDarkGrey
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = "Look up return windows & restocking fees for 100+ major retailers instantly.",
                     fontSize = 12.sp,
-                    color = TextMutedGrey,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 16.sp
                 )
             }
@@ -914,7 +915,7 @@ fun StorePolicyShortcutCard(
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
                 contentDescription = null,
-                tint = TextMutedGrey.copy(alpha = 0.5f),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                 modifier = Modifier.size(14.dp)
             )
         }
@@ -932,8 +933,8 @@ fun WarrantiesSummaryPill(
             .fillMaxWidth()
             .clickable { onClick() },
         shape = RoundedCornerShape(12.dp),
-        color = DarkTeal.copy(alpha = 0.05f),
-        border = androidx.compose.foundation.BorderStroke(1.dp, DarkTeal.copy(alpha = 0.1f))
+        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.05f),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -946,13 +947,13 @@ fun WarrantiesSummaryPill(
                     text = "$count Active ${if (count == 1) "Warranty" else "Warranties"}",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
-                    color = DarkTeal
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
                 contentDescription = null,
-                tint = DarkTeal.copy(alpha = 0.3f),
+                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
                 modifier = Modifier.size(12.dp)
             )
         }
@@ -970,8 +971,8 @@ fun DashboardQuickActions(
             onClick = onManualClick,
             modifier = Modifier.weight(1f).height(48.dp),
             shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkTeal),
-            border = androidx.compose.foundation.BorderStroke(1.dp, DarkTeal.copy(alpha = 0.2f))
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
         ) {
             Icon(Icons.Default.Add, null, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(6.dp))
@@ -981,8 +982,8 @@ fun DashboardQuickActions(
             onClick = onImportClick,
             modifier = Modifier.weight(1f).height(48.dp),
             shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = DarkTeal),
-            border = androidx.compose.foundation.BorderStroke(1.dp, DarkTeal.copy(alpha = 0.2f))
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
         ) {
             Icon(Icons.Default.FileDownload, null, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(6.dp))
@@ -1021,7 +1022,7 @@ fun FinancialSummaryHero(
 
     Card(
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = DarkTeal),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(24.dp)) {
@@ -1031,10 +1032,10 @@ fun FinancialSummaryHero(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    Text("Pending Returns", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                    Text("$" + String.format(Locale.US, "%.2f", pendingValue), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    Text("Pending Returns", color = (if (isSystemInDarkTheme()) Color.Black else Color.White).copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Text("$" + String.format(Locale.US, "%.2f", pendingValue), color = if (isSystemInDarkTheme()) Color.Black else Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                 }
-                Box(modifier = Modifier.width(1.dp).height(40.dp).background(Color.White.copy(alpha = 0.2f)))
+                Box(modifier = Modifier.width(1.dp).height(40.dp).background((if (isSystemInDarkTheme()) Color.Black else Color.White).copy(alpha = 0.2f)))
                 Column(
                     horizontalAlignment = Alignment.End,
                     modifier = Modifier.clickable {
@@ -1045,33 +1046,33 @@ fun FinancialSummaryHero(
                         }
                     }
                 ) {
-                    Text(timeframeLabel, color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                    Text("$" + String.format(Locale.US, "%.2f", recoveredValue), color = MintAccent, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    Text(timeframeLabel, color = (if (isSystemInDarkTheme()) Color.Black else Color.White).copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Text("$" + String.format(Locale.US, "%.2f", recoveredValue), color = if (isSystemInDarkTheme()) MaterialTheme.colorScheme.background else MintAccent, fontSize = 28.sp, fontWeight = FontWeight.Bold)
                 }
             }
             
             if (daysUntilNext != null) {
                 Spacer(modifier = Modifier.height(16.dp))
-                HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
+                HorizontalDivider(color = (if (isSystemInDarkTheme()) Color.Black else Color.White).copy(alpha = 0.1f))
                 Spacer(modifier = Modifier.height(16.dp))
                 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Default.Timer,
                         contentDescription = null,
-                        tint = if (daysUntilNext <= remindersDaysBefore) Color(0xFFE5395A) else MintAccent,
-                        modifier = Modifier.size(16.dp)
+                        tint = if (daysUntilNext <= remindersDaysBefore) Color(0xFFE11D48) else (if (isSystemInDarkTheme()) Color.Black else MintAccent),
+                        modifier = Modifier.size(30.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "Next Deadline: ",
-                        color = Color.White.copy(alpha = 0.7f),
+                        color = (if (isSystemInDarkTheme()) Color.Black else Color.White).copy(alpha = 0.7f),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium
                     )
                     Text(
                         text = if (daysUntilNext == 0) "Today!" else "$daysUntilNext ${if (daysUntilNext == 1) "Day" else "Days"} Left",
-                        color = if (daysUntilNext <= remindersDaysBefore) Color(0xFFE5395A) else Color.White,
+                        color = if (isSystemInDarkTheme()) Color.Black else Color.White,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -1095,19 +1096,19 @@ fun EmptyStateContent(
         Box(
             modifier = Modifier
                 .size(100.dp)
-                .background(MintAccent.copy(alpha = 0.2f), CircleShape),
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.2f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Box(
                 modifier = Modifier
                     .size(70.dp)
-                    .background(DarkTeal, CircleShape),
+                    .background(MaterialTheme.colorScheme.primary, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ReceiptLong,
                     contentDescription = null,
-                    tint = MintAccent,
+                    tint = if (isSystemInDarkTheme()) Color.Black else MintAccent,
                     modifier = Modifier.size(36.dp)
                 )
             }
@@ -1121,13 +1122,13 @@ fun EmptyStateContent(
                 text = "No Receipts Tracked Yet",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
-                color = DarkTeal,
+                color = MaterialTheme.colorScheme.primary,
                 textAlign = TextAlign.Center
             )
             Text(
                 text = "Snap a photo of your latest store receipt. We'll automatically detect items, parse return policies, and set deadline reminders.",
                 fontSize = 14.sp,
-                color = TextMutedGrey,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 lineHeight = 20.sp,
                 modifier = Modifier.padding(horizontal = 16.dp)
@@ -1136,8 +1137,8 @@ fun EmptyStateContent(
 
         Card(
             shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color.Black.copy(alpha = 0.05f)),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -1157,15 +1158,14 @@ fun EmptyStateContent(
                 .fillMaxWidth()
                 .height(56.dp),
             shape = RoundedCornerShape(24.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = DarkTeal)
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = Color.Black)
         ) {
             Icon(Icons.Default.PhotoCamera, contentDescription = null)
             Spacer(modifier = Modifier.width(12.dp))
             Text(
                 text = "Scan Your First Receipt",
                 fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
+                fontWeight = FontWeight.Bold
             )
         }
 
@@ -1185,12 +1185,12 @@ private fun GuideStep(icon: String, title: String, description: String) {
                 text = title,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
-                color = TextDarkGrey
+                color = MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = description,
                 fontSize = 13.sp,
-                color = TextMutedGrey
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -1378,8 +1378,8 @@ fun FreeTierUsageCard(
     Card(
         onClick = if (trackedItem == null) onScanClick else ({}),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, if (trackedItem == null) DarkTeal.copy(alpha = 0.1f) else Color.Red.copy(alpha = 0.1f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, if (trackedItem == null) MaterialTheme.colorScheme.primary.copy(alpha = 0.1f) else Color.Red.copy(alpha = 0.1f)),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
@@ -1392,12 +1392,12 @@ fun FreeTierUsageCard(
                     text = "FREE TRACKING SLOT",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = DarkTeal,
+                    color = MaterialTheme.colorScheme.primary,
                     letterSpacing = 1.sp
                 )
                 
                 Surface(
-                    color = if (trackedItem == null) MintAccent.copy(alpha = 0.15f) else Color.Red.copy(alpha = 0.1f),
+                    color = if (trackedItem == null) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f) else Color.Red.copy(alpha = 0.1f),
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Text(
@@ -1405,7 +1405,7 @@ fun FreeTierUsageCard(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (trackedItem == null) DarkTeal else Color.Red
+                        color = if (trackedItem == null) MaterialTheme.colorScheme.primary else Color.Red
                     )
                 }
             }
@@ -1416,7 +1416,7 @@ fun FreeTierUsageCard(
                 Box(
                     modifier = Modifier
                         .size(40.dp)
-                        .background(if (trackedItem == null) MintAccent.copy(alpha = 0.15f) else Color.LightGray.copy(alpha = 0.2f), CircleShape),
+                        .background(if (trackedItem == null) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f) else Color.LightGray.copy(alpha = 0.2f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(if (trackedItem == null) "🔓" else "🔒", fontSize = 18.sp)
@@ -1429,14 +1429,14 @@ fun FreeTierUsageCard(
                         text = trackedItem?.itemName ?: "Track Your First Item",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TextDarkGrey,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
                     Text(
                         text = if (trackedItem == null) "You have 1 free tracking slot." else "Delete this item to track another.",
                         fontSize = 12.sp,
-                        color = TextMutedGrey
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -1446,7 +1446,7 @@ fun FreeTierUsageCard(
                 Button(
                     onClick = onUpgradeClick,
                     modifier = Modifier.fillMaxWidth().height(44.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = DarkTeal),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = Color.Black),
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Text("Unlock Unlimited tracking", fontSize = 14.sp, fontWeight = FontWeight.Bold)

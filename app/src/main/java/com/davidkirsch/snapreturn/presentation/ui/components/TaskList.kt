@@ -5,6 +5,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -29,7 +30,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.davidkirsch.snapreturn.domain.model.ReceiptItem
 import kotlinx.coroutines.launch
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
@@ -68,7 +71,7 @@ fun TaskListSection(
             ) {
                 Text(
                     text = "No upcoming return deadlines.\nScan a receipt to get started!",
-                    color = Color(0xFF154E56).copy(alpha = 0.6f),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
                     fontSize = 15.sp,
                     textAlign = TextAlign.Center,
                     lineHeight = 22.sp,
@@ -119,7 +122,14 @@ fun ReceiptItem.toUiModel(currentDate: LocalDate, remindersDaysBefore: Int = 3, 
     }
 
     val deadlineFormatter = DateTimeFormatter.ofPattern("MMM dd")
-    val dateStr = this.returnDeadlineDate.format(deadlineFormatter)
+    val dateStr = if (this.isReturned && this.returnedAt != null) {
+        Instant.ofEpochMilli(this.returnedAt)
+            .atZone(ZoneId.systemDefault())
+            .toLocalDate()
+            .format(deadlineFormatter)
+    } else {
+        this.returnDeadlineDate.format(deadlineFormatter)
+    }
 
     val priceText = "$${String.format(java.util.Locale.US, "%.2f", this.totalPrice)}"
 
@@ -352,7 +362,7 @@ fun SwipeableTaskItem(
                 modifier = Modifier
                     .fillMaxWidth()
                     .matchParentSize()
-                    .background(Color(0xFF154E56), shape = RoundedCornerShape(20.dp))
+                    .background(MaterialTheme.colorScheme.primary, shape = RoundedCornerShape(20.dp))
                     .padding(horizontal = 24.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
@@ -360,12 +370,12 @@ fun SwipeableTaskItem(
                     Icon(
                         imageVector = Icons.Default.Edit,
                         contentDescription = "Edit",
-                        tint = Color.White,
+                        tint = if (isSystemInDarkTheme()) Color.Black else Color.White,
                         modifier = Modifier.size(28.dp)
                     )
                     Text(
                         text = "swipe right to edit",
-                        color = Color.White,
+                        color = if (isSystemInDarkTheme()) Color.Black else Color.White,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -436,8 +446,10 @@ fun TaskListItem(
     Surface(
         onClick = onTaskClick,
         shape = cardShape,
-        color = if (isLocked) Color(0xFFF3F4F6) else Color.White,
-        border = androidx.compose.foundation.BorderStroke(1.dp, if (isLocked) Color.Black.copy(alpha = 0.02f) else Color.Black.copy(alpha = 0.05f)),
+        color = if (isLocked) {
+            if (isSystemInDarkTheme()) Color.DarkGray.copy(alpha = 0.2f) else Color(0xFFF3F4F6)
+        } else MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)),
         shadowElevation = if (isLocked) 0.dp else 1.dp,
         modifier = modifier.fillMaxWidth()
     ) {
@@ -449,14 +461,14 @@ fun TaskListItem(
             ) {
                 if (task.merchantName != null) {
                     Surface(
-                        color = if (isLocked) Color.LightGray.copy(alpha = 0.2f) else Color(0xFF80E8B8).copy(alpha = 0.1f),
+                        color = if (isLocked) Color.LightGray.copy(alpha = 0.2f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
                         shape = RoundedCornerShape(4.dp)
                     ) {
                         Text(
                             text = task.merchantName,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (isLocked) Color.Gray else Color(0xFF154E56),
+                            color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.primary,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
@@ -472,7 +484,7 @@ fun TaskListItem(
                         text = task.title,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = if (isLocked) Color.Gray else Color(0xFF111827),
+                        color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
@@ -480,7 +492,7 @@ fun TaskListItem(
                     Text(
                         text = task.amount,
                         fontWeight = FontWeight.ExtraBold,
-                        color = if (isLocked) Color.Gray else Color(0xFF154E56),
+                        color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.primary,
                         style = MaterialTheme.typography.titleMedium
                     )
                 }
@@ -499,7 +511,7 @@ fun TaskListItem(
                     fontWeight = FontWeight.Medium,
                     color = if (isLocked) Color.Gray else if (task.isOverdue) Color(0xFFE11D48) else if (task.status == "Returned") Color(
                         0xFF00B259
-                    ) else Color(0xFF6B7280)
+                    ) else MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 if (task.hasWarranty && task.warrantyStatus != null) {
@@ -516,7 +528,7 @@ fun TaskListItem(
                                 text = if (isLocked) "Premium required for warranty tracking" else task.warrantyStatus,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isLocked) Color.Gray else if (task.warrantyStatus.startsWith("Active")) Color(0xFF154E56) else Color(0xFF6B7280)
+                                color = if (isLocked) Color.Gray else if (task.warrantyStatus.startsWith("Active")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         
@@ -524,7 +536,7 @@ fun TaskListItem(
                             Text(
                                 text = "(${task.warrantyDate})",
                                 fontSize = 11.sp,
-                                color = Color(0xFF6B7280)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }

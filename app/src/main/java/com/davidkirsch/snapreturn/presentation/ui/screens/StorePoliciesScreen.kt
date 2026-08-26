@@ -31,7 +31,8 @@ import com.davidkirsch.snapreturn.presentation.ui.components.PaywallBottomSheet
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.StorePoliciesViewModel
 import com.davidkirsch.snapreturn.presentation.utils.horizontalFadingEdges
 import com.davidkirsch.snapreturn.presentation.utils.horizontalScrollbar
-import com.davidkirsch.snapreturn.ui.theme.*
+import com.davidkirsch.snapreturn.ui.theme.PrimaryEmerald
+import com.davidkirsch.snapreturn.ui.theme.SnapReturnTheme
 import com.davidkirsch.snapreturn.R
 
 @Composable
@@ -52,7 +53,7 @@ fun StorePoliciesScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(LightCanvas)
+            .background(MaterialTheme.colorScheme.background)
             .padding(horizontal = 20.dp)
     ) {
         // Header
@@ -66,7 +67,7 @@ fun StorePoliciesScreen(
                 text = "Instant return windows & rules",
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = TextDarkGrey,
+                color = MaterialTheme.colorScheme.primary,
             )
             
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -74,7 +75,7 @@ fun StorePoliciesScreen(
                     CircularProgressIndicator(
                         modifier = Modifier.size(16.dp),
                         strokeWidth = 2.dp,
-                        color = DarkTeal
+                        color = MaterialTheme.colorScheme.primary
                     )
                 } else {
                     IconButton(
@@ -84,7 +85,7 @@ fun StorePoliciesScreen(
                         Icon(
                             imageVector = Icons.Default.Refresh,
                             contentDescription = "Refresh Policies",
-                            tint = DarkTeal,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -98,23 +99,25 @@ fun StorePoliciesScreen(
         OutlinedTextField(
             value = searchQuery,
             onValueChange = { viewModel.onSearchQueryChanged(it) },
-            placeholder = { Text("Search stores...", color = TextMutedGrey) },
+            placeholder = { Text("Search stores...", color = MaterialTheme.colorScheme.onSurfaceVariant) },
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
             singleLine = true,
-            leadingIcon = { Icon(Icons.Default.Search, null, tint = DarkTeal) },
+            leadingIcon = { Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.primary) },
             trailingIcon = {
                 if (searchQuery.isNotEmpty()) {
                     IconButton(onClick = { viewModel.onSearchQueryChanged("") }) {
-                        Icon(Icons.Default.Close, null, tint = TextMutedGrey)
+                        Icon(Icons.Default.Close, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             },
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = DarkTeal,
-                unfocusedBorderColor = Color(0xFFE5E7EB),
-                focusedContainerColor = Color.White,
-                unfocusedContainerColor = Color.White
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                unfocusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f),
+                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                unfocusedTextColor = MaterialTheme.colorScheme.onSurface
             )
         )
 
@@ -127,7 +130,7 @@ fun StorePoliciesScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(bottom = 8.dp),
             modifier = Modifier
-                .horizontalFadingEdges(categoryScrollState, edgeColor = LightCanvas)
+                .horizontalFadingEdges(categoryScrollState, edgeColor = MaterialTheme.colorScheme.background)
                 .horizontalScrollbar(categoryScrollState, bottomPadding = 4.dp)
         ) {
             items(categories) { category ->
@@ -136,13 +139,13 @@ fun StorePoliciesScreen(
                     onClick = { viewModel.onCategorySelected(category) },
                     label = { Text(category) },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = DarkTeal,
-                        selectedLabelColor = Color.White,
-                        containerColor = Color.White,
-                        labelColor = TextMutedGrey
+                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                        selectedLabelColor = Color.Black,
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        labelColor = MaterialTheme.colorScheme.onSurfaceVariant
                     ),
                     border = FilterChipDefaults.filterChipBorder(
-                        borderColor = if (selectedCategory == category) DarkTeal else Color(0xFFE5E7EB),
+                        borderColor = if (selectedCategory == category) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f),
                         enabled = true,
                         selected = selectedCategory == category,
                         borderWidth = 1.dp
@@ -200,8 +203,8 @@ fun PolicyCard(
             .fillMaxWidth()
             .clickable(enabled = !isSubscribed) { onLockedClick() },
         shape = RoundedCornerShape(16.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, Color(0xFFE5E7EB))
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             // Header Row
@@ -215,23 +218,23 @@ fun PolicyCard(
                         text = policy.storeName,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        color = TextDarkGrey
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = policy.category,
                         fontSize = 12.sp,
-                        color = TextMutedGrey
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 
                 // Return Window Badge
                 Surface(
-                    color = if (isSubscribed) DarkTeal else Color.LightGray.copy(alpha = 0.3f),
+                    color = if (isSubscribed) MaterialTheme.colorScheme.primary else Color.LightGray.copy(alpha = 0.3f),
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Text(
                         text = if (isSubscribed) policy.windowDisplay else "Locked",
-                        color = if (isSubscribed) Color.White else TextMutedGrey,
+                        color = if (isSubscribed) Color.Black else MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier
@@ -253,7 +256,7 @@ fun PolicyCard(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(if (isSubscribed) Color(0xFFFEF3C7) else Color.LightGray.copy(alpha = 0.1f), RoundedCornerShape(8.dp))
+                                .background(if (isSubscribed) Color(0xFFFEF3C7) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f), RoundedCornerShape(8.dp))
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -261,13 +264,13 @@ fun PolicyCard(
                             Icon(
                                 Icons.Default.Warning,
                                 contentDescription = null,
-                                tint = if (isSubscribed) Color(0xFF92400E) else Color.Gray.copy(alpha = 0.5f),
+                                tint = if (isSubscribed) Color(0xFF92400E) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
                                 text = if (isSubscribed) policy.restockingFeeAlert ?: "" else "Restocking fee info locked",
                                 fontSize = 12.sp,
-                                color = if (isSubscribed) Color(0xFF92400E) else Color.Gray.copy(alpha = 0.5f),
+                                color = if (isSubscribed) Color(0xFF92400E) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                                 fontWeight = FontWeight.Medium
                             )
                         }
@@ -294,7 +297,7 @@ fun PolicyCard(
                     if (isSubscribed && !policy.holidayExtensionNote.isNullOrBlank()) {
                         Spacer(modifier = Modifier.height(12.dp))
                         Surface(
-                            color = Color(0xFFF3F4F6),
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -306,13 +309,13 @@ fun PolicyCard(
                                 Icon(
                                     imageVector = Icons.Default.Event,
                                     contentDescription = null,
-                                    tint = Color(0xFF4B5563),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
                                     text = policy.holidayExtensionNote,
                                     fontSize = 12.sp,
-                                    color = Color(0xFF4B5563),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     fontWeight = FontWeight.Medium
                                 )
                             }
@@ -334,14 +337,14 @@ fun PolicyCard(
                             Icon(
                                 imageVector = Icons.Default.Lock,
                                 contentDescription = null,
-                                tint = DarkTeal,
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(24.dp)
                             )
                             Text(
                                 text = "Premium Feature",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = DarkTeal
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                     }
@@ -360,14 +363,14 @@ fun PolicyCard(
                     Icons.Default.PhotoCamera,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
-                    tint = DarkTeal
+                    tint = MaterialTheme.colorScheme.primary
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "Scan ${policy.storeName} Receipt",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
-                    color = DarkTeal
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
         }
@@ -383,13 +386,13 @@ fun RuleItem(text: String, isLocked: Boolean = false) {
         Icon(
             imageVector = if (isLocked) Icons.Default.Lock else Icons.Default.Check,
             contentDescription = null,
-            tint = if (isLocked) Color.Gray.copy(alpha = 0.5f) else PrimaryEmerald,
+            tint = if (isLocked) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f) else PrimaryEmerald,
             modifier = Modifier.size(14.dp)
         )
         Text(
             text = text,
             fontSize = 13.sp,
-            color = if (isLocked) Color.Gray.copy(alpha = 0.5f) else TextDarkGrey
+            color = if (isLocked) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f) else MaterialTheme.colorScheme.onSurface
         )
     }
 }
@@ -401,8 +404,8 @@ fun EmptySearchState(onScanClick: () -> Unit) {
             .fillMaxWidth()
             .padding(vertical = 32.dp),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        border = BorderStroke(1.dp, Color(0xFFE5E7EB))
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
     ) {
         Column(
             modifier = Modifier.padding(24.dp),
@@ -412,13 +415,13 @@ fun EmptySearchState(onScanClick: () -> Unit) {
             Box(
                 modifier = Modifier
                     .size(64.dp)
-                    .background(MintAccent.copy(alpha = 0.2f), CircleShape),
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.2f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     Icons.Default.SearchOff,
                     contentDescription = null,
-                    tint = DarkTeal,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(32.dp)
                 )
             }
@@ -427,13 +430,13 @@ fun EmptySearchState(onScanClick: () -> Unit) {
                 text = "Store not listed?",
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
-                color = TextDarkGrey
+                color = MaterialTheme.colorScheme.onSurface
             )
             
             Text(
                 text = "Snap a receipt and AI will extract the policy for you automatically.",
                 fontSize = 14.sp,
-                color = TextMutedGrey,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 lineHeight = 20.sp
             )
@@ -442,7 +445,7 @@ fun EmptySearchState(onScanClick: () -> Unit) {
                 onClick = onScanClick,
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = DarkTeal)
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = Color.Black)
             ) {
                 Icon(Icons.Default.PhotoCamera, null)
                 Spacer(modifier = Modifier.width(8.dp))
@@ -456,7 +459,7 @@ fun EmptySearchState(onScanClick: () -> Unit) {
 @Composable
 fun PreviewPolicyCard() {
     SnapReturnTheme {
-        Box(modifier = Modifier.background(LightCanvas).padding(20.dp)) {
+        Box(modifier = Modifier.background(MaterialTheme.colorScheme.background).padding(20.dp)) {
             PolicyCard(
                 policy = StorePolicy(
                     id = "apple",
@@ -482,7 +485,7 @@ fun PreviewPolicyCard() {
 @Composable
 fun PreviewPolicyCardLocked() {
     SnapReturnTheme {
-        Box(modifier = Modifier.background(LightCanvas).padding(20.dp)) {
+        Box(modifier = Modifier.background(MaterialTheme.colorScheme.background).padding(20.dp)) {
             PolicyCard(
                 policy = StorePolicy(
                     id = "apple",
@@ -508,7 +511,7 @@ fun PreviewPolicyCardLocked() {
 @Composable
 fun PreviewPolicyCardWithAlert() {
     SnapReturnTheme {
-        Box(modifier = Modifier.background(LightCanvas).padding(20.dp)) {
+        Box(modifier = Modifier.background(MaterialTheme.colorScheme.background).padding(20.dp)) {
             PolicyCard(
                 policy = StorePolicy(
                     id = "bestbuy",

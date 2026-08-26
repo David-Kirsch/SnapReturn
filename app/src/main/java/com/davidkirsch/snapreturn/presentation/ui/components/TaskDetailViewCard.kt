@@ -65,25 +65,25 @@ fun TaskDetailViewCard(
         // 1. Item Header Summary
         Surface(
             shape = RoundedCornerShape(20.dp),
-            color = Color.White,
-            border = BorderStroke(1.dp, Color(0xFFE5E7EB)),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(text = task.itemName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = TextDarkGrey)
+                        Text(text = task.itemName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                         Text(
                             text = "${task.merchantName} • Purchased ${task.purchaseDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}",
                             fontSize = 13.sp,
-                            color = TextMutedGrey
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Text(
                         text = "$${String.format(java.util.Locale.US, "%.2f", task.totalPrice)}",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.ExtraBold,
-                        color = DarkTeal
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
             }
@@ -92,8 +92,8 @@ fun TaskDetailViewCard(
         // 2. SMART COVERAGE ADVISOR (Compact Version)
         Surface(
             shape = RoundedCornerShape(20.dp),
-            color = Color.White,
-            border = BorderStroke(1.dp, Color(0xFFE5E7EB)),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
@@ -114,7 +114,7 @@ fun TaskDetailViewCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("🛡️ ACTIVE PROTECTION", fontWeight = FontWeight.ExtraBold, color = DarkTeal, fontSize = 11.sp)
+                    Text("🛡️ ACTIVE PROTECTION", fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary, fontSize = 11.sp)
                     Surface(shape = RoundedCornerShape(6.dp), color = statusColor.copy(alpha = 0.1f)) {
                         Text(
                             text = statusText.uppercase(),
@@ -189,7 +189,7 @@ fun TaskDetailViewCard(
                     Button(
                         onClick = { onViewWarranty(task) },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = DarkTeal.copy(alpha = 0.08f), contentColor = DarkTeal),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f), contentColor = MaterialTheme.colorScheme.primary),
                         shape = RoundedCornerShape(12.dp),
                         elevation = null
                     ) {
@@ -202,8 +202,8 @@ fun TaskDetailViewCard(
         // 3. Item Metadata & Notes
         Surface(
             shape = RoundedCornerShape(20.dp),
-            color = Color.White,
-            border = BorderStroke(1.dp, Color(0xFFE5E7EB)),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -215,12 +215,12 @@ fun TaskDetailViewCard(
                 }
                 
                 Column {
-                    Text("Notes / Instructions", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = TextMutedGrey)
+                    Text("Notes / Instructions", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = task.notes ?: "No additional notes for this item.",
                         fontSize = 14.sp,
-                        color = TextDarkGrey,
+                        color = MaterialTheme.colorScheme.onSurface,
                         lineHeight = 20.sp
                     )
                 }
@@ -231,12 +231,12 @@ fun TaskDetailViewCard(
         if (task.imageUri != null || barcodeBitmap != null) {
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = Color.White,
-                border = BorderStroke(1.dp, Color(0xFFE5E7EB)),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text("PROOF OF PURCHASE", fontWeight = FontWeight.ExtraBold, color = DarkTeal, fontSize = 11.sp)
+                    Text("PROOF OF PURCHASE", fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary, fontSize = 11.sp)
                     
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         task.imageUri?.let { uri ->
@@ -245,7 +245,7 @@ fun TaskDetailViewCard(
                                     .weight(1f)
                                     .height(100.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(LightCanvas)
+                                    .background(MaterialTheme.colorScheme.background)
                                     .clickable { showFullImage = true }
                             ) {
                                 AsyncImage(
@@ -270,8 +270,8 @@ fun TaskDetailViewCard(
                                     .weight(1f)
                                     .height(100.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(Color.White)
-                                    .border(1.dp, LightCanvas, RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.surface)
+                                    .border(1.dp, MaterialTheme.colorScheme.background, RoundedCornerShape(12.dp))
                                     .clickable { showFullBarcode = true }
                                     .padding(8.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -284,7 +284,7 @@ fun TaskDetailViewCard(
                                     contentScale = ContentScale.FillBounds,
                                     filterQuality = FilterQuality.None
                                 )
-                                Text(task.barcodeValue ?: "", fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = TextMutedGrey)
+                                Text(task.barcodeValue ?: "", fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
@@ -298,7 +298,10 @@ fun TaskDetailViewCard(
                 Button(
                     onClick = { onMarkAsReturned(task) },
                     modifier = Modifier.fillMaxWidth().height(56.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = DarkTeal),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = Color.Black
+                    ),
                     shape = RoundedCornerShape(16.dp)
                 ) {
                     Icon(Icons.Default.Check, null)
@@ -309,12 +312,13 @@ fun TaskDetailViewCard(
                 OutlinedButton(
                     onClick = { onRevertReturn(task) },
                     modifier = Modifier.fillMaxWidth().height(56.dp),
-                    border = BorderStroke(1.dp, Color(0xFFE5E7EB)),
-                    shape = RoundedCornerShape(16.dp)
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
                 ) {
-                    Icon(Icons.Default.History, null, tint = TextDarkGrey)
+                    Icon(Icons.Default.History, null, tint = MaterialTheme.colorScheme.onSurface)
                     Spacer(modifier = Modifier.width(12.dp))
-                    Text("Revert to Active", color = TextDarkGrey, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("Revert to Active", color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -352,8 +356,8 @@ private fun CoverageRow(title: String, color: Color, subtitle: String) {
             }
         }
         Column {
-            Text(title, fontWeight = FontWeight.Bold, color = TextDarkGrey, fontSize = 15.sp)
-            Text(subtitle, fontSize = 12.sp, color = TextMutedGrey)
+            Text(title, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp)
+            Text(subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -361,8 +365,8 @@ private fun CoverageRow(title: String, color: Color, subtitle: String) {
 @Composable
 private fun DetailItem(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
-        Text(label.uppercase(), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = TextMutedGrey)
+        Text(label.uppercase(), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(modifier = Modifier.height(2.dp))
-        Text(value, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = TextDarkGrey)
+        Text(value, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
     }
 }
