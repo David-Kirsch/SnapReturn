@@ -357,9 +357,9 @@ fun SettingsScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = Color.Black),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(18.dp), tint = Color.White)
                     Spacer(modifier = Modifier.width(10.dp))
-                    Text("Sync Now", fontWeight = FontWeight.Bold)
+                    Text("Sync Now", fontWeight = FontWeight.Bold, color = Color.White)
                 }
             }
         }
@@ -404,7 +404,7 @@ fun SettingsScreen(
                         ) {
                             Text(
                                 text = "$remindersDaysBefore ${if (remindersDaysBefore == 1) "Day" else "Days"}",
-                                color = Color.Black,
+                                color = Color.White,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)

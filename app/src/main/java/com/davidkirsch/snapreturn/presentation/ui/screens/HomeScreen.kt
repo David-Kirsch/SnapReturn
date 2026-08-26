@@ -1160,12 +1160,13 @@ fun EmptyStateContent(
             shape = RoundedCornerShape(24.dp),
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = Color.Black)
         ) {
-            Icon(Icons.Default.PhotoCamera, contentDescription = null)
+            Icon(Icons.Default.PhotoCamera, contentDescription = null, tint = Color.White)
             Spacer(modifier = Modifier.width(12.dp))
             Text(
                 text = "Scan Your First Receipt",
                 fontSize = 16.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                color = Color.White
             )
         }
 

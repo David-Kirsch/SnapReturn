@@ -4,7 +4,7 @@ import androidx.compose.ui.graphics.Color
 
 // Dark Mode Specific Colors (to match requested look)
 val DarkBackgroundMain = Color(0xFF000000)
-val DarkSurfaceCard = Color(0xFF0A0C0C)
+val DarkSurfaceCard = Color(0xFF383838)
 val DarkAccentTeal = Color(0xFF78B7BB) // Vibrant teal for headers and icons
 val DarkMutedTeal = Color(0xFF5A9CA0)  // Slightly muted teal for sub-headers
 val DarkTextPrimary = Color(0xFFFFFFFF)
