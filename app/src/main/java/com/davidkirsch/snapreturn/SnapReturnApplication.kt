@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import com.davidkirsch.snapreturn.data.local.PreferenceManager
+import com.davidkirsch.snapreturn.data.repository.BillingRepository
 import com.davidkirsch.snapreturn.data.repository.SyncManager
 import com.davidkirsch.snapreturn.presentation.utils.AnalyticsManager
 import com.davidkirsch.snapreturn.presentation.utils.DeadlineReminderWorker
@@ -28,6 +29,9 @@ class SnapReturnApplication : Application(), Configuration.Provider {
     @Inject
     lateinit var analyticsManager: AnalyticsManager
 
+    @Inject
+    lateinit var billingRepository: BillingRepository
+
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
             .setWorkerFactory(workerFactory)
@@ -43,7 +47,10 @@ class SnapReturnApplication : Application(), Configuration.Provider {
         // 2. Start Real-time Cloud Sync
         syncManager.startRealTimeSync()
 
-        // 2. Schedule daily check for expiring return deadlines based on user preference
+        // 3. Initialize Billing connection to ensure background state is accurate
+        billingRepository.startConnection()
+
+        // 4. Schedule daily check for expiring return deadlines based on user preference
         DeadlineReminderWorker.scheduleDaily(
             this, 
             preferenceManager.reminderHour, 

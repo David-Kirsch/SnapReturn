@@ -51,14 +51,21 @@ class NotificationHelper @Inject constructor(
         showDeadlineReminderWithMessage(message)
     }
 
-    fun showDeadlineReminderWithMessage(message: String, title: String = "Return Deadline Approaching") {
-        android.util.Log.d("NotificationHelper", "Preparing notification with message: $message")
-        val intent = Intent(context, MainActivity::class.java).apply {
+    fun showDeadlineReminderWithMessage(
+        message: String, 
+        title: String = "Return Deadline Approaching",
+        notificationId: Int = NOTIFICATION_ID,
+        customIntent: Intent? = null
+    ) {
+        android.util.Log.d("NotificationHelper", "Preparing notification [$notificationId] with message: $message")
+        
+        val intent = customIntent ?: Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
         }
+        
         val pendingIntent: PendingIntent = PendingIntent.getActivity(
-            context, 0, intent,
-            PendingIntent.FLAG_IMMUTABLE
+            context, notificationId, intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
@@ -72,9 +79,9 @@ class NotificationHelper @Inject constructor(
 
         with(NotificationManagerCompat.from(context)) {
             try {
-                android.util.Log.d("NotificationHelper", "Sending notification...")
-                notify(NOTIFICATION_ID, builder.build())
-                android.util.Log.d("NotificationHelper", "Notification sent successfully.")
+                android.util.Log.d("NotificationHelper", "Sending notification $notificationId...")
+                notify(notificationId, builder.build())
+                android.util.Log.d("NotificationHelper", "Notification $notificationId sent successfully.")
             } catch (e: SecurityException) {
                 android.util.Log.e("NotificationHelper", "SecurityException: Missing POST_NOTIFICATIONS permission", e)
             }
