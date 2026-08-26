@@ -30,7 +30,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.davidkirsch.snapreturn.domain.model.ReceiptItem
 import kotlinx.coroutines.launch
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
@@ -120,7 +122,14 @@ fun ReceiptItem.toUiModel(currentDate: LocalDate, remindersDaysBefore: Int = 3, 
     }
 
     val deadlineFormatter = DateTimeFormatter.ofPattern("MMM dd")
-    val dateStr = this.returnDeadlineDate.format(deadlineFormatter)
+    val dateStr = if (this.isReturned && this.returnedAt != null) {
+        Instant.ofEpochMilli(this.returnedAt)
+            .atZone(ZoneId.systemDefault())
+            .toLocalDate()
+            .format(deadlineFormatter)
+    } else {
+        this.returnDeadlineDate.format(deadlineFormatter)
+    }
 
     val priceText = "$${String.format(java.util.Locale.US, "%.2f", this.totalPrice)}"
 

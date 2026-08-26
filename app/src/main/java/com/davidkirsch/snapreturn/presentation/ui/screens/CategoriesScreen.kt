@@ -29,7 +29,9 @@ import com.davidkirsch.snapreturn.presentation.ui.components.SwipeableTaskItem
 import com.davidkirsch.snapreturn.presentation.ui.components.TaskListItem
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.EmptyStateViewModel
 import com.davidkirsch.snapreturn.ui.theme.*
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
@@ -423,7 +425,14 @@ private fun ReceiptItem.toUiModel(currentDate: LocalDate, remindersDaysBefore: I
         notificationCount = if (daysUntil <= 1 && !this.isReturned) 1 else 0,
         isOverdue = daysUntil <= remindersDaysBefore && !this.isReturned,
         merchantName = this.merchantName,
-        deadlineDate = this.returnDeadlineDate.format(DateTimeFormatter.ofPattern("MMM dd")),
+        deadlineDate = if (this.isReturned && this.returnedAt != null) {
+            Instant.ofEpochMilli(this.returnedAt)
+                .atZone(ZoneId.systemDefault())
+                .toLocalDate()
+                .format(DateTimeFormatter.ofPattern("MMM dd"))
+        } else {
+            this.returnDeadlineDate.format(DateTimeFormatter.ofPattern("MMM dd"))
+        },
         hasWarranty = this.hasWarranty,
         warrantyStatus = warrantyStatus,
         warrantyDate = warrantyDateStr
