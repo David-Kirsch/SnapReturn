@@ -1,18 +1,25 @@
 package com.davidkirsch.snapreturn.presentation.utils
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
+import android.os.Build
 import androidx.hilt.work.HiltWorker
 import androidx.work.*
 import com.davidkirsch.snapreturn.data.local.PreferenceManager
+import com.davidkirsch.snapreturn.data.repository.BillingRepository
 import com.davidkirsch.snapreturn.data.repository.ReceiptRepository
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
+import java.util.Calendar
 import java.util.concurrent.TimeUnit
 
 @HiltWorker
@@ -21,10 +28,19 @@ class DeadlineReminderWorker @AssistedInject constructor(
     @Assisted workerParams: WorkerParameters,
     private val repository: ReceiptRepository,
     private val notificationHelper: NotificationHelper,
-    private val preferenceManager: PreferenceManager
+    private val preferenceManager: PreferenceManager,
+    private val billingRepository: BillingRepository
 ) : CoroutineWorker(context, workerParams) {
 
     override suspend fun doWork(): Result {
+        android.util.Log.d("DeadlineReminderWorker", "--- WORKER STARTED (isSubscribed: ${preferenceManager.isSubscribed}) ---")
+        
+        // Give billing connection a moment to finish its initial query if the app just started
+        withTimeoutOrNull(3000) {
+            billingRepository.isSubscribed.first { it }
+        }
+        android.util.Log.d("DeadlineReminderWorker", "Check after billing wait: isSubscribed=${preferenceManager.isSubscribed}")
+
         if (!preferenceManager.remindersEnabled) {
             android.util.Log.d("DeadlineReminderWorker", "Reminders disabled in settings. Skipping.")
             return Result.success()
@@ -58,14 +74,15 @@ class DeadlineReminderWorker @AssistedInject constructor(
         if (expiringItems.isNotEmpty()) {
             val totalCount = expiringItems.size
             
-            val finalMessage = if (totalCount == 1) {
+            val (finalMessage, notificationId) = if (totalCount == 1) {
                 val item = expiringItems.first()
                 val daysLeft = java.time.temporal.ChronoUnit.DAYS.between(today, item.returnDeadlineDate).toInt()
-                when (daysLeft) {
+                val msg = when (daysLeft) {
                     0 -> "Today is the last day to return your ${item.itemName} to ${item.merchantName}."
                     1 -> "Tomorrow is the last day to return your ${item.itemName} to ${item.merchantName}."
                     else -> "$daysLeft days left to return your ${item.itemName} to ${item.merchantName}."
                 }
+                msg to (100000 + (item.id.filter { it.isDigit() }.toIntOrNull() ?: 0))
             } else {
                 // Group items by days remaining
                 val summaryParts = expiringItems
@@ -81,10 +98,11 @@ class DeadlineReminderWorker @AssistedInject constructor(
                     }
                 
                 // Join parts (e.g., "1 item due today, 2 items due in 3 days")
-                summaryParts.joinToString(", ").replaceFirstChar { it.uppercase() } + "!"
+                val msg = summaryParts.joinToString(", ").replaceFirstChar { it.uppercase() } + "!"
+                msg to 100001
             }
 
-            notificationHelper.showDeadlineReminderWithMessage(finalMessage)
+            notificationHelper.showDeadlineReminderWithMessage(finalMessage, notificationId = notificationId)
         }
 
         // --- Warranty Expiry Reminders (Step 5) ---
@@ -107,12 +125,13 @@ class DeadlineReminderWorker @AssistedInject constructor(
         }
 
         if (warrantyExpiringItems.isNotEmpty()) {
-            val warrantyMessage = if (warrantyExpiringItems.size == 1) {
-                "Your ${warrantyExpiringItems.first().itemName} warranty expires in 30 days. Test them now for any defects before coverage ends."
+            val (warrantyMessage, notificationId) = if (warrantyExpiringItems.size == 1) {
+                val item = warrantyExpiringItems.first()
+                "Your ${item.itemName} warranty expires in 30 days. Test them now for any defects before coverage ends." to (200000 + (item.id.filter { it.isDigit() }.toIntOrNull() ?: 0))
             } else {
-                "You have ${warrantyExpiringItems.size} warranties expiring in 30 days. Check your items for any defects now."
+                "You have ${warrantyExpiringItems.size} warranties expiring in 30 days. Check your items for any defects now." to 200001
             }
-            notificationHelper.showDeadlineReminderWithMessage(warrantyMessage, "Warranty Deadline Approaching")
+            notificationHelper.showDeadlineReminderWithMessage(warrantyMessage, "Warranty Deadline Approaching", notificationId = notificationId)
         }
 
         return Result.success()
@@ -121,7 +140,7 @@ class DeadlineReminderWorker @AssistedInject constructor(
     fun String.pluralize(count: Int) = if (count == 1) this else "${this}s"
 
     companion object {
-        private const val WORK_NAME = "DeadlineReminderWork"
+        private const val ACTION_SHOW_REMINDER = "com.davidkirsch.snapreturn.ACTION_SHOW_REMINDER"
 
         /**
          * Enqueues a one-time execution of the worker immediately for testing.
@@ -137,38 +156,67 @@ class DeadlineReminderWorker @AssistedInject constructor(
             }
         }
 
-        fun scheduleDaily(context: Context, hour: Int = 9, minute: Int = 0) {
-            val currentTime = LocalDateTime.now()
-            var targetTime = LocalDateTime.now()
-                .withHour(hour)
-                .withMinute(minute)
-                .withSecond(0)
-                .withNano(0)
+        fun runInTenSeconds(context: Context) {
+            android.util.Log.d("DeadlineReminderWorker", "runInTenSeconds scheduled")
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val intent = Intent(context, ReminderReceiver::class.java).apply {
+                action = ACTION_SHOW_REMINDER
+            }
+            val pendingIntent = PendingIntent.getBroadcast(
+                context, 999, intent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            
+            val triggerTime = System.currentTimeMillis() + 10000
+            
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
+                android.util.Log.w("DeadlineReminderWorker", "Exact alarm permission not granted. Falling back to non-exact.")
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent)
+            } else {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent)
+            }
+            
+            android.widget.Toast.makeText(context, "Closing app in 3s... wait for it!", android.widget.Toast.LENGTH_SHORT).show()
+        }
 
-            // If target time is in the past today, schedule for tomorrow
-            if (targetTime.isBefore(currentTime)) {
-                targetTime = targetTime.plusDays(1)
+        fun scheduleDaily(context: Context, hour: Int = 9, minute: Int = 0) {
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val intent = Intent(context, ReminderReceiver::class.java).apply {
+                action = ACTION_SHOW_REMINDER
+            }
+            val pendingIntent = PendingIntent.getBroadcast(
+                context, 100, intent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
+
+            val calendar = Calendar.getInstance().apply {
+                timeInMillis = System.currentTimeMillis()
+                set(Calendar.HOUR_OF_DAY, hour)
+                set(Calendar.MINUTE, minute)
+                set(Calendar.SECOND, 0)
+                
+                // If the time has already passed today, schedule for tomorrow
+                if (timeInMillis <= System.currentTimeMillis()) {
+                    add(Calendar.DAY_OF_YEAR, 1)
+                }
             }
 
-            val initialDelay = Duration.between(currentTime, targetTime).toMinutes()
+            android.util.Log.d("DeadlineReminderWorker", "Scheduling daily alarm via AlarmManager at $hour:$minute. Target: ${calendar.time}")
 
-            android.util.Log.d("DeadlineReminderWorker", "Scheduling daily work at $hour:$minute. Initial delay: $initialDelay minutes")
-
-            val constraints = Constraints.Builder()
-                .setRequiredNetworkType(NetworkType.NOT_REQUIRED)
-                .build()
-
-            val workRequest = PeriodicWorkRequestBuilder<DeadlineReminderWorker>(1, TimeUnit.DAYS)
-                .setInitialDelay(initialDelay, TimeUnit.MINUTES)
-                .setConstraints(constraints)
-                .addTag("deadline_reminder")
-                .build()
-
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-                WORK_NAME,
-                ExistingPeriodicWorkPolicy.REPLACE, // Use REPLACE to force a complete reset of the timer
-                workRequest
-            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
+                android.util.Log.w("DeadlineReminderWorker", "Exact alarm permission not granted. Falling back to non-exact.")
+                alarmManager.setAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    calendar.timeInMillis,
+                    pendingIntent
+                )
+            } else {
+                alarmManager.setExactAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    calendar.timeInMillis,
+                    pendingIntent
+                )
+            }
         }
     }
 }

@@ -249,14 +249,14 @@ fun SwipeableTaskItem(
     val scope = rememberCoroutineScope()
     var componentSize by remember { mutableStateOf(IntSize.Zero) }
     
-    // Thresholds: Swipe 70% of the item width to trigger
-    val triggerThreshold = componentSize.width * 0.7f
+    // Thresholds: Swipe 50% of the item width to trigger
+    val triggerThreshold = componentSize.width * 0.5f
 
     // Peek animation hint
     val density = androidx.compose.ui.platform.LocalDensity.current
     LaunchedEffect(triggerHint, componentSize) {
         if (triggerHint && componentSize.width > 0) {
-            val peekDistance = with(density) { 80.dp.toPx() }
+            val peekDistance = with(density) { 300.dp.toPx() }
             kotlinx.coroutines.delay(800) // Wait for screen transition
             // Peek Right (Edit)
             offsetX.animateTo(peekDistance, tween(600))
@@ -331,12 +331,20 @@ fun SwipeableTaskItem(
                     .padding(horizontal = 24.dp),
                 contentAlignment = Alignment.CenterEnd
             ) {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = "Delete",
-                    tint = Color.White,
-                    modifier = Modifier.size(32.dp)
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = "Delete",
+                        tint = Color.White,
+                        modifier = Modifier.size(28.dp)
+                    )
+                    Text(
+                        text = "swipe left to delete",
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         } else if (offsetX.value > 0 && enabled) {
             // Teal edit background
@@ -348,12 +356,20 @@ fun SwipeableTaskItem(
                     .padding(horizontal = 24.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
-                Icon(
-                    imageVector = Icons.Default.Edit,
-                    contentDescription = "Edit",
-                    tint = Color.White,
-                    modifier = Modifier.size(32.dp)
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = "Edit",
+                        tint = Color.White,
+                        modifier = Modifier.size(28.dp)
+                    )
+                    Text(
+                        text = "swipe right to edit",
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
         }
         
