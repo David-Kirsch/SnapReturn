@@ -16,6 +16,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.davidkirsch.snapreturn.presentation.ui.viewmodel.UserAuthState
+import com.davidkirsch.snapreturn.presentation.utils.AnalyticsManager
 import com.davidkirsch.snapreturn.data.local.PreferenceManager
 import com.davidkirsch.snapreturn.presentation.ui.screens.HomeScreen
 import com.davidkirsch.snapreturn.presentation.ui.screens.HelpFAQScreen
@@ -37,6 +39,9 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var preferenceManager: PreferenceManager
 
+    @Inject
+    lateinit var analyticsManager: AnalyticsManager
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
@@ -44,17 +49,39 @@ class MainActivity : ComponentActivity() {
         
         setContent {
             SnapReturnTheme {
-                AppNavigation(preferenceManager)
+                AppNavigation(preferenceManager, analyticsManager)
             }
         }
     }
 }
 
 @Composable
-fun AppNavigation(preferenceManager: PreferenceManager) {
+fun AppNavigation(
+    preferenceManager: PreferenceManager,
+    analyticsManager: AnalyticsManager
+) {
     val navController = rememberNavController()
     val homeViewModel: EmptyStateViewModel = hiltViewModel()
     val splashViewModel: SplashViewModel = hiltViewModel()
+    val settingsViewModel: SettingsViewModel = hiltViewModel()
+
+    val authState by settingsViewModel.authState.collectAsState()
+
+    // Sync Analytics User ID whenever Auth State changes
+    LaunchedEffect(authState) {
+        when (val state = authState) {
+            is UserAuthState.Authenticated -> {
+                analyticsManager.setUserId(state.user.uid)
+            }
+            is UserAuthState.Guest -> {
+                // Anonymous users are tracked by device ID to avoid inflating user counts
+                analyticsManager.setUserId(null)
+            }
+            UserAuthState.Unauthenticated -> {
+                analyticsManager.setUserId(null)
+            }
+        }
+    }
     
     val calendarPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()

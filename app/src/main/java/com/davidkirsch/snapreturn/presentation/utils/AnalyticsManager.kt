@@ -136,9 +136,11 @@ class AnalyticsManager @Inject constructor(
 
     /**
      * Set custom user ID for both Analytics and Crashlytics.
+     * Passing null resets the ID (important for anonymous/guest sessions).
      */
-    fun setUserId(userId: String) {
+    fun setUserId(userId: String?) {
         firebaseAnalytics.setUserId(userId)
-        crashlytics.setUserId(userId)
+        // Crashlytics expects @NonNull String. Use empty string to reset.
+        crashlytics.setUserId(userId ?: "")
     }
 }
