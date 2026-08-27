@@ -76,7 +76,8 @@ fun HomeScreen(
     settingsViewModel: SettingsViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
     onNavigateToEmailAuth: () -> Unit = {},
     onNavigateToReportIssue: () -> Unit = {},
-    onNavigateToHelpFAQ: () -> Unit = {}
+    onNavigateToHelpFAQ: () -> Unit = {},
+    onLoginSuccess: () -> Unit = {}
 ) {
     val selectedNavItem by viewModel.selectedNavigationItem.collectAsState()
     val tasks by viewModel.tasks.collectAsState()
@@ -836,12 +837,13 @@ fun HomeScreen(
                     }
                     tab == "settings" -> {
                         SettingsScreen(
-                            viewModel = settingsViewModel,
-                            emptyStateViewModel = viewModel,
-                            onNavigateToEmailAuth = onNavigateToEmailAuth,
-                            onNavigateToReportIssue = onNavigateToReportIssue,
-                            onNavigateToHelpFAQ = onNavigateToHelpFAQ
-                        )
+                        viewModel = settingsViewModel,
+                        emptyStateViewModel = viewModel,
+                        onNavigateToEmailAuth = onNavigateToEmailAuth,
+                        onNavigateToReportIssue = onNavigateToReportIssue,
+                        onNavigateToHelpFAQ = onNavigateToHelpFAQ,
+                        onLoginSuccess = onLoginSuccess
+                    )
                     }
                     else -> {}
                 }
@@ -1379,8 +1381,8 @@ fun FreeTierUsageCard(
     Card(
         onClick = if (trackedItem == null) onScanClick else ({}),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, if (trackedItem == null) MaterialTheme.colorScheme.primary.copy(alpha = 0.1f) else Color.Red.copy(alpha = 0.1f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.onSecondaryFixedVariant),
+        border = BorderStroke(1.dp, if (trackedItem == null) Color.Green.copy(alpha = 0.6f) else Color.Red.copy(alpha = 0.6f)),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
@@ -1393,12 +1395,12 @@ fun FreeTierUsageCard(
                     text = "FREE TRACKING SLOT",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = Color.White,
                     letterSpacing = 1.sp
                 )
                 
                 Surface(
-                    color = if (trackedItem == null) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f) else Color.Red.copy(alpha = 0.1f),
+                    color = if (trackedItem == null) Color.Green.copy(alpha = 0.15f) else Color.Red.copy(alpha = 0.9f),
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Text(
@@ -1406,7 +1408,7 @@ fun FreeTierUsageCard(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (trackedItem == null) MaterialTheme.colorScheme.primary else Color.Red
+                        color = Color.White
                     )
                 }
             }
@@ -1417,7 +1419,7 @@ fun FreeTierUsageCard(
                 Box(
                     modifier = Modifier
                         .size(40.dp)
-                        .background(if (trackedItem == null) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f) else Color.LightGray.copy(alpha = 0.2f), CircleShape),
+                        .background(if (trackedItem == null) Color.White.copy(alpha = 0.15f) else Color.LightGray.copy(alpha = 0.2f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(if (trackedItem == null) "🔓" else "🔒", fontSize = 18.sp)
@@ -1430,14 +1432,14 @@ fun FreeTierUsageCard(
                         text = trackedItem?.itemName ?: "Track Your First Item",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = Color.White,
                         maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
                     Text(
                         text = if (trackedItem == null) "You have 1 free tracking slot." else "Delete this item to track another.",
                         fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = Color.White
                     )
                 }
             }
@@ -1447,10 +1449,10 @@ fun FreeTierUsageCard(
                 Button(
                     onClick = onUpgradeClick,
                     modifier = Modifier.fillMaxWidth().height(44.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = Color.Black),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text("Unlock Unlimited tracking", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("Unlock Unlimited Tracking", fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }

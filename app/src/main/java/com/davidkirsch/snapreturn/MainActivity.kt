@@ -93,6 +93,24 @@ fun AppNavigation(
         }
     }
 
+    val postLoginCalendarPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        if (results.values.all { it }) {
+            homeViewModel.syncMissingCalendarEvents(force = true)
+        }
+    }
+
+    val triggerCalendarSync = {
+        if (homeViewModel.hasCalendarPermissions()) {
+            homeViewModel.syncMissingCalendarEvents(force = true)
+        } else {
+            postLoginCalendarPermissionLauncher.launch(
+                arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
+            )
+        }
+    }
+
     NavHost(navController = navController, startDestination = "splash") {
         composable("splash") {
             LaunchedEffect(Unit) {
@@ -136,7 +154,8 @@ fun AppNavigation(
                 viewModel = homeViewModel,
                 onNavigateToEmailAuth = { navController.navigate("email_auth") },
                 onNavigateToReportIssue = { navController.navigate("report_issue") },
-                onNavigateToHelpFAQ = { navController.navigate("help_faq") }
+                onNavigateToHelpFAQ = { navController.navigate("help_faq") },
+                onLoginSuccess = triggerCalendarSync
             )
         }
 
@@ -161,7 +180,8 @@ fun AppNavigation(
                 viewModel = emailAuthViewModel,
                 authState = authState,
                 onBack = { navController.popBackStack() },
-                onSuccess = { navController.popBackStack() }
+                onSuccess = { navController.popBackStack() },
+                onLoginSuccess = triggerCalendarSync
             )
         }
     }

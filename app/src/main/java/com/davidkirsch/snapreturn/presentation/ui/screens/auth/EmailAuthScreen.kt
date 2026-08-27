@@ -32,7 +32,8 @@ fun EmailAuthScreen(
     viewModel: EmailAuthViewModel,
     authState: com.davidkirsch.snapreturn.presentation.ui.viewmodel.UserAuthState,
     onBack: () -> Unit,
-    onSuccess: () -> Unit
+    onSuccess: () -> Unit,
+    onLoginSuccess: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
     
@@ -45,6 +46,7 @@ fun EmailAuthScreen(
 
     LaunchedEffect(uiState.isSuccess) {
         if (uiState.isSuccess) {
+            onLoginSuccess()
             onSuccess()
         }
     }

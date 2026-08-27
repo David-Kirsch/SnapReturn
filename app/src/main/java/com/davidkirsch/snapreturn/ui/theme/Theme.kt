@@ -20,6 +20,8 @@ val TealSurface = Color(0x99BDE0E2)
 
 val TextDarkPrimary = Color(0xFF0F171B)
 val TextMutedSecondary = Color(0xFF5A6E75)
+val FreeItem = Color(0xFF0E68A4)
+
 
 private val DarkColorScheme = darkColorScheme(
     primary = DarkAccentTeal,
@@ -30,7 +32,8 @@ private val DarkColorScheme = darkColorScheme(
     onSecondary = Color.Black,
     onBackground = DarkTextPrimary,
     onSurface = DarkTextPrimary,
-    onSurfaceVariant = DarkMutedTeal
+    onSurfaceVariant = DarkMutedTeal,
+    onSecondaryFixedVariant = FreeItem
 )
 
 private val LightColorScheme = lightColorScheme(
@@ -42,7 +45,8 @@ private val LightColorScheme = lightColorScheme(
     onSecondary = Color.White,
     onBackground = TextDarkPrimary,
     onSurface = TextDarkPrimary,
-    onSurfaceVariant = TextMutedSecondary
+    onSurfaceVariant = TextMutedSecondary,
+    onSecondaryFixedVariant = FreeItem
 )
 
 @Composable

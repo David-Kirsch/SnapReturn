@@ -8,6 +8,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -26,6 +28,9 @@ class EmailAuthViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(EmailAuthState())
     val uiState: StateFlow<EmailAuthState> = _uiState.asStateFlow()
+
+    private val _loginSuccessEvent = MutableSharedFlow<Unit>()
+    val loginSuccessEvent = _loginSuccessEvent.asSharedFlow()
 
     // --- Merge Flow State ---
     private val _showMergeDialog = MutableStateFlow(false)
@@ -86,6 +91,7 @@ class EmailAuthViewModel @Inject constructor(
     private suspend fun handleSignInResult(result: Result<com.google.firebase.auth.FirebaseUser>) {
         result.onSuccess {
             syncCloudReceiptsUseCase.execute()
+            _loginSuccessEvent.emit(Unit)
             _uiState.value = _uiState.value.copy(isLoading = false, isSuccess = true)
         }.onFailure { error ->
             _uiState.value = _uiState.value.copy(isLoading = false, error = error.message)
@@ -103,6 +109,7 @@ class EmailAuthViewModel @Inject constructor(
             val result = authRepository.signUpWithEmail(email, password)
             result.onSuccess {
                 syncCloudReceiptsUseCase.execute()
+                _loginSuccessEvent.emit(Unit)
                 _uiState.value = _uiState.value.copy(isLoading = false, isSuccess = true)
             }.onFailure { error ->
                 if (error is com.google.firebase.auth.FirebaseAuthUserCollisionException) {

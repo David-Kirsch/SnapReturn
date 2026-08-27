@@ -41,7 +41,8 @@ fun SettingsScreen(
     billingViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
     onNavigateToEmailAuth: () -> Unit = {},
     onNavigateToReportIssue: () -> Unit = {},
-    onNavigateToHelpFAQ: () -> Unit = {}
+    onNavigateToHelpFAQ: () -> Unit = {},
+    onLoginSuccess: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val billingRepository = billingViewModel.billingRepository
@@ -57,6 +58,12 @@ fun SettingsScreen(
         billingRepository.tipEvent.collect { productId ->
             tippedProductId = productId
             showThankYouDialog = true
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.loginSuccessEvent.collect {
+            onLoginSuccess()
         }
     }
     val remindersEnabled by viewModel.remindersEnabled.collectAsState()

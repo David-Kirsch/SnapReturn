@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -54,6 +56,9 @@ class SettingsViewModel @Inject constructor(
 
     private val _isAuthenticating = MutableStateFlow(false)
     val isAuthenticating: StateFlow<Boolean> = _isAuthenticating.asStateFlow()
+
+    private val _loginSuccessEvent = MutableSharedFlow<Unit>()
+    val loginSuccessEvent = _loginSuccessEvent.asSharedFlow()
 
     // --- Merge Flow State ---
     private val _showMergeDialog = MutableStateFlow(false)
@@ -205,6 +210,7 @@ class SettingsViewModel @Inject constructor(
         result.onSuccess {
             android.util.Log.i("SettingsViewModel", "Sign-in successful. Triggering cloud sync.")
             syncCloudReceiptsUseCase.execute()
+            _loginSuccessEvent.emit(Unit)
         }
         
         result.onFailure { error ->
