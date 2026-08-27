@@ -30,7 +30,7 @@ import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.davidkirsch.snapreturn.domain.model.*
 import com.davidkirsch.snapreturn.presentation.utils.BarcodeManager
-import com.davidkirsch.snapreturn.ui.theme.*
+import com.davidkirsch.snapreturn.ui.theme.LightCanvas
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -52,6 +52,7 @@ fun TaskDetailViewCard(
     }
 
     var showFullImage by remember { mutableStateOf(false) }
+    var showFullStockImage by remember { mutableStateOf(false) }
     var showFullBarcode by remember { mutableStateOf(false) }
 
     Column(
@@ -62,6 +63,25 @@ fun TaskDetailViewCard(
     ) {
         Spacer(modifier = Modifier.height(8.dp))
 
+        // 0. Hero Image
+        if (task.stockImageUrl.isNotEmpty()) {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = LightCanvas,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(240.dp)
+                    .clickable { showFullStockImage = true }
+            ) {
+                AsyncImage(
+                    model = task.stockImageUrl,
+                    contentDescription = task.itemName,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            }
+        }
+
         // 1. Item Header Summary
         Surface(
             shape = RoundedCornerShape(20.dp),
@@ -69,55 +89,35 @@ fun TaskDetailViewCard(
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Row(
-                modifier = Modifier
-                    .padding(20.dp)
-                    .fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                if (task.stockImageUrl.isNotEmpty()) {
-                    AsyncImage(
-                        model = task.stockImageUrl,
-                        contentDescription = null,
-                        modifier = Modifier
-                            .size(64.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant),
-                        contentScale = ContentScale.Fit
-                    )
-                }
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = task.itemName,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "${task.merchantName} • Purchased ${
-                                    task.purchaseDate.format(
-                                        DateTimeFormatter.ofPattern("MMM dd, yyyy")
-                                    )
-                                }",
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+            Column(modifier = Modifier.padding(20.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "$${String.format(java.util.Locale.US, "%.2f", task.totalPrice)}",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.primary
+                            text = task.itemName,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "${task.merchantName} • Purchased ${
+                                task.purchaseDate.format(
+                                    DateTimeFormatter.ofPattern("MMM dd, yyyy")
+                                )
+                            }",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    Text(
+                        text = "$${String.format(java.util.Locale.US, "%.2f", task.totalPrice)}",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
                 }
             }
         }
@@ -359,7 +359,7 @@ fun TaskDetailViewCard(
         Spacer(modifier = Modifier.height(100.dp))
     }
 
-    // Full Image Viewer Dialog
+    // Full Image Viewer Dialog (Receipt)
     if (showFullImage && task.imageUri != null) {
         Dialog(
             onDismissRequest = { showFullImage = false },
@@ -368,6 +368,21 @@ fun TaskDetailViewCard(
             Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.9f)), contentAlignment = Alignment.Center) {
                 ZoomableImage(model = task.imageUri, contentDescription = "Full Receipt", modifier = Modifier.fillMaxSize().padding(16.dp))
                 IconButton(onClick = { showFullImage = false }, modifier = Modifier.align(Alignment.TopEnd).padding(16.dp)) {
+                    Icon(Icons.Default.Close, "Close", tint = Color.White, modifier = Modifier.size(32.dp))
+                }
+            }
+        }
+    }
+
+    // Full Stock Image Viewer Dialog
+    if (showFullStockImage && task.stockImageUrl.isNotEmpty()) {
+        Dialog(
+            onDismissRequest = { showFullStockImage = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.9f)), contentAlignment = Alignment.Center) {
+                ZoomableImage(model = task.stockImageUrl, contentDescription = "Item Image", modifier = Modifier.fillMaxSize().padding(16.dp))
+                IconButton(onClick = { showFullStockImage = false }, modifier = Modifier.align(Alignment.TopEnd).padding(16.dp)) {
                     Icon(Icons.Default.Close, "Close", tint = Color.White, modifier = Modifier.size(32.dp))
                 }
             }

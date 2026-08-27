@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.davidkirsch.snapreturn.domain.model.ReceiptItem
+import com.davidkirsch.snapreturn.ui.theme.LightCanvas
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -491,8 +492,8 @@ fun TaskListItem(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant),
-                            contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                                .background(LightCanvas),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop
                         )
                     }
                     
