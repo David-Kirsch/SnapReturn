@@ -499,6 +499,8 @@ class ReceiptRepositoryImpl @Inject constructor(
             coverageLayers = this.coverageLayers,
             calendarEventId = this.calendarEventId,
             paymentMethod = this.paymentMethod,
+            priceTrackingActive = this.priceTrackingActive,
+            stockImageUrl = this.stockImageUrl,
             createdAt = this.createdAt,
             updatedAt = this.updatedAt
         )
@@ -543,6 +545,8 @@ class ReceiptRepositoryImpl @Inject constructor(
             coverageLayers = this.coverageLayers,
             calendarEventId = this.calendarEventId,
             paymentMethod = this.paymentMethod,
+            priceTrackingActive = this.priceTrackingActive,
+            stockImageUrl = this.stockImageUrl,
             createdAt = this.createdAt,
             updatedAt = this.updatedAt
         )

@@ -94,6 +94,9 @@ data class ReceiptItem(
     val isWarrantyManuallyEdited: Boolean = false,
     val serialNumber: String? = null,
     val paymentMethod: String? = null,
+    @get:PropertyName("priceTrackingActive")
+    val priceTrackingActive: Boolean = true,
+    val stockImageUrl: String = "",
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 ) {

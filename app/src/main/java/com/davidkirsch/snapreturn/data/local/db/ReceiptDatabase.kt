@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.AutoMigration
 import com.davidkirsch.snapreturn.data.local.dao.ReceiptDao
 import com.davidkirsch.snapreturn.data.local.entities.ReceiptEntity
 import com.davidkirsch.snapreturn.data.local.entities.ReceiptItemEntity
@@ -18,15 +19,16 @@ import com.davidkirsch.snapreturn.data.local.entities.ReceiptItemEntity
  *
  * Migration Strategy:
  * For production, implement Migration classes and add them via addMigrations().
- * Current version: 7 (removed itemThumbnailUrl)
+ * Current version: 10 (added priceTrackingActive and stockImageUrl to ReceiptItemEntity)
  */
 @Database(
     entities = [ReceiptEntity::class, ReceiptItemEntity::class],
-    version = 9,
+    version = 10,
     exportSchema = true,
     // Add autoMigrations here whenever you increment the version.
-    // Example: autoMigrations = [AutoMigration(from = 9, to = 10)]
-    autoMigrations = []
+    autoMigrations = [
+        AutoMigration(from = 9, to = 10)
+    ]
 )
 @androidx.room.TypeConverters(RoomConverters::class)
 abstract class ReceiptDatabase : RoomDatabase() {
