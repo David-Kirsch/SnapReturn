@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -28,6 +29,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.davidkirsch.snapreturn.domain.model.ReceiptItem
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -188,7 +190,8 @@ fun ReceiptItem.toUiModel(currentDate: LocalDate, remindersDaysBefore: Int = 3, 
         hasWarranty = this.hasWarranty,
         warrantyStatus = warrantyStatus,
         warrantyDate = warrantyDateStr,
-        isLocked = isLocked
+        isLocked = isLocked,
+        stockImageUrl = this.stockImageUrl
     )
 }
 
@@ -214,7 +217,8 @@ data class TaskListItemData(
     val hasWarranty: Boolean = false,
     val warrantyStatus: String? = null,
     val warrantyDate: String? = null,
-    val isLocked: Boolean = false
+    val isLocked: Boolean = false,
+    val stockImageUrl: String? = null
 )
 
 val PLACEHOLDER_TASKS = listOf(
@@ -478,41 +482,61 @@ fun TaskListItem(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(
-                        text = task.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    Text(
-                        text = task.amount,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.titleMedium
-                    )
+                    if (!task.stockImageUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = task.stockImageUrl,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                        )
+                    }
+                    
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = task.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            Text(
+                                text = task.amount,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(2.dp))
+
+                        val deadlineText = if (isLocked) "Item Locked" else if (task.deadlineDate != null) {
+                            "${task.status} (${task.deadlineDate})"
+                        } else {
+                            task.status
+                        }
+
+                        Text(
+                            text = deadlineText,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (isLocked) Color.Gray else if (task.isOverdue) Color(0xFFE11D48) else if (task.status == "Returned") Color(
+                                0xFF00B259
+                            ) else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
-                
-                Spacer(modifier = Modifier.height(6.dp))
-                
-                val deadlineText = if (isLocked) "Item Locked" else if (task.deadlineDate != null) {
-                    "${task.status} (${task.deadlineDate})"
-                } else {
-                    task.status
-                }
-                
-                Text(
-                    text = deadlineText,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = if (isLocked) Color.Gray else if (task.isOverdue) Color(0xFFE11D48) else if (task.status == "Returned") Color(
-                        0xFF00B259
-                    ) else MaterialTheme.colorScheme.onSurfaceVariant
-                )
 
                 if (task.hasWarranty && task.warrantyStatus != null) {
                     Spacer(modifier = Modifier.height(6.dp))

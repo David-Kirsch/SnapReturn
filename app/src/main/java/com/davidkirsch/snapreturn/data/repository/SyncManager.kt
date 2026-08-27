@@ -61,7 +61,18 @@ class SyncManager @Inject constructor(
                                 Log.i("SyncManager", "Updating local receipt ${receipt.merchantName} from cloud (Cloud: ${receipt.updatedAt}, Local: ${localReceipt?.updatedAt ?: 0})")
                                 localRepository.scanReceipt(receipt)
                             } else {
-                                Log.d("SyncManager", "Skipping local update for ${receipt.merchantName}, local is already up to date.")
+                                // Check if items specifically need updating (e.g. stockImageUrl changed)
+                                val itemsNeedUpdate = receipt.items.any { cloudItem ->
+                                    val localItem = localReceipt.items.find { it.id == cloudItem.id }
+                                    localItem != null && cloudItem.stockImageUrl != localItem.stockImageUrl
+                                }
+
+                                if (itemsNeedUpdate) {
+                                    Log.i("SyncManager", "Updating local receipt ${receipt.merchantName} from cloud because items changed (e.g. stockImageUrl)")
+                                    localRepository.scanReceipt(receipt)
+                                } else {
+                                    Log.d("SyncManager", "Skipping local update for ${receipt.merchantName}, local is already up to date.")
+                                }
                             }
                         }
                         Log.d("SyncManager", "Local sync complete.")

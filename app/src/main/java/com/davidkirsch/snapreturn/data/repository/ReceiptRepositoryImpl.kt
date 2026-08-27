@@ -96,7 +96,9 @@ class ReceiptRepositoryImpl @Inject constructor(
 
     override fun getReceiptById(receiptId: Long): Flow<Receipt?> =
         receiptDao.getReceiptById(receiptId).map { entity ->
-            entity?.toDomainModel()
+            if (entity == null) return@map null
+            val items = receiptDao.getItemsByReceiptId(entity.id).first().map { it.toDomainModel() }
+            entity.toDomainModel().copy(items = items)
         }
 
     override suspend fun getItemById(itemId: Long): ReceiptItem? = withContext(Dispatchers.IO) {
