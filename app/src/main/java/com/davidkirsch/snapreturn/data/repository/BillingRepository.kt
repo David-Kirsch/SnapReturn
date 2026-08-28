@@ -25,6 +25,11 @@ interface BillingRepository {
     val subscriptionExpiration: StateFlow<Long?>
 
     /**
+     * The purchase token for the currently active subscription (needed for upgrades/downgrades)
+     */
+    val activePurchaseToken: StateFlow<String?>
+
+    /**
      * List of available products (subscriptions)
      */
     val products: StateFlow<List<ProductDetails>>

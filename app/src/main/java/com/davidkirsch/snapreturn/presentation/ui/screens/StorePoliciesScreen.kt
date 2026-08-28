@@ -47,6 +47,7 @@ fun StorePoliciesScreen(
     val categories by viewModel.categories.collectAsState()
     val isSyncing by viewModel.isSyncing.collectAsState()
     val isSubscribed by billingViewModel.billingRepository.isSubscribed.collectAsState()
+    val subscriptionTier by billingViewModel.billingRepository.subscriptionTier.collectAsState()
     
     var showPaywall by remember { mutableStateOf(false) }
 
@@ -184,7 +185,8 @@ fun StorePoliciesScreen(
             PaywallBottomSheet(
                 onDismiss = { showPaywall = false },
                 billingRepository = billingViewModel.billingRepository,
-                activity = context as android.app.Activity
+                activity = context as android.app.Activity,
+                currentTier = subscriptionTier
             )
         }
         Spacer(modifier = Modifier.height(80.dp))

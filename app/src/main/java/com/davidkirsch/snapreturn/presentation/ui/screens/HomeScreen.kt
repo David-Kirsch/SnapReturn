@@ -879,7 +879,8 @@ fun HomeScreen(
         PaywallBottomSheet(
             onDismiss = { showLimitPaywall = false },
             billingRepository = androidx.hilt.navigation.compose.hiltViewModel<com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel>().billingRepository,
-            activity = context as android.app.Activity
+            activity = context as android.app.Activity,
+            currentTier = subscriptionTier
         )
     }
 }

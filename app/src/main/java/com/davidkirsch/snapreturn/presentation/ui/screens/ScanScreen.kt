@@ -53,6 +53,7 @@ fun ScanScreen(
     val scanState by viewModel.scanState.collectAsState()
     
     val isSubscribed by billingRepository.isSubscribed.collectAsState()
+    val subscriptionTier by billingRepository.subscriptionTier.collectAsState()
     val tasks by emptyStateViewModel.tasks.collectAsState()
     val activeReturnItemsCount by emptyStateViewModel.activeReturnItemsCount.collectAsState()
     
@@ -237,7 +238,8 @@ fun ScanScreen(
                     // If we were showing the success paywall, navigation already happened or should happen
                 },
                 billingRepository = billingRepository,
-                activity = context as Activity
+                activity = context as Activity,
+                currentTier = subscriptionTier
             )
         }
     }

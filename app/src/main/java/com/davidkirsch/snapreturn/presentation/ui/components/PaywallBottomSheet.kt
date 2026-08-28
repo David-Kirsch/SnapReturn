@@ -34,7 +34,8 @@ fun PaywallBottomSheet(
     onDismiss: () -> Unit,
     billingRepository: BillingRepository,
     activity: Activity,
-    analyticsManager: AnalyticsManager = hiltViewModel<com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel>().analyticsManager
+    analyticsManager: AnalyticsManager = hiltViewModel<com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel>().analyticsManager,
+    currentTier: SubscriptionTier = SubscriptionTier.FREE
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val products by billingRepository.products.collectAsState()
@@ -44,7 +45,7 @@ fun PaywallBottomSheet(
     
     // Track Paywall Impression
     LaunchedEffect(Unit) {
-        analyticsManager.logPaywallOpened("unknown") // Default if not specified
+        analyticsManager.logPaywallOpened(currentTier.name)
     }
 
     ModalBottomSheet(
@@ -55,6 +56,7 @@ fun PaywallBottomSheet(
     ) {
         PaywallContent(
             products = subscriptionProducts,
+            currentTier = currentTier,
             onProductSelected = { 
                 analyticsManager.logSubscriptionOptionClicked(it.productId)
                 billingRepository.launchBillingFlow(activity, it)
@@ -68,6 +70,7 @@ fun PaywallBottomSheet(
 @Composable
 fun PaywallContent(
     products: List<ProductDetails>,
+    currentTier: SubscriptionTier,
     onProductSelected: (ProductDetails) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -222,6 +225,37 @@ fun PaywallContent(
 
         Spacer(modifier = Modifier.height(20.dp))
 
+        // Proration Hint for Upgrades
+        if (currentTier == SubscriptionTier.PREMIUM && selectedTier == SubscriptionTier.PRO) {
+            Surface(
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 16.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = "Your remaining Premium time will be applied as a credit toward this upgrade.",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.primary,
+                        lineHeight = 16.sp
+                    )
+                }
+            }
+        }
+
         Button(
             onClick = { 
                 if (isDemoMode) {
@@ -239,20 +273,30 @@ fun PaywallContent(
                 contentColor = Color.Black
             ),
             shape = RoundedCornerShape(16.dp),
-            enabled = selectedProductId != null
+            enabled = selectedProductId != null && selectedTier != currentTier
         ) {
-            val buttonText = remember(selectedProductId, products) {
+            val buttonText = remember(selectedProductId, selectedTier, currentTier, products) {
                 if (selectedProductId == null) return@remember "Select a Plan"
-                if (isDemoMode) {
-                    if (selectedProductId?.contains("annual") == true) "Subscribe Annually" else "Subscribe Monthly"
-                } else {
-                    val product = products.find { it.productId == selectedProductId }
-                    if (product != null) {
-                        BillingUtils.parseSubscriptionOffer(product)?.ctaText ?: "Subscribe"
+                
+                if (selectedTier == currentTier) {
+                    return@remember "Current Plan"
+                }
+
+                val actionText = when {
+                    currentTier == SubscriptionTier.PREMIUM && selectedTier == SubscriptionTier.PRO -> "Upgrade to Pro"
+                    currentTier == SubscriptionTier.PRO && selectedTier == SubscriptionTier.PREMIUM -> "Downgrade at renewal"
+                    else -> if (isDemoMode) {
+                        if (selectedProductId?.contains("annual") == true) "Subscribe Annually" else "Subscribe Monthly"
                     } else {
-                        "Subscribe"
+                        val product = products.find { it.productId == selectedProductId }
+                        if (product != null) {
+                            BillingUtils.parseSubscriptionOffer(product)?.ctaText ?: "Subscribe"
+                        } else {
+                            "Subscribe"
+                        }
                     }
                 }
+                actionText
             }
 
             Text(

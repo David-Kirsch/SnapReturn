@@ -40,6 +40,9 @@ class BillingRepositoryImpl @Inject constructor(
     private val _subscriptionExpiration = MutableStateFlow<Long?>(null)
     override val subscriptionExpiration: StateFlow<Long?> = _subscriptionExpiration.asStateFlow()
 
+    private val _activePurchaseToken = MutableStateFlow<String?>(null)
+    override val activePurchaseToken: StateFlow<String?> = _activePurchaseToken.asStateFlow()
+
     private val _products = MutableStateFlow<List<ProductDetails>>(emptyList())
     override val products: StateFlow<List<ProductDetails>> = _products.asStateFlow()
 
@@ -166,6 +169,7 @@ class BillingRepositoryImpl @Inject constructor(
         billingClient.queryPurchasesAsync(params) { billingResult, purchases ->
             if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
                 var topTier = SubscriptionTier.FREE
+                var activeToken: String? = null
                 val activePurchases = purchases.filter { 
                     it.purchaseState == Purchase.PurchaseState.PURCHASED && it.isAcknowledged 
                 }
@@ -174,12 +178,14 @@ class BillingRepositoryImpl @Inject constructor(
                     val tier = getTierForProducts(purchase.products)
                     if (tier.ordinal > topTier.ordinal) {
                         topTier = tier
+                        activeToken = purchase.purchaseToken
                     }
                 }
 
                 val hasSub = topTier != SubscriptionTier.FREE
                 _isSubscribed.value = hasSub
                 _subscriptionTier.value = topTier
+                _activePurchaseToken.value = activeToken
                 preferenceManager.isSubscribed = hasSub
                 preferenceManager.subscriptionTier = topTier
                 analyticsManager.setUserSubscriptionStatus(hasSub)
@@ -245,7 +251,8 @@ class BillingRepositoryImpl @Inject constructor(
             .setProductDetails(productDetails)
 
         if (isSubscription) {
-            val offerToken = BillingUtils.parseSubscriptionOffer(productDetails)?.offerToken
+            val isUpdate = _activePurchaseToken.value != null && _subscriptionTier.value != SubscriptionTier.FREE
+            val offerToken = BillingUtils.parseSubscriptionOffer(productDetails, ignoreTrial = isUpdate)?.offerToken
             if (offerToken == null) {
                 Log.e(TAG, "No offer token found for subscription: ${productDetails.productId}")
                 return
@@ -253,11 +260,37 @@ class BillingRepositoryImpl @Inject constructor(
             productDetailsParamsBuilder.setOfferToken(offerToken)
         }
         
-        val billingFlowParams = BillingFlowParams.newBuilder()
+        val billingFlowParamsBuilder = BillingFlowParams.newBuilder()
             .setProductDetailsParamsList(listOf(productDetailsParamsBuilder.build()))
-            .build()
 
-        billingClient.launchBillingFlow(activity, billingFlowParams)
+        // Handle Upgrades/Downgrades if there's an active subscription
+        val currentToken = _activePurchaseToken.value
+        val currentTier = _subscriptionTier.value
+        if (isSubscription && currentToken != null && currentTier != SubscriptionTier.FREE) {
+            val targetTier = getTierForProducts(listOf(productDetails.productId))
+            
+            val prorationMode = when {
+                // Upgrade: Premium -> Pro
+                currentTier == SubscriptionTier.PREMIUM && targetTier == SubscriptionTier.PRO -> {
+                    BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.WITH_TIME_PRORATION
+                }
+                // Downgrade: Pro -> Premium
+                currentTier == SubscriptionTier.PRO && targetTier == SubscriptionTier.PREMIUM -> {
+                    BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.DEFERRED
+                }
+                else -> BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.WITH_TIME_PRORATION
+            }
+
+            val updateParams = BillingFlowParams.SubscriptionUpdateParams.newBuilder()
+                .setOldPurchaseToken(currentToken)
+                .setSubscriptionReplacementMode(prorationMode)
+                .build()
+            
+            billingFlowParamsBuilder.setSubscriptionUpdateParams(updateParams)
+            Log.d(TAG, "Launching billing flow with update params. Mode: $prorationMode")
+        }
+
+        billingClient.launchBillingFlow(activity, billingFlowParamsBuilder.build())
     }
 
     override fun onPurchasesUpdated(billingResult: BillingResult, purchases: List<Purchase>?) {

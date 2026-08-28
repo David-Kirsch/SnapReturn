@@ -15,17 +15,21 @@ object BillingUtils {
     /**
      * Parses ProductDetails to find the best eligible offer (e.g., free trial if available).
      * Returns null if no subscription offer details are found.
+     * 
+     * @param ignoreTrial If true, skips trial offers and returns the base plan (useful for upgrades/downgrades).
      */
-    fun parseSubscriptionOffer(productDetails: ProductDetails): SubscriptionOfferInfo? {
+    fun parseSubscriptionOffer(productDetails: ProductDetails, ignoreTrial: Boolean = false): SubscriptionOfferInfo? {
         val offers = productDetails.subscriptionOfferDetails ?: return null
         val isAnnual = productDetails.productId.contains("annual")
         
         // Find an offer with a free trial (price amount micros = 0)
         // Prioritize the specific offer ID "annual-free-trial" if it's the annual plan
-        val trialOffer = offers.find { it.offerId == "annual-free-trial" }
-            ?: offers.find { offer ->
-                offer.pricingPhases.pricingPhaseList.any { it.priceAmountMicros == 0L }
-            }
+        val trialOffer = if (ignoreTrial) null else {
+            offers.find { it.offerId == "annual-free-trial" }
+                ?: offers.find { offer ->
+                    offer.pricingPhases.pricingPhaseList.any { it.priceAmountMicros == 0L }
+                }
+        }
 
         android.util.Log.d("BillingUtils", "Parsing product: ${productDetails.productId}")
         return if (trialOffer != null) {
