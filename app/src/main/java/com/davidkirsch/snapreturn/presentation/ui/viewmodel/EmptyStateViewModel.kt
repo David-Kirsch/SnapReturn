@@ -160,7 +160,7 @@ class EmptyStateViewModel @Inject constructor(
                     }
                     if (needsSync) {
                         android.util.Log.d("EmptyStateViewModel", "Auto-sync triggered by task emission")
-                        syncMissingCalendarEvents()
+                        syncMissingCalendarEvents(showToast = false)
                     }
                 }
             }.launchIn(viewModelScope)
@@ -522,7 +522,7 @@ class EmptyStateViewModel @Inject constructor(
     }
 
     /** Backfills events for tasks created by the scan flow. Safe to call on every emission. */
-    fun syncMissingCalendarEvents(force: Boolean = false) {
+    fun syncMissingCalendarEvents(force: Boolean = false, showToast: Boolean = true) {
         val hasPerms = calendarSync.hasCalendarPermissions()
         android.util.Log.d("EmptyStateViewModel", "Sync triggered. Permissions: $hasPerms, isSyncing: ${calendarSync.isSyncInProgress()}")
         
@@ -571,11 +571,14 @@ class EmptyStateViewModel @Inject constructor(
                         updateReceiptItemsUseCase.execute(syncedItems)
                         
                         kotlinx.coroutines.delay(300)
-                        calendarSync.notifyCalendarChanged()
+                        calendarSync.notifyCalendarChanged(showToast = showToast)
                     } else if (toSync.isNotEmpty() && force) {
                         // Only show error toast if manually forced and nothing happened
                         android.util.Log.e("EmptyStateViewModel", "Sync attempted but 0 events were created.")
-                        calendarSync.notifyCalendarChanged("Could not create calendar events. Please ensure a calendar account is signed in.")
+                        calendarSync.notifyCalendarChanged(
+                            errorMessage = "Could not create calendar events. Please ensure a calendar account is signed in.",
+                            showToast = showToast
+                        )
                     }
                 } catch (e: Exception) {
                     android.util.Log.e("EmptyStateViewModel", "Error during calendar sync", e)
