@@ -88,6 +88,7 @@ fun HomeScreen(
     val remindersDaysBefore by settingsViewModel.remindersDaysBefore.collectAsState()
     val autoOpenGallery by viewModel.autoOpenGallery.collectAsState()
     val isSubscribed by viewModel.isSubscribed.collectAsState()
+    val subscriptionTier by viewModel.subscriptionTier.collectAsState()
     val swipeHintShown by settingsViewModel.swipeHintShown.collectAsState()
     val isSearchingWarranty by viewModel.isSearchingWarranty.collectAsState()
     val priceDropInfo by viewModel.priceDropInfo.collectAsState()
@@ -373,6 +374,7 @@ fun HomeScreen(
                             TaskDetailViewCard(
                                 task = viewTask,
                                 priceDropInfo = priceDropInfo,
+                                subscriptionTier = subscriptionTier,
                                 onMarkAsReturned = {
                                     viewModel.markAsReturned(it)
                                     viewModel.selectTaskForView(null)
@@ -546,7 +548,7 @@ fun HomeScreen(
                                                 val isLocked = !isSubscribed && tasks.indexOfFirst { it.id == item.id } > 0
                                                 Box(modifier = Modifier.padding(horizontal = 20.dp)) {
                                                     TaskListItem(
-                                                        task = item.toUiModel(currentDate, lastChanceWindow, isLocked = isLocked),
+                                                        task = item.toUiModel(currentDate, lastChanceWindow, isLocked = isLocked, subscriptionTier = subscriptionTier),
                                                         onTaskClick = { 
                                                             if (isLocked) showLimitPaywall = true
                                                             else viewModel.selectTaskForView(item) 
@@ -813,6 +815,7 @@ fun HomeScreen(
                                             currentDate = currentDate,
                                             remindersDaysBefore = remindersDaysBefore,
                                             isSubscribed = isSubscribed,
+                                            subscriptionTier = subscriptionTier,
                                             showSwipeHint = !swipeHintShown && filteredTasks.isNotEmpty(),
                                             onTaskClick = { viewModel.selectTaskForView(it) },
                                             onTaskEdit = { viewModel.selectTaskForEdit(it) },

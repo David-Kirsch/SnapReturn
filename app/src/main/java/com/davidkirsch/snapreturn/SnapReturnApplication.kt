@@ -42,6 +42,7 @@ class SnapReturnApplication : Application(), Configuration.Provider {
         
         // 1. Initialize Analytics with current state
         analyticsManager.setUserSubscriptionStatus(preferenceManager.isSubscribed)
+        analyticsManager.setUserSubscriptionTier(preferenceManager.subscriptionTier)
         analyticsManager.logEvent("app_opened")
 
         // 2. Start Real-time Cloud Sync

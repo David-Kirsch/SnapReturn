@@ -46,6 +46,7 @@ class EmptyStateViewModel @Inject constructor(
 ) : ViewModel() {
 
     val isSubscribed = billingRepository.isSubscribed
+    val subscriptionTier = billingRepository.subscriptionTier
 
     private val _selectedNavigationItem = MutableStateFlow<NavigationItem?>(
         NavigationItem(

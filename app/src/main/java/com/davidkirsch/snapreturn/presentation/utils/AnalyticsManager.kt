@@ -1,6 +1,7 @@
 package com.davidkirsch.snapreturn.presentation.utils
 
 import android.os.Bundle
+import com.davidkirsch.snapreturn.domain.model.SubscriptionTier
 import com.google.firebase.analytics.FirebaseAnalytics
 import com.google.firebase.crashlytics.FirebaseCrashlytics
 import javax.inject.Inject
@@ -124,6 +125,13 @@ class AnalyticsManager @Inject constructor(
      */
     fun setUserSubscriptionStatus(isSubscribed: Boolean) {
         firebaseAnalytics.setUserProperty("subscription_status", if (isSubscribed) "premium" else "free")
+    }
+
+    /**
+     * Set user subscription tier for filtering in Analytics.
+     */
+    fun setUserSubscriptionTier(tier: SubscriptionTier) {
+        firebaseAnalytics.setUserProperty("subscription_tier", tier.name.lowercase())
     }
 
     /**

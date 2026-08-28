@@ -40,6 +40,7 @@ import java.time.temporal.ChronoUnit
 fun TaskDetailViewCard(
     task: ReceiptItem,
     priceDropInfo: PriceDropInfo? = null,
+    subscriptionTier: SubscriptionTier = SubscriptionTier.FREE,
     onMarkAsReturned: (ReceiptItem) -> Unit = {},
     onRevertReturn: (ReceiptItem) -> Unit = {},
     onViewWarranty: (ReceiptItem) -> Unit = {},
@@ -88,14 +89,17 @@ fun TaskDetailViewCard(
 
         // PRICE DROP BANNER
         // Show if we have a transient price drop alert OR if the item has a persisted lower price
-        val activePriceDrop = priceDropInfo ?: if (task.lastAlertedPrice != null && task.lastAlertedPrice < task.unitPrice) {
-            PriceDropInfo(
-                receiptId = task.receiptId,
-                itemId = task.id,
-                cheaperPrice = task.lastAlertedPrice,
-                merchantName = task.lastAlertedMerchant ?: "Another Retailer",
-                shoppingUrl = task.lastAlertedUrl ?: ""
-            )
+        val isProTier = subscriptionTier == SubscriptionTier.PRO
+        val activePriceDrop = if (isProTier) {
+            priceDropInfo ?: if (task.lastAlertedPrice != null && task.lastAlertedPrice < task.unitPrice) {
+                PriceDropInfo(
+                    receiptId = task.receiptId,
+                    itemId = task.id,
+                    cheaperPrice = task.lastAlertedPrice,
+                    merchantName = task.lastAlertedMerchant ?: "Another Retailer",
+                    shoppingUrl = task.lastAlertedUrl ?: ""
+                )
+            } else null
         } else null
 
         // Only show price drops if the item is not returned and return window is active

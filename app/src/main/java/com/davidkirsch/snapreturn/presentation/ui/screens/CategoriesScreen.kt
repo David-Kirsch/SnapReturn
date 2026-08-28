@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.davidkirsch.snapreturn.domain.model.ReceiptItem
+import com.davidkirsch.snapreturn.domain.model.SubscriptionTier
 import com.davidkirsch.snapreturn.presentation.ui.components.SwipeableTaskItem
 import com.davidkirsch.snapreturn.presentation.ui.components.TaskListItem
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.EmptyStateViewModel
@@ -78,6 +79,7 @@ fun CategoriesScreen(
     viewModel: EmptyStateViewModel,
     currentDate: LocalDate = LocalDate.now(),
     remindersDaysBefore: Int = 3,
+    subscriptionTier: SubscriptionTier = SubscriptionTier.FREE,
     showAddCategoryDialog: Boolean = false,
     onDismissAddCategoryDialog: () -> Unit = {},
     onTaskClick: (ReceiptItem) -> Unit,
@@ -201,7 +203,8 @@ fun CategoriesScreen(
                                 onTaskClick = onTaskClick,
                                 onTaskEdit = onTaskEdit,
                                 onTaskDelete = { viewModel.deleteTask(it) },
-                                remindersDaysBefore = remindersDaysBefore
+                                remindersDaysBefore = remindersDaysBefore,
+                                subscriptionTier = subscriptionTier
                             )
                         }
                     }
@@ -228,7 +231,7 @@ fun CategoriesScreen(
                     }
             ) {
                 TaskListItem(
-                    task = item.toUiModel(currentDate, remindersDaysBefore),
+                    task = item.toUiModel(currentDate, remindersDaysBefore, subscriptionTier = subscriptionTier),
                     onTaskClick = {}
                 )
             }
@@ -246,7 +249,8 @@ fun CategorySection(
     onTaskClick: (ReceiptItem) -> Unit,
     onTaskEdit: (ReceiptItem) -> Unit,
     onTaskDelete: (ReceiptItem) -> Unit,
-    remindersDaysBefore: Int = 3
+    remindersDaysBefore: Int = 3,
+    subscriptionTier: SubscriptionTier = SubscriptionTier.FREE
 ) {
     var expanded by remember { mutableStateOf(category != "Expired Items" && category != "Returned Items") }
     val isTarget = dragAndDropState.currentTargetCategory == category
@@ -322,7 +326,7 @@ fun CategorySection(
                             onDelete = { onTaskDelete(item) }
                         ) {
                             TaskListItem(
-                                task = item.toUiModel(currentDate, remindersDaysBefore),
+                                task = item.toUiModel(currentDate, remindersDaysBefore, subscriptionTier = subscriptionTier),
                                 onTaskClick = { onTaskClick(item) },
                                 modifier = Modifier
                                     .onGloballyPositioned { itemCoordinates = it }
@@ -360,7 +364,11 @@ fun CategorySection(
     }
 }
 
-private fun ReceiptItem.toUiModel(currentDate: LocalDate, remindersDaysBefore: Int = 3): com.davidkirsch.snapreturn.presentation.ui.components.TaskListItemData {
+private fun ReceiptItem.toUiModel(
+    currentDate: LocalDate, 
+    remindersDaysBefore: Int = 3,
+    subscriptionTier: SubscriptionTier = SubscriptionTier.FREE
+): com.davidkirsch.snapreturn.presentation.ui.components.TaskListItemData {
     val daysUntil = ChronoUnit.DAYS.between(currentDate, this.returnDeadlineDate)
     val status = when {
         this.isReturned -> "Returned"
@@ -435,6 +443,11 @@ private fun ReceiptItem.toUiModel(currentDate: LocalDate, remindersDaysBefore: I
         },
         hasWarranty = this.hasWarranty,
         warrantyStatus = warrantyStatus,
-        warrantyDate = warrantyDateStr
+        warrantyDate = warrantyDateStr,
+        lastAlertedPrice = this.lastAlertedPrice,
+        lastAlertedMerchant = this.lastAlertedMerchant,
+        unitPrice = this.unitPrice,
+        isReturnWindowActive = !this.isReturned && !currentDate.isAfter(this.returnDeadlineDate),
+        isProTier = subscriptionTier == SubscriptionTier.PRO
     )
 }

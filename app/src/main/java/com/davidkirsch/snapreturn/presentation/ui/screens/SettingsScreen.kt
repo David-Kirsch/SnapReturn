@@ -47,6 +47,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     val billingRepository = billingViewModel.billingRepository
     val isSubscribed by billingRepository.isSubscribed.collectAsState()
+    val subscriptionTier by billingRepository.subscriptionTier.collectAsState()
     val products by billingRepository.products.collectAsState()
     
     var showPaywall by remember { mutableStateOf(false) }
@@ -292,7 +293,12 @@ fun SettingsScreen(
         }
 
         // Premium Section
-        SettingsCard(title = "SnapReturn Premium") {
+        val tierTitle = when (subscriptionTier) {
+            com.davidkirsch.snapreturn.domain.model.SubscriptionTier.PRO -> "SnapReturn Pro"
+            com.davidkirsch.snapreturn.domain.model.SubscriptionTier.PREMIUM -> "SnapReturn Premium"
+            else -> "SnapReturn Premium"
+        }
+        SettingsCard(title = tierTitle) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -316,13 +322,13 @@ fun SettingsScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (isSubscribed) "Active Subscription" else "Get Premium",
+                        text = if (isSubscribed) "Active ${subscriptionTier.name.lowercase().replaceFirstChar { it.uppercase() }} Subscription" else "Get Premium / Pro",
                         fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = if (isSubscribed) "Tap to manage in Google Play Store" else "Just one saved return window pays for your entire year of SnapReturn.",
+                        text = if (isSubscribed) "Tap to manage in Google Play Store" else "Unlock unlimited receipts and advanced tracking features.",
                         fontSize = 14.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -335,7 +341,7 @@ fun SettingsScreen(
                     Icon(
                         imageVector = Icons.Default.Star,
                         contentDescription = "Premium",
-                        tint = Color(0xFFFACC15), // Gold color
+                        tint = if (subscriptionTier == com.davidkirsch.snapreturn.domain.model.SubscriptionTier.PRO) Color(0xFF6366F1) else Color(0xFFFACC15), // Indigo for Pro, Gold for Premium
                         modifier = Modifier.size(24.dp)
                     )
                 }

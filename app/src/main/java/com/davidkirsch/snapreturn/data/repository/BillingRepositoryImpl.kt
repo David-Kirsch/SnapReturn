@@ -5,6 +5,7 @@ import android.content.Context
 import android.util.Log
 import com.android.billingclient.api.*
 import com.davidkirsch.snapreturn.data.local.PreferenceManager
+import com.davidkirsch.snapreturn.domain.model.SubscriptionTier
 import com.davidkirsch.snapreturn.presentation.ui.utils.BillingUtils
 import com.davidkirsch.snapreturn.presentation.utils.AnalyticsManager
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -31,6 +32,9 @@ class BillingRepositoryImpl @Inject constructor(
 
     private val _isSubscribed = MutableStateFlow(preferenceManager.isSubscribed)
     override val isSubscribed: StateFlow<Boolean> = _isSubscribed.asStateFlow()
+
+    private val _subscriptionTier = MutableStateFlow(preferenceManager.subscriptionTier)
+    override val subscriptionTier: StateFlow<SubscriptionTier> = _subscriptionTier.asStateFlow()
 
     private val _products = MutableStateFlow<List<ProductDetails>>(emptyList())
     override val products: StateFlow<List<ProductDetails>> = _products.asStateFlow()
@@ -89,6 +93,14 @@ class BillingRepositoryImpl @Inject constructor(
                 .build(),
             QueryProductDetailsParams.Product.newBuilder()
                 .setProductId("snapreturn_premium_annual_1")
+                .setProductType(BillingClient.ProductType.SUBS)
+                .build(),
+            QueryProductDetailsParams.Product.newBuilder()
+                .setProductId("snapreturn_pro_monthly")
+                .setProductType(BillingClient.ProductType.SUBS)
+                .build(),
+            QueryProductDetailsParams.Product.newBuilder()
+                .setProductId("snapreturn_pro_annual")
                 .setProductType(BillingClient.ProductType.SUBS)
                 .build()
         )
@@ -149,17 +161,38 @@ class BillingRepositoryImpl @Inject constructor(
 
         billingClient.queryPurchasesAsync(params) { billingResult, purchases ->
             if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
-                val hasSub = purchases.any { 
+                var topTier = SubscriptionTier.FREE
+                val activePurchases = purchases.filter { 
                     it.purchaseState == Purchase.PurchaseState.PURCHASED && it.isAcknowledged 
                 }
+
+                for (purchase in activePurchases) {
+                    val tier = getTierForProducts(purchase.products)
+                    if (tier.ordinal > topTier.ordinal) {
+                        topTier = tier
+                    }
+                }
+
+                val hasSub = topTier != SubscriptionTier.FREE
                 _isSubscribed.value = hasSub
+                _subscriptionTier.value = topTier
                 preferenceManager.isSubscribed = hasSub
+                preferenceManager.subscriptionTier = topTier
                 analyticsManager.setUserSubscriptionStatus(hasSub)
-                Log.d(TAG, "Purchases queried. Is Subscribed: $hasSub")
+                analyticsManager.setUserSubscriptionTier(topTier)
+                Log.d(TAG, "Purchases queried. Is Subscribed: $hasSub, Tier: $topTier")
             }
         }
 
         // Also query one-time products if needed, but for tip jars we usually just handle them in onPurchasesUpdated
+    }
+
+    private fun getTierForProducts(products: List<String>): SubscriptionTier {
+        return when {
+            products.any { it.contains("pro") } -> SubscriptionTier.PRO
+            products.any { it.contains("premium") } -> SubscriptionTier.PREMIUM
+            else -> SubscriptionTier.FREE
+        }
     }
 
     override fun launchBillingFlow(activity: Activity, productDetails: ProductDetails) {
@@ -209,8 +242,6 @@ class BillingRepositoryImpl @Inject constructor(
     private fun handlePurchase(purchase: Purchase) {
         if (purchase.purchaseState == Purchase.PurchaseState.PURCHASED) {
             // Check if it's a tip (one-time product) or a subscription
-            // Note: In a real app, you might want to query product details to be sure, 
-            // but here we can check the product ID or use a simpler check if we know our IDs.
             val isTip = purchase.products.any { it.startsWith("tip_") }
 
             if (isTip) {
@@ -218,8 +249,12 @@ class BillingRepositoryImpl @Inject constructor(
             } else if (!purchase.isAcknowledged) {
                 acknowledgeSubscription(purchase)
             } else {
+                val tier = getTierForProducts(purchase.products)
                 _isSubscribed.value = true
+                _subscriptionTier.value = tier
                 preferenceManager.isSubscribed = true
+                preferenceManager.subscriptionTier = tier
+                analyticsManager.setUserSubscriptionTier(tier)
             }
         }
     }
@@ -254,11 +289,15 @@ class BillingRepositoryImpl @Inject constructor(
             .build()
         billingClient.acknowledgePurchase(params) { billingResult ->
             if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
+                val tier = getTierForProducts(purchase.products)
                 _isSubscribed.value = true
+                _subscriptionTier.value = tier
                 preferenceManager.isSubscribed = true
+                preferenceManager.subscriptionTier = tier
                 analyticsManager.setUserSubscriptionStatus(true)
+                analyticsManager.setUserSubscriptionTier(tier)
                 analyticsManager.logEvent("subscription_purchased")
-                Log.i(TAG, "Purchase acknowledged")
+                Log.i(TAG, "Purchase acknowledged. Tier: $tier")
             }
         }
     }

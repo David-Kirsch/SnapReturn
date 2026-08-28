@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.davidkirsch.snapreturn.domain.model.ReceiptItem
+import com.davidkirsch.snapreturn.domain.model.SubscriptionTier
 import com.davidkirsch.snapreturn.ui.theme.LightCanvas
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -48,6 +49,7 @@ fun TaskListSection(
     currentDate: LocalDate = LocalDate.now(),
     remindersDaysBefore: Int = 3,
     isSubscribed: Boolean = true,
+    subscriptionTier: SubscriptionTier = SubscriptionTier.FREE,
     showSwipeHint: Boolean = false,
     onTaskClick: (ReceiptItem) -> Unit = {},
     onTaskEdit: (ReceiptItem) -> Unit = {},
@@ -100,7 +102,7 @@ fun TaskListSection(
                         triggerHint = showSwipeHint && index == 0
                     ) {
                         TaskListItem(
-                            task = task.toUiModel(currentDate, remindersDaysBefore, isLocked = isLocked),
+                            task = task.toUiModel(currentDate, remindersDaysBefore, isLocked = isLocked, subscriptionTier = subscriptionTier),
                             onTaskClick = { 
                                 if (isLocked) onLockedTaskClick() 
                                 else onTaskClick(task) 
@@ -114,7 +116,12 @@ fun TaskListSection(
     }
 }
 
-fun ReceiptItem.toUiModel(currentDate: LocalDate, remindersDaysBefore: Int = 3, isLocked: Boolean = false): TaskListItemData {
+fun ReceiptItem.toUiModel(
+    currentDate: LocalDate, 
+    remindersDaysBefore: Int = 3, 
+    isLocked: Boolean = false,
+    subscriptionTier: SubscriptionTier = SubscriptionTier.FREE
+): TaskListItemData {
     val daysUntil = ChronoUnit.DAYS.between(currentDate, this.returnDeadlineDate)
     val status = when {
         this.isReturned -> "Returned"
@@ -196,7 +203,8 @@ fun ReceiptItem.toUiModel(currentDate: LocalDate, remindersDaysBefore: Int = 3, 
         lastAlertedPrice = this.lastAlertedPrice,
         lastAlertedMerchant = this.lastAlertedMerchant,
         unitPrice = this.unitPrice,
-        isReturnWindowActive = !this.isReturned && !currentDate.isAfter(this.returnDeadlineDate)
+        isReturnWindowActive = !this.isReturned && !currentDate.isAfter(this.returnDeadlineDate),
+        isProTier = subscriptionTier == SubscriptionTier.PRO
     )
 }
 
@@ -227,7 +235,8 @@ data class TaskListItemData(
     val lastAlertedPrice: Double? = null,
     val lastAlertedMerchant: String? = null,
     val unitPrice: Double = 0.0,
-    val isReturnWindowActive: Boolean = true
+    val isReturnWindowActive: Boolean = true,
+    val isProTier: Boolean = false
 )
 
 val PLACEHOLDER_TASKS = listOf(
@@ -492,7 +501,7 @@ fun TaskListItem(
                         }
 
                         // Price Drop Indicator
-                        if (!isLocked && task.lastAlertedPrice != null && task.lastAlertedPrice < task.unitPrice && task.isReturnWindowActive) {
+                        if (!isLocked && task.isProTier && task.lastAlertedPrice != null && task.lastAlertedPrice < task.unitPrice && task.isReturnWindowActive) {
                             Surface(
                                 color = Color(0xFF0D9488).copy(alpha = 0.1f),
                                 shape = RoundedCornerShape(4.dp)

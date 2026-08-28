@@ -2,6 +2,7 @@ package com.davidkirsch.snapreturn.data.local
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.davidkirsch.snapreturn.domain.model.SubscriptionTier
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -27,6 +28,7 @@ class PreferenceManager @Inject constructor(
         const val KEY_PRIORITY_HIGH_THRESHOLD = "priority_high_threshold"
         const val KEY_PRIORITY_MEDIUM_THRESHOLD = "priority_medium_threshold"
         const val KEY_IS_SUBSCRIBED = "is_subscribed"
+        const val KEY_SUBSCRIPTION_TIER = "subscription_tier"
         const val KEY_STORE_POLICIES_LAST_SYNC = "store_policies_last_sync"
     }
 
@@ -135,6 +137,10 @@ class PreferenceManager @Inject constructor(
     var isSubscribed: Boolean
         get() = sharedPreferences.getBoolean(KEY_IS_SUBSCRIBED, false)
         set(value) = sharedPreferences.edit().putBoolean(KEY_IS_SUBSCRIBED, value).apply()
+
+    var subscriptionTier: SubscriptionTier
+        get() = SubscriptionTier.valueOf(sharedPreferences.getString(KEY_SUBSCRIPTION_TIER, SubscriptionTier.FREE.name) ?: SubscriptionTier.FREE.name)
+        set(value) = sharedPreferences.edit().putString(KEY_SUBSCRIPTION_TIER, value.name).apply()
 
     var storePoliciesLastSync: Long
         get() = sharedPreferences.getLong(KEY_STORE_POLICIES_LAST_SYNC, 0L)
