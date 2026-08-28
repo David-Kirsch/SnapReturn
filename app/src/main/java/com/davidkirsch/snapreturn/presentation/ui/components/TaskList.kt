@@ -192,7 +192,10 @@ fun ReceiptItem.toUiModel(currentDate: LocalDate, remindersDaysBefore: Int = 3, 
         warrantyStatus = warrantyStatus,
         warrantyDate = warrantyDateStr,
         isLocked = isLocked,
-        stockImageUrl = this.stockImageUrl
+        stockImageUrl = this.stockImageUrl,
+        lastAlertedPrice = this.lastAlertedPrice,
+        lastAlertedMerchant = this.lastAlertedMerchant,
+        unitPrice = this.unitPrice
     )
 }
 
@@ -219,7 +222,10 @@ data class TaskListItemData(
     val warrantyStatus: String? = null,
     val warrantyDate: String? = null,
     val isLocked: Boolean = false,
-    val stockImageUrl: String? = null
+    val stockImageUrl: String? = null,
+    val lastAlertedPrice: Double? = null,
+    val lastAlertedMerchant: String? = null,
+    val unitPrice: Double = 0.0
 )
 
 val PLACEHOLDER_TASKS = listOf(
@@ -465,17 +471,45 @@ fun TaskListItem(
                     .alpha(if (isLocked) 0.5f else 1.0f)
             ) {
                 if (task.merchantName != null) {
-                    Surface(
-                        color = if (isLocked) Color.LightGray.copy(alpha = 0.2f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                        shape = RoundedCornerShape(4.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = task.merchantName,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
+                        Surface(
+                            color = if (isLocked) Color.LightGray.copy(alpha = 0.2f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                            shape = RoundedCornerShape(4.dp)
+                        ) {
+                            Text(
+                                text = task.merchantName,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+
+                        // Price Drop Indicator
+                        if (!isLocked && task.lastAlertedPrice != null && task.lastAlertedPrice < task.unitPrice) {
+                            Surface(
+                                color = Color(0xFF0D9488).copy(alpha = 0.1f),
+                                shape = RoundedCornerShape(4.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                ) {
+                                    Text("💰", fontSize = 10.sp)
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "PRICE DROP",
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color(0xFF0D9488)
+                                    )
+                                }
+                            }
+                        }
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                 }
