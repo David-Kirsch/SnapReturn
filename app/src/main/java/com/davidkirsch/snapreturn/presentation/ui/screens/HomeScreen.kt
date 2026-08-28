@@ -90,6 +90,7 @@ fun HomeScreen(
     val isSubscribed by viewModel.isSubscribed.collectAsState()
     val swipeHintShown by settingsViewModel.swipeHintShown.collectAsState()
     val isSearchingWarranty by viewModel.isSearchingWarranty.collectAsState()
+    val priceDropInfo by viewModel.priceDropInfo.collectAsState()
 
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -190,7 +191,10 @@ fun HomeScreen(
     BackHandler(enabled = isNotOnHome || hasOverlayActive) {
         when {
             selectedTaskForWarranty != null -> viewModel.selectTaskForWarranty(null)
-            selectedTaskForView != null -> viewModel.selectTaskForView(null)
+            selectedTaskForView != null -> {
+                viewModel.selectTaskForView(null)
+                viewModel.clearPriceDropInfo()
+            }
             selectedTaskForEdit != null -> viewModel.selectTaskForEdit(null)
             currentTab != "home" -> viewModel.updateSelectedNavItem(homeNavItem)
         }
@@ -209,7 +213,10 @@ fun HomeScreen(
                 selectedTaskForView != null -> {
                     TopNavigationBar(
                         title = "Item Details",
-                        onBackClick = { viewModel.selectTaskForView(null) }
+                        onBackClick = { 
+                            viewModel.selectTaskForView(null)
+                            viewModel.clearPriceDropInfo()
+                        }
                     )
                 }
                 selectedTaskForEdit != null -> {
@@ -365,13 +372,16 @@ fun HomeScreen(
                         ) {
                             TaskDetailViewCard(
                                 task = viewTask,
+                                priceDropInfo = priceDropInfo,
                                 onMarkAsReturned = {
                                     viewModel.markAsReturned(it)
                                     viewModel.selectTaskForView(null)
+                                    viewModel.clearPriceDropInfo()
                                 },
                                 onRevertReturn = {
                                     viewModel.revertReturnedItem(it)
                                     viewModel.selectTaskForView(null)
+                                    viewModel.clearPriceDropInfo()
                                 },
                                 onViewWarranty = {
                                     viewModel.selectTaskForWarranty(it)

@@ -70,6 +70,9 @@ data class ReceiptItemEntity(
     val priceTrackingActive: Boolean = true,
     @ColumnInfo(defaultValue = "''")
     val stockImageUrl: String = "",
+    val lastAlertedPrice: Double? = null,
+    val lastAlertedMerchant: String? = null,
+    val lastAlertedUrl: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )

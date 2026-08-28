@@ -44,7 +44,9 @@ class FirestoreRepositoryImpl @Inject constructor(
 
     override suspend fun getReceiptsForUser(userId: String): List<Receipt> {
         val snapshot = firestore.collection("users").document(userId).collection("receipts").get().await()
-        return snapshot.toObjects(Receipt::class.java)
+        return snapshot.documents.mapNotNull { doc ->
+            doc.toObject(Receipt::class.java)?.copy(id = doc.id)
+        }
     }
 
     override fun getReceiptsFlow(): Flow<List<Receipt>> = callbackFlow {
@@ -62,7 +64,9 @@ class FirestoreRepositoryImpl @Inject constructor(
             }
 
             if (snapshot != null) {
-                val receipts = snapshot.toObjects(Receipt::class.java)
+                val receipts = snapshot.documents.mapNotNull { doc ->
+                    doc.toObject(Receipt::class.java)?.copy(id = doc.id)
+                }
                 trySend(receipts)
             }
         }
@@ -90,5 +94,33 @@ class FirestoreRepositoryImpl @Inject constructor(
             batch.delete(doc.reference)
         }
         batch.commit().await()
+    }
+
+    override suspend fun updateFcmToken(token: String) {
+        val uid = userId ?: return
+        val userDocRef = firestore.collection("users").document(uid)
+        
+        try {
+            // Attempt to update only the specific field first
+            userDocRef.update("fcmToken", token).await()
+        } catch (_: Exception) {
+            // If the document doesn't exist (e.g. new user), create it with merge=true
+            userDocRef.set(mapOf("fcmToken" to token), com.google.firebase.firestore.SetOptions.merge()).await()
+        }
+    }
+
+    override suspend fun getReceiptById(receiptId: String): Receipt? {
+        val uid = userId ?: return null
+        return getReceiptById(uid, receiptId)
+    }
+
+    override suspend fun getReceiptById(userId: String, receiptId: String): Receipt? {
+        return try {
+            val snapshot = firestore.collection("users").document(userId).collection("receipts").document(receiptId).get().await()
+            snapshot.toObject(Receipt::class.java)?.copy(id = snapshot.id)
+        } catch (e: Exception) {
+            android.util.Log.e("FirestoreRepo", "Error fetching receipt $receiptId for user $userId", e)
+            null
+        }
     }
 }

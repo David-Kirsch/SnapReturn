@@ -503,6 +503,9 @@ class ReceiptRepositoryImpl @Inject constructor(
             paymentMethod = this.paymentMethod,
             priceTrackingActive = this.priceTrackingActive,
             stockImageUrl = this.stockImageUrl,
+            lastAlertedPrice = this.lastAlertedPrice,
+            lastAlertedMerchant = this.lastAlertedMerchant,
+            lastAlertedUrl = this.lastAlertedUrl,
             createdAt = this.createdAt,
             updatedAt = this.updatedAt
         )
@@ -549,6 +552,9 @@ class ReceiptRepositoryImpl @Inject constructor(
             paymentMethod = this.paymentMethod,
             priceTrackingActive = this.priceTrackingActive,
             stockImageUrl = this.stockImageUrl,
+            lastAlertedPrice = this.lastAlertedPrice,
+            lastAlertedMerchant = this.lastAlertedMerchant,
+            lastAlertedUrl = this.lastAlertedUrl,
             createdAt = this.createdAt,
             updatedAt = this.updatedAt
         )

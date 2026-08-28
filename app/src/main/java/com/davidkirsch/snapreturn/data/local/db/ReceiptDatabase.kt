@@ -19,15 +19,17 @@ import com.davidkirsch.snapreturn.data.local.entities.ReceiptItemEntity
  *
  * Migration Strategy:
  * For production, implement Migration classes and add them via addMigrations().
- * Current version: 10 (added priceTrackingActive and stockImageUrl to ReceiptItemEntity)
+ * Current version: 12 (added lastAlertedMerchant and lastAlertedUrl to ReceiptItemEntity)
  */
 @Database(
     entities = [ReceiptEntity::class, ReceiptItemEntity::class],
-    version = 10,
+    version = 12,
     exportSchema = true,
     // Add autoMigrations here whenever you increment the version.
     autoMigrations = [
-        AutoMigration(from = 9, to = 10)
+        AutoMigration(from = 9, to = 10),
+        AutoMigration(from = 10, to = 11),
+        AutoMigration(from = 11, to = 12)
     ]
 )
 @androidx.room.TypeConverters(RoomConverters::class)

@@ -38,4 +38,21 @@ interface FirestoreRepository {
      * Deletes all receipts for the current user.
      */
     suspend fun deleteAllUserReceipts()
+
+    /**
+     * Updates the user's FCM token in their root document.
+     * Path: users/{userId}
+     */
+    suspend fun updateFcmToken(token: String)
+
+    /**
+     * Fetches a specific receipt by ID from the user's cloud collection.
+     * Path: users/{userId}/receipts/{receiptId}
+     */
+    suspend fun getReceiptById(receiptId: String): Receipt?
+
+    /**
+     * Fetches a specific receipt by ID and explicit userId.
+     */
+    suspend fun getReceiptById(userId: String, receiptId: String): Receipt?
 }

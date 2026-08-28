@@ -97,6 +97,9 @@ data class ReceiptItem(
     @get:PropertyName("priceTrackingActive")
     val priceTrackingActive: Boolean = true,
     val stockImageUrl: String = "",
+    val lastAlertedPrice: Double? = null,
+    val lastAlertedMerchant: String? = null,
+    val lastAlertedUrl: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 ) {
@@ -253,3 +256,14 @@ data class ReceiptItem(
         return CoverageStatus.Expired
     }
 }
+
+/**
+ * Data class representing a price drop alert for a specific item.
+ */
+data class PriceDropInfo(
+    val receiptId: String,
+    val itemId: String,
+    val cheaperPrice: Double,
+    val merchantName: String,
+    val shoppingUrl: String
+)
