@@ -485,23 +485,23 @@ fun HomeScreen(
                                             remindersDaysBefore = maxOf(3, remindersDaysBefore)
                                         )
 
-                                        DashboardQuickActions(
-                                            onManualClick = { 
-                                                if (!isSubscribed && tasks.isNotEmpty()) {
-                                                    showLimitPaywall = true
-                                                } else {
-                                                    showManualEntryDialog = true 
-                                                }
-                                            },
-                                            onImportClick = {
-                                                if (!isSubscribed && tasks.isNotEmpty()) {
-                                                    showLimitPaywall = true
-                                                } else {
-                                                    viewModel.triggerAutoOpenGallery()
-                                                    navigateToScan()
-                                                }
-                                            }
-                                        )
+//                                        DashboardQuickActions(
+//                                            onManualClick = {
+//                                                if (!isSubscribed && tasks.isNotEmpty()) {
+//                                                    showLimitPaywall = true
+//                                                } else {
+//                                                    showManualEntryDialog = true
+//                                                }
+//                                            },
+//                                            onImportClick = {
+//                                                if (!isSubscribed && tasks.isNotEmpty()) {
+//                                                    showLimitPaywall = true
+//                                                } else {
+//                                                    viewModel.triggerAutoOpenGallery()
+//                                                    navigateToScan()
+//                                                }
+//                                            }
+//                                        )
 
                                         if (warrantiesCount > 0) {
                                             WarrantiesSummaryPill(
@@ -865,15 +865,15 @@ fun HomeScreen(
         Spacer(modifier = Modifier.height(50.dp))
     }
 
-    if (showManualEntryDialog) {
-        ManualEntryDialog(
-            onDismiss = { showManualEntryDialog = false },
-            onConfirm = { name, merchant, price, date, cat ->
-                viewModel.createManualEntry(name, merchant, price, date, cat)
-                showManualEntryDialog = false
-            }
-        )
-    }
+//    if (showManualEntryDialog) {
+//        ManualEntryDialog(
+//            onDismiss = { showManualEntryDialog = false },
+//            onConfirm = { name, merchant, price, date, cat ->
+//                viewModel.createManualEntry(name, merchant, price, date, cat)
+//                showManualEntryDialog = false
+//            }
+//        )
+//    }
 
     if (showLimitPaywall) {
         PaywallBottomSheet(
@@ -1496,7 +1496,7 @@ fun PreviewEmptyStateWithReturned() {
                     daysUntilNext = 5,
                     remindersDaysBefore = 3
                 )
-                DashboardQuickActions(onManualClick = {}, onImportClick = {})
+//                DashboardQuickActions(onManualClick = {}, onImportClick = {})
                 EmptyStateContent(onScanReceiptClick = {})
             }
         }
