@@ -71,7 +71,7 @@ fun TaskDetailViewCard(
         if (task.stockImageUrl.isNotEmpty()) {
             Surface(
                 shape = RoundedCornerShape(24.dp),
-                color = LightCanvas,
+                color = Color.White,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(240.dp)
@@ -81,7 +81,7 @@ fun TaskDetailViewCard(
                     model = task.stockImageUrl,
                     contentDescription = task.itemName,
                     modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
+                    contentScale = ContentScale.Fit
                 )
             }
         }
@@ -98,7 +98,11 @@ fun TaskDetailViewCard(
             )
         } else null
 
-        if (activePriceDrop != null) {
+        // Only show price drops if the item is not returned and return window is active
+        val today = LocalDate.now()
+        val isReturnWindowActive = !task.isReturned && !today.isAfter(task.returnDeadlineDate)
+
+        if (activePriceDrop != null && isReturnWindowActive) {
             PriceDropBanner(
                 priceDropInfo = activePriceDrop,
                 onViewDeal = {

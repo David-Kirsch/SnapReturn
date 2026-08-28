@@ -195,7 +195,8 @@ fun ReceiptItem.toUiModel(currentDate: LocalDate, remindersDaysBefore: Int = 3, 
         stockImageUrl = this.stockImageUrl,
         lastAlertedPrice = this.lastAlertedPrice,
         lastAlertedMerchant = this.lastAlertedMerchant,
-        unitPrice = this.unitPrice
+        unitPrice = this.unitPrice,
+        isReturnWindowActive = !this.isReturned && !currentDate.isAfter(this.returnDeadlineDate)
     )
 }
 
@@ -225,7 +226,8 @@ data class TaskListItemData(
     val stockImageUrl: String? = null,
     val lastAlertedPrice: Double? = null,
     val lastAlertedMerchant: String? = null,
-    val unitPrice: Double = 0.0
+    val unitPrice: Double = 0.0,
+    val isReturnWindowActive: Boolean = true
 )
 
 val PLACEHOLDER_TASKS = listOf(
@@ -490,7 +492,7 @@ fun TaskListItem(
                         }
 
                         // Price Drop Indicator
-                        if (!isLocked && task.lastAlertedPrice != null && task.lastAlertedPrice < task.unitPrice) {
+                        if (!isLocked && task.lastAlertedPrice != null && task.lastAlertedPrice < task.unitPrice && task.isReturnWindowActive) {
                             Surface(
                                 color = Color(0xFF0D9488).copy(alpha = 0.1f),
                                 shape = RoundedCornerShape(4.dp)
@@ -526,8 +528,8 @@ fun TaskListItem(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(LightCanvas),
-                            contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                                .background(Color.White),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Fit
                         )
                     }
                     
