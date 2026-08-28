@@ -5,6 +5,7 @@ import android.content.Context
 import android.util.Log
 import com.android.billingclient.api.*
 import com.davidkirsch.snapreturn.data.local.PreferenceManager
+import com.davidkirsch.snapreturn.domain.model.SubscriptionTier
 import com.davidkirsch.snapreturn.presentation.ui.utils.BillingUtils
 import com.davidkirsch.snapreturn.presentation.utils.AnalyticsManager
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -23,7 +24,8 @@ import javax.inject.Singleton
 class BillingRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
     private val preferenceManager: PreferenceManager,
-    private val analyticsManager: AnalyticsManager
+    private val analyticsManager: AnalyticsManager,
+    private val firestoreRepository: FirestoreRepository
 ) : BillingRepository, PurchasesUpdatedListener {
 
     private val TAG = "BillingRepository"
@@ -31,6 +33,15 @@ class BillingRepositoryImpl @Inject constructor(
 
     private val _isSubscribed = MutableStateFlow(preferenceManager.isSubscribed)
     override val isSubscribed: StateFlow<Boolean> = _isSubscribed.asStateFlow()
+
+    private val _subscriptionTier = MutableStateFlow(preferenceManager.subscriptionTier)
+    override val subscriptionTier: StateFlow<SubscriptionTier> = _subscriptionTier.asStateFlow()
+
+    private val _subscriptionExpiration = MutableStateFlow<Long?>(null)
+    override val subscriptionExpiration: StateFlow<Long?> = _subscriptionExpiration.asStateFlow()
+
+    private val _activePurchaseToken = MutableStateFlow<String?>(null)
+    override val activePurchaseToken: StateFlow<String?> = _activePurchaseToken.asStateFlow()
 
     private val _products = MutableStateFlow<List<ProductDetails>>(emptyList())
     override val products: StateFlow<List<ProductDetails>> = _products.asStateFlow()
@@ -89,6 +100,14 @@ class BillingRepositoryImpl @Inject constructor(
                 .build(),
             QueryProductDetailsParams.Product.newBuilder()
                 .setProductId("snapreturn_premium_annual_1")
+                .setProductType(BillingClient.ProductType.SUBS)
+                .build(),
+            QueryProductDetailsParams.Product.newBuilder()
+                .setProductId("snapreturn_pro_monthly")
+                .setProductType(BillingClient.ProductType.SUBS)
+                .build(),
+            QueryProductDetailsParams.Product.newBuilder()
+                .setProductId("snapreturn_pro_annual")
                 .setProductType(BillingClient.ProductType.SUBS)
                 .build()
         )
@@ -149,17 +168,71 @@ class BillingRepositoryImpl @Inject constructor(
 
         billingClient.queryPurchasesAsync(params) { billingResult, purchases ->
             if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
-                val hasSub = purchases.any { 
+                var topTier = SubscriptionTier.FREE
+                var activeToken: String? = null
+                val activePurchases = purchases.filter { 
                     it.purchaseState == Purchase.PurchaseState.PURCHASED && it.isAcknowledged 
                 }
+
+                for (purchase in activePurchases) {
+                    val tier = getTierForProducts(purchase.products)
+                    if (tier.ordinal > topTier.ordinal) {
+                        topTier = tier
+                        activeToken = purchase.purchaseToken
+                    }
+                }
+
+                val hasSub = topTier != SubscriptionTier.FREE
                 _isSubscribed.value = hasSub
+                _subscriptionTier.value = topTier
+                _activePurchaseToken.value = activeToken
                 preferenceManager.isSubscribed = hasSub
+                preferenceManager.subscriptionTier = topTier
                 analyticsManager.setUserSubscriptionStatus(hasSub)
-                Log.d(TAG, "Purchases queried. Is Subscribed: $hasSub")
+                analyticsManager.setUserSubscriptionTier(topTier)
+                Log.d(TAG, "Purchases queried. Is Subscribed: $hasSub, Tier: $topTier")
+                
+                // Sync with Firebase if necessary
+                syncSubscriptionWithFirebase(topTier, null) // Expiration not directly available on client
             }
         }
 
         // Also query one-time products if needed, but for tip jars we usually just handle them in onPurchasesUpdated
+    }
+
+    /**
+     * Synchronizes the subscription status with Firebase Firestore.
+     * Throttled to once a day unless the tier has changed.
+     */
+    private fun syncSubscriptionWithFirebase(currentTier: SubscriptionTier, expirationDate: Long?) {
+        val lastSyncedTier = preferenceManager.lastSyncedTier
+        val lastSyncTime = preferenceManager.subscriptionLastSyncTime
+        val currentTime = System.currentTimeMillis()
+        val oneDayMillis = 24 * 60 * 60 * 1000L
+        val isDailyCheckDue = (currentTime - lastSyncTime) > oneDayMillis
+
+        val needsSync = currentTier != lastSyncedTier || (currentTier != SubscriptionTier.FREE && isDailyCheckDue)
+
+        if (needsSync) {
+            scope.launch(Dispatchers.IO) {
+                try {
+                    firestoreRepository.updateSubscription(currentTier, expirationDate)
+                    preferenceManager.lastSyncedTier = currentTier
+                    preferenceManager.subscriptionLastSyncTime = currentTime
+                    Log.d(TAG, "Subscription synced with Firebase. Tier: $currentTier")
+                } catch (e: Exception) {
+                    Log.e(TAG, "Failed to sync subscription with Firebase", e)
+                }
+            }
+        }
+    }
+
+    private fun getTierForProducts(products: List<String>): SubscriptionTier {
+        return when {
+            products.any { it.contains("pro") } -> SubscriptionTier.PRO
+            products.any { it.contains("premium") } -> SubscriptionTier.PREMIUM
+            else -> SubscriptionTier.FREE
+        }
     }
 
     override fun launchBillingFlow(activity: Activity, productDetails: ProductDetails) {
@@ -178,7 +251,8 @@ class BillingRepositoryImpl @Inject constructor(
             .setProductDetails(productDetails)
 
         if (isSubscription) {
-            val offerToken = BillingUtils.parseSubscriptionOffer(productDetails)?.offerToken
+            val isUpdate = _activePurchaseToken.value != null && _subscriptionTier.value != SubscriptionTier.FREE
+            val offerToken = BillingUtils.parseSubscriptionOffer(productDetails, ignoreTrial = isUpdate)?.offerToken
             if (offerToken == null) {
                 Log.e(TAG, "No offer token found for subscription: ${productDetails.productId}")
                 return
@@ -186,11 +260,37 @@ class BillingRepositoryImpl @Inject constructor(
             productDetailsParamsBuilder.setOfferToken(offerToken)
         }
         
-        val billingFlowParams = BillingFlowParams.newBuilder()
+        val billingFlowParamsBuilder = BillingFlowParams.newBuilder()
             .setProductDetailsParamsList(listOf(productDetailsParamsBuilder.build()))
-            .build()
 
-        billingClient.launchBillingFlow(activity, billingFlowParams)
+        // Handle Upgrades/Downgrades if there's an active subscription
+        val currentToken = _activePurchaseToken.value
+        val currentTier = _subscriptionTier.value
+        if (isSubscription && currentToken != null && currentTier != SubscriptionTier.FREE) {
+            val targetTier = getTierForProducts(listOf(productDetails.productId))
+            
+            val prorationMode = when {
+                // Upgrade: Premium -> Pro
+                currentTier == SubscriptionTier.PREMIUM && targetTier == SubscriptionTier.PRO -> {
+                    BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.WITH_TIME_PRORATION
+                }
+                // Downgrade: Pro -> Premium
+                currentTier == SubscriptionTier.PRO && targetTier == SubscriptionTier.PREMIUM -> {
+                    BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.DEFERRED
+                }
+                else -> BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.WITH_TIME_PRORATION
+            }
+
+            val updateParams = BillingFlowParams.SubscriptionUpdateParams.newBuilder()
+                .setOldPurchaseToken(currentToken)
+                .setSubscriptionReplacementMode(prorationMode)
+                .build()
+            
+            billingFlowParamsBuilder.setSubscriptionUpdateParams(updateParams)
+            Log.d(TAG, "Launching billing flow with update params. Mode: $prorationMode")
+        }
+
+        billingClient.launchBillingFlow(activity, billingFlowParamsBuilder.build())
     }
 
     override fun onPurchasesUpdated(billingResult: BillingResult, purchases: List<Purchase>?) {
@@ -209,8 +309,6 @@ class BillingRepositoryImpl @Inject constructor(
     private fun handlePurchase(purchase: Purchase) {
         if (purchase.purchaseState == Purchase.PurchaseState.PURCHASED) {
             // Check if it's a tip (one-time product) or a subscription
-            // Note: In a real app, you might want to query product details to be sure, 
-            // but here we can check the product ID or use a simpler check if we know our IDs.
             val isTip = purchase.products.any { it.startsWith("tip_") }
 
             if (isTip) {
@@ -218,8 +316,15 @@ class BillingRepositoryImpl @Inject constructor(
             } else if (!purchase.isAcknowledged) {
                 acknowledgeSubscription(purchase)
             } else {
+                val tier = getTierForProducts(purchase.products)
                 _isSubscribed.value = true
+                _subscriptionTier.value = tier
                 preferenceManager.isSubscribed = true
+                preferenceManager.subscriptionTier = tier
+                analyticsManager.setUserSubscriptionTier(tier)
+                
+                // Sync with Firebase immediately on successful purchase
+                syncSubscriptionWithFirebase(tier, null)
             }
         }
     }
@@ -254,11 +359,18 @@ class BillingRepositoryImpl @Inject constructor(
             .build()
         billingClient.acknowledgePurchase(params) { billingResult ->
             if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
+                val tier = getTierForProducts(purchase.products)
                 _isSubscribed.value = true
+                _subscriptionTier.value = tier
                 preferenceManager.isSubscribed = true
+                preferenceManager.subscriptionTier = tier
                 analyticsManager.setUserSubscriptionStatus(true)
+                analyticsManager.setUserSubscriptionTier(tier)
                 analyticsManager.logEvent("subscription_purchased")
-                Log.i(TAG, "Purchase acknowledged")
+                Log.i(TAG, "Purchase acknowledged. Tier: $tier")
+                
+                // Sync with Firebase immediately on successful acknowledgement
+                syncSubscriptionWithFirebase(tier, null)
             }
         }
     }

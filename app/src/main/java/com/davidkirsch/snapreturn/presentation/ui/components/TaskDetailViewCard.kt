@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -30,7 +31,7 @@ import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.davidkirsch.snapreturn.domain.model.*
 import com.davidkirsch.snapreturn.presentation.utils.BarcodeManager
-import com.davidkirsch.snapreturn.ui.theme.*
+import com.davidkirsch.snapreturn.ui.theme.LightCanvas
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -38,12 +39,15 @@ import java.time.temporal.ChronoUnit
 @Composable
 fun TaskDetailViewCard(
     task: ReceiptItem,
+    priceDropInfo: PriceDropInfo? = null,
+    subscriptionTier: SubscriptionTier = SubscriptionTier.FREE,
     onMarkAsReturned: (ReceiptItem) -> Unit = {},
     onRevertReturn: (ReceiptItem) -> Unit = {},
     onViewWarranty: (ReceiptItem) -> Unit = {},
     barcodeManager: BarcodeManager
 ) {
     val today = LocalDate.now()
+    val context = LocalContext.current
     val coverageStatus = task.determineActiveCoverage(today)
     val barcodeBitmap = remember(task.barcodeValue, task.barcodeFormat) {
         task.barcodeValue?.let { value ->
@@ -52,6 +56,7 @@ fun TaskDetailViewCard(
     }
 
     var showFullImage by remember { mutableStateOf(false) }
+    var showFullStockImage by remember { mutableStateOf(false) }
     var showFullBarcode by remember { mutableStateOf(false) }
 
     Column(
@@ -62,19 +67,88 @@ fun TaskDetailViewCard(
     ) {
         Spacer(modifier = Modifier.height(8.dp))
 
+        // 0. Hero Image
+// ... (existing code)
+        if (task.stockImageUrl.isNotEmpty()) {
+            Surface(
+                shape = RoundedCornerShape(24.dp),
+                color = Color.White,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(240.dp)
+                    .clickable { showFullStockImage = true }
+            ) {
+                AsyncImage(
+                    model = task.stockImageUrl,
+                    contentDescription = task.itemName,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit
+                )
+            }
+        }
+
+        // PRICE DROP BANNER
+        // Show if we have a transient price drop alert OR if the item has a persisted lower price
+        val isProTier = subscriptionTier == SubscriptionTier.PRO
+        val activePriceDrop = if (isProTier) {
+            priceDropInfo ?: if (task.lastAlertedPrice != null && task.lastAlertedPrice < task.unitPrice) {
+                PriceDropInfo(
+                    receiptId = task.receiptId,
+                    itemId = task.id,
+                    cheaperPrice = task.lastAlertedPrice,
+                    merchantName = task.lastAlertedMerchant ?: "Another Retailer",
+                    shoppingUrl = task.lastAlertedUrl ?: ""
+                )
+            } else null
+        } else null
+
+        // Only show price drops if the item is not returned and return window is active
+        val today = LocalDate.now()
+        val isReturnWindowActive = !task.isReturned && !today.isAfter(task.returnDeadlineDate)
+
+        if (activePriceDrop != null && isReturnWindowActive) {
+            PriceDropBanner(
+                priceDropInfo = activePriceDrop,
+                onViewDeal = {
+                    if (activePriceDrop.shoppingUrl.isNotEmpty()) {
+                        try {
+                            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(activePriceDrop.shoppingUrl))
+                            context.startActivity(intent)
+                        } catch (e: Exception) {
+                            android.util.Log.e("TaskDetailView", "Failed to open deal URL", e)
+                        }
+                    }
+                }
+            )
+        }
+
         // 1. Item Header Summary
         Surface(
             shape = RoundedCornerShape(20.dp),
+// ... (rest of the file)
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top
+                ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(text = task.itemName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                         Text(
-                            text = "${task.merchantName} • Purchased ${task.purchaseDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}",
+                            text = task.itemName,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "${task.merchantName} • Purchased ${
+                                task.purchaseDate.format(
+                                    DateTimeFormatter.ofPattern("MMM dd, yyyy")
+                                )
+                            }",
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -326,7 +400,7 @@ fun TaskDetailViewCard(
         Spacer(modifier = Modifier.height(100.dp))
     }
 
-    // Full Image Viewer Dialog
+    // Full Image Viewer Dialog (Receipt)
     if (showFullImage && task.imageUri != null) {
         Dialog(
             onDismissRequest = { showFullImage = false },
@@ -335,6 +409,21 @@ fun TaskDetailViewCard(
             Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.9f)), contentAlignment = Alignment.Center) {
                 ZoomableImage(model = task.imageUri, contentDescription = "Full Receipt", modifier = Modifier.fillMaxSize().padding(16.dp))
                 IconButton(onClick = { showFullImage = false }, modifier = Modifier.align(Alignment.TopEnd).padding(16.dp)) {
+                    Icon(Icons.Default.Close, "Close", tint = Color.White, modifier = Modifier.size(32.dp))
+                }
+            }
+        }
+    }
+
+    // Full Stock Image Viewer Dialog
+    if (showFullStockImage && task.stockImageUrl.isNotEmpty()) {
+        Dialog(
+            onDismissRequest = { showFullStockImage = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.9f)), contentAlignment = Alignment.Center) {
+                ZoomableImage(model = task.stockImageUrl, contentDescription = "Item Image", modifier = Modifier.fillMaxSize().padding(16.dp))
+                IconButton(onClick = { showFullStockImage = false }, modifier = Modifier.align(Alignment.TopEnd).padding(16.dp)) {
                     Icon(Icons.Default.Close, "Close", tint = Color.White, modifier = Modifier.size(32.dp))
                 }
             }
@@ -368,5 +457,65 @@ private fun DetailItem(label: String, value: String, modifier: Modifier = Modifi
         Text(label.uppercase(), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(modifier = Modifier.height(2.dp))
         Text(value, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+@Composable
+fun PriceDropBanner(
+    priceDropInfo: PriceDropInfo,
+    onViewDeal: () -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = Color(0xFF0D9488).copy(alpha = 0.1f),
+            contentColor = Color(0xFF0D9488)
+        ),
+        border = BorderStroke(1.dp, Color(0xFF0D9488).copy(alpha = 0.2f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .padding(16.dp)
+                .fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = Color(0xFF0D9488).copy(alpha = 0.2f),
+                modifier = Modifier.size(40.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("💰", fontSize = 20.sp)
+                }
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Price Drop Alert!",
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 14.sp
+                )
+                Text(
+                    text = "Found for $${String.format(java.util.Locale.US, "%.2f", priceDropInfo.cheaperPrice)} at ${priceDropInfo.merchantName}",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+
+            Button(
+                onClick = onViewDeal,
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF0D9488),
+                    contentColor = Color.White
+                ),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.height(36.dp)
+            ) {
+                Text("View Deal", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+        }
     }
 }

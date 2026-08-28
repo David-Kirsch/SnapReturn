@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
@@ -37,6 +38,7 @@ class EmptyStateViewModel @Inject constructor(
     private val deleteReceiptItemUseCase: DeleteReceiptItemUseCase,
     private val markItemAsReturnedUseCase: MarkItemAsReturnedUseCase,
     private val repository: ReceiptRepository,
+    private val firestoreRepository: FirestoreRepository,
     private val receiptParser: com.davidkirsch.snapreturn.data.local.dao.GeminiReceiptParser,
     private val billingRepository: com.davidkirsch.snapreturn.data.repository.BillingRepository,
     val analyticsManager: AnalyticsManager,
@@ -44,6 +46,7 @@ class EmptyStateViewModel @Inject constructor(
 ) : ViewModel() {
 
     val isSubscribed = billingRepository.isSubscribed
+    val subscriptionTier = billingRepository.subscriptionTier
 
     private val _selectedNavigationItem = MutableStateFlow<NavigationItem?>(
         NavigationItem(
@@ -103,6 +106,9 @@ class EmptyStateViewModel @Inject constructor(
     private val _showPastItems = MutableStateFlow(false)
     val showPastItems: StateFlow<Boolean> = _showPastItems.asStateFlow()
 
+    private val _priceDropInfo = MutableStateFlow<com.davidkirsch.snapreturn.domain.model.PriceDropInfo?>(null)
+    val priceDropInfo: StateFlow<com.davidkirsch.snapreturn.domain.model.PriceDropInfo?> = _priceDropInfo.asStateFlow()
+
     private val refreshTrigger = MutableSharedFlow<Unit>(replay = 1).apply { tryEmit(Unit) }
 
     // Observe tasks from the database (including expired items)
@@ -127,6 +133,12 @@ class EmptyStateViewModel @Inject constructor(
             initialValue = emptyList()
         )
 
+    val activeReturnItemsCount: StateFlow<Int> = tasks.map { items ->
+        items.count { item ->
+            item.determineActiveCoverage() is com.davidkirsch.snapreturn.domain.model.CoverageStatus.StoreReturnWindowActive
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
     private val attemptedSyncIds = mutableSetOf<String>()
     private val editMutex = Mutex() // Mutex for manual edits only
 
@@ -148,7 +160,7 @@ class EmptyStateViewModel @Inject constructor(
                     }
                     if (needsSync) {
                         android.util.Log.d("EmptyStateViewModel", "Auto-sync triggered by task emission")
-                        syncMissingCalendarEvents()
+                        syncMissingCalendarEvents(showToast = false)
                     }
                 }
             }.launchIn(viewModelScope)
@@ -210,6 +222,95 @@ class EmptyStateViewModel @Inject constructor(
 
     fun selectTaskForWarranty(task: ReceiptItem?) {
         _selectedTaskIdForWarranty.value = task?.id
+    }
+
+    fun handlePriceDropNotification(
+        receiptId: String,
+        itemId: String,
+        cheaperPrice: Double,
+        merchantName: String,
+        shoppingUrl: String
+    ) {
+        viewModelScope.launch {
+            // 1. Try to find locally first (wait for tasks to load if they are empty)
+            withTimeoutOrNull(2000) {
+                tasks.filter { it.isNotEmpty() }.first()
+            }
+            
+            // Item ID "0" is often a placeholder. If it's "0", we fallback to matching by receiptId.
+            var task = tasks.value.find { 
+                it.id == itemId || (itemId == "0" && it.receiptId == receiptId)
+            }
+            
+            // 2. If not found locally, fetch from Firestore
+            if (task == null && receiptId.isNotEmpty()) {
+                android.util.Log.d("EmptyStateViewModel", "Item $itemId not found locally. Fetching receipt $receiptId from Firestore...")
+                
+                // Ensure we have a valid user ID. FCM might trigger before Auth is fully initialized.
+                var currentUid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+                if (currentUid == null) {
+                    android.util.Log.d("EmptyStateViewModel", "Auth not ready, waiting...")
+                    // Wait up to 5 seconds for auth
+                    withTimeoutOrNull(5000) {
+                        while (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid == null) {
+                            kotlinx.coroutines.delay(500)
+                        }
+                    }
+                    currentUid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+                }
+
+                if (currentUid == null) {
+                    android.util.Log.w("EmptyStateViewModel", "Still no authenticated user. Cannot fetch receipt from cloud.")
+                    return@launch
+                }
+
+                val cloudReceipt = firestoreRepository.getReceiptById(currentUid, receiptId)
+                if (cloudReceipt != null) {
+                    android.util.Log.d("EmptyStateViewModel", "Cloud receipt found with ${cloudReceipt.items.size} items. Saving locally...")
+                    // Save to local database (this will trigger a tasks emission)
+                    repository.scanReceipt(cloudReceipt)
+                    
+                    // Wait for the new emission and find the task again
+                    withTimeoutOrNull(4000) {
+                        tasks.filter { list -> 
+                            list.any { it.receiptId == receiptId } 
+                        }.first()
+                    }
+                    task = tasks.value.find { 
+                        it.id == itemId || it.receiptId == receiptId 
+                    }
+                } else {
+                    android.util.Log.w("EmptyStateViewModel", "Receipt $receiptId not found in Firestore for user $currentUid")
+                }
+            }
+            
+            if (task != null) {
+                android.util.Log.i("EmptyStateViewModel", "Price drop item found: ${task.itemName}. Updating state and persistence.")
+                
+                // Persist the price drop info to the local database
+                val updatedTask = task.copy(
+                    lastAlertedPrice = cheaperPrice,
+                    lastAlertedMerchant = merchantName,
+                    lastAlertedUrl = shoppingUrl
+                )
+                updateReceiptItemUseCase.execute(updatedTask)
+
+                _priceDropInfo.value = com.davidkirsch.snapreturn.domain.model.PriceDropInfo(
+                    receiptId = receiptId,
+                    itemId = updatedTask.id, 
+                    cheaperPrice = cheaperPrice,
+                    merchantName = merchantName,
+                    shoppingUrl = shoppingUrl
+                )
+                selectTaskForView(updatedTask)
+            } else {
+                android.util.Log.e("EmptyStateViewModel", "Could not find item $itemId (receipt $receiptId) even after cloud fetch.")
+            }
+        }
+    }
+
+    fun clearPriceDropInfo() {
+        _priceDropInfo.value = null
     }
 
     fun moveTaskToCategory(task: ReceiptItem, newCategory: String) {
@@ -421,7 +522,7 @@ class EmptyStateViewModel @Inject constructor(
     }
 
     /** Backfills events for tasks created by the scan flow. Safe to call on every emission. */
-    fun syncMissingCalendarEvents(force: Boolean = false) {
+    fun syncMissingCalendarEvents(force: Boolean = false, showToast: Boolean = true) {
         val hasPerms = calendarSync.hasCalendarPermissions()
         android.util.Log.d("EmptyStateViewModel", "Sync triggered. Permissions: $hasPerms, isSyncing: ${calendarSync.isSyncInProgress()}")
         
@@ -470,11 +571,14 @@ class EmptyStateViewModel @Inject constructor(
                         updateReceiptItemsUseCase.execute(syncedItems)
                         
                         kotlinx.coroutines.delay(300)
-                        calendarSync.notifyCalendarChanged()
+                        calendarSync.notifyCalendarChanged(showToast = showToast)
                     } else if (toSync.isNotEmpty() && force) {
                         // Only show error toast if manually forced and nothing happened
                         android.util.Log.e("EmptyStateViewModel", "Sync attempted but 0 events were created.")
-                        calendarSync.notifyCalendarChanged("Could not create calendar events. Please ensure a calendar account is signed in.")
+                        calendarSync.notifyCalendarChanged(
+                            errorMessage = "Could not create calendar events. Please ensure a calendar account is signed in.",
+                            showToast = showToast
+                        )
                     }
                 } catch (e: Exception) {
                     android.util.Log.e("EmptyStateViewModel", "Error during calendar sync", e)

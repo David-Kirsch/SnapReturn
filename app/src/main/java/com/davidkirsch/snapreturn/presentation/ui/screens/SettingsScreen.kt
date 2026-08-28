@@ -47,6 +47,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     val billingRepository = billingViewModel.billingRepository
     val isSubscribed by billingRepository.isSubscribed.collectAsState()
+    val subscriptionTier by billingRepository.subscriptionTier.collectAsState()
     val products by billingRepository.products.collectAsState()
     
     var showPaywall by remember { mutableStateOf(false) }
@@ -292,51 +293,65 @@ fun SettingsScreen(
         }
 
         // Premium Section
-        SettingsCard(title = "SnapReturn Premium") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(
-                        if (isSubscribed) {
-                            Modifier.clickable {
-                                try {
-                                    val intent = android.content.Intent(
-                                        android.content.Intent.ACTION_VIEW,
-                                        android.net.Uri.parse("https://play.google.com/store/account/subscriptions?package=${context.packageName}")
-                                    )
-                                    context.startActivity(intent)
-                                } catch (e: Exception) {
-                                    android.widget.Toast.makeText(context, "Could not open Play Store", android.widget.Toast.LENGTH_SHORT).show()
-                                }
-                            }
-                        } else Modifier
-                    ),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (isSubscribed) "Active Subscription" else "Get Premium",
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = if (isSubscribed) "Tap to manage in Google Play Store" else "Just one saved return window pays for your entire year of SnapReturn.",
-                        fontSize = 14.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                if (!isSubscribed) {
-                    TextButton(onClick = { showPaywall = true }) {
-                        Text("Upgrade", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+        val tierTitle = when (subscriptionTier) {
+            com.davidkirsch.snapreturn.domain.model.SubscriptionTier.PRO -> "SnapReturn Pro"
+            com.davidkirsch.snapreturn.domain.model.SubscriptionTier.PREMIUM -> "SnapReturn Premium"
+            else -> "SnapReturn Premium"
+        }
+        SettingsCard(title = tierTitle) {
+            Column {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showPaywall = true },
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (isSubscribed) "Active ${subscriptionTier.name.lowercase().replaceFirstChar { it.uppercase() }} Subscription" else "Get Premium / Pro",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (isSubscribed) "Tap to change your subscription tier." else "Unlock unlimited receipts and advanced tracking features.",
+                            fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-                } else {
-                    Icon(
-                        imageVector = Icons.Default.Star,
-                        contentDescription = "Premium",
-                        tint = Color(0xFFFACC15), // Gold color
-                        modifier = Modifier.size(24.dp)
+                    if (!isSubscribed) {
+                        TextButton(onClick = { showPaywall = true }) {
+                            Text("Upgrade", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                        }
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.Star,
+                            contentDescription = "Premium",
+                            tint = if (subscriptionTier == com.davidkirsch.snapreturn.domain.model.SubscriptionTier.PRO) Color(0xFF6366F1) else Color(0xFFFACC15), // Indigo for Pro, Gold for Premium
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+                
+                if (isSubscribed) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = "Manage or cancel in Play Store",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.clickable {
+                            try {
+                                val intent = android.content.Intent(
+                                    android.content.Intent.ACTION_VIEW,
+                                    android.net.Uri.parse("https://play.google.com/store/account/subscriptions?package=${context.packageName}")
+                                )
+                                context.startActivity(intent)
+                            } catch (e: Exception) {
+                                android.widget.Toast.makeText(context, "Could not open Play Store", android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }
                     )
                 }
             }
@@ -672,7 +687,8 @@ fun SettingsScreen(
         PaywallBottomSheet(
             onDismiss = { showPaywall = false },
             billingRepository = billingRepository,
-            activity = context as android.app.Activity
+            activity = context as android.app.Activity,
+            currentTier = subscriptionTier
         )
     }
 

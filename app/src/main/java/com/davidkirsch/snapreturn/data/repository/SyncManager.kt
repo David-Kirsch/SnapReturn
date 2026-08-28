@@ -1,12 +1,14 @@
 package com.davidkirsch.snapreturn.data.repository
 
 import android.util.Log
+import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -33,8 +35,12 @@ class SyncManager @Inject constructor(
                 if (user != null) {
                     Log.d("SyncManager", "Starting Firestore observer for UID: ${user.uid}")
                     
+                    // Refresh FCM Token whenever auth state becomes active
+                    refreshFcmToken()
+
                     // Collect the real-time flow from Firestore
                     firestoreRepository.getReceiptsFlow().collect { cloudReceipts ->
+// ... (rest of the block)
                         Log.d("SyncManager", "Received ${cloudReceipts.size} receipts from Firestore. Checking for sync updates...")
                         
                         val cloudIds = cloudReceipts.map { it.id }.toSet()
@@ -61,7 +67,23 @@ class SyncManager @Inject constructor(
                                 Log.i("SyncManager", "Updating local receipt ${receipt.merchantName} from cloud (Cloud: ${receipt.updatedAt}, Local: ${localReceipt?.updatedAt ?: 0})")
                                 localRepository.scanReceipt(receipt)
                             } else {
-                                Log.d("SyncManager", "Skipping local update for ${receipt.merchantName}, local is already up to date.")
+                                // Check if items specifically need updating (e.g. stockImageUrl or lastAlertedPrice changed)
+                                val itemsNeedUpdate = receipt.items.any { cloudItem ->
+                                    val localItem = localReceipt.items.find { it.id == cloudItem.id }
+                                    localItem != null && (
+                                        cloudItem.stockImageUrl != localItem.stockImageUrl || 
+                                        cloudItem.lastAlertedPrice != localItem.lastAlertedPrice ||
+                                        cloudItem.lastAlertedMerchant != localItem.lastAlertedMerchant ||
+                                        cloudItem.lastAlertedUrl != localItem.lastAlertedUrl
+                                    )
+                                }
+
+                                if (itemsNeedUpdate) {
+                                    Log.i("SyncManager", "Updating local receipt ${receipt.merchantName} from cloud because items changed (e.g. stockImageUrl)")
+                                    localRepository.scanReceipt(receipt)
+                                } else {
+                                    Log.d("SyncManager", "Skipping local update for ${receipt.merchantName}, local is already up to date.")
+                                }
                             }
                         }
                         Log.d("SyncManager", "Local sync complete.")
@@ -69,6 +91,21 @@ class SyncManager @Inject constructor(
                 } else {
                     Log.d("SyncManager", "No authenticated user. Observer idle.")
                 }
+            }
+        }
+    }
+
+    /**
+     * Fetches the current FCM token and updates it in Firestore.
+     */
+    private fun refreshFcmToken() {
+        syncScope.launch {
+            try {
+                val token = FirebaseMessaging.getInstance().token.await()
+                firestoreRepository.updateFcmToken(token)
+                Log.d("SyncManager", "FCM Token updated successfully.")
+            } catch (e: Exception) {
+                Log.e("SyncManager", "Failed to refresh FCM Token", e)
             }
         }
     }

@@ -88,8 +88,10 @@ fun HomeScreen(
     val remindersDaysBefore by settingsViewModel.remindersDaysBefore.collectAsState()
     val autoOpenGallery by viewModel.autoOpenGallery.collectAsState()
     val isSubscribed by viewModel.isSubscribed.collectAsState()
+    val subscriptionTier by viewModel.subscriptionTier.collectAsState()
     val swipeHintShown by settingsViewModel.swipeHintShown.collectAsState()
     val isSearchingWarranty by viewModel.isSearchingWarranty.collectAsState()
+    val priceDropInfo by viewModel.priceDropInfo.collectAsState()
 
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -190,7 +192,10 @@ fun HomeScreen(
     BackHandler(enabled = isNotOnHome || hasOverlayActive) {
         when {
             selectedTaskForWarranty != null -> viewModel.selectTaskForWarranty(null)
-            selectedTaskForView != null -> viewModel.selectTaskForView(null)
+            selectedTaskForView != null -> {
+                viewModel.selectTaskForView(null)
+                viewModel.clearPriceDropInfo()
+            }
             selectedTaskForEdit != null -> viewModel.selectTaskForEdit(null)
             currentTab != "home" -> viewModel.updateSelectedNavItem(homeNavItem)
         }
@@ -209,7 +214,10 @@ fun HomeScreen(
                 selectedTaskForView != null -> {
                     TopNavigationBar(
                         title = "Item Details",
-                        onBackClick = { viewModel.selectTaskForView(null) }
+                        onBackClick = { 
+                            viewModel.selectTaskForView(null)
+                            viewModel.clearPriceDropInfo()
+                        }
                     )
                 }
                 selectedTaskForEdit != null -> {
@@ -365,13 +373,17 @@ fun HomeScreen(
                         ) {
                             TaskDetailViewCard(
                                 task = viewTask,
+                                priceDropInfo = priceDropInfo,
+                                subscriptionTier = subscriptionTier,
                                 onMarkAsReturned = {
                                     viewModel.markAsReturned(it)
                                     viewModel.selectTaskForView(null)
+                                    viewModel.clearPriceDropInfo()
                                 },
                                 onRevertReturn = {
                                     viewModel.revertReturnedItem(it)
                                     viewModel.selectTaskForView(null)
+                                    viewModel.clearPriceDropInfo()
                                 },
                                 onViewWarranty = {
                                     viewModel.selectTaskForWarranty(it)
@@ -473,23 +485,23 @@ fun HomeScreen(
                                             remindersDaysBefore = maxOf(3, remindersDaysBefore)
                                         )
 
-                                        DashboardQuickActions(
-                                            onManualClick = { 
-                                                if (!isSubscribed && tasks.isNotEmpty()) {
-                                                    showLimitPaywall = true
-                                                } else {
-                                                    showManualEntryDialog = true 
-                                                }
-                                            },
-                                            onImportClick = {
-                                                if (!isSubscribed && tasks.isNotEmpty()) {
-                                                    showLimitPaywall = true
-                                                } else {
-                                                    viewModel.triggerAutoOpenGallery()
-                                                    navigateToScan()
-                                                }
-                                            }
-                                        )
+//                                        DashboardQuickActions(
+//                                            onManualClick = {
+//                                                if (!isSubscribed && tasks.isNotEmpty()) {
+//                                                    showLimitPaywall = true
+//                                                } else {
+//                                                    showManualEntryDialog = true
+//                                                }
+//                                            },
+//                                            onImportClick = {
+//                                                if (!isSubscribed && tasks.isNotEmpty()) {
+//                                                    showLimitPaywall = true
+//                                                } else {
+//                                                    viewModel.triggerAutoOpenGallery()
+//                                                    navigateToScan()
+//                                                }
+//                                            }
+//                                        )
 
                                         if (warrantiesCount > 0) {
                                             WarrantiesSummaryPill(
@@ -536,7 +548,7 @@ fun HomeScreen(
                                                 val isLocked = !isSubscribed && tasks.indexOfFirst { it.id == item.id } > 0
                                                 Box(modifier = Modifier.padding(horizontal = 20.dp)) {
                                                     TaskListItem(
-                                                        task = item.toUiModel(currentDate, lastChanceWindow, isLocked = isLocked),
+                                                        task = item.toUiModel(currentDate, lastChanceWindow, isLocked = isLocked, subscriptionTier = subscriptionTier),
                                                         onTaskClick = { 
                                                             if (isLocked) showLimitPaywall = true
                                                             else viewModel.selectTaskForView(item) 
@@ -803,6 +815,7 @@ fun HomeScreen(
                                             currentDate = currentDate,
                                             remindersDaysBefore = remindersDaysBefore,
                                             isSubscribed = isSubscribed,
+                                            subscriptionTier = subscriptionTier,
                                             showSwipeHint = !swipeHintShown && filteredTasks.isNotEmpty(),
                                             onTaskClick = { viewModel.selectTaskForView(it) },
                                             onTaskEdit = { viewModel.selectTaskForEdit(it) },
@@ -852,21 +865,22 @@ fun HomeScreen(
         Spacer(modifier = Modifier.height(50.dp))
     }
 
-    if (showManualEntryDialog) {
-        ManualEntryDialog(
-            onDismiss = { showManualEntryDialog = false },
-            onConfirm = { name, merchant, price, date, cat ->
-                viewModel.createManualEntry(name, merchant, price, date, cat)
-                showManualEntryDialog = false
-            }
-        )
-    }
+//    if (showManualEntryDialog) {
+//        ManualEntryDialog(
+//            onDismiss = { showManualEntryDialog = false },
+//            onConfirm = { name, merchant, price, date, cat ->
+//                viewModel.createManualEntry(name, merchant, price, date, cat)
+//                showManualEntryDialog = false
+//            }
+//        )
+//    }
 
     if (showLimitPaywall) {
         PaywallBottomSheet(
             onDismiss = { showLimitPaywall = false },
             billingRepository = androidx.hilt.navigation.compose.hiltViewModel<com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel>().billingRepository,
-            activity = context as android.app.Activity
+            activity = context as android.app.Activity,
+            currentTier = subscriptionTier
         )
     }
 }
@@ -1483,7 +1497,7 @@ fun PreviewEmptyStateWithReturned() {
                     daysUntilNext = 5,
                     remindersDaysBefore = 3
                 )
-                DashboardQuickActions(onManualClick = {}, onImportClick = {})
+//                DashboardQuickActions(onManualClick = {}, onImportClick = {})
                 EmptyStateContent(onScanReceiptClick = {})
             }
         }

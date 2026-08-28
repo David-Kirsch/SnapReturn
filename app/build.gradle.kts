@@ -191,6 +191,8 @@ dependencies {
     implementation("com.google.firebase:firebase-firestore")
     // Firebase Storage
     implementation("com.google.firebase:firebase-storage")
+    // Firebase Messaging
+    implementation("com.google.firebase:firebase-messaging")
 
     // Credential Manager libraries for Google Sign-In
     implementation("androidx.credentials:credentials:1.3.0")

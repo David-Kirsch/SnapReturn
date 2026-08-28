@@ -96,7 +96,9 @@ class ReceiptRepositoryImpl @Inject constructor(
 
     override fun getReceiptById(receiptId: Long): Flow<Receipt?> =
         receiptDao.getReceiptById(receiptId).map { entity ->
-            entity?.toDomainModel()
+            if (entity == null) return@map null
+            val items = receiptDao.getItemsByReceiptId(entity.id).first().map { it.toDomainModel() }
+            entity.toDomainModel().copy(items = items)
         }
 
     override suspend fun getItemById(itemId: Long): ReceiptItem? = withContext(Dispatchers.IO) {
@@ -499,6 +501,11 @@ class ReceiptRepositoryImpl @Inject constructor(
             coverageLayers = this.coverageLayers,
             calendarEventId = this.calendarEventId,
             paymentMethod = this.paymentMethod,
+            priceTrackingActive = this.priceTrackingActive,
+            stockImageUrl = this.stockImageUrl,
+            lastAlertedPrice = this.lastAlertedPrice,
+            lastAlertedMerchant = this.lastAlertedMerchant,
+            lastAlertedUrl = this.lastAlertedUrl,
             createdAt = this.createdAt,
             updatedAt = this.updatedAt
         )
@@ -543,6 +550,11 @@ class ReceiptRepositoryImpl @Inject constructor(
             coverageLayers = this.coverageLayers,
             calendarEventId = this.calendarEventId,
             paymentMethod = this.paymentMethod,
+            priceTrackingActive = this.priceTrackingActive,
+            stockImageUrl = this.stockImageUrl,
+            lastAlertedPrice = this.lastAlertedPrice,
+            lastAlertedMerchant = this.lastAlertedMerchant,
+            lastAlertedUrl = this.lastAlertedUrl,
             createdAt = this.createdAt,
             updatedAt = this.updatedAt
         )

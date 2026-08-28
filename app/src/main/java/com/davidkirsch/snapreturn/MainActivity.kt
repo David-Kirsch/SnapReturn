@@ -1,6 +1,7 @@
 package com.davidkirsch.snapreturn
 
 import android.Manifest
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -42,6 +43,8 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var analyticsManager: AnalyticsManager
 
+    private var homeViewModel: EmptyStateViewModel? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
@@ -49,8 +52,58 @@ class MainActivity : ComponentActivity() {
         
         setContent {
             SnapReturnTheme {
-                AppNavigation(preferenceManager, analyticsManager)
+                AppNavigation(preferenceManager, analyticsManager) { vm ->
+                    homeViewModel = vm
+                    handleIntent(intent)
+                }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        if (intent == null) return
+        
+        android.util.Log.d("MainActivity", "Handling intent: ${intent.action}")
+        val extras = intent.extras
+        if (extras != null) {
+            for (key in extras.keySet()) {
+                android.util.Log.d("MainActivity", "Intent Extra: $key = ${extras.get(key)}")
+            }
+        }
+
+        val action = extras?.getString("action") ?: intent.getStringExtra("action")
+        if (action == "price_drop") {
+            val receiptId = extras?.getString("receiptId")
+            val itemId = extras?.getString("itemId")
+            
+            if (itemId == null) {
+                android.util.Log.w("MainActivity", "Price drop action received but itemId is null")
+                return
+            }
+
+            // FCM Data payloads are always strings. Handle both Double (from local intent) and String (from FCM)
+            val cheaperPrice = when (val price = extras?.get("cheaperPrice")) {
+                is Double -> price
+                is String -> price.toDoubleOrNull() ?: 0.0
+                else -> 0.0
+            }
+            
+            val merchantName = extras?.getString("merchantName") ?: ""
+            val shoppingUrl = extras?.getString("shoppingUrl") ?: ""
+
+            android.util.Log.i("MainActivity", "Price drop detected for item: $itemId at $merchantName. Price: $cheaperPrice")
+            homeViewModel?.handlePriceDropNotification(
+                receiptId = receiptId ?: "",
+                itemId = itemId,
+                cheaperPrice = cheaperPrice,
+                merchantName = merchantName,
+                shoppingUrl = shoppingUrl
+            )
         }
     }
 }
@@ -58,12 +111,17 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun AppNavigation(
     preferenceManager: PreferenceManager,
-    analyticsManager: AnalyticsManager
+    analyticsManager: AnalyticsManager,
+    onViewModelInit: (EmptyStateViewModel) -> Unit = {}
 ) {
     val navController = rememberNavController()
     val homeViewModel: EmptyStateViewModel = hiltViewModel()
     val splashViewModel: SplashViewModel = hiltViewModel()
     val settingsViewModel: SettingsViewModel = hiltViewModel()
+    
+    LaunchedEffect(homeViewModel) {
+        onViewModelInit(homeViewModel)
+    }
 
     val authState by settingsViewModel.authState.collectAsState()
 

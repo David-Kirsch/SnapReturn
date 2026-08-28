@@ -319,20 +319,22 @@ class CalendarSyncManager(private val context: Context) {
     }
 
     /** Triggers a calendar sync to make events appear faster in calendar apps */
-    fun notifyCalendarChanged(errorMessage: String? = null) {
+    fun notifyCalendarChanged(errorMessage: String? = null, showToast: Boolean = true) {
         runCatching {
             // Notify that calendar data has changed - helps some apps refresh faster
             context.contentResolver.notifyChange(CalendarContract.Events.CONTENT_URI, null)
             Log.d(TAG, "📢 Notified calendar apps of changes")
             
-            // Show a toast to inform user
-            android.os.Handler(android.os.Looper.getMainLooper()).post {
-                val message = errorMessage ?: "Calendar events created! Open your calendar app to view."
-                android.widget.Toast.makeText(
-                    context,
-                    message,
-                    android.widget.Toast.LENGTH_LONG
-                ).show()
+            if (showToast) {
+                // Show a toast to inform user
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    val message = errorMessage ?: "Calendar events created! Open your calendar app to view."
+                    android.widget.Toast.makeText(
+                        context,
+                        message,
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                }
             }
         }
     }

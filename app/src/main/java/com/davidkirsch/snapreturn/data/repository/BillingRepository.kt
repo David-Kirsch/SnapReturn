@@ -2,6 +2,7 @@ package com.davidkirsch.snapreturn.data.repository
 
 import android.app.Activity
 import com.android.billingclient.api.ProductDetails
+import com.davidkirsch.snapreturn.domain.model.SubscriptionTier
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -12,6 +13,21 @@ interface BillingRepository {
      * Observable state of the user's subscription status
      */
     val isSubscribed: StateFlow<Boolean>
+
+    /**
+     * Observable state of the user's subscription tier
+     */
+    val subscriptionTier: StateFlow<SubscriptionTier>
+
+    /**
+     * Observable state of the user's subscription expiration date (epoch millis)
+     */
+    val subscriptionExpiration: StateFlow<Long?>
+
+    /**
+     * The purchase token for the currently active subscription (needed for upgrades/downgrades)
+     */
+    val activePurchaseToken: StateFlow<String?>
 
     /**
      * List of available products (subscriptions)

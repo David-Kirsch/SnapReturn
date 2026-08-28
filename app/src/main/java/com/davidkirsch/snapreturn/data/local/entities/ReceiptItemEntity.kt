@@ -1,5 +1,6 @@
 package com.davidkirsch.snapreturn.data.local.entities
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.PrimaryKey
@@ -65,6 +66,13 @@ data class ReceiptItemEntity(
 
     val calendarEventId: Long? = null,
     val paymentMethod: String? = null,
+    @ColumnInfo(defaultValue = "1")
+    val priceTrackingActive: Boolean = true,
+    @ColumnInfo(defaultValue = "''")
+    val stockImageUrl: String = "",
+    val lastAlertedPrice: Double? = null,
+    val lastAlertedMerchant: String? = null,
+    val lastAlertedUrl: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )

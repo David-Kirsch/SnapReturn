@@ -150,8 +150,11 @@ class AuthRepositoryImpl @Inject constructor(
             val guestUid = guestUser.uid
 
             // 1. Fetch Guest Data from Firestore before switching accounts
-            val guestReceipts = firestore.collection("users").document(guestUid)
-                .collection("receipts").get().await().toObjects(Receipt::class.java)
+            val snapshot = firestore.collection("users").document(guestUid)
+                .collection("receipts").get().await()
+            val guestReceipts = snapshot.documents.mapNotNull { doc ->
+                doc.toObject(Receipt::class.java)?.copy(id = doc.id)
+            }
 
             // 2. Sign in to Google account
             val authResult = auth.signInWithCredential(credential).await()
@@ -172,8 +175,11 @@ class AuthRepositoryImpl @Inject constructor(
             val guestUid = guestUser.uid
 
             // 1. Fetch Guest Data from Firestore before switching accounts
-            val guestReceipts = firestore.collection("users").document(guestUid)
-                .collection("receipts").get().await().toObjects(Receipt::class.java)
+            val snapshot = firestore.collection("users").document(guestUid)
+                .collection("receipts").get().await()
+            val guestReceipts = snapshot.documents.mapNotNull { doc ->
+                doc.toObject(Receipt::class.java)?.copy(id = doc.id)
+            }
 
             // 2. Sign in to Email account
             val authResult = auth.signInWithEmailAndPassword(email, password).await()

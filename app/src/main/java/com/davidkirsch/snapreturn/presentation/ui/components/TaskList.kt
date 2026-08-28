@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -28,7 +29,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.davidkirsch.snapreturn.domain.model.ReceiptItem
+import com.davidkirsch.snapreturn.domain.model.SubscriptionTier
+import com.davidkirsch.snapreturn.ui.theme.LightCanvas
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -45,6 +49,7 @@ fun TaskListSection(
     currentDate: LocalDate = LocalDate.now(),
     remindersDaysBefore: Int = 3,
     isSubscribed: Boolean = true,
+    subscriptionTier: SubscriptionTier = SubscriptionTier.FREE,
     showSwipeHint: Boolean = false,
     onTaskClick: (ReceiptItem) -> Unit = {},
     onTaskEdit: (ReceiptItem) -> Unit = {},
@@ -97,7 +102,7 @@ fun TaskListSection(
                         triggerHint = showSwipeHint && index == 0
                     ) {
                         TaskListItem(
-                            task = task.toUiModel(currentDate, remindersDaysBefore, isLocked = isLocked),
+                            task = task.toUiModel(currentDate, remindersDaysBefore, isLocked = isLocked, subscriptionTier = subscriptionTier),
                             onTaskClick = { 
                                 if (isLocked) onLockedTaskClick() 
                                 else onTaskClick(task) 
@@ -111,7 +116,12 @@ fun TaskListSection(
     }
 }
 
-fun ReceiptItem.toUiModel(currentDate: LocalDate, remindersDaysBefore: Int = 3, isLocked: Boolean = false): TaskListItemData {
+fun ReceiptItem.toUiModel(
+    currentDate: LocalDate, 
+    remindersDaysBefore: Int = 3, 
+    isLocked: Boolean = false,
+    subscriptionTier: SubscriptionTier = SubscriptionTier.FREE
+): TaskListItemData {
     val daysUntil = ChronoUnit.DAYS.between(currentDate, this.returnDeadlineDate)
     val status = when {
         this.isReturned -> "Returned"
@@ -188,7 +198,13 @@ fun ReceiptItem.toUiModel(currentDate: LocalDate, remindersDaysBefore: Int = 3, 
         hasWarranty = this.hasWarranty,
         warrantyStatus = warrantyStatus,
         warrantyDate = warrantyDateStr,
-        isLocked = isLocked
+        isLocked = isLocked,
+        stockImageUrl = this.stockImageUrl,
+        lastAlertedPrice = this.lastAlertedPrice,
+        lastAlertedMerchant = this.lastAlertedMerchant,
+        unitPrice = this.unitPrice,
+        isReturnWindowActive = !this.isReturned && !currentDate.isAfter(this.returnDeadlineDate),
+        isProTier = subscriptionTier == SubscriptionTier.PRO
     )
 }
 
@@ -214,7 +230,13 @@ data class TaskListItemData(
     val hasWarranty: Boolean = false,
     val warrantyStatus: String? = null,
     val warrantyDate: String? = null,
-    val isLocked: Boolean = false
+    val isLocked: Boolean = false,
+    val stockImageUrl: String? = null,
+    val lastAlertedPrice: Double? = null,
+    val lastAlertedMerchant: String? = null,
+    val unitPrice: Double = 0.0,
+    val isReturnWindowActive: Boolean = true,
+    val isProTier: Boolean = false
 )
 
 val PLACEHOLDER_TASKS = listOf(
@@ -460,17 +482,45 @@ fun TaskListItem(
                     .alpha(if (isLocked) 0.5f else 1.0f)
             ) {
                 if (task.merchantName != null) {
-                    Surface(
-                        color = if (isLocked) Color.LightGray.copy(alpha = 0.2f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                        shape = RoundedCornerShape(4.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = task.merchantName,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
+                        Surface(
+                            color = if (isLocked) Color.LightGray.copy(alpha = 0.2f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                            shape = RoundedCornerShape(4.dp)
+                        ) {
+                            Text(
+                                text = task.merchantName,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+
+                        // Price Drop Indicator
+                        if (!isLocked && task.isProTier && task.lastAlertedPrice != null && task.lastAlertedPrice < task.unitPrice && task.isReturnWindowActive) {
+                            Surface(
+                                color = Color(0xFF0D9488).copy(alpha = 0.1f),
+                                shape = RoundedCornerShape(4.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                ) {
+                                    Text("💰", fontSize = 10.sp)
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "PRICE DROP",
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color(0xFF0D9488)
+                                    )
+                                }
+                            }
+                        }
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                 }
@@ -478,41 +528,61 @@ fun TaskListItem(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(
-                        text = task.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    Text(
-                        text = task.amount,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.titleMedium
-                    )
+                    if (!task.stockImageUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = task.stockImageUrl,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color.White),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                        )
+                    }
+                    
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = task.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            Text(
+                                text = task.amount,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(2.dp))
+
+                        val deadlineText = if (isLocked) "Item Locked" else if (task.deadlineDate != null) {
+                            "${task.status} (${task.deadlineDate})"
+                        } else {
+                            task.status
+                        }
+
+                        Text(
+                            text = deadlineText,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (isLocked) Color.Gray else if (task.isOverdue) Color(0xFFE11D48) else if (task.status == "Returned") Color(
+                                0xFF00B259
+                            ) else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
-                
-                Spacer(modifier = Modifier.height(6.dp))
-                
-                val deadlineText = if (isLocked) "Item Locked" else if (task.deadlineDate != null) {
-                    "${task.status} (${task.deadlineDate})"
-                } else {
-                    task.status
-                }
-                
-                Text(
-                    text = deadlineText,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = if (isLocked) Color.Gray else if (task.isOverdue) Color(0xFFE11D48) else if (task.status == "Returned") Color(
-                        0xFF00B259
-                    ) else MaterialTheme.colorScheme.onSurfaceVariant
-                )
 
                 if (task.hasWarranty && task.warrantyStatus != null) {
                     Spacer(modifier = Modifier.height(6.dp))
