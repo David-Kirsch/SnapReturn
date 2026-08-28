@@ -133,6 +133,12 @@ class EmptyStateViewModel @Inject constructor(
             initialValue = emptyList()
         )
 
+    val activeReturnItemsCount: StateFlow<Int> = tasks.map { items ->
+        items.count { item ->
+            item.determineActiveCoverage() is com.davidkirsch.snapreturn.domain.model.CoverageStatus.StoreReturnWindowActive
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
     private val attemptedSyncIds = mutableSetOf<String>()
     private val editMutex = Mutex() // Mutex for manual edits only
 

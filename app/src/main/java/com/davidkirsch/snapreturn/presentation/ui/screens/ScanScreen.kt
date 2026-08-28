@@ -54,6 +54,7 @@ fun ScanScreen(
     
     val isSubscribed by billingRepository.isSubscribed.collectAsState()
     val tasks by emptyStateViewModel.tasks.collectAsState()
+    val activeReturnItemsCount by emptyStateViewModel.activeReturnItemsCount.collectAsState()
     
     var showPaywall by remember { mutableStateOf(false) }
     var showLimitReachedPaywall by remember { mutableStateOf(false) }
@@ -193,6 +194,10 @@ fun ScanScreen(
                         if (!isSubscribed && tasks.isNotEmpty()) {
                             // If free user already has 1+ items, block and show paywall
                             showLimitReachedPaywall = true
+                        } else if (activeReturnItemsCount + selectedItems.size > 20) {
+                            // This case should be handled by button disabling in ItemSelectionScreen,
+                            // but we check again here for safety.
+                            viewModel.setError("Limit Reached: You can only track 20 active items.")
                         } else {
                             viewModel.confirmItemSelection(selectedItems, merchantName, purchaseDate)
                         }
@@ -201,7 +206,8 @@ fun ScanScreen(
                         viewModel.reset()
                         onBack()
                     },
-                    isSubscribed = isSubscribed
+                    isSubscribed = isSubscribed,
+                    currentActiveCount = activeReturnItemsCount
                 )
             }
             is ScanState.SavingItems, is ScanState.ProcessingImage, 

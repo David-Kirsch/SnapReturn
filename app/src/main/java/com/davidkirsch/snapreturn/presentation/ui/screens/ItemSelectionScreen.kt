@@ -38,6 +38,7 @@ fun ItemSelectionScreen(
     onConfirm: (selectedItems: List<com.davidkirsch.snapreturn.domain.model.ReceiptItem>, merchantName: String, purchaseDate: LocalDate) -> Unit,
     onCancel: () -> Unit,
     isSubscribed: Boolean = true,
+    currentActiveCount: Int = 0,
     modifier: Modifier = Modifier
 ) {
     var selectedIndices by remember { mutableStateOf(setOf<Int>()) }
@@ -47,6 +48,8 @@ fun ItemSelectionScreen(
     var dateAdjusted by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
 
+    val MAX_ACTIVE_ITEMS = 20
+    val willExceedLimit = currentActiveCount + selectedIndices.size > MAX_ACTIVE_ITEMS
     val showDateWarning = !receipt.isPurchaseDateFound && !dateAdjusted
 
     Column(
@@ -165,6 +168,21 @@ fun ItemSelectionScreen(
                             color = Color.Red.copy(alpha = 0.8f)
                         )
                     }
+                } else if (willExceedLimit) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Surface(
+                        color = Color.Red.copy(alpha = 0.05f),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, Color.Red.copy(alpha = 0.1f))
+                    ) {
+                        Text(
+                            text = "Limit Reached: You can track a maximum of $MAX_ACTIVE_ITEMS items at once. Please remove an item or wait for one to expire.",
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.Red.copy(alpha = 0.8f)
+                        )
+                    }
                 }
             }
         }
@@ -239,13 +257,19 @@ fun ItemSelectionScreen(
                     modifier = Modifier
                         .weight(1f)
                         .height(48.dp),
-                    enabled = selectedIndices.isNotEmpty() && merchantName.isNotBlank() && (isSubscribed || selectedIndices.size == 1),
+                    enabled = selectedIndices.isNotEmpty() && merchantName.isNotBlank() && (isSubscribed || selectedIndices.size == 1) && !willExceedLimit,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isSubscribed || selectedIndices.size <= 1) MaterialTheme.colorScheme.primary else Color.Gray,
-                        contentColor = if (isSubscribed || selectedIndices.size <= 1) Color.Black else Color.White
+                        containerColor = if ((isSubscribed || selectedIndices.size <= 1) && !willExceedLimit) MaterialTheme.colorScheme.primary else Color.Gray,
+                        contentColor = if ((isSubscribed || selectedIndices.size <= 1) && !willExceedLimit) Color.Black else Color.White
                     )
                 ) {
-                    val btnText = if (!isSubscribed && selectedIndices.size > 1) "Limit Reached" else "Create Tasks (${selectedIndices.size})"
+                    val btnText = if (!isSubscribed && selectedIndices.size > 1) {
+                        "Limit Reached"
+                    } else if (willExceedLimit) {
+                        "Max Items Reached"
+                    } else {
+                        "Create Tasks (${selectedIndices.size})"
+                    }
                     Icon(
                         Icons.Filled.Check,
                         contentDescription = "Confirm",
