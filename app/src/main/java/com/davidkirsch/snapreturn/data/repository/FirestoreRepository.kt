@@ -46,6 +46,12 @@ interface FirestoreRepository {
     suspend fun updateFcmToken(token: String)
 
     /**
+     * Updates the user's subscription tier and expiration date in their root document.
+     * Path: users/{userId}
+     */
+    suspend fun updateSubscription(tier: com.davidkirsch.snapreturn.domain.model.SubscriptionTier, expirationDate: Long?)
+
+    /**
      * Fetches a specific receipt by ID from the user's cloud collection.
      * Path: users/{userId}/receipts/{receiptId}
      */

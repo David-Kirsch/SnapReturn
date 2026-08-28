@@ -24,7 +24,8 @@ import javax.inject.Singleton
 class BillingRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
     private val preferenceManager: PreferenceManager,
-    private val analyticsManager: AnalyticsManager
+    private val analyticsManager: AnalyticsManager,
+    private val firestoreRepository: FirestoreRepository
 ) : BillingRepository, PurchasesUpdatedListener {
 
     private val TAG = "BillingRepository"
@@ -35,6 +36,9 @@ class BillingRepositoryImpl @Inject constructor(
 
     private val _subscriptionTier = MutableStateFlow(preferenceManager.subscriptionTier)
     override val subscriptionTier: StateFlow<SubscriptionTier> = _subscriptionTier.asStateFlow()
+
+    private val _subscriptionExpiration = MutableStateFlow<Long?>(null)
+    override val subscriptionExpiration: StateFlow<Long?> = _subscriptionExpiration.asStateFlow()
 
     private val _products = MutableStateFlow<List<ProductDetails>>(emptyList())
     override val products: StateFlow<List<ProductDetails>> = _products.asStateFlow()
@@ -181,10 +185,40 @@ class BillingRepositoryImpl @Inject constructor(
                 analyticsManager.setUserSubscriptionStatus(hasSub)
                 analyticsManager.setUserSubscriptionTier(topTier)
                 Log.d(TAG, "Purchases queried. Is Subscribed: $hasSub, Tier: $topTier")
+                
+                // Sync with Firebase if necessary
+                syncSubscriptionWithFirebase(topTier, null) // Expiration not directly available on client
             }
         }
 
         // Also query one-time products if needed, but for tip jars we usually just handle them in onPurchasesUpdated
+    }
+
+    /**
+     * Synchronizes the subscription status with Firebase Firestore.
+     * Throttled to once a day unless the tier has changed.
+     */
+    private fun syncSubscriptionWithFirebase(currentTier: SubscriptionTier, expirationDate: Long?) {
+        val lastSyncedTier = preferenceManager.lastSyncedTier
+        val lastSyncTime = preferenceManager.subscriptionLastSyncTime
+        val currentTime = System.currentTimeMillis()
+        val oneDayMillis = 24 * 60 * 60 * 1000L
+        val isDailyCheckDue = (currentTime - lastSyncTime) > oneDayMillis
+
+        val needsSync = currentTier != lastSyncedTier || (currentTier != SubscriptionTier.FREE && isDailyCheckDue)
+
+        if (needsSync) {
+            scope.launch(Dispatchers.IO) {
+                try {
+                    firestoreRepository.updateSubscription(currentTier, expirationDate)
+                    preferenceManager.lastSyncedTier = currentTier
+                    preferenceManager.subscriptionLastSyncTime = currentTime
+                    Log.d(TAG, "Subscription synced with Firebase. Tier: $currentTier")
+                } catch (e: Exception) {
+                    Log.e(TAG, "Failed to sync subscription with Firebase", e)
+                }
+            }
+        }
     }
 
     private fun getTierForProducts(products: List<String>): SubscriptionTier {
@@ -255,6 +289,9 @@ class BillingRepositoryImpl @Inject constructor(
                 preferenceManager.isSubscribed = true
                 preferenceManager.subscriptionTier = tier
                 analyticsManager.setUserSubscriptionTier(tier)
+                
+                // Sync with Firebase immediately on successful purchase
+                syncSubscriptionWithFirebase(tier, null)
             }
         }
     }
@@ -298,6 +335,9 @@ class BillingRepositoryImpl @Inject constructor(
                 analyticsManager.setUserSubscriptionTier(tier)
                 analyticsManager.logEvent("subscription_purchased")
                 Log.i(TAG, "Purchase acknowledged. Tier: $tier")
+                
+                // Sync with Firebase immediately on successful acknowledgement
+                syncSubscriptionWithFirebase(tier, null)
             }
         }
     }

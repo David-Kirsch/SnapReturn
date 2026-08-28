@@ -1,6 +1,7 @@
 package com.davidkirsch.snapreturn.data.repository
 
 import com.davidkirsch.snapreturn.domain.model.Receipt
+import com.davidkirsch.snapreturn.domain.model.SubscriptionTier
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.channels.awaitClose
@@ -106,6 +107,23 @@ class FirestoreRepositoryImpl @Inject constructor(
         } catch (_: Exception) {
             // If the document doesn't exist (e.g. new user), create it with merge=true
             userDocRef.set(mapOf("fcmToken" to token), com.google.firebase.firestore.SetOptions.merge()).await()
+        }
+    }
+
+    override suspend fun updateSubscription(tier: SubscriptionTier, expirationDate: Long?) {
+        val uid = userId ?: return
+        val userDocRef = firestore.collection("users").document(uid)
+        
+        val data = mapOf(
+            "subscriptionTier" to tier.name,
+            "subscriptionExpiration" to expirationDate,
+            "subscriptionLastUpdated" to com.google.firebase.Timestamp.now()
+        )
+
+        try {
+            userDocRef.update(data).await()
+        } catch (_: Exception) {
+            userDocRef.set(data, com.google.firebase.firestore.SetOptions.merge()).await()
         }
     }
 

@@ -29,6 +29,8 @@ class PreferenceManager @Inject constructor(
         const val KEY_PRIORITY_MEDIUM_THRESHOLD = "priority_medium_threshold"
         const val KEY_IS_SUBSCRIBED = "is_subscribed"
         const val KEY_SUBSCRIPTION_TIER = "subscription_tier"
+        const val KEY_LAST_SYNCED_TIER = "last_synced_tier"
+        const val KEY_SUBSCRIPTION_LAST_SYNC_TIME = "subscription_last_sync_time"
         const val KEY_STORE_POLICIES_LAST_SYNC = "store_policies_last_sync"
     }
 
@@ -141,6 +143,14 @@ class PreferenceManager @Inject constructor(
     var subscriptionTier: SubscriptionTier
         get() = SubscriptionTier.valueOf(sharedPreferences.getString(KEY_SUBSCRIPTION_TIER, SubscriptionTier.FREE.name) ?: SubscriptionTier.FREE.name)
         set(value) = sharedPreferences.edit().putString(KEY_SUBSCRIPTION_TIER, value.name).apply()
+
+    var lastSyncedTier: SubscriptionTier
+        get() = SubscriptionTier.valueOf(sharedPreferences.getString(KEY_LAST_SYNCED_TIER, SubscriptionTier.FREE.name) ?: SubscriptionTier.FREE.name)
+        set(value) = sharedPreferences.edit().putString(KEY_LAST_SYNCED_TIER, value.name).apply()
+
+    var subscriptionLastSyncTime: Long
+        get() = sharedPreferences.getLong(KEY_SUBSCRIPTION_LAST_SYNC_TIME, 0L)
+        set(value) = sharedPreferences.edit().putLong(KEY_SUBSCRIPTION_LAST_SYNC_TIME, value).apply()
 
     var storePoliciesLastSync: Long
         get() = sharedPreferences.getLong(KEY_STORE_POLICIES_LAST_SYNC, 0L)

@@ -20,6 +20,11 @@ interface BillingRepository {
     val subscriptionTier: StateFlow<SubscriptionTier>
 
     /**
+     * Observable state of the user's subscription expiration date (epoch millis)
+     */
+    val subscriptionExpiration: StateFlow<Long?>
+
+    /**
      * List of available products (subscriptions)
      */
     val products: StateFlow<List<ProductDetails>>
