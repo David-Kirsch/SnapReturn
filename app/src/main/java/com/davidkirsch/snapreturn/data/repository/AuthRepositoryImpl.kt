@@ -19,6 +19,7 @@ import javax.inject.Singleton
 class AuthRepositoryImpl @Inject constructor(
     private val auth: FirebaseAuth,
     private val firestore: FirebaseFirestore,
+    private val firestoreRepository: FirestoreRepository,
     private val receiptDao: ReceiptDao,
     private val storageRepository: StorageRepository
 ) : AuthRepository {
@@ -263,13 +264,16 @@ class AuthRepositoryImpl @Inject constructor(
 
     override suspend fun signOut() {
         try {
-            // 1. Clear local Room database to prevent data residue
+            // 1. Clear FCM token from cloud before signing out
+            firestoreRepository.clearFcmToken()
+
+            // 2. Clear local Room database to prevent data residue
             receiptDao.deleteAllReceipts()
             
-            // 2. Sign out of Firebase
+            // 3. Sign out of Firebase
             auth.signOut()
             
-            // 3. Immediately establish a fresh anonymous guest session
+            // 4. Immediately establish a fresh anonymous guest session
             auth.signInAnonymously().await()
             
             android.util.Log.i("AuthRepository", "Sign-out complete. Local data cleared and fresh guest session established.")
