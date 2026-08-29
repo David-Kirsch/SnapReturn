@@ -36,7 +36,6 @@ data class CoverageLayer(
 }
 
 sealed interface CoverageStatus {
-// ... (rest of CoverageStatus)
     data class StoreReturnWindowActive(val expiry: LocalDate) : CoverageStatus
     data class PrimaryStorePlanActive(val provider: String, val expiry: LocalDate, val coversAccidental: Boolean) : CoverageStatus
     data class ManufacturerWarrantyActive(val provider: String, val expiry: LocalDate, val coversAccidental: Boolean) : CoverageStatus
@@ -101,6 +100,10 @@ data class ReceiptItem(
     val lastAlertedPrice: Double? = null,
     val lastAlertedMerchant: String? = null,
     val lastAlertedUrl: String? = null,
+    @get:PropertyName("lastAlertedListingsJson")
+    val lastAlertedListingsJson: String? = null,
+    @get:PropertyName("marketListings")
+    val marketListings: List<PriceDropListing> = emptyList(),
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 ) {
@@ -266,5 +269,21 @@ data class PriceDropInfo(
     val itemId: String,
     val cheaperPrice: Double,
     val merchantName: String,
-    val shoppingUrl: String
+    val shoppingUrl: String,
+    val listingsJson: String? = null
+)
+
+/**
+ * Represents a single product listing for price drop alerts.
+ */
+data class PriceDropListing(
+    @com.squareup.moshi.Json(name = "price")
+    @get:PropertyName("price")
+    val price: Double = 0.0,
+    @com.squareup.moshi.Json(name = "seller")
+    @get:PropertyName("seller")
+    val seller: String = "",
+    @com.squareup.moshi.Json(name = "shopping_url")
+    @get:PropertyName("shopping_url")
+    val shopping_url: String = ""
 )

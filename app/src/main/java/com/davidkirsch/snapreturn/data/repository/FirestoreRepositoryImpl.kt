@@ -3,6 +3,7 @@ package com.davidkirsch.snapreturn.data.repository
 import com.davidkirsch.snapreturn.domain.model.Receipt
 import com.davidkirsch.snapreturn.domain.model.SubscriptionTier
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -107,6 +108,17 @@ class FirestoreRepositoryImpl @Inject constructor(
         } catch (_: Exception) {
             // If the document doesn't exist (e.g. new user), create it with merge=true
             userDocRef.set(mapOf("fcmToken" to token), com.google.firebase.firestore.SetOptions.merge()).await()
+        }
+    }
+
+    override suspend fun clearFcmToken() {
+        val uid = userId ?: return
+        try {
+            firestore.collection("users").document(uid)
+                .update("fcmToken", FieldValue.delete())
+                .await()
+        } catch (e: Exception) {
+            android.util.Log.e("FirestoreRepo", "Error clearing FCM token", e)
         }
     }
 

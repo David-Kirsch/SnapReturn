@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 12,
-    "identityHash": "206c3789e5299d0afb4018edda5bc59b",
+    "identityHash": "69a7bf1da222f2a0d796946b517149ab",
     "entities": [
       {
         "tableName": "receipts",
@@ -95,7 +95,7 @@
       },
       {
         "tableName": "receipt_items",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `receiptId` INTEGER NOT NULL, `itemName` TEXT NOT NULL, `description` TEXT, `quantity` INTEGER NOT NULL, `unitPrice` REAL NOT NULL, `totalPrice` REAL NOT NULL, `returnDeadlineDate` INTEGER NOT NULL, `returnPolicyDays` INTEGER NOT NULL, `category` TEXT NOT NULL, `originalCategory` TEXT, `notes` TEXT, `imageUri` TEXT, `barcodeValue` TEXT, `barcodeFormat` TEXT, `confidence` TEXT, `isDeadlineManuallyEdited` INTEGER NOT NULL, `merchantName` TEXT NOT NULL, `brand` TEXT, `purchaseDate` INTEGER NOT NULL, `isReturned` INTEGER NOT NULL, `returnedAt` INTEGER, `factualReturnDate` INTEGER NOT NULL, `hasWarranty` INTEGER NOT NULL, `warrantyMonths` INTEGER NOT NULL, `warrantyExpiryDate` INTEGER, `warrantyType` TEXT, `warrantyProviderName` TEXT, `claimPortalUrl` TEXT, `supportPhone` TEXT, `requiredForClaim` TEXT NOT NULL, `claimSteps` TEXT NOT NULL, `whatIsCovered` TEXT, `whatIsExcluded` TEXT, `serialNumber` TEXT, `coverageLayers` TEXT NOT NULL, `calendarEventId` INTEGER, `paymentMethod` TEXT, `priceTrackingActive` INTEGER NOT NULL DEFAULT 1, `stockImageUrl` TEXT NOT NULL DEFAULT '', `lastAlertedPrice` REAL, `lastAlertedMerchant` TEXT, `lastAlertedUrl` TEXT, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, FOREIGN KEY(`receiptId`) REFERENCES `receipts`(`id`) ON UPDATE CASCADE ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `receiptId` INTEGER NOT NULL, `itemName` TEXT NOT NULL, `description` TEXT, `quantity` INTEGER NOT NULL, `unitPrice` REAL NOT NULL, `totalPrice` REAL NOT NULL, `returnDeadlineDate` INTEGER NOT NULL, `returnPolicyDays` INTEGER NOT NULL, `category` TEXT NOT NULL, `originalCategory` TEXT, `notes` TEXT, `imageUri` TEXT, `barcodeValue` TEXT, `barcodeFormat` TEXT, `confidence` TEXT, `isDeadlineManuallyEdited` INTEGER NOT NULL, `merchantName` TEXT NOT NULL, `brand` TEXT, `purchaseDate` INTEGER NOT NULL, `isReturned` INTEGER NOT NULL, `returnedAt` INTEGER, `factualReturnDate` INTEGER NOT NULL, `hasWarranty` INTEGER NOT NULL, `warrantyMonths` INTEGER NOT NULL, `warrantyExpiryDate` INTEGER, `warrantyType` TEXT, `warrantyProviderName` TEXT, `claimPortalUrl` TEXT, `supportPhone` TEXT, `requiredForClaim` TEXT NOT NULL, `claimSteps` TEXT NOT NULL, `whatIsCovered` TEXT, `whatIsExcluded` TEXT, `serialNumber` TEXT, `coverageLayers` TEXT NOT NULL, `calendarEventId` INTEGER, `paymentMethod` TEXT, `priceTrackingActive` INTEGER NOT NULL DEFAULT 1, `stockImageUrl` TEXT NOT NULL DEFAULT '', `lastAlertedPrice` REAL, `lastAlertedMerchant` TEXT, `lastAlertedUrl` TEXT, `lastAlertedListingsJson` TEXT, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, FOREIGN KEY(`receiptId`) REFERENCES `receipts`(`id`) ON UPDATE CASCADE ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -336,6 +336,11 @@
             "affinity": "TEXT"
           },
           {
+            "fieldPath": "lastAlertedListingsJson",
+            "columnName": "lastAlertedListingsJson",
+            "affinity": "TEXT"
+          },
+          {
             "fieldPath": "createdAt",
             "columnName": "createdAt",
             "affinity": "INTEGER",
@@ -371,7 +376,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '206c3789e5299d0afb4018edda5bc59b')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '69a7bf1da222f2a0d796946b517149ab')"
     ]
   }
 }

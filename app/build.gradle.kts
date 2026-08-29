@@ -151,6 +151,9 @@ dependencies {
     // Coil - Image Loading
     implementation(libs.coil.compose)
 
+    // Browser - Custom Tabs
+    implementation("androidx.browser:browser:1.8.0")
+
     // Splash Screen
     implementation(libs.androidx.core.splashscreen)
 
@@ -160,6 +163,8 @@ dependencies {
     // Barcode Support
     implementation(libs.zxing.core)
     implementation(libs.mlkit.barcode.scanning)
+
+    implementation(libs.okhttp)
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.0")
 

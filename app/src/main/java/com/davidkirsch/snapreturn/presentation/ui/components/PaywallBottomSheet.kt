@@ -165,11 +165,11 @@ fun PaywallContent(
             FeatureItem("Unlimited receipt scans*")
             FeatureItem("Instant store-specific policies")
             FeatureItem("Advanced AI warranty tracking")
+            FeatureItem("Smart notifications")
             if (selectedTier == SubscriptionTier.PRO) {
-                FeatureItem("💰 Automated Price Drop Alerts", isHighlight = true)
-                FeatureItem("🚀 Priority concierge support", isHighlight = true)
-            } else {
-                FeatureItem("Standard smart notifications")
+                FeatureItem("Automated price drop alerts 💰", isHighlight = true)
+                FeatureItem("Wishlist price tracking 📉", isHighlight = true)
+                FeatureItem("Priority concierge support 🚀", isHighlight = true)
             }
         }
 

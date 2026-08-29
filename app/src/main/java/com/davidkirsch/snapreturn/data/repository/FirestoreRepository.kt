@@ -46,6 +46,12 @@ interface FirestoreRepository {
     suspend fun updateFcmToken(token: String)
 
     /**
+     * Removes the user's FCM token from their root document.
+     * Path: users/{userId}
+     */
+    suspend fun clearFcmToken()
+
+    /**
      * Updates the user's subscription tier and expiration date in their root document.
      * Path: users/{userId}
      */

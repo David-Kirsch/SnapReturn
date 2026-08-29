@@ -17,6 +17,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalContext
+import com.davidkirsch.snapreturn.presentation.ui.utils.MerchantUtils
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -464,6 +468,8 @@ fun TaskListItem(
 ) {
     val cardShape = RoundedCornerShape(16.dp)
     val isLocked = task.isLocked
+    val context = LocalContext.current
+    val merchantLogo = remember(task.merchantName) { MerchantUtils.getMerchantLogo(context, task.merchantName) }
 
     Surface(
         onClick = onTaskClick,
@@ -487,17 +493,29 @@ fun TaskListItem(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Surface(
-                            color = if (isLocked) Color.LightGray.copy(alpha = 0.2f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                            shape = RoundedCornerShape(4.dp)
-                        ) {
-                            Text(
-                                text = task.merchantName,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        if (merchantLogo != null) {
+                            Image(
+                                painter = painterResource(id = merchantLogo),
+                                contentDescription = task.merchantName,
+                                modifier = Modifier
+                                    .height(25.dp)
+                                    .widthIn(max = 80.dp),
+                                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                                colorFilter = if (isLocked) androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0f) }) else null
                             )
+                        } else {
+                            Surface(
+                                color = if (isLocked) Color.LightGray.copy(alpha = 0.2f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                                shape = RoundedCornerShape(4.dp)
+                            ) {
+                                Text(
+                                    text = task.merchantName,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
                         }
 
                         // Price Drop Indicator

@@ -1,0 +1,76 @@
+package com.davidkirsch.snapreturn.data.repository
+
+import android.util.Log
+import com.davidkirsch.snapreturn.domain.model.WishlistItem
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Query
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.tasks.await
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class WishlistRepositoryImpl @Inject constructor(
+    private val firestore: FirebaseFirestore,
+    private val auth: FirebaseAuth
+) : WishlistRepository {
+
+    private val userId: String?
+        get() = auth.currentUser?.uid
+
+    private fun getWishlistCollection() = userId?.let {
+        firestore.collection("users").document(it).collection("wishlist")
+    }
+
+    override fun getWishlistFlow(): Flow<List<WishlistItem>> = callbackFlow {
+        val collection = getWishlistCollection()
+        if (collection == null) {
+            trySend(emptyList())
+            return@callbackFlow
+        }
+
+        val registration = collection
+            .orderBy("createdAt", Query.Direction.DESCENDING)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    Log.e("WishlistRepo", "Listen failed.", error)
+                    return@addSnapshotListener
+                }
+
+                if (snapshot != null) {
+                    val items = snapshot.documents.mapNotNull { doc ->
+                        doc.toObject(WishlistItem::class.java)?.copy(id = doc.id)
+                    }
+                    trySend(items)
+                }
+            }
+
+        awaitClose {
+            registration.remove()
+        }
+    }
+
+    override suspend fun addWishlistItem(name: String, brand: String) {
+        val collection = getWishlistCollection()
+            ?: throw IllegalStateException("User not authenticated")
+
+        val item = WishlistItem(
+            itemName = name,
+            brand = brand,
+            imageUrl = "",
+            createdAt = System.currentTimeMillis()
+        )
+
+        collection.add(item).await()
+    }
+
+    override suspend fun deleteWishlistItem(itemId: String) {
+        val collection = getWishlistCollection()
+            ?: throw IllegalStateException("User not authenticated")
+
+        collection.document(itemId).delete().await()
+    }
+}

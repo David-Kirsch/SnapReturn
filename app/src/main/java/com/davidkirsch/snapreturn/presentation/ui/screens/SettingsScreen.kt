@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.Sync
 import com.davidkirsch.snapreturn.presentation.ui.components.PaywallBottomSheet
 import androidx.compose.material3.*
@@ -42,6 +43,7 @@ fun SettingsScreen(
     onNavigateToEmailAuth: () -> Unit = {},
     onNavigateToReportIssue: () -> Unit = {},
     onNavigateToHelpFAQ: () -> Unit = {},
+    onNavigateToStorePolicies: () -> Unit = {},
     onLoginSuccess: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -572,6 +574,22 @@ fun SettingsScreen(
         }
 
         // Help & Feedback Section
+        SettingsCard(title = "Information & Directory") {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(
+                    onClick = onNavigateToStorePolicies,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Default.Storefront, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text("Store Policy Directory", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+
         SettingsCard(title = "Help & Feedback") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(

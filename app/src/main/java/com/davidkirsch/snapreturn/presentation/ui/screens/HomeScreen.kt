@@ -26,6 +26,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -74,6 +77,7 @@ data class StateContainer(
 fun HomeScreen(
     viewModel: EmptyStateViewModel,
     settingsViewModel: SettingsViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
+    wishlistViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.WishlistViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
     onNavigateToEmailAuth: () -> Unit = {},
     onNavigateToReportIssue: () -> Unit = {},
     onNavigateToHelpFAQ: () -> Unit = {},
@@ -148,6 +152,9 @@ fun HomeScreen(
     }
     val homeNavItem = remember {
         NavigationItem("home", "Home", Icons.Filled.Home, "Home")
+    }
+    val wishlistNavItem = remember {
+        NavigationItem("wishlist", "Wishlist", Icons.Filled.FavoriteBorder, "Wishlist")
     }
 
     val calendarPermissionLauncher = rememberLauncherForActivityResult(
@@ -231,12 +238,13 @@ fun HomeScreen(
                         title = when (currentTab) {
                             "home" -> null
                             "stores" -> "Store Policies"
+                            "wishlist" -> "Wishlist"
                             "tasks" -> "Tracking"
                             "settings" -> "Settings"
                             "scan" -> ""
                             else -> null
                         },
-                        onSearchClick = if (currentTab != "tasks" && currentTab != "scan" && currentTab != "stores") {
+                        onSearchClick = if (currentTab != "tasks" && currentTab != "scan" && currentTab != "stores" && currentTab != "wishlist") {
                             { 
                                 viewModel.updateTaskTypeFilter("Returns")
                                 viewModel.updateCategoryFilter("All")
@@ -283,6 +291,7 @@ fun HomeScreen(
                         state.warrantyTask != null -> "warranty_${state.warrantyTask.id}"
                         state.editTask != null -> "edit_${state.editTask.id}"
                         state.viewTask != null -> "view_${state.viewTask.id}"
+                        state.tab == "wishlist" -> "wishlist"
                         else -> "tab_${state.tab}"
                     }
                     mode
@@ -393,6 +402,14 @@ fun HomeScreen(
                                 barcodeManager = viewModel.barcodeManager
                             )
                         }
+                    }
+                    tab == "wishlist" -> {
+                        WishlistScreen(viewModel = wishlistViewModel)
+                    }
+                    tab == "stores" -> {
+                        StorePoliciesScreen(onScanReceiptForStore = { storeName ->
+                            viewModel.updateSelectedNavItem(scanNavItem)
+                        })
                     }
                     tab == "home" -> {
                         val activeTasks = remember(tasks, currentDate) { tasks.filter { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) } }
@@ -841,22 +858,20 @@ fun HomeScreen(
                             emptyStateViewModel = viewModel
                         )
                     }
-                    tab == "stores" -> {
-                        StorePoliciesScreen(
-                            onScanReceiptForStore = {
-                                viewModel.updateSelectedNavItem(scanNavItem)
-                            }
-                        )
-                    }
                     tab == "settings" -> {
                         SettingsScreen(
-                        viewModel = settingsViewModel,
-                        emptyStateViewModel = viewModel,
-                        onNavigateToEmailAuth = onNavigateToEmailAuth,
-                        onNavigateToReportIssue = onNavigateToReportIssue,
-                        onNavigateToHelpFAQ = onNavigateToHelpFAQ,
-                        onLoginSuccess = onLoginSuccess
-                    )
+                            viewModel = settingsViewModel,
+                            emptyStateViewModel = viewModel,
+                            onNavigateToEmailAuth = onNavigateToEmailAuth,
+                            onNavigateToReportIssue = onNavigateToReportIssue,
+                            onNavigateToHelpFAQ = onNavigateToHelpFAQ,
+                            onNavigateToStorePolicies = {
+                                viewModel.updateSelectedNavItem(
+                                    NavigationItem("stores", "Store Policies", Icons.Default.Storefront, "Store Policies")
+                                )
+                            },
+                            onLoginSuccess = onLoginSuccess
+                        )
                     }
                     else -> {}
                 }

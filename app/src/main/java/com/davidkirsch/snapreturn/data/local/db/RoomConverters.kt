@@ -22,6 +22,10 @@ class RoomConverters {
     private val listCoverageLayerAdapter = moshi.adapter<List<CoverageLayer>>(
         Types.newParameterizedType(List::class.java, CoverageLayer::class.java)
     )
+    
+    private val listPriceDropListingAdapter = moshi.adapter<List<com.davidkirsch.snapreturn.domain.model.PriceDropListing>>(
+        Types.newParameterizedType(List::class.java, com.davidkirsch.snapreturn.domain.model.PriceDropListing::class.java)
+    )
 
     @TypeConverter
     fun fromStringList(value: List<String>?): String? {
@@ -41,6 +45,16 @@ class RoomConverters {
     @TypeConverter
     fun toCoverageLayerList(value: String?): List<CoverageLayer>? {
         return value?.let { listCoverageLayerAdapter.fromJson(it) }
+    }
+
+    @TypeConverter
+    fun fromPriceDropListingList(value: List<com.davidkirsch.snapreturn.domain.model.PriceDropListing>?): String? {
+        return listPriceDropListingAdapter.toJson(value)
+    }
+
+    @TypeConverter
+    fun toPriceDropListingList(value: String?): List<com.davidkirsch.snapreturn.domain.model.PriceDropListing>? {
+        return value?.let { listPriceDropListingAdapter.fromJson(it) }
     }
 
     @TypeConverter

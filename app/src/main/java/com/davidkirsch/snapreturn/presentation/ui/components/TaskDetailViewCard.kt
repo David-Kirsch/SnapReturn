@@ -97,7 +97,8 @@ fun TaskDetailViewCard(
                     itemId = task.id,
                     cheaperPrice = task.lastAlertedPrice,
                     merchantName = task.lastAlertedMerchant ?: "Another Retailer",
-                    shoppingUrl = task.lastAlertedUrl ?: ""
+                    shoppingUrl = task.lastAlertedUrl ?: "",
+                    listingsJson = task.lastAlertedListingsJson
                 )
             } else null
         } else null
@@ -109,10 +110,11 @@ fun TaskDetailViewCard(
         if (activePriceDrop != null && isReturnWindowActive) {
             PriceDropBanner(
                 priceDropInfo = activePriceDrop,
-                onViewDeal = {
-                    if (activePriceDrop.shoppingUrl.isNotEmpty()) {
+                marketListings = task.marketListings,
+                onViewDeal = { url ->
+                    if (url.isNotEmpty()) {
                         try {
-                            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(activePriceDrop.shoppingUrl))
+                            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
                             context.startActivity(intent)
                         } catch (e: Exception) {
                             android.util.Log.e("TaskDetailView", "Failed to open deal URL", e)
@@ -463,8 +465,29 @@ private fun DetailItem(label: String, value: String, modifier: Modifier = Modifi
 @Composable
 fun PriceDropBanner(
     priceDropInfo: PriceDropInfo,
-    onViewDeal: () -> Unit
+    marketListings: List<PriceDropListing> = emptyList(),
+    onViewDeal: (String) -> Unit
 ) {
+    val listings = remember(priceDropInfo.listingsJson, marketListings) {
+        if (marketListings.isNotEmpty()) {
+            marketListings
+        } else if (priceDropInfo.listingsJson == null) {
+            listOf(PriceDropListing(priceDropInfo.cheaperPrice, priceDropInfo.merchantName, priceDropInfo.shoppingUrl))
+        } else {
+            try {
+                val moshi = com.squareup.moshi.Moshi.Builder()
+                    .add(com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory())
+                    .build()
+                val type = com.squareup.moshi.Types.newParameterizedType(List::class.java, PriceDropListing::class.java)
+                val adapter = moshi.adapter<List<PriceDropListing>>(type)
+                adapter.fromJson(priceDropInfo.listingsJson) ?: emptyList()
+            } catch (e: Exception) {
+                android.util.Log.e("PriceDropBanner", "Failed to parse listings", e)
+                listOf(PriceDropListing(priceDropInfo.cheaperPrice, priceDropInfo.merchantName, priceDropInfo.shoppingUrl))
+            }
+        }
+    }.take(3)
+
     Card(
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
@@ -474,47 +497,72 @@ fun PriceDropBanner(
         border = BorderStroke(1.dp, Color(0xFF0D9488).copy(alpha = 0.2f)),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
-            modifier = Modifier
-                .padding(16.dp)
-                .fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Surface(
-                shape = CircleShape,
-                color = Color(0xFF0D9488).copy(alpha = 0.2f),
-                modifier = Modifier.size(40.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text("💰", fontSize = 20.sp)
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xFF0D9488).copy(alpha = 0.2f),
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("💰", fontSize = 16.sp)
+                    }
                 }
-            }
 
-            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Price Drop Alert!",
+                    text = if (listings.size > 1) "Top Price Drops Found" else "Price Drop Alert!",
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 14.sp
                 )
-                Text(
-                    text = "Found for $${String.format(java.util.Locale.US, "%.2f", priceDropInfo.cheaperPrice)} at ${priceDropInfo.merchantName}",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium
-                )
             }
 
-            Button(
-                onClick = onViewDeal,
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF0D9488),
-                    contentColor = Color.White
-                ),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                modifier = Modifier.height(36.dp)
-            ) {
-                Text("View Deal", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            listings.forEachIndexed { index, listing ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "$${String.format(java.util.Locale.US, "%.2f", listing.price)} at ${listing.seller}",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        if (index == 0 && listings.size > 1) {
+                            Text(
+                                text = "Best Value",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(0xFF0D9488)
+                            )
+                        }
+                    }
+
+                    Button(
+                        onClick = { onViewDeal(listing.shopping_url) },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF0D9488),
+                            contentColor = Color.White
+                        ),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        modifier = Modifier.height(32.dp)
+                    ) {
+                        Text("View Deal", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                
+                if (index < listings.size - 1) {
+                    HorizontalDivider(color = Color(0xFF0D9488).copy(alpha = 0.1f))
+                }
             }
         }
     }

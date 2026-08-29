@@ -34,9 +34,10 @@ class SnapReturnMessagingService : FirebaseMessagingService() {
             val itemId = data["itemId"]
             val cheaperPrice = data["cheaperPrice"]?.toDoubleOrNull()
             val merchantName = data["merchantName"]
-            val shoppingUrl = data["shoppingUrl"]
+            val shoppingUrl = data["shoppingUrl"] ?: data["shopping_url"] ?: ""
+            val listingsJson = data["listingsJson"] ?: data["listings_json"]
 
-            if (receiptId != null && itemId != null && cheaperPrice != null && merchantName != null && shoppingUrl != null) {
+            if (receiptId != null && itemId != null && cheaperPrice != null && merchantName != null) {
                 // It's a price drop alert
                 val notificationTitle = "Price Drop Alert! 💰"
                 val notificationBody = "Found a cheaper price for your item at $merchantName!"
@@ -48,6 +49,7 @@ class SnapReturnMessagingService : FirebaseMessagingService() {
                     putExtra("cheaperPrice", cheaperPrice)
                     putExtra("merchantName", merchantName)
                     putExtra("shoppingUrl", shoppingUrl)
+                    putExtra("listingsJson", listingsJson)
                     putExtra("action", "price_drop")
                 }
 
