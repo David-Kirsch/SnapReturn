@@ -169,7 +169,9 @@ fun WishlistItemCard(
                     .fillMaxWidth()
             ) {
                 Text(
-                    text = item.itemName,
+                    text = item.itemName.split(" ").joinToString(" ") { word ->
+                        word.lowercase().replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
+                    },
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -179,7 +181,9 @@ fun WishlistItemCard(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
-                    text = item.brand,
+                    text = item.brand.split(" ").joinToString(" ") { word ->
+                        word.lowercase().replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
+                    },
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -241,13 +245,17 @@ fun WishlistDetailSheet(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = item.itemName,
+                        text = item.itemName.split(" ").joinToString(" ") { word ->
+                            word.lowercase().replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
+                        },
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = item.brand,
+                        text = item.brand.split(" ").joinToString(" ") { word ->
+                            word.lowercase().replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
+                        },
                         fontSize = 14.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
