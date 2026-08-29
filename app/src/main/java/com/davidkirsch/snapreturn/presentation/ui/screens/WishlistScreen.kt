@@ -1,5 +1,8 @@
 package com.davidkirsch.snapreturn.presentation.ui.screens
 
+import android.net.Uri
+import androidx.browser.customtabs.CustomTabColorSchemeParams
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -18,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -42,7 +46,7 @@ fun WishlistScreen(
     val isAddingItem by viewModel.isAddingItem.collectAsState()
     var showAddDialog by remember { mutableStateOf(false) }
     var selectedItemId by remember { mutableStateOf<String?>(null) }
-    
+
     val selectedItem = remember(selectedItemId, wishlist) {
         wishlist.find { it.id == selectedItemId }
     }
@@ -299,14 +303,23 @@ fun ListingRow(listing: WishlistPriceListing) {
     val context = LocalContext.current
     val currencyFormatter = remember { NumberFormat.getCurrencyInstance(Locale.US) }
 
+    val primaryColor = MaterialTheme.colorScheme.primary.toArgb()
+
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .clickable {
                 try {
-                    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(listing.url))
-                    context.startActivity(intent)
-                } catch (e: Exception) {
+                    val customTabsIntent = CustomTabsIntent.Builder()
+                        .setDefaultColorSchemeParams(
+                            CustomTabColorSchemeParams.Builder()
+                                .setToolbarColor(primaryColor)
+                                .build()
+                        )
+                        .setShowTitle(true)
+                        .build()
+                    customTabsIntent.launchUrl(context, Uri.parse(listing.url))
+                } catch (_: Exception) {
                     android.widget.Toast.makeText(context, "Could not open link", android.widget.Toast.LENGTH_SHORT).show()
                 }
             },
