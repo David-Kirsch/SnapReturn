@@ -11,6 +11,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.DocumentScanner
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Storefront
@@ -100,7 +101,7 @@ fun BottomNavigationBar(
     val homeItem = remember { NavigationItem("home", "Home", Icons.Default.Home, "Home") }
     val tasksItem = remember { NavigationItem("tasks", "Tracking", Icons.AutoMirrored.Filled.ReceiptLong, "Tracking") }
     val scanItem = remember { NavigationItem("scan", "Scan", Icons.Default.DocumentScanner, "Scan") }
-    val storesItem = remember { NavigationItem("stores", "Stores", Icons.Default.Storefront, "Stores") }
+    val wishlistItem = remember { NavigationItem("wishlist", "Wishlist", Icons.Default.FavoriteBorder, "Wishlist") }
     val settingsItem = remember { NavigationItem("settings", "Settings", Icons.Default.Settings, "Settings") }
 
     val cradleShape = remember {
@@ -185,8 +186,8 @@ fun BottomNavigationBar(
                     Spacer(modifier = Modifier.height(2.dp))
                 }
 
-                BottomNavItem(storesItem, selectedItem?.id == "stores") {
-                    onNavigationItemClick(storesItem)
+                BottomNavItem(wishlistItem, selectedItem?.id == "wishlist") {
+                    onNavigationItemClick(wishlistItem)
                 }
                 BottomNavItem(settingsItem, selectedItem?.id == "settings") {
                     onNavigationItemClick(settingsItem)
