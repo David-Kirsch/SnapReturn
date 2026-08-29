@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Image
@@ -26,7 +27,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.SubcomposeAsyncImage
 import com.davidkirsch.snapreturn.domain.model.WishlistItem
+import com.davidkirsch.snapreturn.domain.model.WishlistPriceListing
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.WishlistViewModel
+import java.text.NumberFormat
 import java.util.*
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -38,7 +41,11 @@ fun WishlistScreen(
     val wishlist by viewModel.wishlist.collectAsState()
     val isAddingItem by viewModel.isAddingItem.collectAsState()
     var showAddDialog by remember { mutableStateOf(false) }
-    var selectedItem by remember { mutableStateOf<WishlistItem?>(null) }
+    var selectedItemId by remember { mutableStateOf<String?>(null) }
+    
+    val selectedItem = remember(selectedItemId, wishlist) {
+        wishlist.find { it.id == selectedItemId }
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         if (wishlist.isEmpty()) {
@@ -54,7 +61,7 @@ fun WishlistScreen(
                 items(wishlist) { item ->
                     WishlistItemCard(
                         item = item,
-                        onClick = { selectedItem = item }
+                        onClick = { selectedItemId = item.id }
                     )
                 }
                 item { Spacer(modifier = Modifier.height(80.dp)) }
@@ -97,11 +104,11 @@ fun WishlistScreen(
 
     if (selectedItem != null) {
         WishlistDetailSheet(
-            item = selectedItem!!,
-            onDismiss = { selectedItem = null },
+            item = selectedItem,
+            onDismiss = { selectedItemId = null },
             onDelete = {
-                viewModel.deleteItem(selectedItem!!.id)
-                selectedItem = null
+                viewModel.deleteItem(selectedItem.id)
+                selectedItemId = null
             }
         )
     }
@@ -253,7 +260,7 @@ fun WishlistDetailSheet(
             Spacer(modifier = Modifier.height(24.dp))
 
             Text(
-                text = "Item Details",
+                text = "Best Prices Found",
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -261,11 +268,75 @@ fun WishlistDetailSheet(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            Text(
-                text = "This item is currently being tracked. Once our system finds the best deals and images, they will appear here automatically.",
-                fontSize = 14.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(vertical = 16.dp)
+            if (item.topPrices.isEmpty()) {
+                Text(
+                    text = "This item is currently being tracked. Once our system finds the best deals and images, they will appear here automatically.",
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 16.dp)
+                )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    item.topPrices.forEach { listing ->
+                        ListingRow(listing)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ListingRow(listing: WishlistPriceListing) {
+    val context = LocalContext.current
+    val currencyFormatter = remember { NumberFormat.getCurrencyInstance(Locale.US) }
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable {
+                try {
+                    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(listing.url))
+                    context.startActivity(intent)
+                } catch (e: Exception) {
+                    android.widget.Toast.makeText(context, "Could not open link", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            },
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = listing.retailer,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = listing.title,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = currencyFormatter.format(listing.price),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                contentDescription = "Open Link",
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
