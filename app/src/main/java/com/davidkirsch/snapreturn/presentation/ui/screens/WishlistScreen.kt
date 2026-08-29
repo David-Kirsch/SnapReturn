@@ -1,12 +1,16 @@
 package com.davidkirsch.snapreturn.presentation.ui.screens
 
+import android.app.Activity
 import android.net.Uri
+import android.widget.Toast
 import androidx.browser.customtabs.CustomTabColorSchemeParams
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,8 +34,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.SubcomposeAsyncImage
+import com.davidkirsch.snapreturn.domain.model.SubscriptionTier
 import com.davidkirsch.snapreturn.domain.model.WishlistItem
 import com.davidkirsch.snapreturn.domain.model.WishlistPriceListing
+import com.davidkirsch.snapreturn.presentation.ui.components.PaywallBottomSheet
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.WishlistViewModel
 import java.text.NumberFormat
 import java.util.*
@@ -44,7 +50,11 @@ fun WishlistScreen(
 ) {
     val wishlist by viewModel.wishlist.collectAsState()
     val isAddingItem by viewModel.isAddingItem.collectAsState()
+    val subscriptionTier by viewModel.subscriptionTier.collectAsState()
+    val context = LocalContext.current
+    
     var showAddDialog by remember { mutableStateOf(false) }
+    var showPaywall by remember { mutableStateOf(false) }
     var selectedItemId by remember { mutableStateOf<String?>(null) }
 
     val selectedItem = remember(selectedItemId, wishlist) {
@@ -62,10 +72,19 @@ fun WishlistScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    WishlistInfoBanner(isPro = subscriptionTier == SubscriptionTier.PRO)
+                }
                 items(wishlist) { item ->
                     WishlistItemCard(
                         item = item,
-                        onClick = { selectedItemId = item.id }
+                        onClick = {
+                            if (subscriptionTier == SubscriptionTier.PRO) {
+                                selectedItemId = item.id
+                            } else {
+                                showPaywall = true
+                            }
+                        }
                     )
                 }
                 item { Spacer(modifier = Modifier.height(80.dp)) }
@@ -73,7 +92,13 @@ fun WishlistScreen(
         }
 
         FloatingActionButton(
-            onClick = { showAddDialog = true },
+            onClick = {
+                if (wishlist.size < 6) {
+                    showAddDialog = true
+                } else {
+                    Toast.makeText(context, "You can only have up to 6 items in your wishlist.", Toast.LENGTH_LONG).show()
+                }
+            },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(16.dp)
@@ -115,6 +140,62 @@ fun WishlistScreen(
                 selectedItemId = null
             }
         )
+    }
+
+    if (showPaywall) {
+        PaywallBottomSheet(
+            onDismiss = { showPaywall = false },
+            billingRepository = viewModel.billingRepository,
+            activity = context as Activity,
+            currentTier = subscriptionTier
+        )
+    }
+}
+
+@Composable
+fun WishlistInfoBanner(isPro: Boolean) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 8.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.15f))
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "🏷️ Smart Price Tracking",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "Compare prices from major retailers and track the best deals in one place. Your wishlist items are automatically updated with the latest prices every 24 hours.",
+                fontSize = 14.sp,
+                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.9f),
+                lineHeight = 18.sp
+            )
+            if (!isPro) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        text = "PRO FEATURE: You can add items here for free, but a Pro subscription is required to view live pricing comparisons and access retailer links.",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -320,12 +401,12 @@ fun ListingRow(listing: WishlistPriceListing) {
                         .build()
                     customTabsIntent.launchUrl(context, Uri.parse(listing.url))
                 } catch (_: Exception) {
-                    android.widget.Toast.makeText(context, "Could not open link", android.widget.Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "Could not open link", Toast.LENGTH_SHORT).show()
                 }
             },
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
     ) {
         Row(
             modifier = Modifier.padding(16.dp),

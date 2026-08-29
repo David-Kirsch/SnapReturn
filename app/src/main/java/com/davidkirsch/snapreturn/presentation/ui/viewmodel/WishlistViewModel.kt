@@ -12,12 +12,15 @@ import javax.inject.Inject
 
 @HiltViewModel
 class WishlistViewModel @Inject constructor(
-    private val repository: WishlistRepository
+    private val repository: WishlistRepository,
+    val billingRepository: com.davidkirsch.snapreturn.data.repository.BillingRepository
 ) : ViewModel() {
 
     init {
         Log.d("WishlistViewModel", "WishlistViewModel initialized")
     }
+
+    val subscriptionTier = billingRepository.subscriptionTier
 
     private val _isAddingItem = MutableStateFlow(false)
     val isAddingItem: StateFlow<Boolean> = _isAddingItem.asStateFlow()
@@ -30,6 +33,10 @@ class WishlistViewModel @Inject constructor(
         )
 
     fun addItem(name: String, brand: String) {
+        if (wishlist.value.size >= 6) {
+            Log.w("WishlistViewModel", "Wishlist limit reached (6 items)")
+            return
+        }
         viewModelScope.launch {
             _isAddingItem.value = true
             try {
