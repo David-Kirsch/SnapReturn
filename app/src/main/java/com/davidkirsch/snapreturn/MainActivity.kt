@@ -94,7 +94,8 @@ class MainActivity : ComponentActivity() {
             }
             
             val merchantName = extras?.getString("merchantName") ?: ""
-            val shoppingUrl = extras?.getString("shoppingUrl") ?: ""
+            val shoppingUrl = extras?.getString("shoppingUrl") ?: extras?.getString("shopping_url") ?: ""
+            val listingsJson = extras?.getString("listingsJson") ?: extras?.getString("listings_json")
 
             android.util.Log.i("MainActivity", "Price drop detected for item: $itemId at $merchantName. Price: $cheaperPrice")
             homeViewModel?.handlePriceDropNotification(
@@ -102,7 +103,8 @@ class MainActivity : ComponentActivity() {
                 itemId = itemId,
                 cheaperPrice = cheaperPrice,
                 merchantName = merchantName,
-                shoppingUrl = shoppingUrl
+                shoppingUrl = shoppingUrl,
+                listingsJson = listingsJson
             )
         }
     }

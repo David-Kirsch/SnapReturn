@@ -229,7 +229,8 @@ class EmptyStateViewModel @Inject constructor(
         itemId: String,
         cheaperPrice: Double,
         merchantName: String,
-        shoppingUrl: String
+        shoppingUrl: String,
+        listingsJson: String? = null
     ) {
         viewModelScope.launch {
             // 1. Try to find locally first (wait for tasks to load if they are empty)
@@ -287,11 +288,28 @@ class EmptyStateViewModel @Inject constructor(
             if (task != null) {
                 android.util.Log.i("EmptyStateViewModel", "Price drop item found: ${task.itemName}. Updating state and persistence.")
                 
+                // Parse listings from JSON string if available
+                val parsedListings = listingsJson?.let { json ->
+                    try {
+                        val moshi = com.squareup.moshi.Moshi.Builder()
+                            .add(com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory())
+                            .build()
+                        val type = com.squareup.moshi.Types.newParameterizedType(List::class.java, com.davidkirsch.snapreturn.domain.model.PriceDropListing::class.java)
+                        val adapter = moshi.adapter<List<com.davidkirsch.snapreturn.domain.model.PriceDropListing>>(type)
+                        adapter.fromJson(json)
+                    } catch (e: Exception) {
+                        android.util.Log.e("EmptyStateViewModel", "Failed to parse listingsJson", e)
+                        null
+                    }
+                } ?: emptyList()
+
                 // Persist the price drop info to the local database
                 val updatedTask = task.copy(
                     lastAlertedPrice = cheaperPrice,
                     lastAlertedMerchant = merchantName,
-                    lastAlertedUrl = shoppingUrl
+                    lastAlertedUrl = shoppingUrl,
+                    lastAlertedListingsJson = listingsJson,
+                    marketListings = parsedListings
                 )
                 updateReceiptItemUseCase.execute(updatedTask)
 
@@ -300,7 +318,8 @@ class EmptyStateViewModel @Inject constructor(
                     itemId = updatedTask.id, 
                     cheaperPrice = cheaperPrice,
                     merchantName = merchantName,
-                    shoppingUrl = shoppingUrl
+                    shoppingUrl = shoppingUrl,
+                    listingsJson = listingsJson
                 )
                 selectTaskForView(updatedTask)
             } else {

@@ -73,6 +73,8 @@ data class ReceiptItemEntity(
     val lastAlertedPrice: Double? = null,
     val lastAlertedMerchant: String? = null,
     val lastAlertedUrl: String? = null,
+    val lastAlertedListingsJson: String? = null,
+    val marketListings: List<com.davidkirsch.snapreturn.domain.model.PriceDropListing>? = emptyList(),
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )
