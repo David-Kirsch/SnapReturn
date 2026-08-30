@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.davidkirsch.snapreturn.data.repository.AuthRepository
+import com.davidkirsch.snapreturn.data.repository.BillingRepository
 import com.davidkirsch.snapreturn.domain.usecase.SyncCloudReceiptsUseCase
 import com.davidkirsch.snapreturn.data.local.PreferenceManager
 import com.davidkirsch.snapreturn.presentation.auth.GoogleAuthManager
@@ -33,6 +34,7 @@ class SettingsViewModel @Inject constructor(
     private val preferenceManager: PreferenceManager,
     private val googleAuthManager: GoogleAuthManager,
     private val authRepository: AuthRepository,
+    private val billingRepository: BillingRepository,
     private val syncCloudReceiptsUseCase: SyncCloudReceiptsUseCase,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
@@ -208,9 +210,12 @@ class SettingsViewModel @Inject constructor(
         android.util.Log.d("SettingsViewModel", "Sign-in result: ${result.isSuccess}")
         
         result.onSuccess {
-            android.util.Log.i("SettingsViewModel", "Sign-in successful. Triggering cloud sync.")
-            syncCloudReceiptsUseCase.execute()
-            _loginSuccessEvent.emit(Unit)
+            viewModelScope.launch {
+                android.util.Log.i("SettingsViewModel", "Sign-in successful. Triggering cloud sync.")
+                syncCloudReceiptsUseCase.execute()
+                billingRepository.refreshSubscription()
+                _loginSuccessEvent.emit(Unit)
+            }
         }
         
         result.onFailure { error ->

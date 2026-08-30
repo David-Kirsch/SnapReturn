@@ -256,6 +256,16 @@ fun PaywallContent(
             }
         }
 
+        if (isDemoMode) {
+            Text(
+                text = "Google Play products could not be loaded. Please ensure you are signed into a tester account. Showing demo prices for UI testing.",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.error,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(bottom = 12.dp)
+            )
+        }
+
         Button(
             onClick = { 
                 if (isDemoMode) {

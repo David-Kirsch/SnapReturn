@@ -3,6 +3,7 @@ package com.davidkirsch.snapreturn.presentation.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.davidkirsch.snapreturn.data.repository.AuthRepository
+import com.davidkirsch.snapreturn.data.repository.BillingRepository
 import com.davidkirsch.snapreturn.domain.usecase.SyncCloudReceiptsUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +24,7 @@ data class EmailAuthState(
 @HiltViewModel
 class EmailAuthViewModel @Inject constructor(
     private val authRepository: AuthRepository,
+    private val billingRepository: BillingRepository,
     private val syncCloudReceiptsUseCase: SyncCloudReceiptsUseCase
 ) : ViewModel() {
 
@@ -90,9 +92,12 @@ class EmailAuthViewModel @Inject constructor(
 
     private suspend fun handleSignInResult(result: Result<com.google.firebase.auth.FirebaseUser>) {
         result.onSuccess {
-            syncCloudReceiptsUseCase.execute()
-            _loginSuccessEvent.emit(Unit)
-            _uiState.value = _uiState.value.copy(isLoading = false, isSuccess = true)
+            viewModelScope.launch {
+                syncCloudReceiptsUseCase.execute()
+                billingRepository.refreshSubscription()
+                _loginSuccessEvent.emit(Unit)
+                _uiState.value = _uiState.value.copy(isLoading = false, isSuccess = true)
+            }
         }.onFailure { error ->
             _uiState.value = _uiState.value.copy(isLoading = false, error = error.message)
         }
@@ -108,9 +113,12 @@ class EmailAuthViewModel @Inject constructor(
             _uiState.value = _uiState.value.copy(isLoading = true, error = null, isCollision = false)
             val result = authRepository.signUpWithEmail(email, password)
             result.onSuccess {
-                syncCloudReceiptsUseCase.execute()
-                _loginSuccessEvent.emit(Unit)
-                _uiState.value = _uiState.value.copy(isLoading = false, isSuccess = true)
+                viewModelScope.launch {
+                    syncCloudReceiptsUseCase.execute()
+                    billingRepository.refreshSubscription()
+                    _loginSuccessEvent.emit(Unit)
+                    _uiState.value = _uiState.value.copy(isLoading = false, isSuccess = true)
+                }
             }.onFailure { error ->
                 if (error is com.google.firebase.auth.FirebaseAuthUserCollisionException) {
                     _uiState.value = _uiState.value.copy(isLoading = false, isCollision = true)

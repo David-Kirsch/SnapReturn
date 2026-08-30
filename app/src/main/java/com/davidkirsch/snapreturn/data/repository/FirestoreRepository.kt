@@ -58,6 +58,18 @@ interface FirestoreRepository {
     suspend fun updateSubscription(tier: com.davidkirsch.snapreturn.domain.model.SubscriptionTier, expirationDate: Long?)
 
     /**
+     * Removes the user's subscription tier and expiration from their root document.
+     * Path: users/{userId}
+     */
+    suspend fun clearSubscription()
+
+    /**
+     * Fetches the user's subscription tier and expiration from Firestore.
+     * Returns null if no subscription data exists.
+     */
+    suspend fun getSubscription(): Triple<com.davidkirsch.snapreturn.domain.model.SubscriptionTier, Long?, Long?>?
+
+    /**
      * Fetches a specific receipt by ID from the user's cloud collection.
      * Path: users/{userId}/receipts/{receiptId}
      */
