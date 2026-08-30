@@ -536,14 +536,6 @@ fun PriceDropBanner(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        if (index == 0 && listings.size > 1) {
-                            Text(
-                                text = "Best Value",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color(0xFF0D9488)
-                            )
-                        }
                     }
 
                     Button(
@@ -556,7 +548,7 @@ fun PriceDropBanner(
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                         modifier = Modifier.height(32.dp)
                     ) {
-                        Text("View Deal", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("Compare Deals", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
                 
