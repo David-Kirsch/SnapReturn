@@ -521,10 +521,14 @@ class EmptyStateViewModel @Inject constructor(
                         if (!enhancedTask.factualReturnDate) {
                             val policyResult = receiptParser.findReturnPolicy(task.itemName, task.merchantName)
                             if (policyResult.returnDays > 0) {
+                                val faviconUrl = policyResult.domain?.let { domain ->
+                                    "https://www.google.com/s2/favicons?domain=$domain&sz=128"
+                                }
                                 enhancedTask = enhancedTask.copy(
                                     returnPolicyDays = policyResult.returnDays,
                                     returnDeadlineDateString = task.purchaseDate.plusDays(policyResult.returnDays.toLong()).toString(),
-                                    confidence = policyResult.confidence
+                                    confidence = policyResult.confidence,
+                                    merchantFaviconUrl = faviconUrl ?: enhancedTask.merchantFaviconUrl
                                 )
                             }
                         }

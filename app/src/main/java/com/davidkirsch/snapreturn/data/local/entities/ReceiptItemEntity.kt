@@ -66,6 +66,7 @@ data class ReceiptItemEntity(
 
     val calendarEventId: Long? = null,
     val paymentMethod: String? = null,
+    val merchantFaviconUrl: String? = null,
     @ColumnInfo(defaultValue = "1")
     val priceTrackingActive: Boolean = true,
     @ColumnInfo(defaultValue = "''")

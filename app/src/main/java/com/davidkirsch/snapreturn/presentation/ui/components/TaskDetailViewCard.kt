@@ -145,15 +145,28 @@ fun TaskDetailViewCard(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        Text(
-                            text = "${task.merchantName} • Purchased ${
-                                task.purchaseDate.format(
-                                    DateTimeFormatter.ofPattern("MMM dd, yyyy")
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (task.merchantFaviconUrl != null) {
+                                AsyncImage(
+                                    model = task.merchantFaviconUrl,
+                                    contentDescription = task.merchantName,
+                                    modifier = Modifier
+                                        .size(16.dp)
+                                        .clip(RoundedCornerShape(2.dp)),
+                                    contentScale = ContentScale.Fit
                                 )
-                            }",
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                                Spacer(modifier = Modifier.width(6.dp))
+                            }
+                            Text(
+                                text = "${task.merchantName} • Purchased ${
+                                    task.purchaseDate.format(
+                                        DateTimeFormatter.ofPattern("MMM dd, yyyy")
+                                    )
+                                }",
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                     Text(
                         text = "$${String.format(java.util.Locale.US, "%.2f", task.totalPrice)}",

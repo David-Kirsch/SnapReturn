@@ -437,6 +437,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             rawOcrText = this.rawOcrText,
             isPurchaseDateFound = this.isPurchaseDateFound,
             returnPolicy = this.returnPolicy,
+            merchantFaviconUrl = this.merchantFaviconUrl,
             paymentMethod = this.paymentMethod,
             createdAt = this.createdAt,
             updatedAt = this.updatedAt
@@ -456,6 +457,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             rawOcrText = this.rawOcrText,
             isPurchaseDateFound = this.isPurchaseDateFound,
             returnPolicy = this.returnPolicy,
+            merchantFaviconUrl = this.merchantFaviconUrl,
             paymentMethod = this.paymentMethod,
             createdAt = this.createdAt,
             updatedAt = this.updatedAt
@@ -501,6 +503,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             coverageLayers = this.coverageLayers,
             calendarEventId = this.calendarEventId,
             paymentMethod = this.paymentMethod,
+            merchantFaviconUrl = this.merchantFaviconUrl,
             priceTrackingActive = this.priceTrackingActive,
             stockImageUrl = this.stockImageUrl,
             lastAlertedPrice = this.lastAlertedPrice,
@@ -552,6 +555,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             coverageLayers = this.coverageLayers,
             calendarEventId = this.calendarEventId,
             paymentMethod = this.paymentMethod,
+            merchantFaviconUrl = this.merchantFaviconUrl,
             priceTrackingActive = this.priceTrackingActive,
             stockImageUrl = this.stockImageUrl,
             lastAlertedPrice = this.lastAlertedPrice,

@@ -49,7 +49,8 @@ class GeminiReceiptParser @Inject constructor(
     data class PolicyResult(
         val returnDays: Int,
         val notes: String?,
-        val confidence: String?
+        val confidence: String?,
+        val domain: String? = null
     )
 
     @JsonClass(generateAdapter = true)
@@ -186,14 +187,15 @@ class GeminiReceiptParser @Inject constructor(
     suspend fun findReturnPolicy(itemName: String, merchantName: String): PolicyResult {
         return try {
             val promptText = """
-                Identify the standard US return policy length for $itemName purchased from $merchantName.
+                Identify the standard US return policy length and official website domain for $itemName purchased from $merchantName.
                 Search for the most current information available online.
-
+            
                 Return ONLY valid JSON matching this schema:
                 {
                   "return_days": Int, // Integer number of days (e.g., 30, 90, 14). Default to 30 if unknown.
                   "confidence": "high" | "low",
-                  "notes": "Short string explaining any special condition, e.g., '14 days for electronics'"
+                  "notes": "Short string explaining any special condition, e.g., '14 days for electronics'",
+                  "domain": "String (Mandatory. The clean root domain of the merchant, e.g., 'target.com', 'nordstrom.com', 'apple.com'. Never return null if the merchant is a known brand.)"
                 }
             """.trimIndent()
 
@@ -213,15 +215,15 @@ class GeminiReceiptParser @Inject constructor(
                 is String -> daysValue.toIntOrNull() ?: 30
                 else -> 30
             }
-            
+            val domain = (result?.get("domain") as? String)?.trim()?.lowercase()?.removePrefix("http://")?.removePrefix("https://")?.removePrefix("www.")?.removeSuffix("/")
             val notes = result?.get("notes") as? String
             val confidence = result?.get("confidence") as? String
             
-            Log.d("GeminiReceiptParser", "Policy search for $itemName at $merchantName: $days days, notes: $notes, confidence: $confidence")
-            PolicyResult(days, notes, confidence)
+            Log.d("GeminiReceiptParser", "Policy search for $itemName at $merchantName: $days days, notes: $notes, confidence: $confidence, domain: $domain")
+            PolicyResult(days, notes, confidence, domain)
         } catch (e: Exception) {
             Log.w("GeminiReceiptParser", "Failed to fetch return policy for $itemName, defaulting to 30", e)
-            PolicyResult(30, null, "low")
+            PolicyResult(30, null, "low", null)
         }
     }
 

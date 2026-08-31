@@ -448,6 +448,7 @@ private fun ReceiptItem.toUiModel(
         lastAlertedMerchant = this.lastAlertedMerchant,
         unitPrice = this.unitPrice,
         isReturnWindowActive = !this.isReturned && !currentDate.isAfter(this.returnDeadlineDate),
-        isProTier = subscriptionTier == SubscriptionTier.PRO
+        isProTier = subscriptionTier == SubscriptionTier.PRO,
+        merchantFaviconUrl = this.merchantFaviconUrl
     )
 }

@@ -1,0 +1,397 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 14,
+    "identityHash": "ba0226acc039b27c0873ea34d2f89176",
+    "entities": [
+      {
+        "tableName": "receipts",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `merchantName` TEXT NOT NULL, `merchantAddress` TEXT, `purchaseDate` INTEGER NOT NULL, `totalAmount` REAL NOT NULL, `imageUri` TEXT, `barcodeValue` TEXT, `barcodeFormat` TEXT, `rawOcrText` TEXT, `isPurchaseDateFound` INTEGER NOT NULL, `returnPolicy` TEXT, `merchantFaviconUrl` TEXT, `paymentMethod` TEXT, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "merchantName",
+            "columnName": "merchantName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "merchantAddress",
+            "columnName": "merchantAddress",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "purchaseDate",
+            "columnName": "purchaseDate",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "totalAmount",
+            "columnName": "totalAmount",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "imageUri",
+            "columnName": "imageUri",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "barcodeValue",
+            "columnName": "barcodeValue",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "barcodeFormat",
+            "columnName": "barcodeFormat",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "rawOcrText",
+            "columnName": "rawOcrText",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "isPurchaseDateFound",
+            "columnName": "isPurchaseDateFound",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "returnPolicy",
+            "columnName": "returnPolicy",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "merchantFaviconUrl",
+            "columnName": "merchantFaviconUrl",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "paymentMethod",
+            "columnName": "paymentMethod",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "receipt_items",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `receiptId` INTEGER NOT NULL, `itemName` TEXT NOT NULL, `description` TEXT, `quantity` INTEGER NOT NULL, `unitPrice` REAL NOT NULL, `totalPrice` REAL NOT NULL, `returnDeadlineDate` INTEGER NOT NULL, `returnPolicyDays` INTEGER NOT NULL, `category` TEXT NOT NULL, `originalCategory` TEXT, `notes` TEXT, `imageUri` TEXT, `barcodeValue` TEXT, `barcodeFormat` TEXT, `confidence` TEXT, `isDeadlineManuallyEdited` INTEGER NOT NULL, `merchantName` TEXT NOT NULL, `brand` TEXT, `purchaseDate` INTEGER NOT NULL, `isReturned` INTEGER NOT NULL, `returnedAt` INTEGER, `factualReturnDate` INTEGER NOT NULL, `hasWarranty` INTEGER NOT NULL, `warrantyMonths` INTEGER NOT NULL, `warrantyExpiryDate` INTEGER, `warrantyType` TEXT, `warrantyProviderName` TEXT, `claimPortalUrl` TEXT, `supportPhone` TEXT, `requiredForClaim` TEXT NOT NULL, `claimSteps` TEXT NOT NULL, `whatIsCovered` TEXT, `whatIsExcluded` TEXT, `serialNumber` TEXT, `coverageLayers` TEXT NOT NULL, `calendarEventId` INTEGER, `paymentMethod` TEXT, `merchantFaviconUrl` TEXT, `priceTrackingActive` INTEGER NOT NULL DEFAULT 1, `stockImageUrl` TEXT NOT NULL DEFAULT '', `lastAlertedPrice` REAL, `lastAlertedMerchant` TEXT, `lastAlertedUrl` TEXT, `lastAlertedListingsJson` TEXT, `marketListings` TEXT, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, FOREIGN KEY(`receiptId`) REFERENCES `receipts`(`id`) ON UPDATE CASCADE ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "receiptId",
+            "columnName": "receiptId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "itemName",
+            "columnName": "itemName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "description",
+            "columnName": "description",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "quantity",
+            "columnName": "quantity",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "unitPrice",
+            "columnName": "unitPrice",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "totalPrice",
+            "columnName": "totalPrice",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "returnDeadlineDate",
+            "columnName": "returnDeadlineDate",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "returnPolicyDays",
+            "columnName": "returnPolicyDays",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "category",
+            "columnName": "category",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "originalCategory",
+            "columnName": "originalCategory",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "notes",
+            "columnName": "notes",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "imageUri",
+            "columnName": "imageUri",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "barcodeValue",
+            "columnName": "barcodeValue",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "barcodeFormat",
+            "columnName": "barcodeFormat",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "confidence",
+            "columnName": "confidence",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "isDeadlineManuallyEdited",
+            "columnName": "isDeadlineManuallyEdited",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "merchantName",
+            "columnName": "merchantName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "brand",
+            "columnName": "brand",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "purchaseDate",
+            "columnName": "purchaseDate",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isReturned",
+            "columnName": "isReturned",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "returnedAt",
+            "columnName": "returnedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "factualReturnDate",
+            "columnName": "factualReturnDate",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hasWarranty",
+            "columnName": "hasWarranty",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "warrantyMonths",
+            "columnName": "warrantyMonths",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "warrantyExpiryDate",
+            "columnName": "warrantyExpiryDate",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "warrantyType",
+            "columnName": "warrantyType",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "warrantyProviderName",
+            "columnName": "warrantyProviderName",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "claimPortalUrl",
+            "columnName": "claimPortalUrl",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "supportPhone",
+            "columnName": "supportPhone",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "requiredForClaim",
+            "columnName": "requiredForClaim",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "claimSteps",
+            "columnName": "claimSteps",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "whatIsCovered",
+            "columnName": "whatIsCovered",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "whatIsExcluded",
+            "columnName": "whatIsExcluded",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "serialNumber",
+            "columnName": "serialNumber",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "coverageLayers",
+            "columnName": "coverageLayers",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "calendarEventId",
+            "columnName": "calendarEventId",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "paymentMethod",
+            "columnName": "paymentMethod",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "merchantFaviconUrl",
+            "columnName": "merchantFaviconUrl",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "priceTrackingActive",
+            "columnName": "priceTrackingActive",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
+          },
+          {
+            "fieldPath": "stockImageUrl",
+            "columnName": "stockImageUrl",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "lastAlertedPrice",
+            "columnName": "lastAlertedPrice",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "lastAlertedMerchant",
+            "columnName": "lastAlertedMerchant",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "lastAlertedUrl",
+            "columnName": "lastAlertedUrl",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "lastAlertedListingsJson",
+            "columnName": "lastAlertedListingsJson",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "marketListings",
+            "columnName": "marketListings",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "receipts",
+            "onDelete": "CASCADE",
+            "onUpdate": "CASCADE",
+            "columns": [
+              "receiptId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'ba0226acc039b27c0873ea34d2f89176')"
+    ]
+  }
+}
