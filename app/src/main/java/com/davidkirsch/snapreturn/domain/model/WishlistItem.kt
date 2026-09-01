@@ -7,7 +7,8 @@ data class WishlistPriceListing(
     val price: Double = 0.0,
     val retailer: String = "",
     val title: String = "",
-    val url: String = ""
+    val url: String = "",
+    val base_price: Double = 0.0
 )
 
 /**

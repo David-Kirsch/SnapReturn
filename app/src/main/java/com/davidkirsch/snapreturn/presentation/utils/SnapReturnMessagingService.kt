@@ -40,7 +40,7 @@ class SnapReturnMessagingService : FirebaseMessagingService() {
             if (receiptId != null && itemId != null && cheaperPrice != null && merchantName != null) {
                 // It's a price drop alert
                 val notificationTitle = "Price Drop Alert! 💰"
-                val notificationBody = "Found a cheaper price for your item at $merchantName!"
+                val notificationBody = "Found a lower price for 1 or more of your items!"
 
                 val intent = Intent(this, MainActivity::class.java).apply {
                     addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)

@@ -487,7 +487,7 @@ fun ListingRow(listing: WishlistPriceListing) {
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = currencyFormatter.format(listing.price),
+                    text = currencyFormatter.format(listing.base_price),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = Color(0xFF0D9488)
