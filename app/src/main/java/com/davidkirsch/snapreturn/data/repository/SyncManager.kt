@@ -76,7 +76,9 @@ class SyncManager @Inject constructor(
                                         cloudItem.lastAlertedMerchant != localItem.lastAlertedMerchant ||
                                         cloudItem.lastAlertedUrl != localItem.lastAlertedUrl ||
                                         cloudItem.lastAlertedListingsJson != localItem.lastAlertedListingsJson ||
-                                        cloudItem.marketListings != localItem.marketListings
+                                        cloudItem.marketListings != localItem.marketListings ||
+                                        cloudItem.productId != localItem.productId ||
+                                        cloudItem.blacklistedProductIds != localItem.blacklistedProductIds
                                     )
                                 }
 

@@ -511,6 +511,8 @@ class ReceiptRepositoryImpl @Inject constructor(
             lastAlertedUrl = this.lastAlertedUrl,
             lastAlertedListingsJson = this.lastAlertedListingsJson,
             marketListings = this.marketListings ?: emptyList(),
+            productId = this.productId,
+            blacklistedProductIds = this.blacklistedProductIds,
             createdAt = this.createdAt,
             updatedAt = this.updatedAt
         )
@@ -563,6 +565,8 @@ class ReceiptRepositoryImpl @Inject constructor(
             lastAlertedUrl = this.lastAlertedUrl,
             lastAlertedListingsJson = this.lastAlertedListingsJson,
             marketListings = this.marketListings ?: emptyList(),
+            productId = this.productId,
+            blacklistedProductIds = this.blacklistedProductIds,
             createdAt = this.createdAt,
             updatedAt = this.updatedAt
         )

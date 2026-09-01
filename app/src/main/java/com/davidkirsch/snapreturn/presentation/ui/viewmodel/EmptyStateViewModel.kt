@@ -320,6 +320,29 @@ class EmptyStateViewModel @Inject constructor(
         _priceDropInfo.value = null
     }
 
+    fun resetItemMatch(task: ReceiptItem) {
+        viewModelScope.launch {
+            val currentProductId = task.productId
+            val updatedBlacklist = if (!currentProductId.isNullOrBlank() && !task.blacklistedProductIds.contains(currentProductId)) {
+                task.blacklistedProductIds + currentProductId
+            } else {
+                task.blacklistedProductIds
+            }
+            val updatedTask = task.copy(
+                productId = null,
+                blacklistedProductIds = updatedBlacklist,
+                lastAlertedPrice = null,
+                lastAlertedMerchant = null,
+                lastAlertedUrl = null,
+                lastAlertedListingsJson = null,
+                marketListings = emptyList()
+            )
+            updateReceiptItemUseCase.execute(updatedTask)
+            _priceDropInfo.value = null
+            selectTaskForView(updatedTask)
+        }
+    }
+
     fun moveTaskToCategory(task: ReceiptItem, newCategory: String) {
         viewModelScope.launch {
             val updatedTask = task.copy(category = newCategory)

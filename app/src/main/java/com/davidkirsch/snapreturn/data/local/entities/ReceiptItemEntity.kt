@@ -76,6 +76,9 @@ data class ReceiptItemEntity(
     val lastAlertedUrl: String? = null,
     val lastAlertedListingsJson: String? = null,
     val marketListings: List<com.davidkirsch.snapreturn.domain.model.PriceDropListing>? = emptyList(),
+    val productId: String? = null,
+    @ColumnInfo(defaultValue = "'[]'")
+    val blacklistedProductIds: List<String> = emptyList(),
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )

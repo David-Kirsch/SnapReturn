@@ -3,6 +3,7 @@ package com.davidkirsch.snapreturn.data.repository
 import android.util.Log
 import com.davidkirsch.snapreturn.domain.model.WishlistItem
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import kotlinx.coroutines.channels.awaitClose
@@ -72,5 +73,20 @@ class WishlistRepositoryImpl @Inject constructor(
             ?: throw IllegalStateException("User not authenticated")
 
         collection.document(itemId).delete().await()
+    }
+
+    override suspend fun resetWishlistItemMatch(itemId: String, currentProductId: String?) {
+        val collection = getWishlistCollection()
+            ?: throw IllegalStateException("User not authenticated")
+
+        val docRef = collection.document(itemId)
+        val updates = mutableMapOf<String, Any?>(
+            "productId" to null,
+            "topPrices" to emptyList<com.davidkirsch.snapreturn.domain.model.WishlistPriceListing>()
+        )
+        if (!currentProductId.isNullOrBlank()) {
+            updates["blacklistedProductIds"] = FieldValue.arrayUnion(currentProductId)
+        }
+        docRef.update(updates).await()
     }
 }

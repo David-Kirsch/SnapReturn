@@ -44,6 +44,7 @@ fun TaskDetailViewCard(
     onMarkAsReturned: (ReceiptItem) -> Unit = {},
     onRevertReturn: (ReceiptItem) -> Unit = {},
     onViewWarranty: (ReceiptItem) -> Unit = {},
+    onResetMatch: (ReceiptItem) -> Unit = {},
     barcodeManager: BarcodeManager
 ) {
     val today = LocalDate.now()
@@ -120,7 +121,8 @@ fun TaskDetailViewCard(
                             android.util.Log.e("TaskDetailView", "Failed to open deal URL", e)
                         }
                     }
-                }
+                },
+                onResetMatch = { onResetMatch(task) }
             )
         }
 
@@ -486,7 +488,8 @@ private fun DetailItem(label: String, value: String, modifier: Modifier = Modifi
 fun PriceDropBanner(
     priceDropInfo: PriceDropInfo,
     marketListings: List<PriceDropListing> = emptyList(),
-    onViewDeal: (String) -> Unit
+    onViewDeal: (String) -> Unit,
+    onResetMatch: (() -> Unit)? = null
 ) {
     val listings = remember(priceDropInfo.listingsJson, marketListings) {
         val parsedFromInfo = PriceDropListing.parseListingsJson(priceDropInfo.listingsJson)
@@ -579,6 +582,22 @@ fun PriceDropBanner(
                 
                 if (index < listings.size - 1) {
                     HorizontalDivider(color = Color(0xFF0D9488).copy(alpha = 0.1f))
+                }
+            }
+
+            if (onResetMatch != null) {
+                HorizontalDivider(color = Color(0xFF0D9488).copy(alpha = 0.15f))
+                TextButton(
+                    onClick = onResetMatch,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                    contentPadding = PaddingValues(vertical = 0.dp, horizontal = 8.dp)
+                ) {
+                    Text(
+                        text = "Incorrect item? Reset match",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    )
                 }
             }
         }

@@ -22,4 +22,10 @@ interface WishlistRepository {
      * Deletes an item from the user's wishlist.
      */
     suspend fun deleteWishlistItem(itemId: String)
+
+    /**
+     * Resets product match for a wishlist item by setting productId to null
+     * and appending currentProductId to blacklistedProductIds array in Firestore.
+     */
+    suspend fun resetWishlistItemMatch(itemId: String, currentProductId: String?)
 }

@@ -104,6 +104,8 @@ data class ReceiptItem(
     val lastAlertedListingsJson: String? = null,
     @get:PropertyName("marketListings")
     val marketListings: List<PriceDropListing> = emptyList(),
+    val productId: String? = null,
+    val blacklistedProductIds: List<String> = emptyList(),
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 ) {

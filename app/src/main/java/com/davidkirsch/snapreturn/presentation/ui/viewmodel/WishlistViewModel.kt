@@ -58,4 +58,14 @@ class WishlistViewModel @Inject constructor(
             }
         }
     }
+
+    fun resetItemMatch(item: WishlistItem) {
+        viewModelScope.launch {
+            try {
+                repository.resetWishlistItemMatch(item.id, item.productId)
+            } catch (e: Exception) {
+                Log.e("WishlistViewModel", "Error resetting wishlist item match", e)
+            }
+        }
+    }
 }

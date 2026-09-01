@@ -20,5 +20,7 @@ data class WishlistItem(
     val brand: String = "",
     val imageUrl: String = "",
     val topPrices: List<WishlistPriceListing> = emptyList(),
+    val productId: String? = null,
+    val blacklistedProductIds: List<String> = emptyList(),
     val createdAt: Long = System.currentTimeMillis()
 )
