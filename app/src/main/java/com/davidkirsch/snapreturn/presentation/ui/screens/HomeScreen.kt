@@ -399,6 +399,9 @@ fun HomeScreen(
                                     // Removed: viewModel.selectTaskForView(null) 
                                     // Keeping viewTask active so swiping back returns to it.
                                 },
+                                onResetMatch = {
+                                    viewModel.resetItemMatch(it)
+                                },
                                 barcodeManager = viewModel.barcodeManager
                             )
                         }

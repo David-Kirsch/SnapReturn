@@ -1,5 +1,6 @@
 package com.davidkirsch.snapreturn.data.repository
 
+import com.davidkirsch.snapreturn.data.local.PreferenceManager
 import com.davidkirsch.snapreturn.data.local.dao.ReceiptDao
 import com.davidkirsch.snapreturn.domain.model.Receipt
 import com.google.firebase.auth.*
@@ -21,7 +22,8 @@ class AuthRepositoryImpl @Inject constructor(
     private val firestore: FirebaseFirestore,
     private val firestoreRepository: FirestoreRepository,
     private val receiptDao: ReceiptDao,
-    private val storageRepository: StorageRepository
+    private val storageRepository: StorageRepository,
+    private val preferenceManager: PreferenceManager
 ) : AuthRepository {
 
     override val currentUser: FirebaseUser?
@@ -82,6 +84,7 @@ class AuthRepositoryImpl @Inject constructor(
                     val authResult = auth.signInWithCredential(credential).await()
                     val newUser = authResult.user
                     if (newUser != null) {
+                        preferenceManager.resetSubscriptionSyncStatus()
                         Result.success(newUser)
                     } else {
                         Result.failure(Exception("Standard Google Sign-In failed"))
@@ -108,6 +111,7 @@ class AuthRepositoryImpl @Inject constructor(
                             
                             val authResult = auth.signInWithCredential(credential).await()
                             authResult.user?.let {
+                                preferenceManager.resetSubscriptionSyncStatus()
                                 Result.success(it)
                             } ?: Result.failure(Exception("Forced sign-in failed: User is null"))
                         } else {
@@ -121,6 +125,7 @@ class AuthRepositoryImpl @Inject constructor(
                 // No user or already permanent: Standard sign-in
                 val authResult = auth.signInWithCredential(credential).await()
                 authResult.user?.let {
+                    preferenceManager.resetSubscriptionSyncStatus()
                     Result.success(it)
                 } ?: Result.failure(Exception("Google Sign-In failed: User is null"))
             }
@@ -161,6 +166,8 @@ class AuthRepositoryImpl @Inject constructor(
             val authResult = auth.signInWithCredential(credential).await()
             val permanentUser = authResult.user ?: return Result.failure(Exception("Google Sign-In failed"))
             
+            preferenceManager.resetSubscriptionSyncStatus()
+
             // 3. Migrate data
             migrateData(guestUid, permanentUser.uid, guestReceipts)
 
@@ -186,6 +193,8 @@ class AuthRepositoryImpl @Inject constructor(
             val authResult = auth.signInWithEmailAndPassword(email, password).await()
             val permanentUser = authResult.user ?: return Result.failure(Exception("Email Sign-In failed"))
             
+            preferenceManager.resetSubscriptionSyncStatus()
+
             // 3. Migrate data
             migrateData(guestUid, permanentUser.uid, guestReceipts)
 
@@ -230,6 +239,7 @@ class AuthRepositoryImpl @Inject constructor(
 
             val authResult = auth.signInWithEmailAndPassword(email, password).await()
             authResult.user?.let {
+                preferenceManager.resetSubscriptionSyncStatus()
                 Result.success(it)
             } ?: Result.failure(Exception("Sign-in failed"))
         } catch (e: Exception) {
@@ -246,12 +256,14 @@ class AuthRepositoryImpl @Inject constructor(
                 // Link existing user (Guest or Google) to new email account
                 val authResult = user.linkWithCredential(credential).await()
                 authResult.user?.let {
+                    preferenceManager.resetSubscriptionSyncStatus()
                     Result.success(it)
                 } ?: Result.failure(Exception("Linking failed"))
             } else {
                 // Create new account (shouldn't happen if initialized properly)
                 val authResult = auth.createUserWithEmailAndPassword(email, password).await()
                 authResult.user?.let {
+                    preferenceManager.resetSubscriptionSyncStatus()
                     Result.success(it)
                 } ?: Result.failure(Exception("Sign-up failed"))
             }
@@ -264,11 +276,13 @@ class AuthRepositoryImpl @Inject constructor(
 
     override suspend fun signOut() {
         try {
-            // 1. Clear FCM token from cloud before signing out
+            // 1. Clear FCM token and subscription from cloud before signing out
             firestoreRepository.clearFcmToken()
+            firestoreRepository.clearSubscription()
 
-            // 2. Clear local Room database to prevent data residue
+            // 2. Clear local data
             receiptDao.deleteAllReceipts()
+            preferenceManager.clearSubscriptionData()
             
             // 3. Sign out of Firebase
             auth.signOut()

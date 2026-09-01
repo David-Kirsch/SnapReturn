@@ -1,6 +1,9 @@
 package com.davidkirsch.snapreturn.presentation.ui.screens
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -646,10 +649,13 @@ fun SettingsScreen(
             products = products,
             onTipSelected = { productId ->
                 val product = products.find { it.productId == productId }
-                if (product != null) {
-                    billingRepository.launchBillingFlow(context as android.app.Activity, product)
-                } else {
+                val activity = context.findActivity()
+                if (product != null && activity != null) {
+                    billingRepository.launchBillingFlow(activity, product)
+                } else if (product == null) {
                     android.widget.Toast.makeText(context, "Tip product not found", android.widget.Toast.LENGTH_SHORT).show()
+                } else {
+                    android.widget.Toast.makeText(context, "Activity not available", android.widget.Toast.LENGTH_SHORT).show()
                 }
             }
         )
@@ -702,12 +708,15 @@ fun SettingsScreen(
     }
 
     if (showPaywall) {
-        PaywallBottomSheet(
-            onDismiss = { showPaywall = false },
-            billingRepository = billingRepository,
-            activity = context as android.app.Activity,
-            currentTier = subscriptionTier
-        )
+        val activity = context.findActivity()
+        if (activity != null) {
+            PaywallBottomSheet(
+                onDismiss = { showPaywall = false },
+                billingRepository = billingRepository,
+                activity = activity,
+                currentTier = subscriptionTier
+            )
+        }
     }
 
     if (showMergeDialog) {
@@ -896,4 +905,10 @@ fun SettingsCard(title: String, content: @Composable ColumnScope.() -> Unit) {
             Column(modifier = Modifier.padding(20.dp), content = content)
         }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

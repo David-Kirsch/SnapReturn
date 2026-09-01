@@ -208,7 +208,8 @@ fun ReceiptItem.toUiModel(
         lastAlertedMerchant = this.lastAlertedMerchant,
         unitPrice = this.unitPrice,
         isReturnWindowActive = !this.isReturned && !currentDate.isAfter(this.returnDeadlineDate),
-        isProTier = subscriptionTier == SubscriptionTier.PRO
+        isProTier = subscriptionTier == SubscriptionTier.PRO,
+        merchantFaviconUrl = this.merchantFaviconUrl
     )
 }
 
@@ -240,7 +241,8 @@ data class TaskListItemData(
     val lastAlertedMerchant: String? = null,
     val unitPrice: Double = 0.0,
     val isReturnWindowActive: Boolean = true,
-    val isProTier: Boolean = false
+    val isProTier: Boolean = false,
+    val merchantFaviconUrl: String? = null
 )
 
 val PLACEHOLDER_TASKS = listOf(
@@ -493,27 +495,50 @@ fun TaskListItem(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (merchantLogo != null) {
-                            Image(
-                                painter = painterResource(id = merchantLogo),
-                                contentDescription = task.merchantName,
-                                modifier = Modifier
-                                    .height(25.dp)
-                                    .widthIn(max = 80.dp),
-                                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                                colorFilter = if (isLocked) androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0f) }) else null
-                            )
-                        } else {
-                            Surface(
-                                color = if (isLocked) Color.LightGray.copy(alpha = 0.2f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                                shape = RoundedCornerShape(4.dp)
-                            ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (task.merchantFaviconUrl != null) {
+                                AsyncImage(
+                                    model = task.merchantFaviconUrl,
+                                    contentDescription = task.merchantName,
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(if (isSystemInDarkTheme()) Color.White.copy(alpha = 0.1f) else Color.Black.copy(alpha = 0.05f)),
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                                    colorFilter = if (isLocked) androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0f) }) else null
+                                )
+                            } else if (merchantLogo != null) {
+                                Image(
+                                    painter = painterResource(id = merchantLogo),
+                                    contentDescription = task.merchantName,
+                                    modifier = Modifier
+                                        .height(20.dp)
+                                        .widthIn(max = 60.dp),
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                                    colorFilter = if (isLocked) androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0f) }) else null
+                                )
+                            } else {
+                                Surface(
+                                    color = if (isLocked) Color.LightGray.copy(alpha = 0.2f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                                    shape = RoundedCornerShape(4.dp)
+                                ) {
+                                    Text(
+                                        text = task.merchantName,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+
+                            if (task.merchantFaviconUrl != null || merchantLogo != null) {
+                                Spacer(modifier = Modifier.width(10.dp))
                                 Text(
                                     text = task.merchantName,
-                                    fontSize = 11.sp,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.onSurface
                                 )
                             }
                         }

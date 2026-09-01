@@ -20,6 +20,7 @@ data class ReceiptEntity(
     val rawOcrText: String? = null,
     val isPurchaseDateFound: Boolean = true,
     val returnPolicy: String? = null,
+    val merchantFaviconUrl: String? = null,
     val paymentMethod: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()

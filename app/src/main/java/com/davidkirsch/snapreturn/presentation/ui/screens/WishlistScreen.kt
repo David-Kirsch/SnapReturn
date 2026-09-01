@@ -138,6 +138,9 @@ fun WishlistScreen(
             onDelete = {
                 viewModel.deleteItem(selectedItem.id)
                 selectedItemId = null
+            },
+            onResetMatch = {
+                viewModel.resetItemMatch(selectedItem)
             }
         )
     }
@@ -310,7 +313,8 @@ private fun PlaceholderImage() {
 fun WishlistDetailSheet(
     item: WishlistItem,
     onDismiss: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onResetMatch: () -> Unit = {}
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -449,6 +453,21 @@ fun WishlistDetailSheet(
                     }
                 }
             }
+
+            if (item.topPrices.isNotEmpty() || !item.productId.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(16.dp))
+                TextButton(
+                    onClick = onResetMatch,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                ) {
+                    Text(
+                        text = "Incorrect item? Reset match",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    )
+                }
+            }
         }
     }
 }
@@ -487,7 +506,7 @@ fun ListingRow(listing: WishlistPriceListing) {
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = currencyFormatter.format(listing.price),
+                    text = currencyFormatter.format(listing.base_price),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = Color(0xFF0D9488)

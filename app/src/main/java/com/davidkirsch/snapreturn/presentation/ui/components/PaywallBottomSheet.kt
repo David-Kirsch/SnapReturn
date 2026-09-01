@@ -43,8 +43,9 @@ fun PaywallBottomSheet(
         products.filter { it.productType == BillingClient.ProductType.SUBS }
     }
     
-    // Track Paywall Impression
+    // Track Paywall Impression & ensure billing connection is active
     LaunchedEffect(Unit) {
+        billingRepository.startConnection()
         analyticsManager.logPaywallOpened(currentTier.name)
     }
 
@@ -74,8 +75,21 @@ fun PaywallContent(
     onProductSelected: (ProductDetails) -> Unit,
     onDismiss: () -> Unit
 ) {
-    // If products is empty (not yet loaded or dev mode), we use local state to simulate for UI demo
-    val isDemoMode = products.isEmpty()
+    var isLoading by remember { mutableStateOf(products.isEmpty()) }
+
+    LaunchedEffect(products) {
+        if (products.isNotEmpty()) {
+            isLoading = false
+        } else {
+            // Allow up to 2 seconds for Google Play to return product details before falling back
+            kotlinx.coroutines.delay(2000)
+            if (products.isEmpty()) {
+                isLoading = false
+            }
+        }
+    }
+
+    val isDemoMode = !isLoading && products.isEmpty()
     val scrollState = rememberScrollState()
     
     var selectedTier by remember { mutableStateOf(SubscriptionTier.PRO) }
@@ -256,6 +270,29 @@ fun PaywallContent(
             }
         }
 
+        if (isLoading) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 16.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(28.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        } else if (isDemoMode) {
+            Text(
+                text = "Google Play products could not be loaded. Please ensure you are signed into a tester account. Showing demo prices for UI testing.",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.error,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(bottom = 12.dp)
+            )
+        }
+
         Button(
             onClick = { 
                 if (isDemoMode) {
@@ -265,6 +302,7 @@ fun PaywallContent(
                     products.find { it.productId == selectedProductId }?.let { onProductSelected(it) }
                 }
             },
+            enabled = !isLoading && selectedProductId != null && selectedTier != currentTier,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),
@@ -272,8 +310,7 @@ fun PaywallContent(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = Color.Black
             ),
-            shape = RoundedCornerShape(16.dp),
-            enabled = selectedProductId != null && selectedTier != currentTier
+            shape = RoundedCornerShape(16.dp)
         ) {
             val buttonText = remember(selectedProductId, selectedTier, currentTier, products) {
                 if (selectedProductId == null) return@remember "Select a Plan"

@@ -30,6 +30,7 @@ class BillingRepositoryImpl @Inject constructor(
 
     private val TAG = "BillingRepository"
     private lateinit var billingClient: BillingClient
+    private var isConnecting = false
 
     private val _isSubscribed = MutableStateFlow(preferenceManager.isSubscribed)
     override val isSubscribed: StateFlow<Boolean> = _isSubscribed.asStateFlow()
@@ -74,8 +75,12 @@ class BillingRepositoryImpl @Inject constructor(
             return
         }
 
+        if (isConnecting) return
+
+        isConnecting = true
         billingClient.startConnection(object : BillingClientStateListener {
             override fun onBillingSetupFinished(billingResult: BillingResult) {
+                isConnecting = false
                 if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
                     Log.d(TAG, "Billing Setup Finished")
                     queryProductDetails()
@@ -86,10 +91,42 @@ class BillingRepositoryImpl @Inject constructor(
             }
 
             override fun onBillingServiceDisconnected() {
+                isConnecting = false
                 Log.w(TAG, "Billing Service Disconnected.")
-                // No need to manually retry if enableAutoServiceReconnection() is used.
             }
         })
+    }
+
+    override suspend fun refreshSubscription() {
+        // 1. Refresh from Google Play
+        startConnection()
+
+        // 2. Refresh from Firestore (backup/repopulate)
+        try {
+            val cloudSub = firestoreRepository.getSubscription()
+            if (cloudSub != null) {
+                val (tier, expiration, _) = cloudSub
+                
+                // Only populate if current local state is FREE to avoid overriding more recent Play data
+                // Or if we specifically want to "repopulate" after sign-in
+                if (_subscriptionTier.value == SubscriptionTier.FREE && tier != SubscriptionTier.FREE) {
+                    _isSubscribed.value = true
+                    _subscriptionTier.value = tier
+                    _subscriptionExpiration.value = expiration
+                    
+                    preferenceManager.isSubscribed = true
+                    preferenceManager.subscriptionTier = tier
+                    preferenceManager.lastSyncedTier = tier
+                    preferenceManager.subscriptionLastSyncTime = System.currentTimeMillis()
+                    
+                    analyticsManager.setUserSubscriptionStatus(true)
+                    analyticsManager.setUserSubscriptionTier(tier)
+                    Log.d(TAG, "Subscription repopulated from Firestore: $tier")
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to repopulate subscription from Firestore", e)
+        }
     }
 
     private fun queryProductDetails() {
@@ -128,7 +165,8 @@ class BillingRepositoryImpl @Inject constructor(
         )
 
         // Clear existing products before re-querying
-        _products.value = emptyList()
+        // Removed to prevent UI flickering or race conditions during rapid refreshes
+        // _products.value = emptyList()
 
         // Query Subscriptions
         val subsParams = QueryProductDetailsParams.newBuilder().setProductList(subsList).build()
@@ -193,11 +231,25 @@ class BillingRepositoryImpl @Inject constructor(
                 Log.d(TAG, "Purchases queried. Is Subscribed: $hasSub, Tier: $topTier")
                 
                 // Sync with Firebase if necessary
-                syncSubscriptionWithFirebase(topTier, null) // Expiration not directly available on client
+                syncSubscriptionWithFirebase(topTier, null)
             }
         }
 
-        // Also query one-time products if needed, but for tip jars we usually just handle them in onPurchasesUpdated
+        // Query In-App Purchases (Tips) to consume any unconsumed tips so they can be bought again
+        val inAppParams = QueryPurchasesParams.newBuilder()
+            .setProductType(BillingClient.ProductType.INAPP)
+            .build()
+
+        billingClient.queryPurchasesAsync(inAppParams) { billingResult, purchases ->
+            if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
+                for (purchase in purchases) {
+                    if (purchase.purchaseState == Purchase.PurchaseState.PURCHASED) {
+                        Log.d(TAG, "Found unconsumed in-app purchase: ${purchase.products}, consuming now...")
+                        consumeTip(purchase)
+                    }
+                }
+            }
+        }
     }
 
     /**
@@ -236,6 +288,14 @@ class BillingRepositoryImpl @Inject constructor(
     }
 
     override fun launchBillingFlow(activity: Activity, productDetails: ProductDetails) {
+        Log.d(TAG, "launchBillingFlow called for productId=${productDetails.productId}, type=${productDetails.productType}")
+        if (!billingClient.isReady) {
+            Log.w(TAG, "BillingClient is not ready. Attempting reconnect...")
+            startConnection()
+            android.widget.Toast.makeText(activity, "Connecting to Play Store, please try again in a moment.", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+
         val isSubscription = productDetails.productType == BillingClient.ProductType.SUBS
         
         if (isSubscription) {
@@ -290,7 +350,16 @@ class BillingRepositoryImpl @Inject constructor(
             Log.d(TAG, "Launching billing flow with update params. Mode: $prorationMode")
         }
 
-        billingClient.launchBillingFlow(activity, billingFlowParamsBuilder.build())
+        val billingResult = billingClient.launchBillingFlow(activity, billingFlowParamsBuilder.build())
+        Log.d(TAG, "launchBillingFlow result code: ${billingResult.responseCode}, debugMessage: ${billingResult.debugMessage}")
+
+        if (billingResult.responseCode == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED && !isSubscription) {
+            Log.w(TAG, "Tip product already owned and unconsumed. Querying in-app purchases to consume...")
+            queryPurchases()
+            android.widget.Toast.makeText(activity, "Clearing previous tip... Please try again in a moment.", android.widget.Toast.LENGTH_SHORT).show()
+        } else if (billingResult.responseCode != BillingClient.BillingResponseCode.OK) {
+            Log.e(TAG, "Failed to launch billing flow: ${billingResult.debugMessage} (code ${billingResult.responseCode})")
+        }
     }
 
     override fun onPurchasesUpdated(billingResult: BillingResult, purchases: List<Purchase>?) {

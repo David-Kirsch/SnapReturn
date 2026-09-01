@@ -288,20 +288,8 @@ class EmptyStateViewModel @Inject constructor(
             if (task != null) {
                 android.util.Log.i("EmptyStateViewModel", "Price drop item found: ${task.itemName}. Updating state and persistence.")
                 
-                // Parse listings from JSON string if available
-                val parsedListings = listingsJson?.let { json ->
-                    try {
-                        val moshi = com.squareup.moshi.Moshi.Builder()
-                            .add(com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory())
-                            .build()
-                        val type = com.squareup.moshi.Types.newParameterizedType(List::class.java, com.davidkirsch.snapreturn.domain.model.PriceDropListing::class.java)
-                        val adapter = moshi.adapter<List<com.davidkirsch.snapreturn.domain.model.PriceDropListing>>(type)
-                        adapter.fromJson(json)
-                    } catch (e: Exception) {
-                        android.util.Log.e("EmptyStateViewModel", "Failed to parse listingsJson", e)
-                        null
-                    }
-                } ?: emptyList()
+                // Parse listings from JSON string if available using custom adapter for flexible field names
+                val parsedListings = com.davidkirsch.snapreturn.domain.model.PriceDropListing.parseListingsJson(listingsJson)
 
                 // Persist the price drop info to the local database
                 val updatedTask = task.copy(
@@ -330,6 +318,29 @@ class EmptyStateViewModel @Inject constructor(
 
     fun clearPriceDropInfo() {
         _priceDropInfo.value = null
+    }
+
+    fun resetItemMatch(task: ReceiptItem) {
+        viewModelScope.launch {
+            val currentProductId = task.productId
+            val updatedBlacklist = if (!currentProductId.isNullOrBlank() && !task.blacklistedProductIds.contains(currentProductId)) {
+                task.blacklistedProductIds + currentProductId
+            } else {
+                task.blacklistedProductIds
+            }
+            val updatedTask = task.copy(
+                productId = null,
+                blacklistedProductIds = updatedBlacklist,
+                lastAlertedPrice = null,
+                lastAlertedMerchant = null,
+                lastAlertedUrl = null,
+                lastAlertedListingsJson = null,
+                marketListings = emptyList()
+            )
+            updateReceiptItemUseCase.execute(updatedTask)
+            _priceDropInfo.value = null
+            selectTaskForView(updatedTask)
+        }
     }
 
     fun moveTaskToCategory(task: ReceiptItem, newCategory: String) {
@@ -517,6 +528,15 @@ class EmptyStateViewModel @Inject constructor(
                             )
                         }
 
+                        // Update merchant favicon based on merchantName
+                        val merchantDomain = receiptParser.findMerchantDomain(task.merchantName)
+                        val merchantFaviconUrl = merchantDomain?.let { domain ->
+                            "https://www.google.com/s2/favicons?domain=$domain&sz=128"
+                        }
+                        if (merchantFaviconUrl != null) {
+                            enhancedTask = enhancedTask.copy(merchantFaviconUrl = merchantFaviconUrl)
+                        }
+
                         // Also re-verify return policy if it wasn't already factual (e.g. found on receipt or manually edited)
                         if (!enhancedTask.factualReturnDate) {
                             val policyResult = receiptParser.findReturnPolicy(task.itemName, task.merchantName)
@@ -657,6 +677,11 @@ class EmptyStateViewModel @Inject constructor(
     ) {
         viewModelScope.launch {
             analyticsManager.logReceiptManualAdded()
+            val merchantDomain = receiptParser.findMerchantDomain(merchantName)
+            val faviconUrl = merchantDomain?.let { domain ->
+                "https://www.google.com/s2/favicons?domain=$domain&sz=128"
+            }
+
             val receipt = com.davidkirsch.snapreturn.domain.model.Receipt(
                 id = "${System.currentTimeMillis()}",
                 merchantName = merchantName,
@@ -666,7 +691,8 @@ class EmptyStateViewModel @Inject constructor(
                 items = emptyList(),
                 imageUri = null,
                 rawOcrText = "Manual Entry",
-                returnPolicy = "Manual Entry"
+                returnPolicy = "Manual Entry",
+                merchantFaviconUrl = faviconUrl
             )
 
             val item = ReceiptItem(
@@ -684,6 +710,7 @@ class EmptyStateViewModel @Inject constructor(
                 ).toInt(),
                 category = category,
                 merchantName = merchantName,
+                merchantFaviconUrl = faviconUrl,
                 purchaseDateString = java.time.LocalDate.now().toString(),
                 isDeadlineManuallyEdited = true,
                 factualReturnDate = true,

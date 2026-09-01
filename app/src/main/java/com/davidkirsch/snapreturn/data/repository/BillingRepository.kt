@@ -40,6 +40,11 @@ interface BillingRepository {
     fun startConnection()
 
     /**
+     * Refreshes the subscription status from both Google Play and Cloud Firestore
+     */
+    suspend fun refreshSubscription()
+
+    /**
      * Launches the billing flow for a specific product
      */
     fun launchBillingFlow(activity: Activity, productDetails: ProductDetails)

@@ -94,8 +94,8 @@ data class ReceiptItem(
     val isWarrantyManuallyEdited: Boolean = false,
     val serialNumber: String? = null,
     val paymentMethod: String? = null,
-    @get:PropertyName("priceTrackingActive")
     val priceTrackingActive: Boolean = true,
+    val merchantFaviconUrl: String? = null,
     val stockImageUrl: String = "",
     val lastAlertedPrice: Double? = null,
     val lastAlertedMerchant: String? = null,
@@ -104,6 +104,8 @@ data class ReceiptItem(
     val lastAlertedListingsJson: String? = null,
     @get:PropertyName("marketListings")
     val marketListings: List<PriceDropListing> = emptyList(),
+    val productId: String? = null,
+    val blacklistedProductIds: List<String> = emptyList(),
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 ) {
@@ -286,4 +288,68 @@ data class PriceDropListing(
     @com.squareup.moshi.Json(name = "shopping_url")
     @get:PropertyName("shopping_url")
     val shopping_url: String = ""
-)
+) {
+    companion object {
+        fun parseListingsJson(json: String?): List<PriceDropListing> {
+            if (json.isNullOrBlank()) return emptyList()
+            return try {
+                val moshi = com.squareup.moshi.Moshi.Builder()
+                    .add(PriceDropListingJsonAdapter())
+                    .add(com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory())
+                    .build()
+                val type = com.squareup.moshi.Types.newParameterizedType(
+                    List::class.java,
+                    PriceDropListing::class.java
+                )
+                moshi.adapter<List<PriceDropListing>>(type).fromJson(json) ?: emptyList()
+            } catch (e: Exception) {
+                android.util.Log.e("PriceDropListing", "Failed to parse listingsJson", e)
+                emptyList()
+            }
+        }
+    }
+}
+
+class PriceDropListingJsonAdapter {
+    @com.squareup.moshi.FromJson
+    fun fromJson(reader: com.squareup.moshi.JsonReader): PriceDropListing {
+        var price = 0.0
+        var seller = ""
+        var shoppingUrl = ""
+
+        reader.beginObject()
+        while (reader.hasNext()) {
+            when (reader.nextName()) {
+                "price", "total_price" -> {
+                    price = try {
+                        reader.nextDouble()
+                    } catch (_: Exception) {
+                        reader.nextString().toDoubleOrNull() ?: 0.0
+                    }
+                }
+                "seller", "seller_name", "merchant" -> {
+                    seller = try { reader.nextString() } catch (_: Exception) { "" }
+                }
+                "shopping_url", "url", "link" -> {
+                    shoppingUrl = try { reader.nextString() } catch (_: Exception) { "" }
+                }
+                else -> reader.skipValue()
+            }
+        }
+        reader.endObject()
+        return PriceDropListing(price = price, seller = seller, shopping_url = shoppingUrl)
+    }
+
+    @com.squareup.moshi.ToJson
+    fun toJson(writer: com.squareup.moshi.JsonWriter, value: PriceDropListing?) {
+        if (value == null) {
+            writer.nullValue()
+            return
+        }
+        writer.beginObject()
+        writer.name("price").value(value.price)
+        writer.name("seller").value(value.seller)
+        writer.name("shopping_url").value(value.shopping_url)
+        writer.endObject()
+    }
+}

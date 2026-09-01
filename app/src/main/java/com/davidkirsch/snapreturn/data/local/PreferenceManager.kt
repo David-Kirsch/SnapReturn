@@ -155,4 +155,24 @@ class PreferenceManager @Inject constructor(
     var storePoliciesLastSync: Long
         get() = sharedPreferences.getLong(KEY_STORE_POLICIES_LAST_SYNC, 0L)
         set(value) = sharedPreferences.edit().putLong(KEY_STORE_POLICIES_LAST_SYNC, value).apply()
+
+    fun clearSubscriptionData() {
+        sharedPreferences.edit()
+            .remove(KEY_IS_SUBSCRIBED)
+            .remove(KEY_SUBSCRIPTION_TIER)
+            .remove(KEY_LAST_SYNCED_TIER)
+            .remove(KEY_SUBSCRIPTION_LAST_SYNC_TIME)
+            .apply()
+    }
+
+    /**
+     * Resets the cloud sync flags so the next billing refresh triggers a push to Firestore.
+     * Useful when switching UIDs (e.g. Guest -> Permanent) to ensure the new account gets updated.
+     */
+    fun resetSubscriptionSyncStatus() {
+        sharedPreferences.edit()
+            .remove(KEY_LAST_SYNCED_TIER)
+            .remove(KEY_SUBSCRIPTION_LAST_SYNC_TIME)
+            .apply()
+    }
 }

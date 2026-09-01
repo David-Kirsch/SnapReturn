@@ -139,6 +139,47 @@ class FirestoreRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun clearSubscription() {
+        val uid = userId ?: return
+        val userDocRef = firestore.collection("users").document(uid)
+        
+        val updates = mapOf(
+            "subscriptionTier" to FieldValue.delete(),
+            "subscriptionExpiration" to FieldValue.delete(),
+            "subscriptionLastUpdated" to FieldValue.delete()
+        )
+
+        try {
+            userDocRef.update(updates).await()
+        } catch (e: Exception) {
+            android.util.Log.e("FirestoreRepo", "Error clearing subscription data", e)
+        }
+    }
+
+    override suspend fun getSubscription(): Triple<SubscriptionTier, Long?, Long?>? {
+        val uid = userId ?: return null
+        return try {
+            val document = firestore.collection("users").document(uid).get().await()
+            if (document.exists()) {
+                val tierName = document.getString("subscriptionTier")
+                val expiration = document.getLong("subscriptionExpiration")
+                val lastUpdated = document.getTimestamp("subscriptionLastUpdated")?.toDate()?.time
+                
+                if (tierName != null) {
+                    val tier = try {
+                        SubscriptionTier.valueOf(tierName)
+                    } catch (e: Exception) {
+                        SubscriptionTier.FREE
+                    }
+                    Triple(tier, expiration, lastUpdated)
+                } else null
+            } else null
+        } catch (e: Exception) {
+            android.util.Log.e("FirestoreRepo", "Error fetching subscription", e)
+            null
+        }
+    }
+
     override suspend fun getReceiptById(receiptId: String): Receipt? {
         val uid = userId ?: return null
         return getReceiptById(uid, receiptId)
