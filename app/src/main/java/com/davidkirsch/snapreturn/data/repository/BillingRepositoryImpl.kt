@@ -235,7 +235,21 @@ class BillingRepositoryImpl @Inject constructor(
             }
         }
 
-        // Also query one-time products if needed, but for tip jars we usually just handle them in onPurchasesUpdated
+        // Query In-App Purchases (Tips) to consume any unconsumed tips so they can be bought again
+        val inAppParams = QueryPurchasesParams.newBuilder()
+            .setProductType(BillingClient.ProductType.INAPP)
+            .build()
+
+        billingClient.queryPurchasesAsync(inAppParams) { billingResult, purchases ->
+            if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
+                for (purchase in purchases) {
+                    if (purchase.purchaseState == Purchase.PurchaseState.PURCHASED) {
+                        Log.d(TAG, "Found unconsumed in-app purchase: ${purchase.products}, consuming now...")
+                        consumeTip(purchase)
+                    }
+                }
+            }
+        }
     }
 
     /**
@@ -274,6 +288,14 @@ class BillingRepositoryImpl @Inject constructor(
     }
 
     override fun launchBillingFlow(activity: Activity, productDetails: ProductDetails) {
+        Log.d(TAG, "launchBillingFlow called for productId=${productDetails.productId}, type=${productDetails.productType}")
+        if (!billingClient.isReady) {
+            Log.w(TAG, "BillingClient is not ready. Attempting reconnect...")
+            startConnection()
+            android.widget.Toast.makeText(activity, "Connecting to Play Store, please try again in a moment.", android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
+
         val isSubscription = productDetails.productType == BillingClient.ProductType.SUBS
         
         if (isSubscription) {
@@ -328,7 +350,16 @@ class BillingRepositoryImpl @Inject constructor(
             Log.d(TAG, "Launching billing flow with update params. Mode: $prorationMode")
         }
 
-        billingClient.launchBillingFlow(activity, billingFlowParamsBuilder.build())
+        val billingResult = billingClient.launchBillingFlow(activity, billingFlowParamsBuilder.build())
+        Log.d(TAG, "launchBillingFlow result code: ${billingResult.responseCode}, debugMessage: ${billingResult.debugMessage}")
+
+        if (billingResult.responseCode == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED && !isSubscription) {
+            Log.w(TAG, "Tip product already owned and unconsumed. Querying in-app purchases to consume...")
+            queryPurchases()
+            android.widget.Toast.makeText(activity, "Clearing previous tip... Please try again in a moment.", android.widget.Toast.LENGTH_SHORT).show()
+        } else if (billingResult.responseCode != BillingClient.BillingResponseCode.OK) {
+            Log.e(TAG, "Failed to launch billing flow: ${billingResult.debugMessage} (code ${billingResult.responseCode})")
+        }
     }
 
     override fun onPurchasesUpdated(billingResult: BillingResult, purchases: List<Purchase>?) {

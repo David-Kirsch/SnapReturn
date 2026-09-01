@@ -136,15 +136,9 @@ fun TaskDetailViewCard(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Top
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = task.itemName,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (task.merchantFaviconUrl != null) {
                                 AsyncImage(
@@ -158,7 +152,20 @@ fun TaskDetailViewCard(
                                 Spacer(modifier = Modifier.width(6.dp))
                             }
                             Text(
-                                text = "${task.merchantName} • Purchased ${
+                                text = task.merchantName,
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Text(
+                            text = task.itemName,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Row {
+                            Text(
+                                text = "Purchased ${
                                     task.purchaseDate.format(
                                         DateTimeFormatter.ofPattern("MMM dd, yyyy")
                                     )
@@ -482,22 +489,13 @@ fun PriceDropBanner(
     onViewDeal: (String) -> Unit
 ) {
     val listings = remember(priceDropInfo.listingsJson, marketListings) {
-        if (marketListings.isNotEmpty()) {
+        val parsedFromInfo = PriceDropListing.parseListingsJson(priceDropInfo.listingsJson)
+        if (parsedFromInfo.isNotEmpty()) {
+            parsedFromInfo
+        } else if (marketListings.any { it.seller.isNotEmpty() || it.price > 0 }) {
             marketListings
-        } else if (priceDropInfo.listingsJson == null) {
-            listOf(PriceDropListing(priceDropInfo.cheaperPrice, priceDropInfo.merchantName, priceDropInfo.shoppingUrl))
         } else {
-            try {
-                val moshi = com.squareup.moshi.Moshi.Builder()
-                    .add(com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory())
-                    .build()
-                val type = com.squareup.moshi.Types.newParameterizedType(List::class.java, PriceDropListing::class.java)
-                val adapter = moshi.adapter<List<PriceDropListing>>(type)
-                adapter.fromJson(priceDropInfo.listingsJson) ?: emptyList()
-            } catch (e: Exception) {
-                android.util.Log.e("PriceDropBanner", "Failed to parse listings", e)
-                listOf(PriceDropListing(priceDropInfo.cheaperPrice, priceDropInfo.merchantName, priceDropInfo.shoppingUrl))
-            }
+            listOf(PriceDropListing(priceDropInfo.cheaperPrice, priceDropInfo.merchantName, priceDropInfo.shoppingUrl))
         }
     }.take(3)
 
@@ -543,10 +541,24 @@ fun PriceDropBanner(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "$${
+                                    String.format(
+                                        java.util.Locale.US,
+                                        "%.2f",
+                                        listing.price
+                                    )
+                                }",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                         Text(
-                            text = "$${String.format(java.util.Locale.US, "%.2f", listing.price)} at ${listing.seller}",
+                            text = listing.seller,
                             fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
@@ -561,7 +573,7 @@ fun PriceDropBanner(
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                         modifier = Modifier.height(32.dp)
                     ) {
-                        Text("Compare Deals", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("View", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
                 

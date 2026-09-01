@@ -182,6 +182,38 @@ class GeminiReceiptParser @Inject constructor(
     }
 
     /**
+     * Identify the official website domain for a given merchant (store/retailer).
+     */
+    suspend fun findMerchantDomain(merchantName: String): String? {
+        val localDomain = com.davidkirsch.snapreturn.presentation.ui.utils.MerchantUtils.getMerchantDomain(merchantName)
+        if (localDomain != null) return localDomain
+
+        return try {
+            val promptText = """
+                Identify the official website domain for the store, retailer, or merchant "$merchantName".
+                Search for the most current official website domain available online.
+            
+                Return ONLY valid JSON matching this schema:
+                {
+                  "domain": "String (Mandatory. The clean root domain of the merchant store, e.g., 'target.com', 'nordstrom.com', 'traderjoes.com'. Return clean root domain or null if unknown.)"
+                }
+            """.trimIndent()
+
+            val response = searchModel.generateContent(promptText)
+            val responseText = response.text ?: return null
+            val jsonString = extractJsonFromResponse(responseText)
+            val adapter = moshi.adapter(Map::class.java)
+            val result = adapter.fromJson(jsonString) as? Map<*, *>
+            (result?.get("domain") as? String)?.trim()?.lowercase()
+                ?.removePrefix("http://")?.removePrefix("https://")?.removePrefix("www.")?.removeSuffix("/")
+                ?.takeIf { it.isNotBlank() && it.contains(".") && !it.contains(" ") }
+        } catch (e: Exception) {
+            Log.w("GeminiReceiptParser", "Failed to fetch domain for merchant $merchantName", e)
+            null
+        }
+    }
+
+    /**
      * Identify the standard US return policy length for an item from a specific merchant using Google Search.
      */
     suspend fun findReturnPolicy(itemName: String, merchantName: String): PolicyResult {
@@ -195,7 +227,7 @@ class GeminiReceiptParser @Inject constructor(
                   "return_days": Int, // Integer number of days (e.g., 30, 90, 14). Default to 30 if unknown.
                   "confidence": "high" | "low",
                   "notes": "Short string explaining any special condition, e.g., '14 days for electronics'",
-                  "domain": "String (Mandatory. The clean root domain of the merchant, e.g., 'target.com', 'nordstrom.com', 'apple.com'. Never return null if the merchant is a known brand.)"
+                  "domain": "String (The clean root domain of the merchant store '$merchantName', e.g., 'target.com', 'nordstrom.com'. DO NOT return the brand/manufacturer domain of '$itemName' unless the merchant store itself is that brand.)"
                 }
             """.trimIndent()
 
@@ -347,6 +379,8 @@ class GeminiReceiptParser @Inject constructor(
         val purchaseDate = parsePurchaseDateOrDefault(purchase_date)
         val isDateFound = purchase_date != null
         val merchantNameValue = merchant.takeUnless { it.isNullOrBlank() } ?: "Unknown Merchant"
+        val merchantDomain = com.davidkirsch.snapreturn.presentation.ui.utils.MerchantUtils.getMerchantDomain(merchantNameValue)
+        val initialFaviconUrl = merchantDomain?.let { "https://www.google.com/s2/favicons?domain=$it&sz=128" }
 
         // Separate standalone purchased protection plans from actual products
         val protectionPlans = items.filter { it.is_protection_plan }
@@ -381,6 +415,7 @@ class GeminiReceiptParser @Inject constructor(
                 notes = if (matchingPlan != null) "Covered by ${matchingPlan.name}" else null,
                 merchantName = merchantNameValue,
                 brand = item.brand,
+                merchantFaviconUrl = initialFaviconUrl,
                 purchaseDateString = purchaseDate.toString(),
                 hasWarranty = finalWarrantyMonths != null && finalWarrantyMonths > 0,
                 warrantyMonths = finalWarrantyMonths ?: 0,
@@ -421,6 +456,7 @@ class GeminiReceiptParser @Inject constructor(
                             notes = null,
                             merchantName = merchantNameValue,
                             brand = item.brand,
+                            merchantFaviconUrl = initialFaviconUrl,
                             purchaseDateString = purchaseDate.toString(),
                             hasWarranty = item.warranty_months != null && item.warranty_months > 0,
                             warrantyMonths = item.warranty_months ?: 0,
@@ -439,6 +475,7 @@ class GeminiReceiptParser @Inject constructor(
             isPurchaseDateFound = isDateFound,
             returnPolicy = finalReturnPolicy,
             paymentMethod = payment_method,
+            merchantFaviconUrl = initialFaviconUrl,
             createdAt = System.currentTimeMillis()
         )
     }

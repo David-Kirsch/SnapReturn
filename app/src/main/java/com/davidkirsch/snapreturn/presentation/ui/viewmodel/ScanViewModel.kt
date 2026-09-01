@@ -138,48 +138,47 @@ class ScanViewModel @Inject constructor(
                     null
                 }
 
+                // Fetch merchant domain for the merchant name
+                val merchantDomain = receiptParser.findMerchantDomain(merchantName)
+                val merchantFaviconUrl = merchantDomain?.let { domain ->
+                    "https://www.google.com/s2/favicons?domain=$domain&sz=128"
+                }
+
                 _scanState.value = ScanState.SavingItems("Fetching return policies...")
 
                 // 2. Call Google Search for each item's return policy in parallel ONLY if not already found in initial scan
                 val itemsWithSearchPolicies = selectedItems.map { item ->
                     async {
-                        // Ensure all items inherit the receipt's global metadata (image, barcode)
+                        val baseItemFavicon = merchantFaviconUrl ?: item.merchantFaviconUrl
+                        // Ensure all items inherit the receipt's global metadata (image, barcode, merchant favicon)
                         val baseItem = item.copy(
                             merchantName = merchantName,
                             purchaseDateString = purchaseDate.toString(),
                             imageUri = cloudImageUrl,
                             barcodeValue = currentState.receipt.barcodeValue,
-                            barcodeFormat = currentState.receipt.barcodeFormat
+                            barcodeFormat = currentState.receipt.barcodeFormat,
+                            merchantFaviconUrl = baseItemFavicon
                         )
 
-                        // Always attempt to fetch favicon/domain if we don't have one yet
-                        val policyResult = if (!item.factualReturnDate || item.merchantFaviconUrl == null) {
+                        val policyResult = if (!item.factualReturnDate) {
                             receiptParser.findReturnPolicy(item.itemName, merchantName)
                         } else null
 
                         if (item.factualReturnDate) {
                             // Return policy was already explicitly printed on the receipt and extracted
-                            val faviconUrl = policyResult?.domain?.let { domain ->
-                                "https://www.google.com/s2/favicons?domain=$domain&sz=128"
-                            }
                             baseItem.copy(
                                 returnDeadlineDateString = purchaseDate.plusDays(item.returnPolicyDays.toLong()).toString(),
-                                merchantFaviconUrl = faviconUrl ?: item.merchantFaviconUrl,
                                 // Ensure warranty expiry is also relative to purchase date if manually adjusted duration
                                 warrantyExpiryDateString = if (item.hasWarranty) purchaseDate.plusMonths(item.warrantyMonths.toLong()).toString() else null
                             )
                         } else {
                             // No policy found on receipt, perform follow-up AI search
                             val returnDays = policyResult?.returnDays ?: 30
-                            val faviconUrl = policyResult?.domain?.let { domain ->
-                                "https://www.google.com/s2/favicons?domain=$domain&sz=128"
-                            }
                             baseItem.copy(
                                 returnPolicyDays = returnDays,
                                 returnDeadlineDateString = purchaseDate.plusDays(returnDays.toLong()).toString(),
                                 notes = policyResult?.notes,
                                 confidence = policyResult?.confidence,
-                                merchantFaviconUrl = faviconUrl,
                                 // Ensure warranty expiry is also relative to purchase date
                                 warrantyExpiryDateString = if (item.hasWarranty) purchaseDate.plusMonths(item.warrantyMonths.toLong()).toString() else null
                             )
@@ -187,7 +186,8 @@ class ScanViewModel @Inject constructor(
                     }
                 }.awaitAll()
 
-                val firstFavicon = itemsWithSearchPolicies.firstOrNull { it.merchantFaviconUrl != null }?.merchantFaviconUrl
+                val finalFavicon = merchantFaviconUrl 
+                    ?: itemsWithSearchPolicies.firstOrNull { it.merchantFaviconUrl != null }?.merchantFaviconUrl
 
                 // 3. Update receipt with edited merchant name, purchase date and selected items
                 val updatedReceipt = currentState.receipt.copy(
@@ -195,7 +195,7 @@ class ScanViewModel @Inject constructor(
                     purchaseDateString = purchaseDate.toString(),
                     imageUri = cloudImageUrl,
                     items = itemsWithSearchPolicies,
-                    merchantFaviconUrl = firstFavicon
+                    merchantFaviconUrl = finalFavicon
                 )
 
                 // Pass empty set since we already filtered items

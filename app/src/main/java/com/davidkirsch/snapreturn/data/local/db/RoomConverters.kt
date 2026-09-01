@@ -9,9 +9,12 @@ import com.squareup.moshi.Types
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import java.time.LocalDate
 
+import com.davidkirsch.snapreturn.domain.model.PriceDropListingJsonAdapter
+
 class RoomConverters {
     private val moshi = Moshi.Builder()
         .add(LocalDateAdapter())
+        .add(PriceDropListingJsonAdapter())
         .add(KotlinJsonAdapterFactory())
         .build()
         

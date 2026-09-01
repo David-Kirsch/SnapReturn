@@ -32,6 +32,7 @@ class EmptyStateViewModelTest {
     private val deleteReceiptItemUseCase = mockk<DeleteReceiptItemUseCase>()
     private val markItemAsReturnedUseCase = mockk<MarkItemAsReturnedUseCase>()
     private val repository = mockk<ReceiptRepository>()
+    private val firestoreRepository = mockk<com.davidkirsch.snapreturn.data.repository.FirestoreRepository>(relaxed = true)
     private val receiptParser = mockk<GeminiReceiptParser>()
     private val billingRepository = mockk<BillingRepository>(relaxed = true)
     private val analyticsManager = mockk<AnalyticsManager>(relaxed = true)
@@ -57,6 +58,7 @@ class EmptyStateViewModelTest {
         deleteReceiptItemUseCase,
         markItemAsReturnedUseCase,
         repository,
+        firestoreRepository,
         receiptParser,
         billingRepository,
         analyticsManager,
