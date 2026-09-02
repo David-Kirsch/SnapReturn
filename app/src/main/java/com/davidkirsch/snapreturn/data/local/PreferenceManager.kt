@@ -32,6 +32,7 @@ class PreferenceManager @Inject constructor(
         const val KEY_LAST_SYNCED_TIER = "last_synced_tier"
         const val KEY_SUBSCRIPTION_LAST_SYNC_TIME = "subscription_last_sync_time"
         const val KEY_STORE_POLICIES_LAST_SYNC = "store_policies_last_sync"
+        const val KEY_FIRST_LAUNCH_EPOCH_DAY = "first_launch_epoch_day"
     }
 
     val remindersEnabledFlow: Flow<Boolean> = callbackFlow {
@@ -155,6 +156,17 @@ class PreferenceManager @Inject constructor(
     var storePoliciesLastSync: Long
         get() = sharedPreferences.getLong(KEY_STORE_POLICIES_LAST_SYNC, 0L)
         set(value) = sharedPreferences.edit().putLong(KEY_STORE_POLICIES_LAST_SYNC, value).apply()
+
+    var firstLaunchEpochDay: Long
+        get() {
+            var day = sharedPreferences.getLong(KEY_FIRST_LAUNCH_EPOCH_DAY, 0L)
+            if (day == 0L) {
+                day = java.time.LocalDate.now().toEpochDay()
+                sharedPreferences.edit().putLong(KEY_FIRST_LAUNCH_EPOCH_DAY, day).apply()
+            }
+            return day
+        }
+        set(value) = sharedPreferences.edit().putLong(KEY_FIRST_LAUNCH_EPOCH_DAY, value).apply()
 
     fun clearSubscriptionData() {
         sharedPreferences.edit()
