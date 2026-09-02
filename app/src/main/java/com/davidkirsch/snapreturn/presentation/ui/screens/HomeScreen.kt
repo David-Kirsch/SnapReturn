@@ -140,9 +140,14 @@ fun HomeScreen(
         tasks.count { it.isReturned || it.returnDeadlineDate.isBefore(currentDate) }
     }
 
+    val authState by settingsViewModel.authState.collectAsState()
+    val isSignedIn = authState is com.davidkirsch.snapreturn.presentation.ui.viewmodel.UserAuthState.Authenticated
+    val hasStorePolicyAccess = isSignedIn || isSubscribed
+
     val currentTab = selectedNavItem?.id ?: "home"
     var showManualEntryDialog by remember { mutableStateOf(false) }
     var showLimitPaywall by remember { mutableStateOf(false) }
+    var showRegwall by remember { mutableStateOf(false) }
 
     val scanNavItem = remember {
         NavigationItem("scan", "Scan", Icons.Filled.DocumentScanner, "Scan")
@@ -410,9 +415,12 @@ fun HomeScreen(
                         WishlistScreen(viewModel = wishlistViewModel)
                     }
                     tab == "stores" -> {
-                        StorePoliciesScreen(onScanReceiptForStore = { storeName ->
-                            viewModel.updateSelectedNavItem(scanNavItem)
-                        })
+                        StorePoliciesScreen(
+                            onScanReceiptForStore = { storeName ->
+                                viewModel.updateSelectedNavItem(scanNavItem)
+                            },
+                            onNavigateToEmailAuth = onNavigateToEmailAuth
+                        )
                     }
                     tab == "home" -> {
                         val activeTasks = remember(tasks, currentDate) { tasks.filter { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) } }
@@ -630,7 +638,11 @@ fun HomeScreen(
                                                 Box(modifier = Modifier.padding(horizontal = 20.dp)) {
                                                     StorePolicyShortcutCard(
                                                         onClick = { 
-                                                            viewModel.updateSelectedNavItem(NavigationItem("stores", "Policies", Icons.Default.Storefront, "Policies"))
+                                                            if (hasStorePolicyAccess) {
+                                                                viewModel.updateSelectedNavItem(NavigationItem("stores", "Policies", Icons.Default.Storefront, "Policies"))
+                                                            } else {
+                                                                showRegwall = true
+                                                            }
                                                         }
                                                     )
                                                 }
@@ -892,6 +904,20 @@ fun HomeScreen(
 //            }
 //        )
 //    }
+
+    if (showRegwall) {
+        RegwallBottomSheet(
+            onDismiss = { showRegwall = false },
+            onCreateAccountClick = {
+                showRegwall = false
+                onNavigateToEmailAuth()
+            },
+            onSubscribeClick = {
+                showRegwall = false
+                showLimitPaywall = true
+            }
+        )
+    }
 
     if (showLimitPaywall) {
         PaywallBottomSheet(

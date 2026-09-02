@@ -18,6 +18,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.Sync
 import com.davidkirsch.snapreturn.presentation.ui.components.PaywallBottomSheet
+import com.davidkirsch.snapreturn.presentation.ui.components.RegwallBottomSheet
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -55,7 +56,12 @@ fun SettingsScreen(
     val subscriptionTier by billingRepository.subscriptionTier.collectAsState()
     val products by billingRepository.products.collectAsState()
     
+    val authState by viewModel.authState.collectAsState()
+    val isSignedIn = authState is com.davidkirsch.snapreturn.presentation.ui.viewmodel.UserAuthState.Authenticated
+    val hasStorePolicyAccess = isSignedIn || isSubscribed
+
     var showPaywall by remember { mutableStateOf(false) }
+    var showRegwall by remember { mutableStateOf(false) }
     var showThankYouDialog by remember { mutableStateOf(false) }
     var tippedProductId by remember { mutableStateOf<String?>(null) }
 
@@ -80,7 +86,6 @@ fun SettingsScreen(
     val priorityHighThreshold by viewModel.priorityHighThreshold.collectAsState()
     val priorityMediumThreshold by viewModel.priorityMediumThreshold.collectAsState()
     
-    val authState by viewModel.authState.collectAsState()
     val isAuthenticating by viewModel.isAuthenticating.collectAsState()
     
     val showMergeDialog by viewModel.showMergeDialog.collectAsState()
@@ -580,7 +585,13 @@ fun SettingsScreen(
         SettingsCard(title = "Information & Directory") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(
-                    onClick = onNavigateToStorePolicies,
+                    onClick = {
+                        if (hasStorePolicyAccess) {
+                            onNavigateToStorePolicies()
+                        } else {
+                            showRegwall = true
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
                     border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
@@ -705,6 +716,20 @@ fun SettingsScreen(
             Text("David Kirsch", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(modifier = Modifier.height(90.dp))
+    }
+
+    if (showRegwall) {
+        RegwallBottomSheet(
+            onDismiss = { showRegwall = false },
+            onCreateAccountClick = {
+                showRegwall = false
+                onNavigateToEmailAuth()
+            },
+            onSubscribeClick = {
+                showRegwall = false
+                showPaywall = true
+            }
+        )
     }
 
     if (showPaywall) {

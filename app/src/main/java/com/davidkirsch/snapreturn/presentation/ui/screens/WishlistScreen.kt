@@ -63,7 +63,10 @@ fun WishlistScreen(
 
     Box(modifier = modifier.fillMaxSize()) {
         if (wishlist.isEmpty()) {
-            EmptyWishlistState(onAddClick = { showAddDialog = true })
+            Box(modifier = Modifier.padding(16.dp)) {
+                WishlistInfoBanner(isPro = subscriptionTier == SubscriptionTier.PRO)
+                EmptyWishlistState(onAddClick = { showAddDialog = true })
+            }
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
