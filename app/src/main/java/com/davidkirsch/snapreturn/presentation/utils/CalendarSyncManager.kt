@@ -22,6 +22,7 @@ class CalendarSyncManager(private val context: Context) {
     private val TAG = "CalendarSyncManager"
     private val syncMutex = Mutex()
     private val _isSyncing = AtomicBoolean(false)
+    private var cachedCalendarId: Long? = null
 
     fun isSyncInProgress(): Boolean = _isSyncing.get()
 
@@ -61,32 +62,57 @@ class CalendarSyncManager(private val context: Context) {
                 return@withContext null
             }
 
-            val existingId = task.calendarEventId?.takeIf { eventExists(it) }
-            val result = if (existingId != null) {
-                Log.d(TAG, "Updating existing calendar event ID: $existingId for task: ${task.itemName}")
-                updateEvent(existingId, task)
+            // Find ALL matching events for this item across every calendar on the device
+            val existingIds = mutableListOf<Long>()
+            
+            task.calendarEventId?.takeIf { eventExists(it) }?.let { existingIds.add(it) }
+            
+            val foundEvents = findAllExistingEventsForTask(task)
+            for (id in foundEvents) {
+                if (!existingIds.contains(id)) {
+                    existingIds.add(id)
+                }
+            }
+
+            val primaryEventId: Long?
+            if (existingIds.isNotEmpty()) {
+                primaryEventId = existingIds.first()
+                Log.d(TAG, "Updating primary calendar event ID: $primaryEventId for task: ${task.itemName}")
+                updateEvent(primaryEventId, task)
+
+                // CLEANUP DUPLICATES: Delete any extra duplicate events found in other calendars
+                if (existingIds.size > 1) {
+                    for (duplicateId in existingIds.drop(1)) {
+                        Log.w(TAG, "🧹 Cleaning up duplicate calendar event ID: $duplicateId for task: ${task.itemName}")
+                        deleteEventInternal(duplicateId)
+                    }
+                }
             } else {
                 Log.d(TAG, "Creating new calendar event for task: ${task.itemName}")
-                createEvent(task)
+                primaryEventId = createEvent(task)
             }
             
-            if (result != null) {
-                Log.d(TAG, "✅ Calendar event ${if (existingId != null) "updated" else "created"} successfully with ID: $result")
+            if (primaryEventId != null) {
+                Log.d(TAG, "✅ Calendar event sync complete for task: ${task.itemName} with ID: $primaryEventId")
             } else {
-                Log.e(TAG, "❌ Failed to ${if (existingId != null) "update" else "create"} calendar event for task: ${task.itemName}")
+                Log.e(TAG, "❌ Failed to sync calendar event for task: ${task.itemName}")
             }
             
-            result
+            primaryEventId
         }
 
     suspend fun deleteReturnDeadlineEvent(eventId: Long?): Boolean =
         withContext(Dispatchers.IO) {
-            if (eventId == null || !hasCalendarPermissions()) return@withContext false
-            runCatching {
-                val uri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId)
-                context.contentResolver.delete(uri, null, null) > 0
-            }.getOrDefault(false)
+            deleteEventInternal(eventId)
         }
+
+    private fun deleteEventInternal(eventId: Long?): Boolean {
+        if (eventId == null || !hasCalendarPermissions()) return false
+        return runCatching {
+            val uri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId)
+            context.contentResolver.delete(uri, null, null) > 0
+        }.getOrDefault(false)
+    }
 
     // ---- internals ----
 
@@ -96,13 +122,16 @@ class CalendarSyncManager(private val context: Context) {
         val end = start + 60 * 60 * 1000
         val price = String.format(Locale.US, "%.2f", task.totalPrice)
         val merchant = task.merchantName
+        val cleanName = task.itemName.trim().lowercase()
 
         return ContentValues().apply {
             put(CalendarContract.Events.TITLE, "LAST DAY: Return ${task.itemName} to $merchant")
             put(
                 CalendarContract.Events.DESCRIPTION,
                 "Today is the final day to return ${task.itemName} ($$price) to $merchant " +
-                        "for a full refund. Check SnapReturn for the scanned receipt image."
+                        "for a full refund. Check SnapReturn for the scanned receipt image.\n\n" +
+                        "[SnapReturn_ItemID: ${task.id}]\n" +
+                        "[SnapReturn_Key: ${task.receiptId}_$cleanName]"
             )
             put(CalendarContract.Events.EVENT_LOCATION, merchant)
             put(CalendarContract.Events.DTSTART, start)
@@ -116,6 +145,21 @@ class CalendarSyncManager(private val context: Context) {
     }
 
     private fun createEvent(task: ReceiptItem): Long? = runCatching {
+        // Check if an event for this item already exists in ANY calendar on the phone before creating a new one
+        val existingIds = findAllExistingEventsForTask(task)
+        if (existingIds.isNotEmpty()) {
+            val primaryId = existingIds.first()
+            Log.d(TAG, "Found existing event for task ${task.itemName} with ID: $primaryId, updating instead of creating duplicate.")
+            
+            // Clean up any other duplicates
+            if (existingIds.size > 1) {
+                for (duplicateId in existingIds.drop(1)) {
+                    deleteEventInternal(duplicateId)
+                }
+            }
+            return@runCatching updateEvent(primaryId, task)
+        }
+
         val calendarId = writableCalendarId() ?: run {
             Log.e(TAG, "No writable calendar found!")
             return@runCatching null
@@ -127,21 +171,12 @@ class CalendarSyncManager(private val context: Context) {
             put(CalendarContract.Events.CALENDAR_ID, calendarId)
         }
 
-        // Check for an existing event with the same title and start time to prevent duplicates
-        val duplicateId = findDuplicateEvent(values)
-        if (duplicateId != null) {
-            Log.d(TAG, "Found existing duplicate event with ID: $duplicateId, skipping insertion.")
-            return@runCatching duplicateId
-        }
-        
         val uri = context.contentResolver.insert(CalendarContract.Events.CONTENT_URI, values)
         val id = uri?.lastPathSegment?.toLongOrNull()
         
         if (id != null) {
             Log.d(TAG, "Event created with ID: $id, adding reminder...")
             addReminder(id)
-            
-            // Log the calendar name for debugging
             logCalendarInfo(calendarId)
         }
         
@@ -151,37 +186,49 @@ class CalendarSyncManager(private val context: Context) {
         null
     }
 
-    private fun findDuplicateEvent(values: ContentValues): Long? = runCatching {
-        val title = values.getAsString(CalendarContract.Events.TITLE)
-        val start = values.getAsLong(CalendarContract.Events.DTSTART)
-        
-        // Search globally across all calendars for an event with same title and start time
-        val selection = "${CalendarContract.Events.TITLE} = ? AND " +
-                "${CalendarContract.Events.DTSTART} = ? AND " +
-                "${CalendarContract.Events.DELETED} != 1"
-        
-        val selectionArgs = arrayOf(title, start.toString())
+    private fun findAllExistingEventsForTask(task: ReceiptItem): List<Long> = runCatching {
+        val foundIds = mutableSetOf<Long>()
 
-        context.contentResolver.query(
-            CalendarContract.Events.CONTENT_URI,
-            arrayOf(CalendarContract.Events._ID),
-            selection,
-            selectionArgs,
-            null
-        )?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val foundId = cursor.getLong(0)
-                Log.d(TAG, "🔍 foundDuplicateEvent: Match found! ID: $foundId")
-                foundId 
-            } else null
+        // 1. Search by Item ID tag in description
+        if (task.id.isNotBlank() && task.id != "0") {
+            val idTag = "[SnapReturn_ItemID: ${task.id}]"
+            queryEventIds("${CalendarContract.Events.DESCRIPTION} LIKE ? AND ${CalendarContract.Events.DELETED} != 1", arrayOf("%$idTag%"), foundIds)
         }
-    }.getOrNull()
+
+        // 2. Search by Item Key tag in description (receiptId + clean item name)
+        val cleanName = task.itemName.trim().lowercase()
+        if (task.receiptId.isNotBlank() && cleanName.isNotBlank()) {
+            val keyTag = "[SnapReturn_Key: ${task.receiptId}_$cleanName]"
+            queryEventIds("${CalendarContract.Events.DESCRIPTION} LIKE ? AND ${CalendarContract.Events.DELETED} != 1", arrayOf("%$keyTag%"), foundIds)
+        }
+
+        // 3. Search by Title
+        val title = "LAST DAY: Return ${task.itemName} to ${task.merchantName}"
+        queryEventIds("${CalendarContract.Events.TITLE} = ? AND ${CalendarContract.Events.DELETED} != 1", arrayOf(title), foundIds)
+
+        foundIds.toList()
+    }.getOrDefault(emptyList())
+
+    private fun queryEventIds(selection: String, selectionArgs: Array<String>, outIds: MutableSet<Long>) {
+        runCatching {
+            context.contentResolver.query(
+                CalendarContract.Events.CONTENT_URI,
+                arrayOf(CalendarContract.Events._ID),
+                selection,
+                selectionArgs,
+                null
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    outIds.add(cursor.getLong(0))
+                }
+            }
+        }
+    }
 
     private fun updateEvent(eventId: Long, task: ReceiptItem): Long? = runCatching {
         val uri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId)
         val rows = context.contentResolver.update(uri, eventValues(task), null, null)
-        // If the row vanished between the exists-check and the write, fall back to creating.
-        if (rows > 0) eventId else createEvent(task)
+        if (rows > 0) eventId else null
     }.getOrNull()
 
     private fun eventExists(eventId: Long): Boolean = runCatching {
@@ -195,6 +242,17 @@ class CalendarSyncManager(private val context: Context) {
                 val isDeleted = cursor.getInt(1) == 1
                 !isDeleted
             } else false
+        } ?: false
+    }.getOrDefault(false)
+
+    private fun calendarExists(calendarId: Long): Boolean = runCatching {
+        val uri = ContentUris.withAppendedId(CalendarContract.Calendars.CONTENT_URI, calendarId)
+        context.contentResolver.query(
+            uri,
+            arrayOf(CalendarContract.Calendars._ID),
+            null, null, null
+        )?.use { cursor ->
+            cursor.moveToFirst()
         } ?: false
     }.getOrDefault(false)
 
@@ -214,6 +272,8 @@ class CalendarSyncManager(private val context: Context) {
 
     /** First calendar the user can actually add events to. */
     private fun writableCalendarId(): Long? = runCatching {
+        cachedCalendarId?.takeIf { calendarExists(it) }?.let { return it }
+
         // Try to find any calendar where we can contribute
         val selection = "${CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL} >= " +
                 "${CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR}"
@@ -249,50 +309,19 @@ class CalendarSyncManager(private val context: Context) {
                     // If we find a primary visible calendar, that's the absolute best
                     if (isPrimary && isVisible) {
                         Log.d(TAG, "Using primary visible calendar: $id")
+                        cachedCalendarId = id
                         return@runCatching id
                     }
                 } while (c.moveToNext())
                 
                 Log.d(TAG, "Using first available writable calendar: $bestId")
+                cachedCalendarId = bestId
                 bestId
-            } else {
-                Log.w(TAG, "No writable calendars found with access level >= CONTRIBUTOR.")
-                
-                // Fallback: Query all calendars to see what's available for debugging
-                logAllCalendars()
-                null
-            }
+            } else null
         }
     }.getOrElse { e ->
         Log.e(TAG, "Error finding writable calendar", e)
         null
-    }
-
-    private fun logAllCalendars() {
-        runCatching {
-            context.contentResolver.query(
-                CalendarContract.Calendars.CONTENT_URI,
-                arrayOf(
-                    CalendarContract.Calendars._ID,
-                    CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
-                    CalendarContract.Calendars.ACCOUNT_NAME,
-                    CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL,
-                    CalendarContract.Calendars.VISIBLE
-                ),
-                null, null, null
-            )?.use { c ->
-                Log.d(TAG, "--- Listing all available calendars ---")
-                while (c.moveToNext()) {
-                    val id = c.getLong(0)
-                    val name = c.getString(1)
-                    val account = c.getString(2)
-                    val access = c.getInt(3)
-                    val visible = c.getInt(4)
-                    Log.d(TAG, "Calendar ID: $id, Name: $name, Account: $account, Access: $access, Visible: $visible")
-                }
-                Log.d(TAG, "--- End of calendar list ---")
-            }
-        }
     }
 
     private fun logCalendarInfo(calendarId: Long) {
@@ -319,16 +348,18 @@ class CalendarSyncManager(private val context: Context) {
     }
 
     /** Triggers a calendar sync to make events appear faster in calendar apps */
-    fun notifyCalendarChanged(errorMessage: String? = null, showToast: Boolean = true) {
+    fun notifyCalendarChanged(errorMessage: String? = null, showToast: Boolean = true, itemCount: Int = 0) {
         runCatching {
-            // Notify that calendar data has changed - helps some apps refresh faster
             context.contentResolver.notifyChange(CalendarContract.Events.CONTENT_URI, null)
             Log.d(TAG, "📢 Notified calendar apps of changes")
             
             if (showToast) {
-                // Show a toast to inform user
                 android.os.Handler(android.os.Looper.getMainLooper()).post {
-                    val message = errorMessage ?: "Calendar events created! Open your calendar app to view."
+                    val message = errorMessage ?: if (itemCount > 1) {
+                        "🗓️ $itemCount return deadlines added to your calendar!"
+                    } else {
+                        "🗓️ Return deadline added to your calendar!"
+                    }
                     android.widget.Toast.makeText(
                         context,
                         message,

@@ -74,8 +74,16 @@ class ReceiptRepositoryImpl @Inject constructor(
                 }
             }
 
-            // 2. Perform atomic upsert of receipt and its items
-            val itemEntities = receipt.items.map { it.toEntity(receiptEntity.id) }
+            // 2. Perform atomic upsert of receipt and its items, preserving local calendarEventId
+            val itemEntities = receipt.items.map { item ->
+                val entity = item.toEntity(receiptEntity.id)
+                if (entity.calendarEventId == null && entity.id != 0L) {
+                    val existingLocal = receiptDao.getReceiptItemById(entity.id).firstOrNull()
+                    if (existingLocal?.calendarEventId != null) {
+                        entity.copy(calendarEventId = existingLocal.calendarEventId)
+                    } else entity
+                } else entity
+            }
             val receiptId = receiptDao.upsertReceiptWithItems(receiptEntity, itemEntities)
 
             // 3. Re-fetch the saved receipt to return it with all generated IDs correctly populated

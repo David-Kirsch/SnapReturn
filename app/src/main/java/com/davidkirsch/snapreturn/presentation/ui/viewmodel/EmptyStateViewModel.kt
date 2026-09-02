@@ -160,7 +160,7 @@ class EmptyStateViewModel @Inject constructor(
                     }
                     if (needsSync) {
                         android.util.Log.d("EmptyStateViewModel", "Auto-sync triggered by task emission")
-                        syncMissingCalendarEvents(showToast = false)
+                        syncMissingCalendarEvents(showToast = true)
                     }
                 }
             }.launchIn(viewModelScope)
