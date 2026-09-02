@@ -18,7 +18,8 @@ data class EmailAuthState(
     val isLoading: Boolean = false,
     val error: String? = null,
     val isSuccess: Boolean = false,
-    val isCollision: Boolean = false
+    val isCollision: Boolean = false,
+    val resetSentMessage: String? = null
 )
 
 @HiltViewModel
@@ -129,7 +130,29 @@ class EmailAuthViewModel @Inject constructor(
         }
     }
 
+    fun sendPasswordReset(email: String) {
+        if (email.isBlank()) {
+            _uiState.value = _uiState.value.copy(error = "Please enter your email address to reset password.")
+            return
+        }
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isLoading = true, error = null, resetSentMessage = null)
+            val result = authRepository.sendPasswordResetEmail(email)
+            result.onSuccess {
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    resetSentMessage = "Password reset link sent to $email. Please check your inbox or spam folder if you can't find it."
+                )
+            }.onFailure { error ->
+                _uiState.value = _uiState.value.copy(
+                    isLoading = false,
+                    error = error.message ?: "Failed to send reset email."
+                )
+            }
+        }
+    }
+
     fun clearError() {
-        _uiState.value = _uiState.value.copy(error = null, isCollision = false)
+        _uiState.value = _uiState.value.copy(error = null, isCollision = false, resetSentMessage = null)
     }
 }
