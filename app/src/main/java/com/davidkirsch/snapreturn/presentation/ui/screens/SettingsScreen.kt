@@ -206,7 +206,7 @@ fun SettingsScreen(
                                 ) {
                                     Icon(Icons.Default.Sync, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
                                     Column {
-                                        Text("Guest Mode Active ☁️", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
+                                        Text("Guest Mode Active 👤", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
                                         Text("Receipts are currently saved locally. Sign in to back up to cloud.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f))
                                     }
                                 }
