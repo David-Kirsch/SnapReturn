@@ -37,6 +37,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -47,8 +51,10 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import coil.compose.AsyncImage
 import com.davidkirsch.snapreturn.domain.model.ReceiptItem
 import com.davidkirsch.snapreturn.presentation.ui.components.*
+import com.davidkirsch.snapreturn.presentation.ui.utils.MerchantUtils
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.EmptyStateViewModel
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.SettingsViewModel
 import com.davidkirsch.snapreturn.presentation.utils.horizontalFadingEdges
@@ -1527,7 +1533,7 @@ fun UrgentReturnHeader(count: Int) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Surface(
-                color = Color(0xFFE11D48).copy(alpha = 0.15f),
+                color = Color(0xFFE11D48).copy(alpha = 0.12f),
                 shape = CircleShape,
                 modifier = Modifier.size(24.dp)
             ) {
@@ -1544,14 +1550,15 @@ fun UrgentReturnHeader(count: Int) {
         }
 
         Surface(
-            color = Color(0xFFE11D48),
+            color = Color(0xFFE11D48).copy(alpha = 0.12f),
+            border = BorderStroke(1.dp, Color(0xFFE11D48).copy(alpha = 0.25f)),
             shape = RoundedCornerShape(12.dp)
         ) {
             Text(
                 text = "$count Action Needed",
                 fontSize = 11.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = Color.White,
+                color = Color(0xFFE11D48),
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
             )
         }
@@ -1569,16 +1576,37 @@ fun SpotlightUrgentCard(
     onMarkReturned: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val daysUntil = ChronoUnit.DAYS.between(currentDate, task.returnDeadlineDate).toInt()
     val formatter = java.time.format.DateTimeFormatter.ofPattern("MMM dd, yyyy")
     val deadlineStr = task.returnDeadlineDate.format(formatter)
 
+    val imageUrlToLoad = remember(task.stockImageUrl, task.imageUri) {
+        if (!task.stockImageUrl.isNullOrBlank()) task.stockImageUrl
+        else if (!task.imageUri.isNullOrBlank()) task.imageUri
+        else null
+    }
+
+    val merchantLogo = remember(task.merchantName) {
+        MerchantUtils.getMerchantLogo(context, task.merchantName)
+    }
+
+    val categoryIcon = remember(task.category) {
+        when (task.category.lowercase()) {
+            "clothing" -> Icons.Default.Checkroom
+            "electronics" -> Icons.Default.Devices
+            "jewelry" -> Icons.Default.Diamond
+            "accessories" -> Icons.Default.Watch
+            "home" -> Icons.Default.Home
+            "groceries" -> Icons.Default.LocalGroceryStore
+            else -> Icons.Default.ShoppingCart
+        }
+    }
+
     Card(
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isSystemInDarkTheme()) Color(0xFF2C181D) else Color(0xFFFFF1F2)
-        ),
-        border = BorderStroke(1.5.dp, Color(0xFFF43F5E).copy(alpha = 0.6f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, Color(0xFFF43F5E).copy(alpha = 0.35f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = modifier.fillMaxWidth()
     ) {
@@ -1592,14 +1620,15 @@ fun SpotlightUrgentCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    color = Color(0xFFE11D48),
+                    color = Color(0xFFE11D48).copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, Color(0xFFE11D48).copy(alpha = 0.25f)),
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Text(
-                        text = if (daysUntil == 0) "DUE TODAY" else "CLOSING IN $daysUntil DAYS",
+                        text = if (daysUntil == 0) "⚡ DUE TODAY" else "⚡ CLOSING IN $daysUntil DAYS",
                         fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color.White,
+                        color = Color(0xFFE11D48),
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
@@ -1607,8 +1636,8 @@ fun SpotlightUrgentCard(
                 Text(
                     text = "Deadline: $deadlineStr",
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFFE11D48)
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
@@ -1618,13 +1647,48 @@ fun SpotlightUrgentCard(
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Surface(
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(52.dp),
                     shape = RoundedCornerShape(12.dp),
                     color = Color.White,
-                    border = BorderStroke(1.dp, Color(0xFFF43F5E).copy(alpha = 0.2f))
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text("🛍️", fontSize = 24.sp)
+                    Box(
+                        modifier = Modifier.fillMaxSize().padding(4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (!imageUrlToLoad.isNullOrBlank()) {
+                            AsyncImage(
+                                model = imageUrlToLoad,
+                                contentDescription = task.itemName,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(RoundedCornerShape(8.dp)),
+                                contentScale = ContentScale.Fit
+                            )
+                        } else if (!task.merchantFaviconUrl.isNullOrBlank()) {
+                            AsyncImage(
+                                model = task.merchantFaviconUrl,
+                                contentDescription = task.merchantName,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(RoundedCornerShape(8.dp)),
+                                contentScale = ContentScale.Fit
+                            )
+                        } else if (merchantLogo != null) {
+                            Image(
+                                painter = painterResource(id = merchantLogo),
+                                contentDescription = task.merchantName,
+                                modifier = Modifier.fillMaxSize().padding(4.dp),
+                                contentScale = ContentScale.Fit
+                            )
+                        } else {
+                            Icon(
+                                imageVector = categoryIcon,
+                                contentDescription = task.category,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
                     }
                 }
 
@@ -1648,7 +1712,7 @@ fun SpotlightUrgentCard(
                     text = "$" + String.format(Locale.US, "%.2f", task.totalPrice),
                     fontSize = 18.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFFE11D48)
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             }
 
@@ -1659,8 +1723,8 @@ fun SpotlightUrgentCard(
                 Button(
                     onClick = onViewDetails,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFFE11D48),
-                        contentColor = Color.White
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = if (isSystemInDarkTheme()) Color.Black else Color.White
                     ),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f).height(42.dp)
@@ -1673,8 +1737,8 @@ fun SpotlightUrgentCard(
                 OutlinedButton(
                     onClick = onMarkReturned,
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFE11D48)),
-                    border = BorderStroke(1.dp, Color(0xFFE11D48).copy(alpha = 0.4f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
                     modifier = Modifier.weight(1f).height(42.dp)
                 ) {
                     Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -2071,81 +2135,85 @@ fun FreeTierUsageCard(
     onScanClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        onClick = if (trackedItem == null) onScanClick else ({}),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.onSecondaryFixedVariant),
-        border = BorderStroke(1.dp, if (trackedItem == null) Color.Green.copy(alpha = 0.6f) else Color.Red.copy(alpha = 0.6f)),
+    Surface(
+        onClick = if (trackedItem == null) onScanClick else onUpgradeClick,
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
+        shadowElevation = 1.dp,
         modifier = modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f)
             ) {
-                Text(
-                    text = "FREE TRACKING SLOT",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White,
-                    letterSpacing = 1.sp
-                )
-                
                 Surface(
-                    color = if (trackedItem == null) Color.Green.copy(alpha = 0.15f) else Color.Red.copy(alpha = 0.9f),
-                    shape = RoundedCornerShape(8.dp)
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                    shape = CircleShape,
+                    modifier = Modifier.size(32.dp)
                 ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(if (trackedItem == null) "🔓" else "🔒", fontSize = 14.sp)
+                    }
+                }
+
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (trackedItem == null) "AVAILABLE" else "FULL",
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        fontSize = 10.sp,
+                        text = if (trackedItem == null) "1 Free Slot Available" else "Free Slot Used (1/1)",
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        color = MaterialTheme.colorScheme.onSurface
                     )
-                }
-            }
-            
-            Spacer(modifier = Modifier.height(16.dp))
-            
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .background(if (trackedItem == null) Color.White.copy(alpha = 0.15f) else Color.LightGray.copy(alpha = 0.2f), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(if (trackedItem == null) "🔓" else "🔒", fontSize = 18.sp)
-                }
-                
-                Spacer(modifier = Modifier.width(16.dp))
-                
-                Column {
                     Text(
-                        text = trackedItem?.itemName ?: "Track Your First Item",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
+                        text = trackedItem?.itemName ?: "Tap to scan & track a receipt",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
-                    Text(
-                        text = if (trackedItem == null) "You have 1 free tracking slot." else "Delete this item to track another.",
-                        fontSize = 12.sp,
-                        color = Color.White
-                    )
                 }
             }
-            
+
+            Spacer(modifier = Modifier.width(8.dp))
+
             if (trackedItem != null) {
-                Spacer(modifier = Modifier.height(16.dp))
                 Button(
                     onClick = onUpgradeClick,
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = if (isSystemInDarkTheme()) Color.Black else Color.White
+                    ),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    modifier = Modifier.height(32.dp)
                 ) {
-                    Text("Unlock Unlimited Tracking", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = "Unlock Pro",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (isSystemInDarkTheme()) Color.Black else Color.White
+                    )
+                }
+            } else {
+                Surface(
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                    shape = RoundedCornerShape(6.dp)
+                ) {
+                    Text(
+                        text = "FREE TIER",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
                 }
             }
         }
