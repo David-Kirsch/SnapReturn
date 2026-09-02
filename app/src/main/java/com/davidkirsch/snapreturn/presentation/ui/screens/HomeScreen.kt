@@ -271,7 +271,7 @@ fun HomeScreen(
                             "wishlist" -> "Wishlist"
                             "tasks" -> "Tracking"
                             "settings" -> "Settings"
-                            "scan" -> ""
+                            "scan" -> "Scan"
                             else -> null
                         },
                         onSearchClick = if (currentTab != "tasks" && currentTab != "scan" && currentTab != "stores" && currentTab != "wishlist") {

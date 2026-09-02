@@ -1,45 +1,50 @@
 package com.davidkirsch.snapreturn.presentation.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CalendarToday
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.automirrored.filled.*
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.davidkirsch.snapreturn.domain.model.Receipt
-import com.davidkirsch.snapreturn.ui.theme.DarkTeal
-import com.davidkirsch.snapreturn.ui.theme.LightCanvas
-import com.davidkirsch.snapreturn.ui.theme.TextDarkGrey
-import com.davidkirsch.snapreturn.ui.theme.TextMutedGrey
+import com.davidkirsch.snapreturn.domain.model.ReceiptItem
+import com.davidkirsch.snapreturn.ui.theme.*
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import java.util.Locale
 
-/**
- * ItemSelectionScreen - Allows user to select which receipt items to create tasks for
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ItemSelectionScreen(
     receipt: Receipt,
-    onConfirm: (selectedItems: List<com.davidkirsch.snapreturn.domain.model.ReceiptItem>, merchantName: String, purchaseDate: LocalDate) -> Unit,
+    onConfirm: (selectedItems: List<ReceiptItem>, merchantName: String, purchaseDate: LocalDate) -> Unit,
     onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
     isSubscribed: Boolean = true,
-    currentActiveCount: Int = 0,
-    modifier: Modifier = Modifier
+    currentActiveCount: Int = 0
 ) {
     var selectedIndices by remember { mutableStateOf(setOf<Int>()) }
     var itemsState by remember { mutableStateOf(receipt.items) }
@@ -52,150 +57,257 @@ fun ItemSelectionScreen(
     val willExceedLimit = currentActiveCount + selectedIndices.size > MAX_ACTIVE_ITEMS
     val showDateWarning = !receipt.isPurchaseDateFound && !dateAdjusted
 
+    val gradientBrush = Brush.linearGradient(
+        colors = listOf(
+            TealPrimary,
+            DarkTeal,
+            Color(0xFF0F3A40)
+        )
+    )
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // Header with receipt info
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surface,
-            shadowElevation = 2.dp
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp)
-            ) {
-                Text(
-                    text = "Review Receipt Items",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Editable merchant name
-                OutlinedTextField(
-                    value = merchantName,
-                    onValueChange = { merchantName = it },
-                    label = { Text("Merchant Name") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        focusedLabelColor = MaterialTheme.colorScheme.primary,
-                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface
-                    )
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Editable purchase date
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                        .then(
-                            if (showDateWarning) {
-                                Modifier.border(1.5.dp, Color.Red, RoundedCornerShape(12.dp))
-                            } else {
-                                Modifier
-                            }
-                        )
-                        .background(MaterialTheme.colorScheme.background, RoundedCornerShape(12.dp))
-                        .clickable { showDatePicker = true }
-                        .padding(horizontal = 12.dp),
-                    contentAlignment = Alignment.CenterStart
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.CalendarToday,
-                            contentDescription = "Edit Purchase Date",
-                            modifier = Modifier.size(20.dp),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(
-                                text = "Purchase Date",
-                                fontSize = 10.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = purchaseDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy")),
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
-                }
-
-                if (showDateWarning) {
-                    Text(
-                        text = "Purchase date was not found, please adjust if needed.",
-                        color = Color.Red,
-                        fontSize = 11.sp,
-                        modifier = Modifier.padding(start = 4.dp, top = 4.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Text(
-                    text = "Select items you want to create tasks for:",
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
-                )
-                
-                if (!isSubscribed) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Surface(
-                        color = Color.Red.copy(alpha = 0.05f),
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.dp, Color.Red.copy(alpha = 0.1f))
-                    ) {
-                        Text(
-                            text = "Free Tier: You can track 1 item at a time.",
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.Red.copy(alpha = 0.8f)
-                        )
-                    }
-                } else if (willExceedLimit) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Surface(
-                        color = Color.Red.copy(alpha = 0.05f),
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.dp, Color.Red.copy(alpha = 0.1f))
-                    ) {
-                        Text(
-                            text = "Limit Reached: You can track a maximum of $MAX_ACTIVE_ITEMS items at once. Please remove an item or wait for one to expire.",
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.Red.copy(alpha = 0.8f)
-                        )
-                    }
-                }
-            }
-        }
-
-        // Items list with checkboxes
+        // Items list with header inside scrollable list
         LazyColumn(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = 20.dp)
                 .weight(1f),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(bottom = 16.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(top = 16.dp, bottom = 120.dp)
         ) {
+            // 0. LIQUIDGLASS HERO HEADER
+            item {
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = DarkTeal,
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.15f)),
+                    shadowElevation = 4.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .background(gradientBrush)
+                            .padding(20.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "AI RECEIPT EXTRACTION 🧾",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MintAccent,
+                                        letterSpacing = 1.2.sp
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = "Select Items to Track",
+                                        fontSize = 22.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color.White
+                                    )
+                                    Text(
+                                        text = "Review extracted line items and choose which ones to monitor return deadlines for.",
+                                        fontSize = 12.sp,
+                                        color = Color.White.copy(alpha = 0.75f)
+                                    )
+                                }
+
+                                Surface(
+                                    color = Color.White.copy(alpha = 0.15f),
+                                    shape = CircleShape,
+                                    border = BorderStroke(1.dp, MintAccent.copy(alpha = 0.4f)),
+                                    modifier = Modifier.size(48.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text("🛒", fontSize = 22.sp)
+                                    }
+                                }
+                            }
+
+                            Surface(
+                                color = Color.White.copy(alpha = 0.12f),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "Selected Items",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+
+                                    Text(
+                                        text = "${selectedIndices.size} of ${itemsState.size} Selected",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MintAccent
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 1. EDITABLE RECEIPT METADATA CARD
+            item {
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
+                    shadowElevation = 2.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Text(
+                            text = "RECEIPT DETAILS",
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontSize = 11.sp,
+                            letterSpacing = 0.8.sp
+                        )
+
+                        // Editable Merchant Name
+                        OutlinedTextField(
+                            value = merchantName,
+                            onValueChange = { merchantName = it },
+                            label = { Text("Merchant Name") },
+                            leadingIcon = { Icon(Icons.Default.Storefront, null, tint = MaterialTheme.colorScheme.primary) },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            shape = RoundedCornerShape(16.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                                focusedLabelColor = MaterialTheme.colorScheme.primary,
+                                unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        )
+
+                        // Editable Purchase Date Box
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.background,
+                            border = BorderStroke(
+                                1.dp,
+                                if (showDateWarning) Color(0xFFE11D48) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showDatePicker = true }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                    modifier = Modifier.size(38.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Default.CalendarToday,
+                                            contentDescription = "Edit Date",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Purchase Date",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = purchaseDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy")),
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+
+                                Surface(
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text(
+                                        text = "Edit Date",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        if (showDateWarning) {
+                            Text(
+                                text = "⚠️ Purchase date not found on receipt. Tap above to adjust.",
+                                color = Color(0xFFE11D48),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(start = 2.dp)
+                            )
+                        }
+
+                        if (!isSubscribed) {
+                            Surface(
+                                color = Color(0xFFE11D48).copy(alpha = 0.08f),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, Color(0xFFE11D48).copy(alpha = 0.2f))
+                            ) {
+                                Text(
+                                    text = "Free Tier: You can select 1 item at a time.",
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFE11D48)
+                                )
+                            }
+                        } else if (willExceedLimit) {
+                            Surface(
+                                color = Color(0xFFE11D48).copy(alpha = 0.08f),
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, Color(0xFFE11D48).copy(alpha = 0.2f))
+                            ) {
+                                Text(
+                                    text = "Limit Reached: You can track a maximum of $MAX_ACTIVE_ITEMS items at once.",
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFE11D48)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 2. EXTRACTED ITEMS SECTION
             itemsIndexed(itemsState) { index, item ->
                 ItemSelectionRow(
                     item = item,
@@ -217,36 +329,38 @@ fun ItemSelectionScreen(
             }
         }
 
-        // Action buttons
+        // 3. BOTTOM PRIMARY ACTION CONTAINER
         Surface(
             modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
             shadowElevation = 8.dp,
-            color = MaterialTheme.colorScheme.surface
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp)
-                    .padding(bottom = 60.dp),
+                    .padding(start = 20.dp, top = 16.dp, end = 20.dp, bottom = 96.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 OutlinedButton(
                     onClick = onCancel,
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp),
+                        .height(52.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)),
                     colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        contentColor = MaterialTheme.colorScheme.onSurface
                     )
                 ) {
                     Icon(
-                        Icons.Filled.Close,
+                        Icons.Default.Close,
                         contentDescription = "Cancel",
-                        modifier = Modifier
-                            .size(18.dp)
-                            .padding(end = 4.dp)
+                        modifier = Modifier.size(18.dp)
                     )
-                    Text("Cancel")
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Cancel", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
 
                 Button(
@@ -255,33 +369,32 @@ fun ItemSelectionScreen(
                         onConfirm(selectedItems, merchantName, purchaseDate)
                     },
                     modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp),
+                        .weight(1.5f)
+                        .height(52.dp),
                     enabled = selectedIndices.isNotEmpty() && merchantName.isNotBlank() && (isSubscribed || selectedIndices.size == 1) && !willExceedLimit,
+                    shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if ((isSubscribed || selectedIndices.size <= 1) && !willExceedLimit) MaterialTheme.colorScheme.primary else Color.Gray,
-                        contentColor = if ((isSubscribed || selectedIndices.size <= 1) && !willExceedLimit) Color.Black else Color.White
+                        contentColor = if ((isSubscribed || selectedIndices.size <= 1) && !willExceedLimit) (if (isSystemInDarkTheme()) Color.Black else Color.White) else Color.White
                     )
                 ) {
                     val btnText = if (!isSubscribed && selectedIndices.size > 1) {
-                        "Limit Reached"
+                        "1 Item Max"
                     } else if (willExceedLimit) {
-                        "Max Items Reached"
+                        "Max Reached"
                     } else {
-                        "Create Tasks (${selectedIndices.size})"
+                        "Track (${selectedIndices.size})"
                     }
                     Icon(
-                        Icons.Filled.Check,
+                        Icons.Default.Check,
                         contentDescription = "Confirm",
-                        modifier = Modifier
-                            .size(18.dp)
-                            .padding(end = 4.dp)
+                        modifier = Modifier.size(18.dp)
                     )
-                    Text(btnText)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(btnText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
             }
         }
-        Spacer(modifier = Modifier.height(45.dp))
     }
 
     if (showDatePicker) {
@@ -289,7 +402,7 @@ fun ItemSelectionScreen(
             initialSelectedDateMillis = purchaseDate.atStartOfDay(java.time.ZoneId.of("UTC")).toInstant().toEpochMilli()
         )
         val datePickerColors = DatePickerDefaults.colors(
-            containerColor = Color.White,
+            containerColor = MaterialTheme.colorScheme.surface,
             titleContentColor = DarkTeal,
             headlineContentColor = DarkTeal,
             todayContentColor = DarkTeal,
@@ -310,7 +423,6 @@ fun ItemSelectionScreen(
                         purchaseDate = newDate
                         dateAdjusted = true
 
-                        // Automatically update all item deadlines/expiries based on the new purchase date
                         itemsState = itemsState.map { item ->
                             val newReturnDeadline = if (item.returnPolicyDays >= 0) {
                                 newDate.plusDays(item.returnPolicyDays.toLong())
@@ -360,237 +472,259 @@ fun ItemSelectionScreen(
 
 @Composable
 private fun ItemSelectionRow(
-    item: com.davidkirsch.snapreturn.domain.model.ReceiptItem,
+    item: ReceiptItem,
     purchaseDate: LocalDate,
     isSelected: Boolean,
     onSelectionChanged: (Boolean) -> Unit,
-    onItemUpdated: (com.davidkirsch.snapreturn.domain.model.ReceiptItem) -> Unit,
+    onItemUpdated: (ReceiptItem) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp))
-            .padding(12.dp)
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(
+            1.dp,
+            if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+        ),
+        shadowElevation = if (isSelected) 2.dp else 1.dp,
+        modifier = modifier.fillMaxWidth()
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Checkbox(
-                checked = isSelected,
-                onCheckedChange = onSelectionChanged,
-                modifier = Modifier.size(24.dp),
-                colors = CheckboxDefaults.colors(
-                    checkedColor = MaterialTheme.colorScheme.primary
-                )
-            )
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Column(
-                modifier = Modifier.weight(1f)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = item.itemName,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f)
+                Checkbox(
+                    checked = isSelected,
+                    onCheckedChange = onSelectionChanged,
+                    modifier = Modifier.size(24.dp),
+                    colors = CheckboxDefaults.colors(
+                        checkedColor = MaterialTheme.colorScheme.primary
                     )
+                )
 
-                    Surface(
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                        shape = RoundedCornerShape(4.dp)
+                Spacer(modifier = Modifier.width(12.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = item.category,
-                            fontSize = 10.sp,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            text = item.itemName,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+
+                        Spacer(modifier = Modifier.width(8.dp))
+
+                        Text(
+                            text = "$" + String.format(Locale.US, "%.2f", item.totalPrice),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                            shape = RoundedCornerShape(6.dp)
+                        ) {
+                            Text(
+                                text = item.category,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+
+                        val deadlineText = if (item.returnPolicyDays >= 0) {
+                            "⏱️ Return by ${item.returnDeadlineDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}"
+                        } else {
+                            "Policy fetched after selection"
+                        }
+
+                        Text(
+                            text = deadlineText,
+                            fontSize = 11.sp,
+                            color = if (item.returnPolicyDays >= 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Medium
                         )
                     }
                 }
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                val deadlineText = if (item.returnPolicyDays >= 0) {
-                    "Return by: ${item.returnDeadlineDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}"
-                } else {
-                    "Policy will be fetched after selection"
-                }
-
-                Text(
-                    text = deadlineText,
-                    fontSize = 12.sp,
-                    color = if (item.returnPolicyDays >= 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
-                    fontWeight = if (item.returnPolicyDays >= 0) FontWeight.Normal else FontWeight.Medium
-                )
             }
-        }
 
-        // Warranty Card
-        val durableCategories = listOf("Electronics", "Home", "Jewelry", "Accessories")
-        if (item.hasWarranty || item.category in durableCategories) {
-            var showCustomDialog by remember { mutableStateOf(false) }
+            // Warranty Card (if durable category or explicitly flagged)
+            val durableCategories = listOf("Electronics", "Home", "Jewelry", "Accessories")
+            if (item.hasWarranty || item.category in durableCategories) {
+                var showCustomDialog by remember { mutableStateOf(false) }
 
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Surface(
-                color = MaterialTheme.colorScheme.background,
-                shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth()
+                Surface(
+                    color = MaterialTheme.colorScheme.background,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("🛡️", fontSize = 14.sp)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Warranty Protection",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+
+                            if (item.hasWarranty) {
+                                Row(
+                                    modifier = Modifier
+                                        .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(10.dp))
+                                        .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
+                                        .padding(2.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    val isMfr = item.warrantyType != "STORE_PLAN"
+                                    val activeColor = MaterialTheme.colorScheme.primary
+                                    val inactiveColor = Color.Transparent
+                                    val activeTextColor = if (isSystemInDarkTheme()) Color.Black else Color.White
+                                    val inactiveTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+
+                                    Box(
+                                        modifier = Modifier
+                                            .background(if (isMfr) activeColor else inactiveColor, RoundedCornerShape(8.dp))
+                                            .clickable {
+                                                onItemUpdated(item.copy(warrantyType = "MANUFACTURER"))
+                                            }
+                                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    ) {
+                                        Text("Mfr", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = if (isMfr) activeTextColor else inactiveTextColor)
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .background(if (!isMfr) activeColor else inactiveColor, RoundedCornerShape(8.dp))
+                                            .clickable {
+                                                onItemUpdated(item.copy(warrantyType = "STORE_PLAN"))
+                                            }
+                                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    ) {
+                                        Text("Store", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = if (!isMfr) activeTextColor else inactiveTextColor)
+                                    }
+                                }
+                            }
+                        }
+
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("🛡️", fontSize = 16.sp)
+                            Checkbox(
+                                checked = item.hasWarranty,
+                                onCheckedChange = { checked ->
+                                    val newMonths = if (checked && item.warrantyMonths <= 0) 12 else item.warrantyMonths
+                                    val newType = if (checked && item.warrantyType == null) "MANUFACTURER" else item.warrantyType
+
+                                    val updatedLayers = item.coverageLayers.map { layer ->
+                                        if (layer.type == com.davidkirsch.snapreturn.domain.model.CoverageType.STORE_PROTECTION_PLAN ||
+                                            layer.type == com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED) {
+                                            layer.copy(durationMonths = newMonths)
+                                        } else layer
+                                    }
+
+                                    onItemUpdated(item.copy(
+                                        hasWarranty = checked,
+                                        warrantyType = newType,
+                                        warrantyMonths = newMonths,
+                                        warrantyExpiryDateString = if (checked) purchaseDate.plusMonths(newMonths.toLong()).toString() else null,
+                                        coverageLayers = updatedLayers
+                                    ))
+                                },
+                                modifier = Modifier.size(20.dp),
+                                colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary)
+                            )
                             Spacer(modifier = Modifier.width(8.dp))
+
+                            val displayType = if (item.warrantyType == "STORE_PLAN") "Store Plan" else "Mfr Warranty"
+                            val displayMonths = if (item.warrantyMonths <= 0) 12 else item.warrantyMonths
+
                             Text(
-                                "Warranty Protection",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
+                                text = if (displayMonths >= 12 && displayMonths % 12 == 0) {
+                                    val yrs = displayMonths / 12
+                                    "Track $yrs-Year $displayType"
+                                } else {
+                                    "Track $displayMonths-Month $displayType"
+                                },
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
 
                         if (item.hasWarranty) {
-                            // Toggle between Manufacturer and Store Plan
+                            val displayMonths = if (item.warrantyMonths <= 0) 12 else item.warrantyMonths
+                            val expiryDate = item.warrantyExpiryDate ?: purchaseDate.plusMonths(displayMonths.toLong())
+                            Text(
+                                "Expires: ${expiryDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 28.dp)
+                            )
+
                             Row(
-                                modifier = Modifier
-                                    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))
-                                    .padding(2.dp),
-                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                modifier = Modifier.padding(start = 28.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                val isMfr = item.warrantyType != "STORE_PLAN"
-                                val activeColor = MaterialTheme.colorScheme.primary
-                                val inactiveColor = Color.Transparent
-                                val activeTextColor = Color.Black
-                                val inactiveTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-
-                                Box(
-                                    modifier = Modifier
-                                        .background(if (isMfr) activeColor else inactiveColor, RoundedCornerShape(10.dp))
-                                        .clickable {
-                                            onItemUpdated(item.copy(warrantyType = "MANUFACTURER"))
-                                        }
-                                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                                ) {
-                                    Text("Mfr", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = if (isMfr) activeTextColor else inactiveTextColor)
+                                WarrantyChip("1 Yr", item.warrantyMonths == 12) {
+                                    updateWarrantyDuration(12, item, purchaseDate, onItemUpdated)
                                 }
-                                Box(
-                                    modifier = Modifier
-                                        .background(if (!isMfr) activeColor else inactiveColor, RoundedCornerShape(10.dp))
-                                        .clickable {
-                                            onItemUpdated(item.copy(warrantyType = "STORE_PLAN"))
-                                        }
-                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                WarrantyChip("2 Yrs", item.warrantyMonths == 24) {
+                                    updateWarrantyDuration(24, item, purchaseDate, onItemUpdated)
+                                }
+                                val isCustom = item.warrantyMonths != 12 && item.warrantyMonths != 24
+                                WarrantyChip(
+                                    label = if (isCustom && item.warrantyMonths > 0) {
+                                        if (item.warrantyMonths % 12 == 0) "${item.warrantyMonths / 12} Yrs" else "${item.warrantyMonths} Mo"
+                                    } else "Custom",
+                                    selected = isCustom
                                 ) {
-                                    Text("Store", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = if (!isMfr) activeTextColor else inactiveTextColor)
+                                    showCustomDialog = true
                                 }
                             }
                         }
-                    }
 
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(
-                            checked = item.hasWarranty,
-                            onCheckedChange = { checked ->
-                                val newMonths = if (checked && item.warrantyMonths <= 0) 12 else item.warrantyMonths
-                                val newType = if (checked && item.warrantyType == null) "MANUFACTURER" else item.warrantyType
-
-                                // Sync coverage layers list if it exists
-                                val updatedLayers = item.coverageLayers.map { layer ->
-                                    if (layer.type == com.davidkirsch.snapreturn.domain.model.CoverageType.STORE_PROTECTION_PLAN ||
-                                        layer.type == com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED) {
-                                        layer.copy(durationMonths = newMonths)
-                                    } else layer
+                        if (showCustomDialog) {
+                            CustomWarrantyDialog(
+                                initialMonths = item.warrantyMonths,
+                                onDismiss = { showCustomDialog = false },
+                                onConfirm = { months ->
+                                    updateWarrantyDuration(months, item, purchaseDate, onItemUpdated)
+                                    showCustomDialog = false
                                 }
-
-                                onItemUpdated(item.copy(
-                                    hasWarranty = checked,
-                                    warrantyType = newType,
-                                    warrantyMonths = newMonths,
-                                    warrantyExpiryDateString = if (checked) purchaseDate.plusMonths(newMonths.toLong()).toString() else null,
-                                    coverageLayers = updatedLayers
-                                ))
-                            },
-                            modifier = Modifier.size(24.dp),
-                            colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        
-                        val displayType = if (item.warrantyType == "STORE_PLAN") "Store Protection" else "Manufacturer Warranty"
-                        val displayMonths = if (item.warrantyMonths <= 0) 12 else item.warrantyMonths
-                        
-                        Text(
-                            text = if (displayMonths >= 12 && displayMonths % 12 == 0) {
-                                val yrs = displayMonths / 12
-                                "Track $yrs-Year $displayType"
-                            } else {
-                                "Track $displayMonths-Month $displayType"
-                            },
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-
-                    if (item.hasWarranty) {
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        val displayMonths = if (item.warrantyMonths <= 0) 12 else item.warrantyMonths
-                        val expiryDate = item.warrantyExpiryDate ?: purchaseDate.plusMonths(displayMonths.toLong())
-                        Text(
-                            "Expires: ${expiryDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}",
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 32.dp)
-                        )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Row(
-                            modifier = Modifier.padding(start = 32.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            WarrantyChip("1 Yr", item.warrantyMonths == 12) {
-                                updateWarrantyDuration(12, item, purchaseDate, onItemUpdated)
-                            }
-                            WarrantyChip("2 Yrs", item.warrantyMonths == 24) {
-                                updateWarrantyDuration(24, item, purchaseDate, onItemUpdated)
-                            }
-                            val isCustom = item.warrantyMonths != 12 && item.warrantyMonths != 24
-                            WarrantyChip(
-                                label = if (isCustom && item.warrantyMonths > 0) {
-                                    if (item.warrantyMonths % 12 == 0) "${item.warrantyMonths / 12} Yrs" else "${item.warrantyMonths} Mo"
-                                } else "Custom",
-                                selected = isCustom
-                            ) {
-                                showCustomDialog = true
-                            }
+                            )
                         }
-                    }
-
-                    if (showCustomDialog) {
-                        CustomWarrantyDialog(
-                            initialMonths = item.warrantyMonths,
-                            onDismiss = { showCustomDialog = false },
-                            onConfirm = { months ->
-                                updateWarrantyDuration(months, item, purchaseDate, onItemUpdated)
-                                showCustomDialog = false
-                            }
-                        )
                     }
                 }
             }
@@ -602,7 +736,7 @@ private fun ItemSelectionRow(
 fun WarrantyChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Surface(
         color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(12.dp),
         border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)),
         modifier = Modifier.clickable { onClick() }
     ) {
@@ -610,17 +744,17 @@ fun WarrantyChip(label: String, selected: Boolean, onClick: () -> Unit) {
             text = label,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
-            color = if (selected) Color.Black else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+            color = if (selected) (if (isSystemInDarkTheme()) Color.Black else Color.White) else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
         )
     }
 }
 
 private fun updateWarrantyDuration(
     months: Int,
-    item: com.davidkirsch.snapreturn.domain.model.ReceiptItem,
+    item: ReceiptItem,
     purchaseDate: LocalDate,
-    onItemUpdated: (com.davidkirsch.snapreturn.domain.model.ReceiptItem) -> Unit
+    onItemUpdated: (ReceiptItem) -> Unit
 ) {
     val updatedLayers = item.coverageLayers.map { layer ->
         if (layer.type == com.davidkirsch.snapreturn.domain.model.CoverageType.STORE_PROTECTION_PLAN ||
@@ -645,12 +779,13 @@ fun CustomWarrantyDialog(
     var unitIsYears by remember { mutableStateOf(true) }
 
     AlertDialog(
+        shape = RoundedCornerShape(24.dp),
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface,
-        title = { Text("Custom Duration", color = MaterialTheme.colorScheme.onSurface) },
+        title = { Text("Custom Warranty Duration", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface) },
         text = {
             Column {
-                Text("Enter the length of protection:", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Enter length of warranty protection:", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
@@ -658,37 +793,39 @@ fun CustomWarrantyDialog(
                         onValueChange = { if (it.all { char -> char.isDigit() }) textValue = it },
                         modifier = Modifier.width(100.dp),
                         singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
                         keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                             keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
                         ),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                            unfocusedTextColor = MaterialTheme.colorScheme.onSurface
+                            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                            focusedBorderColor = MaterialTheme.colorScheme.primary
                         )
                     )
                     Spacer(modifier = Modifier.width(16.dp))
                     Row(
                         modifier = Modifier
-                            .background(MaterialTheme.colorScheme.background, RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.background, RoundedCornerShape(12.dp))
                             .padding(4.dp)
                     ) {
                         Text(
                             "Years",
                             modifier = Modifier
-                                .background(if (unitIsYears) MaterialTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(6.dp))
+                                .background(if (unitIsYears) MaterialTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(8.dp))
                                 .clickable { unitIsYears = true }
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
-                            color = if (unitIsYears) Color.Black else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (unitIsYears) (if (isSystemInDarkTheme()) Color.Black else Color.White) else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
                             "Months",
                             modifier = Modifier
-                                .background(if (!unitIsYears) MaterialTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(6.dp))
+                                .background(if (!unitIsYears) MaterialTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(8.dp))
                                 .clickable { unitIsYears = false }
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
-                            color = if (!unitIsYears) Color.Black else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (!unitIsYears) (if (isSystemInDarkTheme()) Color.Black else Color.White) else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -703,12 +840,13 @@ fun CustomWarrantyDialog(
                     val totalMonths = if (unitIsYears) num * 12 else num
                     if (totalMonths > 0) onConfirm(totalMonths)
                 },
+                shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = Color.Black
+                    contentColor = if (isSystemInDarkTheme()) Color.Black else Color.White
                 )
             ) {
-                Text("Confirm")
+                Text("Confirm", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
