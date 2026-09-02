@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
@@ -624,6 +625,11 @@ fun HomeScreen(
                     tab == "tasks" -> {
                         val selectedCategory by viewModel.selectedCategoryFilter.collectAsState()
                         val selectedTypeFilter by viewModel.selectedTaskTypeFilter.collectAsState()
+
+                        val activeTasksTotalValue = remember(tasks, currentDate) {
+                            tasks.filter { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) }
+                                .sumOf { it.totalPrice }
+                        }
                         
                         val filteredByTypeTasks = remember(tasks, selectedTypeFilter, currentDate) {
                             tasks.filter {
@@ -658,21 +664,30 @@ fun HomeScreen(
                             verticalArrangement = Arrangement.spacedBy(16.dp),
                             contentPadding = PaddingValues(bottom = 96.dp)
                         ) {
+                            item {
+                                TrackingHeaderBanner(
+                                    activeTasksCount = returnsCount,
+                                    activeTasksTotalValue = activeTasksTotalValue,
+                                    warrantiesCount = warrantiesCount,
+                                    archiveCount = archiveCount
+                                )
+                            }
+
                             stickyHeader {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .background(MaterialTheme.colorScheme.background)
                                         .padding(horizontal = 20.dp)
-                                        .padding(top = 16.dp, bottom = 8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                                        .padding(top = 12.dp, bottom = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(14.dp)
                                 ) {
                                     OutlinedTextField(
                                         value = searchQuery,
                                         onValueChange = { viewModel.updateSearchQuery(it) },
                                         placeholder = { Text("Search by item or merchant...", color = MaterialTheme.colorScheme.onSurfaceVariant) },
                                         modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(16.dp),
+                                        shape = RoundedCornerShape(18.dp),
                                         singleLine = true,
                                         leadingIcon = { Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.primary) },
                                         trailingIcon = {
@@ -684,7 +699,7 @@ fun HomeScreen(
                                         },
                                         colors = OutlinedTextFieldDefaults.colors(
                                             focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                            unfocusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
+                                            unfocusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                                             focusedContainerColor = MaterialTheme.colorScheme.surface,
                                             unfocusedContainerColor = MaterialTheme.colorScheme.surface
                                         )
@@ -705,18 +720,18 @@ fun HomeScreen(
                                                 onClick = { viewModel.updateTaskTypeFilter("Returns"); viewModel.updateCategoryFilter("All") },
                                                 label = { Text("⏱️ Returnable ($returnsCount)") },
                                                 colors = FilterChipDefaults.filterChipColors(
-                                                    selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                                                    selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
                                                     selectedLabelColor = MaterialTheme.colorScheme.primary,
                                                     containerColor = MaterialTheme.colorScheme.surface,
                                                     labelColor = MaterialTheme.colorScheme.onSurfaceVariant
                                                 ),
                                                 border = FilterChipDefaults.filterChipBorder(
-                                                    borderColor = if (selectedTypeFilter == "Returns") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
+                                                    borderColor = if (selectedTypeFilter == "Returns") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                                                     enabled = true,
                                                     selected = selectedTypeFilter == "Returns",
                                                     borderWidth = 1.dp
                                                 ),
-                                                shape = RoundedCornerShape(12.dp)
+                                                shape = RoundedCornerShape(14.dp)
                                             )
                                         }
 
@@ -726,18 +741,18 @@ fun HomeScreen(
                                                 onClick = { viewModel.updateTaskTypeFilter("Warranties"); viewModel.updateCategoryFilter("All") },
                                                 label = { Text("🛡️ Warranties ($warrantiesCount)") },
                                                 colors = FilterChipDefaults.filterChipColors(
-                                                    selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                                                    selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
                                                     selectedLabelColor = MaterialTheme.colorScheme.primary,
                                                     containerColor = MaterialTheme.colorScheme.surface,
                                                     labelColor = MaterialTheme.colorScheme.onSurfaceVariant
                                                 ),
                                                 border = FilterChipDefaults.filterChipBorder(
-                                                    borderColor = if (selectedTypeFilter == "Warranties") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
+                                                    borderColor = if (selectedTypeFilter == "Warranties") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                                                     enabled = true,
                                                     selected = selectedTypeFilter == "Warranties",
                                                     borderWidth = 1.dp
                                                 ),
-                                                shape = RoundedCornerShape(12.dp)
+                                                shape = RoundedCornerShape(14.dp)
                                             )
                                         }
 
@@ -747,13 +762,13 @@ fun HomeScreen(
                                                 onClick = { viewModel.updateTaskTypeFilter("Archive"); viewModel.updateCategoryFilter("All") },
                                                 label = { Text("📦 Archive ($archiveCount)") },
                                                 colors = FilterChipDefaults.filterChipColors(
-                                                    selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                                                    selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
                                                     selectedLabelColor = MaterialTheme.colorScheme.primary,
                                                     containerColor = MaterialTheme.colorScheme.surface,
                                                     labelColor = MaterialTheme.colorScheme.onSurfaceVariant
                                                 ),
                                                 border = FilterChipDefaults.filterChipBorder(
-                                                    borderColor = if (selectedTypeFilter == "Archive") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
+                                                    borderColor = if (selectedTypeFilter == "Archive") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                                                     enabled = true,
                                                     selected = selectedTypeFilter == "Archive",
                                                     borderWidth = 1.dp
@@ -1941,6 +1956,148 @@ fun AllReturnedSuccessCard(
                     fontWeight = FontWeight.Bold,
                     color = if (isSystemInDarkTheme()) Color.Black else Color.White
                 )
+            }
+        }
+    }
+}
+
+@Composable
+fun TrackingHeaderBanner(
+    activeTasksCount: Int,
+    activeTasksTotalValue: Double,
+    warrantiesCount: Int,
+    archiveCount: Int
+) {
+    val gradientBrush = Brush.linearGradient(
+        colors = listOf(
+            TealPrimary,
+            DarkTeal,
+            Color(0xFF0F3A40)
+        )
+    )
+
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = DarkTeal,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.15f)),
+        shadowElevation = 4.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .padding(top = 12.dp, bottom = 4.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .background(gradientBrush)
+                .padding(20.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = "SMART TRACKING & PROTECTION",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MintAccent,
+                            letterSpacing = 1.2.sp
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "$" + String.format(Locale.US, "%.2f", activeTasksTotalValue),
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White
+                        )
+                        Text(
+                            text = "Total value in active return window",
+                            fontSize = 12.sp,
+                            color = Color.White.copy(alpha = 0.75f)
+                        )
+                    }
+
+                    Surface(
+                        color = Color.White.copy(alpha = 0.15f),
+                        shape = CircleShape,
+                        border = BorderStroke(1.dp, MintAccent.copy(alpha = 0.4f)),
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text("📊", fontSize = 22.sp)
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        color = Color.White.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text("⏱️", fontSize = 12.sp)
+                            Text(
+                                text = "$activeTasksCount Returns",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
+                    }
+
+                    Surface(
+                        color = Color.White.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text("🛡️", fontSize = 12.sp)
+                            Text(
+                                text = "$warrantiesCount Active",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
+                    }
+
+                    Surface(
+                        color = Color.White.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text("📦", fontSize = 12.sp)
+                            Text(
+                                text = "$archiveCount Archive",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
+                    }
+                }
             }
         }
     }

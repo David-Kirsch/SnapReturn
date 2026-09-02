@@ -3,6 +3,7 @@ package com.davidkirsch.snapreturn.presentation.ui.components
 import androidx.compose.animation.*
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -468,10 +469,13 @@ fun TaskListItem(
     onTaskClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val cardShape = RoundedCornerShape(16.dp)
+    val cardShape = RoundedCornerShape(20.dp)
     val isLocked = task.isLocked
     val context = LocalContext.current
     val merchantLogo = remember(task.merchantName) { MerchantUtils.getMerchantLogo(context, task.merchantName) }
+    val imgColorFilter = remember(isLocked) {
+        if (isLocked) androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0f) }) else null
+    }
 
     Surface(
         onClick = onTaskClick,
@@ -479,15 +483,16 @@ fun TaskListItem(
         color = if (isLocked) {
             if (isSystemInDarkTheme()) Color.DarkGray.copy(alpha = 0.2f) else Color(0xFFF3F4F6)
         } else MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)),
-        shadowElevation = if (isLocked) 0.dp else 1.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
+        shadowElevation = if (isLocked) 0.dp else 2.dp,
         modifier = modifier.fillMaxWidth()
     ) {
         Box(contentAlignment = Alignment.Center) {
             Column(
                 modifier = Modifier
-                    .padding(16.dp)
-                    .alpha(if (isLocked) 0.5f else 1.0f)
+                    .padding(18.dp)
+                    .alpha(if (isLocked) 0.6f else 1.0f),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 if (task.merchantName != null) {
                     Row(
@@ -497,16 +502,19 @@ fun TaskListItem(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (task.merchantFaviconUrl != null) {
-                                AsyncImage(
-                                    model = task.merchantFaviconUrl,
-                                    contentDescription = task.merchantName,
-                                    modifier = Modifier
-                                        .size(24.dp)
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .background(if (isSystemInDarkTheme()) Color.White.copy(alpha = 0.1f) else Color.Black.copy(alpha = 0.05f)),
-                                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                                    colorFilter = if (isLocked) androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0f) }) else null
-                                )
+                                Surface(
+                                    modifier = Modifier.size(24.dp),
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = if (isSystemInDarkTheme()) Color.White.copy(alpha = 0.1f) else Color.Black.copy(alpha = 0.05f)
+                                ) {
+                                    AsyncImage(
+                                        model = task.merchantFaviconUrl,
+                                        contentDescription = task.merchantName,
+                                        modifier = Modifier.fillMaxSize().padding(3.dp),
+                                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                                        colorFilter = imgColorFilter
+                                    )
+                                }
                             } else if (merchantLogo != null) {
                                 Image(
                                     painter = painterResource(id = merchantLogo),
@@ -515,19 +523,19 @@ fun TaskListItem(
                                         .height(20.dp)
                                         .widthIn(max = 60.dp),
                                     contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                                    colorFilter = if (isLocked) androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0f) }) else null
+                                    colorFilter = imgColorFilter
                                 )
                             } else {
                                 Surface(
-                                    color = if (isLocked) Color.LightGray.copy(alpha = 0.2f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                                    shape = RoundedCornerShape(4.dp)
+                                    color = if (isLocked) Color.LightGray.copy(alpha = 0.2f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                    shape = RoundedCornerShape(6.dp)
                                 ) {
                                     Text(
                                         text = task.merchantName,
                                         fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.ExtraBold,
                                         color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                     )
                                 }
                             }
@@ -536,7 +544,7 @@ fun TaskListItem(
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
                                     text = task.merchantName,
-                                    fontSize = 14.sp,
+                                    fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.onSurface
                                 )
@@ -546,12 +554,13 @@ fun TaskListItem(
                         // Price Drop Indicator
                         if (!isLocked && task.isProTier && task.lastAlertedPrice != null && task.lastAlertedPrice < task.unitPrice && task.isReturnWindowActive) {
                             Surface(
-                                color = Color(0xFF0D9488).copy(alpha = 0.1f),
-                                shape = RoundedCornerShape(4.dp)
+                                color = Color(0xFF0D9488).copy(alpha = 0.12f),
+                                border = BorderStroke(1.dp, Color(0xFF0D9488).copy(alpha = 0.25f)),
+                                shape = RoundedCornerShape(6.dp)
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
                                 ) {
                                     Text("💰", fontSize = 10.sp)
                                     Spacer(modifier = Modifier.width(4.dp))
@@ -565,27 +574,63 @@ fun TaskListItem(
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
                 }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    if (!task.stockImageUrl.isNullOrBlank()) {
-                        AsyncImage(
-                            model = task.stockImageUrl,
-                            contentDescription = null,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(Color.White),
-                            contentScale = androidx.compose.ui.layout.ContentScale.Fit
-                        )
+                    Surface(
+                        modifier = Modifier.size(52.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+                    ) {
+                        Box(
+                            modifier = Modifier.fillMaxSize().padding(4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (!task.stockImageUrl.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = task.stockImageUrl,
+                                    contentDescription = task.title,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(RoundedCornerShape(8.dp)),
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                                    colorFilter = imgColorFilter
+                                )
+                            } else if (task.merchantFaviconUrl != null) {
+                                AsyncImage(
+                                    model = task.merchantFaviconUrl,
+                                    contentDescription = task.merchantName,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(RoundedCornerShape(8.dp)),
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                                    colorFilter = imgColorFilter
+                                )
+                            } else if (merchantLogo != null) {
+                                Image(
+                                    painter = painterResource(id = merchantLogo),
+                                    contentDescription = task.merchantName,
+                                    modifier = Modifier.fillMaxSize().padding(4.dp),
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                                    colorFilter = imgColorFilter
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = task.icon,
+                                    contentDescription = task.title,
+                                    tint = if (isLocked) Color.Gray else MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                        }
                     }
-                    
-                    Column(modifier = Modifier.weight(1f)) {
+
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -600,57 +645,87 @@ fun TaskListItem(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false)
                             )
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = task.amount,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.primary,
-                                style = MaterialTheme.typography.titleMedium
+                                fontSize = 17.sp
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(2.dp))
-
-                        val deadlineText = if (isLocked) "Item Locked" else if (task.deadlineDate != null) {
-                            "${task.status} (${task.deadlineDate})"
-                        } else {
-                            task.status
+                        val badgeBg = when {
+                            isLocked -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                            task.status == "Returned" -> Color(0xFF00B259).copy(alpha = 0.12f)
+                            task.isOverdue -> Color(0xFFE11D48).copy(alpha = 0.12f)
+                            else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                        }
+                        val badgeBorder = when {
+                            isLocked -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+                            task.status == "Returned" -> Color(0xFF00B259).copy(alpha = 0.25f)
+                            task.isOverdue -> Color(0xFFE11D48).copy(alpha = 0.25f)
+                            else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                        }
+                        val badgeTextColor = when {
+                            isLocked -> Color.Gray
+                            task.status == "Returned" -> Color(0xFF00B259)
+                            task.isOverdue -> Color(0xFFE11D48)
+                            else -> MaterialTheme.colorScheme.primary
+                        }
+                        val badgeText = when {
+                            isLocked -> "🔒 Item Locked"
+                            task.status == "Returned" -> if (task.deadlineDate != null) "✓ Returned (${task.deadlineDate})" else "✓ Returned"
+                            task.isOverdue -> if (task.deadlineDate != null) "⚡ ${task.status} (${task.deadlineDate})" else "⚡ ${task.status}"
+                            else -> if (task.deadlineDate != null) "⏱️ ${task.status} (${task.deadlineDate})" else "⏱️ ${task.status}"
                         }
 
-                        Text(
-                            text = deadlineText,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = if (isLocked) Color.Gray else if (task.isOverdue) Color(0xFFE11D48) else if (task.status == "Returned") Color(
-                                0xFF00B259
-                            ) else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Surface(
+                            color = badgeBg,
+                            border = BorderStroke(1.dp, badgeBorder),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                text = badgeText,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = badgeTextColor,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
                     }
                 }
 
                 if (task.hasWarranty && task.warrantyStatus != null) {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                    Surface(
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.06f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                        shape = RoundedCornerShape(8.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("🛡️", fontSize = 12.sp)
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = if (isLocked) "Premium required for warranty tracking" else task.warrantyStatus,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isLocked) Color.Gray else if (task.warrantyStatus.startsWith("Active")) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        
-                        if (!isLocked && task.warrantyDate != null) {
-                            Text(
-                                text = "(${task.warrantyDate})",
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("🛡️", fontSize = 11.sp)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (isLocked) "Premium required for warranty tracking" else task.warrantyStatus,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            
+                            if (!isLocked && task.warrantyDate != null) {
+                                Text(
+                                    text = "(${task.warrantyDate})",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
@@ -662,9 +737,11 @@ fun TaskListItem(
                     contentDescription = null,
                     modifier = Modifier
                         .size(96.dp)
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 16.dp)
                         .rotate(-15f)
                         .alpha(0.08f),
-                    tint = Color.Black
+                    tint = MaterialTheme.colorScheme.onSurface
                 )
             }
         }
