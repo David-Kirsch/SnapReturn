@@ -78,6 +78,7 @@ fun HomeScreen(
     viewModel: EmptyStateViewModel,
     settingsViewModel: SettingsViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
     wishlistViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.WishlistViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
+    storePoliciesViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.StorePoliciesViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
     onNavigateToEmailAuth: () -> Unit = {},
     onNavigateToReportIssue: () -> Unit = {},
     onNavigateToHelpFAQ: () -> Unit = {},
@@ -159,6 +160,17 @@ fun HomeScreen(
     }
     val wishlistNavItem = remember {
         NavigationItem("wishlist", "Wishlist", Icons.Filled.FavoriteBorder, "Wishlist")
+    }
+
+    val navigateToStorePolicies: (String?) -> Unit = { storeQuery ->
+        if (!hasStorePolicyAccess) {
+            showRegwall = true
+        } else {
+            storePoliciesViewModel.onSearchQueryChanged(storeQuery ?: "")
+            viewModel.updateSelectedNavItem(
+                NavigationItem("stores", "Store Policies", Icons.Default.Storefront, "Store Policies")
+            )
+        }
     }
 
     val calendarPermissionLauncher = rememberLauncherForActivityResult(
@@ -413,6 +425,7 @@ fun HomeScreen(
                     }
                     tab == "stores" -> {
                         StorePoliciesScreen(
+                            viewModel = storePoliciesViewModel,
                             onScanReceiptForStore = { storeName ->
                                 viewModel.updateSelectedNavItem(scanNavItem)
                             },
@@ -489,13 +502,7 @@ fun HomeScreen(
                             item {
                                 QuickActionsHomeRow(
                                     onScanClick = navigateToScan,
-                                    onStorePoliciesClick = {
-                                        if (hasStorePolicyAccess) {
-                                            viewModel.updateSelectedNavItem(NavigationItem("stores", "Policies", Icons.Default.Storefront, "Policies"))
-                                        } else {
-                                            showRegwall = true
-                                        }
-                                    }
+                                    onStorePoliciesClick = { navigateToStorePolicies(null) }
                                 )
                             }
 
@@ -505,13 +512,7 @@ fun HomeScreen(
                                 item {
                                     EmptyStateContent(
                                         onScanReceiptClick = navigateToScan,
-                                        onExplorePoliciesClick = {
-                                            if (hasStorePolicyAccess) {
-                                                viewModel.updateSelectedNavItem(NavigationItem("stores", "Policies", Icons.Default.Storefront, "Policies"))
-                                            } else {
-                                                showRegwall = true
-                                            }
-                                        }
+                                        onExplorePoliciesClick = { navigateToStorePolicies(null) }
                                     )
                                 }
                             } else if (activeTasks.isEmpty()) {
@@ -577,12 +578,8 @@ fun HomeScreen(
 
                                 item {
                                     RetailerPolicyQuickLookupCard(
-                                        onExploreStorePolicies = {
-                                            if (hasStorePolicyAccess) {
-                                                viewModel.updateSelectedNavItem(NavigationItem("stores", "Policies", Icons.Default.Storefront, "Policies"))
-                                            } else {
-                                                showRegwall = true
-                                            }
+                                        onExploreStorePolicies = { storeQuery ->
+                                            navigateToStorePolicies(storeQuery)
                                         }
                                     )
                                 }
@@ -1312,11 +1309,11 @@ fun PriceProtectionRadarCard(
 
 @Composable
 fun RetailerPolicyQuickLookupCard(
-    onExploreStorePolicies: () -> Unit,
+    onExploreStorePolicies: (String?) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Card(
-        onClick = onExploreStorePolicies,
+        onClick = { onExploreStorePolicies(null) },
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)),
@@ -1384,9 +1381,10 @@ fun RetailerPolicyQuickLookupCard(
                 )
                 items(popularStores) { (store, window) ->
                     Surface(
+                        onClick = { onExploreStorePolicies(store) },
                         shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.06f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
