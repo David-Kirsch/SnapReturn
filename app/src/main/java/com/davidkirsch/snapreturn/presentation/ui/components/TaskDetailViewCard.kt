@@ -3,7 +3,6 @@ package com.davidkirsch.snapreturn.presentation.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -17,14 +16,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -33,6 +32,7 @@ import coil.compose.AsyncImage
 import com.davidkirsch.snapreturn.domain.model.*
 import com.davidkirsch.snapreturn.presentation.ui.utils.MerchantUtils
 import com.davidkirsch.snapreturn.presentation.utils.BarcodeManager
+import com.davidkirsch.snapreturn.presentation.utils.ShareHelper
 import com.davidkirsch.snapreturn.ui.theme.*
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -60,9 +60,20 @@ fun TaskDetailViewCard(
         }
     }
 
+    val hasBarcode = !task.barcodeValue.isNullOrBlank() && barcodeBitmap != null
+    val hasReceipt = !task.imageUri.isNullOrBlank()
+
     var showFullImage by remember { mutableStateOf(false) }
     var showFullStockImage by remember { mutableStateOf(false) }
     var showFullBarcode by remember { mutableStateOf(false) }
+
+    val gradientBrush = Brush.linearGradient(
+        colors = listOf(
+            TealPrimary,
+            DarkTeal,
+            Color(0xFF0F3A40)
+        )
+    )
 
     Column(
         modifier = Modifier
@@ -72,48 +83,166 @@ fun TaskDetailViewCard(
     ) {
         Spacer(modifier = Modifier.height(4.dp))
 
-        // 0. HERO PRODUCT SHOWCASE (If product image exists)
-        if (task.stockImageUrl.isNotBlank()) {
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = Color.White,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
-                shadowElevation = 2.dp,
+        // 1. LIQUIDGLASS HERO HEADER SHOWCASE CARD
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = DarkTeal,
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.15f)),
+            shadowElevation = 4.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(220.dp)
-                    .clickable { showFullStockImage = true }
+                    .background(gradientBrush)
+                    .padding(20.dp)
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    AsyncImage(
-                        model = task.stockImageUrl,
-                        contentDescription = task.itemName,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(16.dp),
-                        contentScale = ContentScale.Fit
-                    )
-                    Surface(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(12.dp),
-                        shape = RoundedCornerShape(8.dp),
-                        color = Color.Black.copy(alpha = 0.65f)
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (!task.merchantFaviconUrl.isNullOrBlank()) {
+                                Surface(
+                                    modifier = Modifier.size(28.dp),
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = Color.White.copy(alpha = 0.15f)
+                                ) {
+                                    AsyncImage(
+                                        model = task.merchantFaviconUrl,
+                                        contentDescription = task.merchantName,
+                                        modifier = Modifier.fillMaxSize().padding(3.dp),
+                                        contentScale = ContentScale.Fit
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                            } else if (merchantLogo != null) {
+                                Image(
+                                    painter = painterResource(id = merchantLogo),
+                                    contentDescription = task.merchantName,
+                                    modifier = Modifier.height(22.dp).widthIn(max = 70.dp),
+                                    contentScale = ContentScale.Fit
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                            }
+                            Text(
+                                text = task.merchantName.uppercase(),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MintAccent,
+                                letterSpacing = 1.sp
+                            )
+                        }
+
+                        val daysUntil = ChronoUnit.DAYS.between(today, task.returnDeadlineDate)
+                        val (badgeBg, badgeBorder, badgeTextColor, badgeText) = when {
+                            task.isReturned -> Quadruple(
+                                Color(0xFF00B259).copy(alpha = 0.25f),
+                                Color(0xFF00B259),
+                                Color.White,
+                                "✓ Returned"
+                            )
+                            daysUntil < 0 -> Quadruple(
+                                Color.White.copy(alpha = 0.12f),
+                                Color.White.copy(alpha = 0.25f),
+                                Color.White.copy(alpha = 0.8f),
+                                "Window Expired"
+                            )
+                            daysUntil == 0L -> Quadruple(
+                                Color(0xFFE11D48).copy(alpha = 0.3f),
+                                Color(0xFFE11D48),
+                                Color.White,
+                                "⚡ Due Today"
+                            )
+                            daysUntil <= 3 -> Quadruple(
+                                Color(0xFFE11D48).copy(alpha = 0.3f),
+                                Color(0xFFE11D48),
+                                Color.White,
+                                "⚡ Return in $daysUntil Days"
+                            )
+                            else -> Quadruple(
+                                Color.White.copy(alpha = 0.15f),
+                                MintAccent.copy(alpha = 0.5f),
+                                MintAccent,
+                                "⏱️ Return in $daysUntil Days"
+                            )
+                        }
+
+                        Surface(
+                            color = badgeBg,
+                            border = BorderStroke(1.dp, badgeBorder),
+                            shape = RoundedCornerShape(8.dp)
                         ) {
-                            Icon(Icons.Default.ZoomIn, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
-                            Text("Tap to enlarge", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = badgeText,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = badgeTextColor,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        if (task.stockImageUrl.isNotBlank()) {
+                            Surface(
+                                modifier = Modifier.size(80.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                color = Color.White,
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.3f)),
+                                shadowElevation = 2.dp
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clickable { showFullStockImage = true },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    AsyncImage(
+                                        model = task.stockImageUrl,
+                                        contentDescription = task.itemName,
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(6.dp),
+                                        contentScale = ContentScale.Fit
+                                    )
+                                }
+                            }
+                        }
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = task.itemName,
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "$" + String.format(Locale.US, "%.2f", task.totalPrice),
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MintAccent
+                            )
+                            Text(
+                                text = "Purchased ${task.purchaseDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}",
+                                fontSize = 12.sp,
+                                color = Color.White.copy(alpha = 0.7f)
+                            )
                         }
                     }
                 }
             }
         }
 
-        // PRICE DROP BANNER
+        // PRICE DROP BANNER (If Active)
         val isProTier = subscriptionTier == SubscriptionTier.PRO
         val activePriceDrop = if (isProTier) {
             priceDropInfo ?: if (task.lastAlertedPrice != null && task.lastAlertedPrice < task.unitPrice) {
@@ -148,135 +277,66 @@ fun TaskDetailViewCard(
             )
         }
 
-        // 1. ITEM HEADER SUMMARY CARD
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
-            shadowElevation = 2.dp,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+        // 2. QUICK ACTIONS TOOLBAR ("Nice looking buttons for Barcode & Receipt")
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                text = "⚡ QUICK ACTIONS",
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.primary,
+                fontSize = 11.sp,
+                letterSpacing = 1.sp
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (!task.merchantFaviconUrl.isNullOrBlank()) {
-                            Surface(
-                                modifier = Modifier.size(26.dp),
-                                shape = RoundedCornerShape(6.dp),
-                                color = if (isSystemInDarkTheme()) Color.White.copy(alpha = 0.1f) else Color.Black.copy(alpha = 0.05f)
-                            ) {
-                                AsyncImage(
-                                    model = task.merchantFaviconUrl,
-                                    contentDescription = task.merchantName,
-                                    modifier = Modifier.fillMaxSize().padding(3.dp),
-                                    contentScale = ContentScale.Fit
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                        } else if (merchantLogo != null) {
-                            Image(
-                                painter = painterResource(id = merchantLogo),
-                                contentDescription = task.merchantName,
-                                modifier = Modifier.height(22.dp).widthIn(max = 70.dp),
-                                contentScale = ContentScale.Fit
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                        }
-                        Text(
-                            text = task.merchantName,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-
-                    Text(
-                        text = "$" + String.format(Locale.US, "%.2f", task.totalPrice),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontSize = 22.sp
-                    )
-                }
-
-                Text(
-                    text = task.itemName,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
-                    color = MaterialTheme.colorScheme.onSurface
+                QuickActionButton(
+                    icon = Icons.Default.Receipt,
+                    title = "Scan Barcode",
+                    subtitle = if (hasBarcode) (task.barcodeValue ?: "Register Ready") else "No Barcode",
+                    enabled = hasBarcode,
+                    onClick = { showFullBarcode = true },
+                    modifier = Modifier.weight(1f)
                 )
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Purchased ${task.purchaseDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                QuickActionButton(
+                    icon = Icons.AutoMirrored.Filled.ReceiptLong,
+                    title = "View Receipt",
+                    subtitle = if (hasReceipt) "Proof Image" else "No Receipt",
+                    enabled = hasReceipt,
+                    onClick = { showFullImage = true },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (task.hasWarranty) {
+                    QuickActionButton(
+                        icon = Icons.Default.Security,
+                        title = "Warranty",
+                        subtitle = "Passport",
+                        enabled = true,
+                        onClick = { onViewWarranty(task) },
+                        modifier = Modifier.weight(1f)
                     )
-
-                    val daysUntil = ChronoUnit.DAYS.between(today, task.returnDeadlineDate)
-                    val (badgeBg, badgeBorder, badgeTextColor, badgeText) = when {
-                        task.isReturned -> Quadruple(
-                            Color(0xFF00B259).copy(alpha = 0.12f),
-                            Color(0xFF00B259).copy(alpha = 0.25f),
-                            Color(0xFF00B259),
-                            "✓ Returned"
-                        )
-                        daysUntil < 0 -> Quadruple(
-                            Color.Gray.copy(alpha = 0.12f),
-                            Color.Gray.copy(alpha = 0.25f),
-                            Color.Gray,
-                            "Window Expired"
-                        )
-                        daysUntil == 0L -> Quadruple(
-                            Color(0xFFE11D48).copy(alpha = 0.12f),
-                            Color(0xFFE11D48).copy(alpha = 0.25f),
-                            Color(0xFFE11D48),
-                            "⚡ Due Today"
-                        )
-                        daysUntil <= 3 -> Quadruple(
-                            Color(0xFFE11D48).copy(alpha = 0.12f),
-                            Color(0xFFE11D48).copy(alpha = 0.25f),
-                            Color(0xFFE11D48),
-                            "⚡ Return in $daysUntil Days"
-                        )
-                        else -> Quadruple(
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
-                            MaterialTheme.colorScheme.primary,
-                            "⏱️ Return in $daysUntil Days"
-                        )
-                    }
-
-                    Surface(
-                        color = badgeBg,
-                        border = BorderStroke(1.dp, badgeBorder),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Text(
-                            text = badgeText,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = badgeTextColor,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
-                    }
                 }
+
+                QuickActionButton(
+                    icon = Icons.Default.Share,
+                    title = "Share Proof",
+                    subtitle = "Export PDF",
+                    enabled = true,
+                    onClick = { ShareHelper.shareProofOfPurchase(context, task) },
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
 
-        // 2. SMART COVERAGE ADVISOR CARD
+        // 3. SMART COVERAGE ADVISOR CARD
         Surface(
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surface,
@@ -396,106 +456,6 @@ fun TaskDetailViewCard(
                         Icon(Icons.Default.Security, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Open Warranty Passport", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                    }
-                }
-            }
-        }
-
-        // 3. PROOF OF PURCHASE CARD (Receipt & Barcode)
-        if (task.imageUri != null || barcodeBitmap != null) {
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
-                shadowElevation = 2.dp,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Text(
-                        text = "🧾 PROOF OF PURCHASE",
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontSize = 11.sp,
-                        letterSpacing = 0.8.sp
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        task.imageUri?.let { uri ->
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(110.dp)
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(MaterialTheme.colorScheme.background)
-                                    .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
-                                    .clickable { showFullImage = true }
-                            ) {
-                                AsyncImage(
-                                    model = uri,
-                                    contentDescription = "Receipt",
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Crop
-                                )
-                                Surface(
-                                    modifier = Modifier
-                                        .align(Alignment.BottomEnd)
-                                        .padding(8.dp),
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = Color.Black.copy(alpha = 0.65f)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Icon(Icons.Default.ZoomIn, contentDescription = null, tint = Color.White, modifier = Modifier.size(12.dp))
-                                        Text("Receipt", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                            }
-                        }
-
-                        barcodeBitmap?.let { bitmap ->
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(110.dp)
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(Color.White)
-                                    .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
-                                    .clickable { showFullBarcode = true }
-                                    .padding(10.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Image(
-                                    bitmap = bitmap.asImageBitmap(),
-                                    contentDescription = "Barcode",
-                                    modifier = Modifier.fillMaxWidth().height(44.dp),
-                                    contentScale = ContentScale.FillBounds,
-                                    filterQuality = FilterQuality.None
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = task.barcodeValue ?: "",
-                                    fontSize = 10.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.Black
-                                )
-                                Text(
-                                    text = "Tap to expand barcode",
-                                    fontSize = 9.sp,
-                                    color = Color.Gray
-                                )
-                            }
-                        }
                     }
                 }
             }
@@ -626,6 +586,66 @@ fun TaskDetailViewCard(
     }
 }
 
+@Composable
+fun QuickActionButton(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = { if (enabled) onClick() },
+        enabled = enabled,
+        shape = RoundedCornerShape(18.dp),
+        color = if (enabled) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
+        border = BorderStroke(
+            1.dp,
+            if (enabled) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)
+        ),
+        shadowElevation = if (enabled) 2.dp else 0.dp,
+        modifier = modifier
+    ) {
+        Row(
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = if (enabled) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Gray.copy(alpha = 0.1f),
+                modifier = Modifier.size(42.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = title,
+                        tint = if (enabled) MaterialTheme.colorScheme.primary else Color.Gray,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (enabled) MaterialTheme.colorScheme.onSurface else Color.Gray
+                )
+                Text(
+                    text = subtitle,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
 private data class Quadruple<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 
 @Composable
@@ -730,7 +750,7 @@ fun PriceDropBanner(
                             Text(
                                 text = "$${
                                     String.format(
-                                        java.util.Locale.US,
+                                        Locale.US,
                                         "%.2f",
                                         listing.price
                                     )
