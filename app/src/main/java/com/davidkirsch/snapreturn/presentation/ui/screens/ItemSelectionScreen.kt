@@ -48,7 +48,7 @@ fun ItemSelectionScreen(
     var dateAdjusted by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
 
-    val MAX_ACTIVE_ITEMS = 20
+    val MAX_ACTIVE_ITEMS = 10
     val willExceedLimit = currentActiveCount + selectedIndices.size > MAX_ACTIVE_ITEMS
     val showDateWarning = !receipt.isPurchaseDateFound && !dateAdjusted
 

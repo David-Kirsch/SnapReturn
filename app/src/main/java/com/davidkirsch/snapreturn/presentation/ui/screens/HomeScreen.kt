@@ -488,14 +488,6 @@ fun HomeScreen(
                                     ) {
                                         val daysUntilNext = activeTasks.minOfOrNull { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate).toInt() }
 
-                                        if (!isSubscribed) {
-                                            FreeTierUsageCard(
-                                                trackedItem = tasks.firstOrNull(),
-                                                onUpgradeClick = { showLimitPaywall = true },
-                                                onScanClick = navigateToScan
-                                            )
-                                        }
-
                                         FinancialSummaryHero(
                                             pendingValue = activeTasks.sumOf { it.totalPrice },
                                             lifetimeRecovered = lifetimeRecovered,
@@ -504,6 +496,14 @@ fun HomeScreen(
                                             daysUntilNext = daysUntilNext,
                                             remindersDaysBefore = maxOf(3, remindersDaysBefore)
                                         )
+
+                                        if (!isSubscribed) {
+                                            FreeTierUsageCard(
+                                                trackedItem = tasks.firstOrNull(),
+                                                onUpgradeClick = { showLimitPaywall = true },
+                                                onScanClick = navigateToScan
+                                            )
+                                        }
 
 //                                        DashboardQuickActions(
 //                                            onManualClick = {

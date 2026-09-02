@@ -185,7 +185,8 @@ fun ScanScreen(
             is ScanState.Idle, is ScanState.CameraReady -> {
                 ScanChoiceScreen(
                     onCameraClick = launchScanner,
-                    onGalleryClick = launchGallery
+                    onGalleryClick = launchGallery,
+                    activeReturnItemsCount = activeReturnItemsCount
                 )
             }
             is ScanState.SelectItems -> {
@@ -195,10 +196,10 @@ fun ScanScreen(
                         if (!isSubscribed && tasks.isNotEmpty()) {
                             // If free user already has 1+ items, block and show paywall
                             showLimitReachedPaywall = true
-                        } else if (activeReturnItemsCount + selectedItems.size > 20) {
+                        } else if (activeReturnItemsCount + selectedItems.size > 10) {
                             // This case should be handled by button disabling in ItemSelectionScreen,
                             // but we check again here for safety.
-                            viewModel.setError("Limit Reached: You can only track 20 active items.")
+                            viewModel.setError("Limit Reached: You can only track 10 active items.")
                         } else {
                             viewModel.confirmItemSelection(selectedItems, merchantName, purchaseDate)
                         }
@@ -248,8 +249,10 @@ fun ScanScreen(
 @Composable
 fun ScanChoiceScreen(
     onCameraClick: () -> Unit,
-    onGalleryClick: () -> Unit
+    onGalleryClick: () -> Unit,
+    activeReturnItemsCount: Int
 ) {
+    val hitLimit = activeReturnItemsCount > 9
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -258,14 +261,14 @@ fun ScanChoiceScreen(
         verticalArrangement = Arrangement.Center
     ) {
         Text(
-            text = "Capture Receipt",
+            text = if (hitLimit) "Limit Reached" else "Capture Receipt",
             fontSize = 24.sp,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
+            color = if (hitLimit) Color.Red else MaterialTheme.colorScheme.primary,
             textAlign = TextAlign.Center
         )
         Text(
-            text = "Choose a method to scan your receipt and track your return deadline.",
+            text = if (hitLimit) "You can only track 10 active items." else "Choose a method to scan your receipt and track your return deadline.",
             fontSize = 14.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -280,16 +283,16 @@ fun ScanChoiceScreen(
                 title = "Camera",
                 subtitle = "Auto-Scan",
                 icon = Icons.Default.CameraAlt,
-                onClick = onCameraClick,
+                onClick = if (hitLimit) ({}) else onCameraClick,
                 modifier = Modifier.weight(1f),
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = Color.Black
+                containerColor = if (hitLimit) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.primary,
+                contentColor = if (hitLimit) MaterialTheme.colorScheme.onSurface else Color.Black
             )
             ScanOptionCard(
                 title = "Gallery",
                 subtitle = "Upload Image",
                 icon = Icons.Default.PhotoLibrary,
-                onClick = onGalleryClick,
+                onClick = if (hitLimit) ({}) else onGalleryClick,
                 modifier = Modifier.weight(1f),
                 containerColor = MaterialTheme.colorScheme.surface,
                 contentColor = MaterialTheme.colorScheme.onSurface
