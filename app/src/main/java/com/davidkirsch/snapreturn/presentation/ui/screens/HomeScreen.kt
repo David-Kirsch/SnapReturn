@@ -51,6 +51,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -61,6 +63,7 @@ import com.davidkirsch.snapreturn.presentation.ui.components.*
 import com.davidkirsch.snapreturn.presentation.ui.utils.MerchantUtils
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.EmptyStateViewModel
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.SettingsViewModel
+import com.davidkirsch.snapreturn.presentation.utils.BarcodeManager
 import com.davidkirsch.snapreturn.presentation.utils.horizontalFadingEdges
 import com.davidkirsch.snapreturn.presentation.utils.horizontalScrollbar
 import com.davidkirsch.snapreturn.ui.theme.*
@@ -548,6 +551,7 @@ fun HomeScreen(
                                         remindersDaysBefore = lastChanceWindow,
                                         isLocked = isLocked,
                                         subscriptionTier = subscriptionTier,
+                                        barcodeManager = viewModel.barcodeManager,
                                         onViewDetails = {
                                             if (isLocked) showLimitPaywall = true
                                             else viewModel.selectTaskForView(item)
@@ -1166,7 +1170,7 @@ fun FinancialSummaryHero(
                 if (daysUntilNext != null) {
                     val isUrgent = daysUntilNext <= remindersDaysBefore
                     Surface(
-                        color = if (isUrgent) Color(0xFFE11D48).copy(alpha = 0.25f) else Color.White.copy(alpha = 0.12f),
+                        color = Color.White.copy(alpha = 0.12f),
                         border = BorderStroke(1.dp, if (isUrgent) Color(0xFFF43F5E).copy(alpha = 0.5f) else Color.White.copy(alpha = 0.2f)),
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -1562,6 +1566,7 @@ fun SpotlightUrgentCard(
     remindersDaysBefore: Int,
     isLocked: Boolean,
     subscriptionTier: com.davidkirsch.snapreturn.domain.model.SubscriptionTier,
+    barcodeManager: BarcodeManager,
     onViewDetails: () -> Unit,
     onMarkReturned: () -> Unit,
     modifier: Modifier = Modifier
@@ -1593,8 +1598,32 @@ fun SpotlightUrgentCard(
         }
     }
 
+    val barcodeBitmap = remember(task.barcodeValue, task.barcodeFormat) {
+        task.barcodeValue?.takeIf { it.isNotBlank() }?.let { value ->
+            barcodeManager.generateCleanBarcode(value, task.barcodeFormat)
+        }
+    }
+
+    val hasBarcode = !task.barcodeValue.isNullOrBlank() && barcodeBitmap != null
+    val hasReceipt = !task.imageUri.isNullOrBlank()
+
+    var showFullBarcodeDialog by remember { mutableStateOf(false) }
+    var showFullReceiptDialog by remember { mutableStateOf(false) }
+
     val imgColorFilter = remember(isLocked) {
         if (isLocked) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) else null
+    }
+
+    val primaryButtonText = if (isLocked) {
+        if (hasBarcode) "Unlock Barcode" else if (hasReceipt) "Unlock Receipt" else "Unlock Details"
+    } else {
+        if (hasBarcode) "View Barcode" else if (hasReceipt) "View Receipt" else "View Details"
+    }
+
+    val primaryButtonIcon = if (isLocked) {
+        Icons.Default.Lock
+    } else {
+        if (hasBarcode) Icons.Default.Receipt else if (hasReceipt) Icons.AutoMirrored.Filled.ReceiptLong else Icons.Default.Info
     }
 
     Card(
@@ -1610,7 +1639,9 @@ fun SpotlightUrgentCard(
             else Color(0xFFF43F5E).copy(alpha = 0.35f)
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = if (isLocked) 0.dp else 2.dp),
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable { onViewDetails() }
     ) {
         Box(contentAlignment = Alignment.Center) {
             if (isLocked) {
@@ -1748,7 +1779,19 @@ fun SpotlightUrgentCard(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Button(
-                        onClick = onViewDetails,
+                        onClick = {
+                            if (isLocked) {
+                                onViewDetails()
+                            } else {
+                                if (hasBarcode) {
+                                    showFullBarcodeDialog = true
+                                } else if (hasReceipt) {
+                                    showFullReceiptDialog = true
+                                } else {
+                                    onViewDetails()
+                                }
+                            }
+                        },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (isLocked) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.primary,
                             contentColor = if (isLocked) MaterialTheme.colorScheme.onSurfaceVariant else if (isSystemInDarkTheme()) Color.Black else Color.White
@@ -1757,13 +1800,13 @@ fun SpotlightUrgentCard(
                         modifier = Modifier.weight(1f).height(42.dp)
                     ) {
                         Icon(
-                            imageVector = if (isLocked) Icons.Default.Lock else Icons.Default.Receipt,
+                            imageVector = primaryButtonIcon,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            if (isLocked) "Unlock Barcode" else "View Barcode",
+                            text = primaryButtonText,
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp
                         )
@@ -1789,6 +1832,51 @@ fun SpotlightUrgentCard(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Mark Returned", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     }
+                }
+            }
+        }
+    }
+
+    // Full Barcode Viewer Dialog
+    if (showFullBarcodeDialog && barcodeBitmap != null && task.barcodeValue != null) {
+        BarcodeViewerDialog(
+            barcodeBitmap = barcodeBitmap,
+            barcodeValue = task.barcodeValue,
+            onDismiss = { showFullBarcodeDialog = false }
+        )
+    }
+
+    // Full Receipt Image Dialog
+    if (showFullReceiptDialog && !task.imageUri.isNullOrBlank()) {
+        Dialog(
+            onDismissRequest = { showFullReceiptDialog = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.92f)),
+                contentAlignment = Alignment.Center
+            ) {
+                ZoomableImage(
+                    model = task.imageUri,
+                    contentDescription = "Full Receipt",
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(16.dp)
+                )
+                IconButton(
+                    onClick = { showFullReceiptDialog = false },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(16.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close",
+                        tint = Color.White,
+                        modifier = Modifier.size(32.dp)
+                    )
                 }
             }
         }
