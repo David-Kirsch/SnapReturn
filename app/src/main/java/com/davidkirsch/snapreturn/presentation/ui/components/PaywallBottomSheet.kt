@@ -347,7 +347,7 @@ fun PaywallContent(
         Spacer(modifier = Modifier.height(12.dp))
 
         Text(
-            text = "Subscription automatically renews. Cancel anytime in Google Play.\n*Up to 20 active return items monitored simultaneously",
+            text = "Subscription automatically renews. Cancel anytime in Google Play.\n*Up to 10 active return items monitored simultaneously",
             fontSize = 11.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center

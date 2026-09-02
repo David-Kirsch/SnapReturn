@@ -184,6 +184,52 @@ fun EmailAuthScreen(
                 shape = RoundedCornerShape(12.dp)
             )
 
+            if (!isSignUp && !isLinking) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(
+                        onClick = { viewModel.sendPasswordReset(email) },
+                        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp)
+                    ) {
+                        Text(
+                            text = "Forgot Password?",
+                            color = DarkTeal,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+            }
+
+            if (uiState.resetSentMessage != null) {
+                Surface(
+                    color = DarkTeal.copy(alpha = 0.1f),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = DarkTeal,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Text(
+                            text = uiState.resetSentMessage ?: "",
+                            fontSize = 13.sp,
+                            color = DarkTeal,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                }
+            }
+
             if (uiState.error != null) {
                 Text(
                     text = uiState.error ?: "",

@@ -69,7 +69,6 @@ data class ReceiptItem(
     val merchantName: String = "",
     val brand: String? = null,
     val purchaseDateString: String = LocalDate.now().toString(),
-    @get:Exclude
     val calendarEventId: Long? = null,
     @get:PropertyName("isReturned")
     val isReturned: Boolean = false,

@@ -93,6 +93,9 @@ class SettingsViewModel @Inject constructor(
     val priorityMediumThreshold: StateFlow<Int> = preferenceManager.priorityMediumThresholdFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preferenceManager.priorityMediumThreshold)
 
+    val firstLaunchEpochDay: Long
+        get() = preferenceManager.firstLaunchEpochDay
+
     fun toggleReminders(enabled: Boolean) {
         preferenceManager.remindersEnabled = enabled
         if (enabled) {

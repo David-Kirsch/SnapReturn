@@ -34,23 +34,37 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import coil.compose.AsyncImage
 import com.davidkirsch.snapreturn.domain.model.ReceiptItem
 import com.davidkirsch.snapreturn.presentation.ui.components.*
+import com.davidkirsch.snapreturn.presentation.ui.utils.MerchantUtils
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.EmptyStateViewModel
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.SettingsViewModel
+import com.davidkirsch.snapreturn.presentation.utils.BarcodeManager
 import com.davidkirsch.snapreturn.presentation.utils.horizontalFadingEdges
 import com.davidkirsch.snapreturn.presentation.utils.horizontalScrollbar
 import com.davidkirsch.snapreturn.ui.theme.*
@@ -78,6 +92,7 @@ fun HomeScreen(
     viewModel: EmptyStateViewModel,
     settingsViewModel: SettingsViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
     wishlistViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.WishlistViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
+    storePoliciesViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.StorePoliciesViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
     onNavigateToEmailAuth: () -> Unit = {},
     onNavigateToReportIssue: () -> Unit = {},
     onNavigateToHelpFAQ: () -> Unit = {},
@@ -140,9 +155,13 @@ fun HomeScreen(
         tasks.count { it.isReturned || it.returnDeadlineDate.isBefore(currentDate) }
     }
 
+    val authState by settingsViewModel.authState.collectAsState()
+    val isSignedIn = authState is com.davidkirsch.snapreturn.presentation.ui.viewmodel.UserAuthState.Authenticated
+    val hasStorePolicyAccess = isSignedIn || isSubscribed
+
     val currentTab = selectedNavItem?.id ?: "home"
-    var showManualEntryDialog by remember { mutableStateOf(false) }
     var showLimitPaywall by remember { mutableStateOf(false) }
+    var showRegwall by remember { mutableStateOf(false) }
 
     val scanNavItem = remember {
         NavigationItem("scan", "Scan", Icons.Filled.DocumentScanner, "Scan")
@@ -155,6 +174,17 @@ fun HomeScreen(
     }
     val wishlistNavItem = remember {
         NavigationItem("wishlist", "Wishlist", Icons.Filled.FavoriteBorder, "Wishlist")
+    }
+
+    val navigateToStorePolicies: (String?) -> Unit = { storeQuery ->
+        if (!hasStorePolicyAccess) {
+            showRegwall = true
+        } else {
+            storePoliciesViewModel.onSearchQueryChanged(storeQuery ?: "")
+            viewModel.updateSelectedNavItem(
+                NavigationItem("stores", "Store Policies", Icons.Default.Storefront, "Store Policies")
+            )
+        }
     }
 
     val calendarPermissionLauncher = rememberLauncherForActivityResult(
@@ -241,7 +271,7 @@ fun HomeScreen(
                             "wishlist" -> "Wishlist"
                             "tasks" -> "Tracking"
                             "settings" -> "Settings"
-                            "scan" -> ""
+                            "scan" -> "Scan"
                             else -> null
                         },
                         onSearchClick = if (currentTab != "tasks" && currentTab != "scan" && currentTab != "stores" && currentTab != "wishlist") {
@@ -396,8 +426,6 @@ fun HomeScreen(
                                 },
                                 onViewWarranty = {
                                     viewModel.selectTaskForWarranty(it)
-                                    // Removed: viewModel.selectTaskForView(null) 
-                                    // Keeping viewTask active so swiping back returns to it.
                                 },
                                 onResetMatch = {
                                     viewModel.resetItemMatch(it)
@@ -410,9 +438,13 @@ fun HomeScreen(
                         WishlistScreen(viewModel = wishlistViewModel)
                     }
                     tab == "stores" -> {
-                        StorePoliciesScreen(onScanReceiptForStore = { storeName ->
-                            viewModel.updateSelectedNavItem(scanNavItem)
-                        })
+                        StorePoliciesScreen(
+                            viewModel = storePoliciesViewModel,
+                            onScanReceiptForStore = { storeName ->
+                                viewModel.updateSelectedNavItem(scanNavItem)
+                            },
+                            onNavigateToEmailAuth = onNavigateToEmailAuth
+                        )
                     }
                     tab == "home" -> {
                         val activeTasks = remember(tasks, currentDate) { tasks.filter { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) } }
@@ -436,207 +468,156 @@ fun HomeScreen(
                             }.sumOf { it.totalPrice }
                         }
 
-                        if (activeTasks.isEmpty() && returnedTasks.isEmpty()) {
-                            Box(modifier = Modifier.fillMaxSize()) {
-                                // 1. Fixed Header (Sticky)
-                                if (!isSubscribed) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .background(MaterialTheme.colorScheme.background)
-                                            .zIndex(1f)
-                                            .padding(horizontal = 20.dp)
-                                            .padding(top = 16.dp, bottom = 8.dp)
-                                    ) {
-                                        FreeTierUsageCard(
-                                            trackedItem = tasks.firstOrNull(),
-                                            onUpgradeClick = { showLimitPaywall = true },
-                                            onScanClick = navigateToScan
-                                        )
-                                    }
-                                }
+                        val lastChanceWindow = maxOf(3, remindersDaysBefore)
+                        val lastChance = remember(activeTasks, currentDate, lastChanceWindow) {
+                            activeTasks.filter { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate) <= lastChanceWindow }
+                                .sortedBy { it.returnDeadlineDate }
+                        }
+                        val safeActiveTasks = remember(activeTasks, lastChance) {
+                            activeTasks.filterNot { item -> lastChance.any { it.id == item.id } }
+                                .sortedBy { it.returnDeadlineDate }
+                        }
 
-                                // 2. Scrollable Body
-                                val scrollPadding = if (!isSubscribed) 180.dp else 16.dp
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .verticalScroll(rememberScrollState())
-                                        .padding(horizontal = 20.dp)
-                                        .padding(top = scrollPadding, bottom = 120.dp),
-                                    verticalArrangement = Arrangement.spacedBy(24.dp)
-                                ) {
-                                    EmptyStateContent(onScanReceiptClick = navigateToScan)
+                        val daysUntilNext = remember(activeTasks, currentDate) {
+                            activeTasks.minOfOrNull { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate).toInt() }
+                        }
+
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(start = 20.dp, top = 16.dp, end = 20.dp, bottom = 120.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            // 1. Financial Summary Hero (shown when any item exists)
+                            if (tasks.isNotEmpty()) {
+                                item {
+                                    FinancialSummaryHero(
+                                        pendingValue = activeTasks.sumOf { it.totalPrice },
+                                        lifetimeRecovered = lifetimeRecovered,
+                                        ytdRecovered = ytdRecovered,
+                                        monthlyRecovered = monthlyRecovered,
+                                        daysUntilNext = daysUntilNext,
+                                        remindersDaysBefore = lastChanceWindow
+                                    )
                                 }
                             }
-                        } else {
-                            Box(modifier = Modifier.fillMaxSize()) {
-                                // 1. Fixed Header Area
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(MaterialTheme.colorScheme.background)
-                                        .zIndex(1f)
-                                        .padding(bottom = 8.dp)
-                                ) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 20.dp)
-                                            .padding(top = 16.dp),
-                                        verticalArrangement = Arrangement.spacedBy(16.dp)
+
+                            // 2. Free Tier Slot Usage Card (shown for non-subscribers)
+                            if (!isSubscribed) {
+                                item {
+                                    FreeTierUsageCard(
+                                        trackedItem = tasks.firstOrNull(),
+                                        onUpgradeClick = { showLimitPaywall = true },
+                                        onScanClick = navigateToScan
+                                    )
+                                }
+                            }
+
+                            // 3. Quick Actions Bar
+                            item {
+                                QuickActionsHomeRow(
+                                    onScanClick = navigateToScan,
+                                    onStorePoliciesClick = { navigateToStorePolicies(null) }
+                                )
+                            }
+
+                            // 4. Main State Section
+                            if (activeTasks.isEmpty() && returnedTasks.isEmpty()) {
+                                // CASE 1: No scanned items yet
+                                item {
+                                    EmptyStateContent(
+                                        onScanReceiptClick = navigateToScan,
+                                        onExplorePoliciesClick = { navigateToStorePolicies(null) }
+                                    )
+                                }
+                            } else if (activeTasks.isEmpty()) {
+                                // CASE 4: All items returned!
+                                item {
+                                    AllReturnedSuccessCard(
+                                        totalRecovered = lifetimeRecovered,
+                                        returnedCount = returnedTasks.size,
+                                        onScanNextClick = navigateToScan
+                                    )
+                                }
+                            } else if (lastChance.isNotEmpty()) {
+                                // CASE 3: 1 or more items in urgent return window (Spotlight ONLY urgent items)
+                                item {
+                                    UrgentReturnHeader(count = lastChance.size)
+                                }
+
+                                itemsIndexed(lastChance) { index, item ->
+                                    val isLocked = !isSubscribed && tasks.indexOfFirst { it.id == item.id } > 0
+                                    SpotlightUrgentCard(
+                                        task = item,
+                                        currentDate = currentDate,
+                                        remindersDaysBefore = lastChanceWindow,
+                                        isLocked = isLocked,
+                                        subscriptionTier = subscriptionTier,
+                                        barcodeManager = viewModel.barcodeManager,
+                                        onViewDetails = {
+                                            if (isLocked) showLimitPaywall = true
+                                            else viewModel.selectTaskForView(item)
+                                        },
+                                        onMarkReturned = {
+                                            if (isLocked) showLimitPaywall = true
+                                            else viewModel.markAsReturned(item)
+                                        }
+                                    )
+                                }
+
+                                item {
+                                    OutlinedButton(
+                                        onClick = {
+                                            viewModel.updateTaskTypeFilter("Returns")
+                                            viewModel.updateCategoryFilter("All")
+                                            viewModel.updateSelectedNavItem(tasksNavItem)
+                                        },
+                                        shape = RoundedCornerShape(14.dp),
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
+                                        modifier = Modifier.fillMaxWidth().height(46.dp)
                                     ) {
-                                        val daysUntilNext = activeTasks.minOfOrNull { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate).toInt() }
-
-                                        if (!isSubscribed) {
-                                            FreeTierUsageCard(
-                                                trackedItem = tasks.firstOrNull(),
-                                                onUpgradeClick = { showLimitPaywall = true },
-                                                onScanClick = navigateToScan
-                                            )
-                                        }
-
-                                        FinancialSummaryHero(
-                                            pendingValue = activeTasks.sumOf { it.totalPrice },
-                                            lifetimeRecovered = lifetimeRecovered,
-                                            ytdRecovered = ytdRecovered,
-                                            monthlyRecovered = monthlyRecovered,
-                                            daysUntilNext = daysUntilNext,
-                                            remindersDaysBefore = maxOf(3, remindersDaysBefore)
-                                        )
-
-//                                        DashboardQuickActions(
-//                                            onManualClick = {
-//                                                if (!isSubscribed && tasks.isNotEmpty()) {
-//                                                    showLimitPaywall = true
-//                                                } else {
-//                                                    showManualEntryDialog = true
-//                                                }
-//                                            },
-//                                            onImportClick = {
-//                                                if (!isSubscribed && tasks.isNotEmpty()) {
-//                                                    showLimitPaywall = true
-//                                                } else {
-//                                                    viewModel.triggerAutoOpenGallery()
-//                                                    navigateToScan()
-//                                                }
-//                                            }
-//                                        )
-
-                                        if (warrantiesCount > 0) {
-                                            WarrantiesSummaryPill(
-                                                count = warrantiesCount,
-                                                onClick = {
-                                                    viewModel.updateTaskTypeFilter("Warranties")
-                                                    viewModel.updateCategoryFilter("All")
-                                                    viewModel.updateSelectedNavItem(tasksNavItem)
-                                                }
-                                            )
-                                        }
+                                        Text("View All Tracked Items in Tracking Tab", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
                                     }
                                 }
-
-                                // 2. Scrollable Items
-                                val lastChanceWindow = maxOf(3, remindersDaysBefore)
-                                val lastChance = activeTasks.filter { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate) <= lastChanceWindow }
-                                    .sortedBy { it.returnDeadlineDate }
-
-                                var headerPadding = if (warrantiesCount > 0) 330.dp else 270.dp
-                                if (!isSubscribed) {
-                                    headerPadding += 160.dp // Accommodate FreeTierUsageCard
+                            } else {
+                                // CASE 2: Scanned items exist, and ALL return windows are safe!
+                                item {
+                                    PriceProtectionRadarCard(
+                                        activeValue = activeTasks.sumOf { it.totalPrice },
+                                        activeCount = activeTasks.size,
+                                        isProSubscriber = subscriptionTier == com.davidkirsch.snapreturn.domain.model.SubscriptionTier.PRO,
+                                        onUpgradeClick = { showLimitPaywall = true }
+                                    )
                                 }
 
-                                LazyColumn(
-                                    modifier = Modifier.fillMaxSize(),
-                                    // Use contentPadding top to push items below the fixed header
-                                    contentPadding = PaddingValues(top = headerPadding, bottom = 120.dp),
-                                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                                ) {
-                                    if (activeTasks.isNotEmpty()) {
-                                        item {
-                                            Text(
-                                                text = if (lastChance.isNotEmpty()) "Last Chance Returns" else "Status Update",
-                                                fontSize = 16.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                                modifier = Modifier.padding(horizontal = 20.dp)
-                                            )
+                                item {
+                                    RetailerPolicyQuickLookupCard(
+                                        onExploreStorePolicies = { storeQuery ->
+                                            navigateToStorePolicies(storeQuery)
                                         }
+                                    )
+                                }
 
-                                        if (lastChance.isNotEmpty()) {
-                                            itemsIndexed(lastChance) { index, item ->
-                                                val isLocked = !isSubscribed && tasks.indexOfFirst { it.id == item.id } > 0
-                                                Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                                                    TaskListItem(
-                                                        task = item.toUiModel(currentDate, lastChanceWindow, isLocked = isLocked, subscriptionTier = subscriptionTier),
-                                                        onTaskClick = { 
-                                                            if (isLocked) showLimitPaywall = true
-                                                            else viewModel.selectTaskForView(item) 
-                                                        }
-                                                    )
-                                                }
-                                            }
-                                        } else {
-                                            item {
-                                                val earliestItem = activeTasks.minByOrNull { it.returnDeadlineDate }
-                                                if (earliestItem != null) {
-                                                    val formatter = java.time.format.DateTimeFormatter.ofPattern("MMM dd, yyyy")
-                                                    val deadlineDate = earliestItem.returnDeadlineDate.format(formatter)
-                                                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                                                        Card(
-                                                            shape = RoundedCornerShape(16.dp),
-                                                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
-                                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                                                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                                                            modifier = Modifier.fillMaxWidth()
-                                                        ) {
-                                                            Row(
-                                                                modifier = Modifier.padding(20.dp),
-                                                                verticalAlignment = Alignment.Top,
-                                                                horizontalArrangement = Arrangement.spacedBy(16.dp)
-                                                            ) {
-                                                                Surface(modifier = Modifier.size(40.dp), shape = CircleShape, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)) {
-                                                                    Box(contentAlignment = Alignment.Center) {
-                                                                        Icon(imageVector = Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                                                                    }
-                                                                }
-                                                                Text(
-                                                                    text = buildAnnotatedString {
-                                                                        val bodyStyle = SpanStyle(color = MaterialTheme.colorScheme.onSurface)
-                                                                        val highlightStyle = SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
-                                                                        withStyle(bodyStyle) { append("You’re all set with a ") }
-                                                                        withStyle(highlightStyle) { append("comfortable return window") }
-                                                                        withStyle(bodyStyle) { append(". We’ll remind you starting ") }
-                                                                        val dayLabel = if (remindersDaysBefore == 1) "day" else "days"
-                                                                        withStyle(highlightStyle) { append("$remindersDaysBefore $dayLabel") }
-                                                                        withStyle(bodyStyle) { append(" before your return window closes on ") }
-                                                                        withStyle(highlightStyle) { append(deadlineDate) }
-                                                                        withStyle(bodyStyle) { append(".") }
-                                                                    },
-                                                                    fontSize = 14.sp,
-                                                                    lineHeight = 20.sp
-                                                                )
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
+                                item {
+                                    TipOfTheWeekCard(
+                                        firstLaunchEpochDay = settingsViewModel.firstLaunchEpochDay,
+                                        currentDate = currentDate
+                                    )
+                                }
+                            }
 
-                                        // 3. Optional: Store Policy Shortcut (Shown when no active last chance)
-                                        if (lastChance.isEmpty()) {
-                                            item {
-                                                Spacer(modifier = Modifier.height(8.dp))
-                                                Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                                                    StorePolicyShortcutCard(
-                                                        onClick = { 
-                                                            viewModel.updateSelectedNavItem(NavigationItem("stores", "Policies", Icons.Default.Storefront, "Policies"))
-                                                        }
-                                                    )
-                                                }
-                                            }
+                            // 5. Warranties Pill
+                            if (warrantiesCount > 0) {
+                                item {
+                                    WarrantiesSummaryPill(
+                                        count = warrantiesCount,
+                                        onClick = {
+                                            viewModel.updateTaskTypeFilter("Warranties")
+                                            viewModel.updateCategoryFilter("All")
+                                            viewModel.updateSelectedNavItem(tasksNavItem)
                                         }
-                                    }
+                                    )
                                 }
                             }
                         }
@@ -644,6 +625,11 @@ fun HomeScreen(
                     tab == "tasks" -> {
                         val selectedCategory by viewModel.selectedCategoryFilter.collectAsState()
                         val selectedTypeFilter by viewModel.selectedTaskTypeFilter.collectAsState()
+
+                        val activeTasksTotalValue = remember(tasks, currentDate) {
+                            tasks.filter { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) }
+                                .sumOf { it.totalPrice }
+                        }
                         
                         val filteredByTypeTasks = remember(tasks, selectedTypeFilter, currentDate) {
                             tasks.filter {
@@ -678,21 +664,35 @@ fun HomeScreen(
                             verticalArrangement = Arrangement.spacedBy(16.dp),
                             contentPadding = PaddingValues(bottom = 96.dp)
                         ) {
+                            item {
+                                TrackingHeaderBanner(
+                                    activeTasksCount = returnsCount,
+                                    activeTasksTotalValue = activeTasksTotalValue,
+                                    warrantiesCount = warrantiesCount,
+                                    archiveCount = archiveCount,
+                                    selectedTypeFilter = selectedTypeFilter,
+                                    onSelectTypeFilter = { type ->
+                                        viewModel.updateTaskTypeFilter(type)
+                                        viewModel.updateCategoryFilter("All")
+                                    }
+                                )
+                            }
+
                             stickyHeader {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .background(MaterialTheme.colorScheme.background)
                                         .padding(horizontal = 20.dp)
-                                        .padding(top = 16.dp, bottom = 8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                                        .padding(top = 12.dp, bottom = 8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     OutlinedTextField(
                                         value = searchQuery,
                                         onValueChange = { viewModel.updateSearchQuery(it) },
                                         placeholder = { Text("Search by item or merchant...", color = MaterialTheme.colorScheme.onSurfaceVariant) },
                                         modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(16.dp),
+                                        shape = RoundedCornerShape(18.dp),
                                         singleLine = true,
                                         leadingIcon = { Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.primary) },
                                         trailingIcon = {
@@ -704,84 +704,11 @@ fun HomeScreen(
                                         },
                                         colors = OutlinedTextFieldDefaults.colors(
                                             focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                            unfocusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
+                                            unfocusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                                             focusedContainerColor = MaterialTheme.colorScheme.surface,
                                             unfocusedContainerColor = MaterialTheme.colorScheme.surface
                                         )
                                     )
-
-                                    val typeFilterState = rememberLazyListState()
-                                    LazyRow(
-                                        state = typeFilterState,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier
-                                            .horizontalFadingEdges(typeFilterState, edgeColor = MaterialTheme.colorScheme.background)
-                                            .horizontalScrollbar(typeFilterState)
-                                    ) {
-                                        item {
-                                            FilterChip(
-                                                selected = selectedTypeFilter == "Returns",
-                                                onClick = { viewModel.updateTaskTypeFilter("Returns"); viewModel.updateCategoryFilter("All") },
-                                                label = { Text("⏱️ Returnable ($returnsCount)") },
-                                                colors = FilterChipDefaults.filterChipColors(
-                                                    selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                                                    selectedLabelColor = MaterialTheme.colorScheme.primary,
-                                                    containerColor = MaterialTheme.colorScheme.surface,
-                                                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                                ),
-                                                border = FilterChipDefaults.filterChipBorder(
-                                                    borderColor = if (selectedTypeFilter == "Returns") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
-                                                    enabled = true,
-                                                    selected = selectedTypeFilter == "Returns",
-                                                    borderWidth = 1.dp
-                                                ),
-                                                shape = RoundedCornerShape(12.dp)
-                                            )
-                                        }
-
-                                        item {
-                                            FilterChip(
-                                                selected = selectedTypeFilter == "Warranties",
-                                                onClick = { viewModel.updateTaskTypeFilter("Warranties"); viewModel.updateCategoryFilter("All") },
-                                                label = { Text("🛡️ Warranties ($warrantiesCount)") },
-                                                colors = FilterChipDefaults.filterChipColors(
-                                                    selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                                                    selectedLabelColor = MaterialTheme.colorScheme.primary,
-                                                    containerColor = MaterialTheme.colorScheme.surface,
-                                                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                                ),
-                                                border = FilterChipDefaults.filterChipBorder(
-                                                    borderColor = if (selectedTypeFilter == "Warranties") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
-                                                    enabled = true,
-                                                    selected = selectedTypeFilter == "Warranties",
-                                                    borderWidth = 1.dp
-                                                ),
-                                                shape = RoundedCornerShape(12.dp)
-                                            )
-                                        }
-
-                                        item {
-                                            FilterChip(
-                                                selected = selectedTypeFilter == "Archive",
-                                                onClick = { viewModel.updateTaskTypeFilter("Archive"); viewModel.updateCategoryFilter("All") },
-                                                label = { Text("📦 Archive ($archiveCount)") },
-                                                colors = FilterChipDefaults.filterChipColors(
-                                                    selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                                                    selectedLabelColor = MaterialTheme.colorScheme.primary,
-                                                    containerColor = MaterialTheme.colorScheme.surface,
-                                                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                                ),
-                                                border = FilterChipDefaults.filterChipBorder(
-                                                    borderColor = if (selectedTypeFilter == "Archive") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
-                                                    enabled = true,
-                                                    selected = selectedTypeFilter == "Archive",
-                                                    borderWidth = 1.dp
-                                                ),
-                                                shape = RoundedCornerShape(12.dp)
-                                            )
-                                        }
-                                    }
 
                                     val categoryFilterState = rememberLazyListState()
                                     LazyRow(
@@ -893,6 +820,20 @@ fun HomeScreen(
 //        )
 //    }
 
+    if (showRegwall) {
+        RegwallBottomSheet(
+            onDismiss = { showRegwall = false },
+            onCreateAccountClick = {
+                showRegwall = false
+                onNavigateToEmailAuth()
+            },
+            onSubscribeClick = {
+                showRegwall = false
+                showLimitPaywall = true
+            }
+        )
+    }
+
     if (showLimitPaywall) {
         PaywallBottomSheet(
             onDismiss = { showLimitPaywall = false },
@@ -930,7 +871,7 @@ fun StorePolicyShortcutCard(
                     Text("🏪", fontSize = 20.sp)
                 }
             }
-            
+
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Know Before You Buy",
@@ -945,7 +886,7 @@ fun StorePolicyShortcutCard(
                     lineHeight = 16.sp
                 )
             }
-            
+
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
                 contentDescription = null,
@@ -995,33 +936,43 @@ fun WarrantiesSummaryPill(
 }
 
 @Composable
-fun DashboardQuickActions(
-    onManualClick: () -> Unit,
-    onImportClick: () -> Unit,
+fun QuickActionsHomeRow(
+    onScanClick: () -> Unit,
+    onStorePoliciesClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlinedButton(
-            onClick = onManualClick,
-            modifier = Modifier.weight(1f).height(48.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Button(
+            onClick = onScanClick,
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = if (isSystemInDarkTheme()) Color.Black else Color.White
+            ),
+            modifier = Modifier.weight(1f).height(48.dp)
         ) {
-            Icon(Icons.Default.Add, null, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.width(6.dp))
-            Text("Manual", fontWeight = FontWeight.SemiBold)
+            Icon(
+                Icons.Default.PhotoCamera,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Scan Receipt", fontWeight = FontWeight.Bold, fontSize = 14.sp)
         }
+
         OutlinedButton(
-            onClick = onImportClick,
-            modifier = Modifier.weight(1f).height(48.dp),
-            shape = RoundedCornerShape(12.dp),
+            onClick = onStorePoliciesClick,
+            shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
+            modifier = Modifier.weight(1f).height(48.dp)
         ) {
-            Icon(Icons.Default.FileDownload, null, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.width(6.dp))
-            Text("Import", fontWeight = FontWeight.SemiBold)
+            Icon(Icons.Default.Storefront, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Store Policies", fontWeight = FontWeight.Bold, fontSize = 14.sp)
         }
     }
 }
@@ -1049,66 +1000,829 @@ fun FinancialSummaryHero(
     }
 
     val timeframeLabel = when (timeframe) {
-        RecoveredTimeframe.LIFETIME -> "Total Money Recovered"
-        RecoveredTimeframe.YTD -> "YTD Recovered"
-        RecoveredTimeframe.MONTHLY -> "Monthly Recovered"
+        RecoveredTimeframe.LIFETIME -> "Total Saved"
+        RecoveredTimeframe.YTD -> "YTD Saved"
+        RecoveredTimeframe.MONTHLY -> "Monthly Saved"
     }
+
+    val gradientBrush = androidx.compose.ui.graphics.Brush.linearGradient(
+        colors = listOf(
+            TealPrimary,
+            DarkTeal,
+            Color(0xFF0F3A40)
+        )
+    )
 
     Card(
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary),
+        colors = CardDefaults.cardColors(containerColor = DarkTeal),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
         modifier = modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(24.dp)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(gradientBrush)
+                .padding(22.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Surface(
+                                color = Color.White.copy(alpha = 0.15f),
+                                shape = CircleShape,
+                                modifier = Modifier.size(20.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.HourglassTop,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                "PENDING RETURNS",
+                                color = Color.White.copy(alpha = 0.75f),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.5.sp
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            "$" + String.format(Locale.US, "%.2f", pendingValue),
+                            color = Color.White,
+                            fontSize = 30.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .height(44.dp)
+                            .background(Color.White.copy(alpha = 0.15f))
+                    )
+
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        modifier = Modifier.clickable {
+                            timeframe = when (timeframe) {
+                                RecoveredTimeframe.LIFETIME -> RecoveredTimeframe.YTD
+                                RecoveredTimeframe.YTD -> RecoveredTimeframe.MONTHLY
+                                RecoveredTimeframe.MONTHLY -> RecoveredTimeframe.LIFETIME
+                            }
+                        }
+                    ) {
+                        Surface(
+                            color = MintAccent.copy(alpha = 0.2f),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    timeframeLabel,
+                                    color = MintAccent,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Icon(
+                                    imageVector = Icons.Default.SwapHoriz,
+                                    contentDescription = null,
+                                    tint = MintAccent,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            "$" + String.format(Locale.US, "%.2f", recoveredValue),
+                            color = MintAccent,
+                            fontSize = 30.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+
+                if (daysUntilNext != null) {
+                    val isUrgent = daysUntilNext <= remindersDaysBefore
+                    Surface(
+                        color = Color.White.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, if (isUrgent) Color(0xFFF43F5E).copy(alpha = 0.5f) else Color.White.copy(alpha = 0.2f)),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (isUrgent) Icons.Default.NotificationsActive else Icons.Default.CheckCircle,
+                                    contentDescription = null,
+                                    tint = if (isUrgent) Color(0xFFFF6B81) else MintAccent,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Column {
+                                    Text(
+                                        text = if (isUrgent) "Urgent Return Deadline" else "Return Window Safe",
+                                        color = Color.White,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = if (daysUntilNext == 0) "Return window closes Today!" else "$daysUntilNext ${if (daysUntilNext == 1) "day" else "days"} remaining",
+                                        color = Color.White.copy(alpha = 0.8f),
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                color = if (isUrgent) Color(0xFFE11D48) else MintAccent.copy(alpha = 0.3f),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(
+                                    text = if (daysUntilNext == 0) "DUE TODAY" else if (isUrgent) "ACTION REQ" else "SAFE",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (isUrgent) Color.White else MintAccent,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PriceProtectionRadarCard(
+    activeValue: Double,
+    activeCount: Int,
+    isProSubscriber: Boolean,
+    modifier: Modifier = Modifier,
+    onUpgradeClick: () -> Unit = {}
+) {
+    Card(
+        onClick = { if (!isProSubscriber) onUpgradeClick() },
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, if (isProSubscriber) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f) else Color(0xFFF59E0B).copy(alpha = 0.3f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Surface(
+                    modifier = Modifier.size(44.dp),
+                    shape = CircleShape,
+                    color = if (isProSubscriber) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color(0xFFF59E0B).copy(alpha = 0.12f)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(if (isProSubscriber) "📉" else "⚡", fontSize = 22.sp)
+                    }
+                }
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "Price Drop Protection",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Surface(
+                            color = if (isProSubscriber) PrimaryEmerald.copy(alpha = 0.15f) else Color(0xFFF59E0B).copy(alpha = 0.15f),
+                            shape = RoundedCornerShape(6.dp)
+                        ) {
+                            Text(
+                                text = if (isProSubscriber) "ACTIVE" else "PRO FEATURE",
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (isProSubscriber) PrimaryEmerald else Color(0xFFD97706),
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = if (isProSubscriber) {
+                            "Monitoring $" + String.format(Locale.US, "%.2f", activeValue) + " across $activeCount ${if (activeCount == 1) "item" else "items"} for price drops & refund alerts."
+                        } else {
+                            "Monitors $" + String.format(Locale.US, "%.2f", activeValue) + " in purchases for price drops during return windows. Upgrade to Pro to activate."
+                        },
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        lineHeight = 16.sp
+                    )
+                }
+            }
+
+            if (!isProSubscriber) {
+                Surface(
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth().clickable { onUpgradeClick() }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Unlock Price Drop Radar",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun RetailerPolicyQuickLookupCard(
+    onExploreStorePolicies: (String?) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        onClick = { onExploreStorePolicies(null) },
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
-                    Text("Pending Returns", color = (if (isSystemInDarkTheme()) Color.Black else Color.White).copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                    Text("$" + String.format(Locale.US, "%.2f", pendingValue), color = if (isSystemInDarkTheme()) Color.Black else Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                }
-                Box(modifier = Modifier.width(1.dp).height(40.dp).background((if (isSystemInDarkTheme()) Color.Black else Color.White).copy(alpha = 0.2f)))
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    modifier = Modifier.clickable {
-                        timeframe = when (timeframe) {
-                            RecoveredTimeframe.LIFETIME -> RecoveredTimeframe.YTD
-                            RecoveredTimeframe.YTD -> RecoveredTimeframe.MONTHLY
-                            RecoveredTimeframe.MONTHLY -> RecoveredTimeframe.LIFETIME
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(
+                        modifier = Modifier.size(38.dp),
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Storefront,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
                     }
-                ) {
-                    Text(timeframeLabel, color = (if (isSystemInDarkTheme()) Color.Black else Color.White).copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                    Text("$" + String.format(Locale.US, "%.2f", recoveredValue), color = if (isSystemInDarkTheme()) MaterialTheme.colorScheme.background else MintAccent, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    Column {
+                        Text(
+                            text = "Know Before You Buy",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Instant return rules for 100+ top retailers",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val popularStores = listOf(
+                    "Target" to "90 Days",
+                    "Best Buy" to "14 Days",
+                    "Amazon" to "30 Days",
+                    "Nordstrom" to "Unlimited",
+                    "Costco" to "90 Days",
+                    "Apple" to "14 Days"
+                )
+                items(popularStores) { (store, window) ->
+                    Surface(
+                        onClick = { onExploreStorePolicies(store) },
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(store, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                            Text("• $window", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
+                        }
+                    }
                 }
             }
-            
-            if (daysUntilNext != null) {
-                Spacer(modifier = Modifier.height(16.dp))
-                HorizontalDivider(color = (if (isSystemInDarkTheme()) Color.Black else Color.White).copy(alpha = 0.1f))
-                Spacer(modifier = Modifier.height(16.dp))
-                
-                Row(verticalAlignment = Alignment.CenterVertically) {
+        }
+    }
+}
+
+data class ShoppingTip(
+    val title: String,
+    val description: String
+)
+
+val WEEKLY_SHOPPING_TIPS = listOf(
+    ShoppingTip("Return Window Reminders", "Most major retailers like Target and Amazon offer a 30-day return window, but warehouse clubs like Costco extend theirs up to 90 days."),
+    ShoppingTip("Receipt Management", "Snap a photo of your receipt immediately after purchase to protect yourself against faded ink and lost paper slips."),
+    ShoppingTip("Restocking Fees", "Always check return policies before buying high-ticket electronics; some stores charge up to a 15% restocking fee on opened items."),
+    ShoppingTip("Price Protection", "Many credit cards offer price protection, refunding you the difference if an item you bought drops in price within 30 to 60 days."),
+    ShoppingTip("Holiday Return Extensions", "Retailers typically start extending their holiday return windows in early November, often giving you until late January to make returns."),
+    ShoppingTip("Gift Receipts", "Always ask for a gift receipt when buying items for others so they get the full return window instead of relying on your purchase date."),
+    ShoppingTip("Store Credit Traps", "Returning an item without a receipt usually means you'll only get store credit at the item's lowest historical markdown price."),
+    ShoppingTip("Warranty Registration", "Registering your high-end appliances or electronics online right after purchase often gives you bonus months of manufacturer support."),
+    ShoppingTip("Open-Box Disclaimers", "Buying open-box items from major electronics retailers usually shortens or completely voids the standard manufacturer warranty."),
+    ShoppingTip("Receipt Storage Legibility", "Thermal receipt paper fades quickly in heat and sunlight; digital backups guarantee your return barcode remains readable."),
+    ShoppingTip("Final Sale Exceptions", "Items marked as clearance or final sale can rarely be returned, even if they are completely unopened."),
+    ShoppingTip("Cross-Border Returns", "Purchasing items while traveling internationally can complicate returns, as stores often require you to process them in the original country of purchase."),
+    ShoppingTip("Original Packaging Requirements", "Many electronics and appliance retailers require original boxes and all accessories to process a return without penalty fees."),
+    ShoppingTip("Store Membership Perks", "Retail loyalty programs often extend your standard return window by an extra 30 to 60 days automatically."),
+    ShoppingTip("Tag Attachment Rules", "Leaving clothing tags attached is often mandatory for a full refund; removing them can trigger store return rejections."),
+    ShoppingTip("Online Order Return Shipping", "Some online-only retailers deduct return shipping costs directly from your refund unless you drop items off in-store."),
+    ShoppingTip("Return Window Resets", "Exchanging an item for a different size or color usually resets your return window from the exchange date rather than the original purchase."),
+    ShoppingTip("Debit vs. Credit Card Protections", "Paying with a debit card rarely offers the built-in purchase protection or extended warranties that come standard with credit cards."),
+    ShoppingTip("Restocking Fee Thresholds", "Some luxury and appliance stores waive restocking fees if the product packaging has never been unsealed."),
+    ShoppingTip("Store App Receipts", "Scanning your store loyalty app barcode at checkout automatically stores a digital receipt in their system, eliminating the need to keep paper slips."),
+    ShoppingTip("Price Match Guarantees", "Many major retailers will match lower online prices within 14 days of purchase if you bring proof to customer service."),
+    ShoppingTip("Return Window Grace Periods", "If a return deadline falls on a Sunday or holiday when the store is closed, most customer service desks will honor the return on the following business day."),
+    ShoppingTip("Restocking Fee Exclusions", "Defective or damaged items are legally exempt from store restocking fees, regardless of the retailer's standard policy."),
+    ShoppingTip("Mail-In Return Timelines", "When mailing back an online return, the window usually requires the package to be postmarked by the deadline, not necessarily delivered back to the warehouse by then.")
+)
+
+@Composable
+fun TipOfTheWeekCard(
+    firstLaunchEpochDay: Long,
+    modifier: Modifier = Modifier,
+    currentDate: LocalDate = LocalDate.now()
+) {
+    val weeksElapsed = (ChronoUnit.WEEKS.between(
+        LocalDate.ofEpochDay(firstLaunchEpochDay),
+        currentDate
+    ).toInt()).coerceAtLeast(0)
+
+    val currentTip = WEEKLY_SHOPPING_TIPS[weeksElapsed % WEEKLY_SHOPPING_TIPS.size]
+
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        modifier = Modifier.size(32.dp),
+                        shape = CircleShape,
+                        color = Color(0xFFF59E0B).copy(alpha = 0.15f)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text("💡", fontSize = 16.sp)
+                        }
+                    }
+                    Text(
+                        text = "Tip of the Week",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                Surface(
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                    shape = RoundedCornerShape(6.dp)
+                ) {
+                    Text(
+                        text = "UPDATES WEEKLY",
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = currentTip.title,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = currentTip.description,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    lineHeight = 17.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun UrgentReturnHeader(count: Int) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(
+                color = Color(0xFFE11D48).copy(alpha = 0.12f),
+                shape = CircleShape,
+                modifier = Modifier.size(24.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("⚡", fontSize = 12.sp)
+                }
+            }
+            Text(
+                text = "Last Chance Returns",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
+}
+
+@Composable
+fun SpotlightUrgentCard(
+    task: ReceiptItem,
+    currentDate: LocalDate,
+    remindersDaysBefore: Int,
+    isLocked: Boolean,
+    subscriptionTier: com.davidkirsch.snapreturn.domain.model.SubscriptionTier,
+    barcodeManager: BarcodeManager,
+    onViewDetails: () -> Unit,
+    onMarkReturned: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val daysUntil = ChronoUnit.DAYS.between(currentDate, task.returnDeadlineDate).toInt()
+    val formatter = java.time.format.DateTimeFormatter.ofPattern("MMM dd, yyyy")
+    val deadlineStr = task.returnDeadlineDate.format(formatter)
+
+    val imageUrlToLoad = remember(task.stockImageUrl, task.imageUri) {
+        if (!task.stockImageUrl.isNullOrBlank()) task.stockImageUrl
+        else if (!task.imageUri.isNullOrBlank()) task.imageUri
+        else null
+    }
+
+    val merchantLogo = remember(task.merchantName) {
+        MerchantUtils.getMerchantLogo(context, task.merchantName)
+    }
+
+    val categoryIcon = remember(task.category) {
+        when (task.category.lowercase()) {
+            "clothing" -> Icons.Default.Checkroom
+            "electronics" -> Icons.Default.Devices
+            "jewelry" -> Icons.Default.Diamond
+            "accessories" -> Icons.Default.Watch
+            "home" -> Icons.Default.Home
+            "groceries" -> Icons.Default.LocalGroceryStore
+            else -> Icons.Default.ShoppingCart
+        }
+    }
+
+    val barcodeBitmap = remember(task.barcodeValue, task.barcodeFormat) {
+        task.barcodeValue?.takeIf { it.isNotBlank() }?.let { value ->
+            barcodeManager.generateCleanBarcode(value, task.barcodeFormat)
+        }
+    }
+
+    val hasBarcode = !task.barcodeValue.isNullOrBlank() && barcodeBitmap != null
+    val hasReceipt = !task.imageUri.isNullOrBlank()
+
+    var showFullBarcodeDialog by remember { mutableStateOf(false) }
+    var showFullReceiptDialog by remember { mutableStateOf(false) }
+
+    val imgColorFilter = remember(isLocked) {
+        if (isLocked) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) else null
+    }
+
+    val primaryButtonText = if (isLocked) {
+        if (hasBarcode) "Unlock Barcode" else if (hasReceipt) "Unlock Receipt" else "Unlock Details"
+    } else {
+        if (hasBarcode) "View Barcode" else if (hasReceipt) "View Receipt" else "View Details"
+    }
+
+    val primaryButtonIcon = if (isLocked) {
+        Icons.Default.Lock
+    } else {
+        if (hasBarcode) Icons.Default.Receipt else if (hasReceipt) Icons.AutoMirrored.Filled.ReceiptLong else Icons.Default.Info
+    }
+
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isLocked) {
+                if (isSystemInDarkTheme()) Color.DarkGray.copy(alpha = 0.2f) else Color(0xFFF3F4F6)
+            } else MaterialTheme.colorScheme.surface
+        ),
+        border = BorderStroke(
+            1.dp,
+            if (isLocked) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
+            else Color(0xFFF43F5E).copy(alpha = 0.35f)
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isLocked) 0.dp else 2.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable { onViewDetails() }
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            if (isLocked) {
+                Icon(
+                    imageVector = Icons.Default.Lock,
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(96.dp)
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 16.dp)
+                        .rotate(-15f)
+                        .alpha(0.08f),
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .padding(18.dp)
+                    .alpha(if (isLocked) 0.6f else 1.0f),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        color = if (isLocked) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                        else Color(0xFFE11D48).copy(alpha = 0.12f),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isLocked) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                            else Color(0xFFE11D48).copy(alpha = 0.25f)
+                        ),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Text(
+                            text = if (isLocked) "🔒 ITEM LOCKED" else if (daysUntil == 0) "⚡ DUE TODAY" else "⚡ CLOSING IN $daysUntil DAYS",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (isLocked) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFFE11D48),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+
+                    Text(
+                        text = if (isLocked) "Deadline: Locked" else "Deadline: $deadlineStr",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (isLocked) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Surface(
+                        modifier = Modifier.size(52.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+                    ) {
+                        Box(
+                            modifier = Modifier.fillMaxSize().padding(4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (!imageUrlToLoad.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = imageUrlToLoad,
+                                    contentDescription = task.itemName,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(RoundedCornerShape(8.dp)),
+                                    contentScale = ContentScale.Fit,
+                                    colorFilter = imgColorFilter
+                                )
+                            } else if (!task.merchantFaviconUrl.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = task.merchantFaviconUrl,
+                                    contentDescription = task.merchantName,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(RoundedCornerShape(8.dp)),
+                                    contentScale = ContentScale.Fit,
+                                    colorFilter = imgColorFilter
+                                )
+                            } else if (merchantLogo != null) {
+                                Image(
+                                    painter = painterResource(id = merchantLogo),
+                                    contentDescription = task.merchantName,
+                                    modifier = Modifier.fillMaxSize().padding(4.dp),
+                                    contentScale = ContentScale.Fit,
+                                    colorFilter = imgColorFilter
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = categoryIcon,
+                                    contentDescription = task.category,
+                                    tint = if (isLocked) Color.Gray else MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = task.itemName,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = task.merchantName,
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    Text(
+                        text = "$" + String.format(Locale.US, "%.2f", task.totalPrice),
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            if (isLocked) {
+                                onViewDetails()
+                            } else {
+                                if (hasBarcode) {
+                                    showFullBarcodeDialog = true
+                                } else if (hasReceipt) {
+                                    showFullReceiptDialog = true
+                                } else {
+                                    onViewDetails()
+                                }
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isLocked) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.primary,
+                            contentColor = if (isLocked) MaterialTheme.colorScheme.onSurfaceVariant else if (isSystemInDarkTheme()) Color.Black else Color.White
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f).height(42.dp)
+                    ) {
+                        Icon(
+                            imageVector = primaryButtonIcon,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = primaryButtonText,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = onMarkReturned,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = if (isLocked) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f) else MaterialTheme.colorScheme.primary
+                        ),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isLocked) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
+                        ),
+                        modifier = Modifier.weight(1f).height(42.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isLocked) Icons.Default.Lock else Icons.Default.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Mark Returned", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+    }
+
+    // Full Barcode Viewer Dialog
+    if (showFullBarcodeDialog && barcodeBitmap != null && task.barcodeValue != null) {
+        BarcodeViewerDialog(
+            barcodeBitmap = barcodeBitmap,
+            barcodeValue = task.barcodeValue,
+            onDismiss = { showFullBarcodeDialog = false }
+        )
+    }
+
+    // Full Receipt Image Dialog
+    if (showFullReceiptDialog && !task.imageUri.isNullOrBlank()) {
+        Dialog(
+            onDismissRequest = { showFullReceiptDialog = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.92f)),
+                contentAlignment = Alignment.Center
+            ) {
+                ZoomableImage(
+                    model = task.imageUri,
+                    contentDescription = "Full Receipt",
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(16.dp)
+                )
+                IconButton(
+                    onClick = { showFullReceiptDialog = false },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(16.dp)
+                ) {
                     Icon(
-                        imageVector = Icons.Default.Timer,
-                        contentDescription = null,
-                        tint = if (daysUntilNext <= remindersDaysBefore) Color(0xFFE11D48) else (if (isSystemInDarkTheme()) Color.Black else MintAccent),
-                        modifier = Modifier.size(30.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Next Deadline: ",
-                        color = (if (isSystemInDarkTheme()) Color.Black else Color.White).copy(alpha = 0.7f),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        text = if (daysUntilNext == 0) "Today!" else "$daysUntilNext ${if (daysUntilNext == 1) "Day" else "Days"} Left",
-                        color = if (isSystemInDarkTheme()) Color.Black else Color.White,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Close",
+                        tint = Color.White,
+                        modifier = Modifier.size(32.dp)
                     )
                 }
             }
@@ -1117,94 +1831,350 @@ fun FinancialSummaryHero(
 }
 
 @Composable
+fun AllReturnedSuccessCard(
+    totalRecovered: Double,
+    returnedCount: Int,
+    onScanNextClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, PrimaryEmerald.copy(alpha = 0.3f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Surface(
+                modifier = Modifier.size(60.dp),
+                shape = CircleShape,
+                color = PrimaryEmerald.copy(alpha = 0.15f)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("🎉", fontSize = 30.sp)
+                }
+            }
+
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "All Returns Completed!",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "You've returned $returnedCount ${if (returnedCount == 1) "item" else "items"} and recovered $" + String.format(Locale.US, "%.2f", totalRecovered) + ".",
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+            }
+
+            Button(
+                onClick = onScanNextClick,
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp)
+            ) {
+                Icon(Icons.Default.PhotoCamera, contentDescription = null, tint = if (isSystemInDarkTheme()) Color.Black else Color.White)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    "Scan Next Receipt",
+                    fontWeight = FontWeight.Bold,
+                    color = if (isSystemInDarkTheme()) Color.Black else Color.White
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun TrackingHeaderBanner(
+    activeTasksCount: Int,
+    activeTasksTotalValue: Double,
+    warrantiesCount: Int,
+    archiveCount: Int,
+    selectedTypeFilter: String = "Returns",
+    onSelectTypeFilter: (String) -> Unit = {}
+) {
+    val gradientBrush = Brush.linearGradient(
+        colors = listOf(
+            TealPrimary,
+            DarkTeal,
+            Color(0xFF0F3A40)
+        )
+    )
+
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = DarkTeal,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.15f)),
+        shadowElevation = 4.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .padding(top = 12.dp, bottom = 4.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .background(gradientBrush)
+                .padding(20.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            text = "SMART TRACKING & PROTECTION",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MintAccent,
+                            letterSpacing = 1.2.sp
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "$" + String.format(Locale.US, "%.2f", activeTasksTotalValue),
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White
+                        )
+                        Text(
+                            text = "Total value in active return window",
+                            fontSize = 12.sp,
+                            color = Color.White.copy(alpha = 0.75f)
+                        )
+                    }
+
+                    Surface(
+                        color = Color.White.copy(alpha = 0.15f),
+                        shape = CircleShape,
+                        border = BorderStroke(1.dp, MintAccent.copy(alpha = 0.4f)),
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text("📊", fontSize = 22.sp)
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val returnsSelected = selectedTypeFilter == "Returns"
+                    Surface(
+                        onClick = { onSelectTypeFilter("Returns") },
+                        color = if (returnsSelected) MintAccent.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.12f),
+                        border = BorderStroke(
+                            if (returnsSelected) 1.5.dp else 1.dp,
+                            if (returnsSelected) MintAccent else Color.White.copy(alpha = 0.18f)
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text("⏱️", fontSize = 11.sp)
+                            Text(
+                                text = "$activeTasksCount Returnables",
+                                fontSize = 10.5.sp,
+                                fontWeight = if (returnsSelected) FontWeight.ExtraBold else FontWeight.Bold,
+                                color = if (returnsSelected) MintAccent else Color.White,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    val warrantiesSelected = selectedTypeFilter == "Warranties"
+                    Surface(
+                        onClick = { onSelectTypeFilter("Warranties") },
+                        color = if (warrantiesSelected) MintAccent.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.12f),
+                        border = BorderStroke(
+                            if (warrantiesSelected) 1.5.dp else 1.dp,
+                            if (warrantiesSelected) MintAccent else Color.White.copy(alpha = 0.18f)
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text("🛡️", fontSize = 11.sp)
+                            Text(
+                                text = "$warrantiesCount Warranties",
+                                fontSize = 10.5.sp,
+                                fontWeight = if (warrantiesSelected) FontWeight.ExtraBold else FontWeight.Bold,
+                                color = if (warrantiesSelected) MintAccent else Color.White,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    val archiveSelected = selectedTypeFilter == "Archive"
+                    Surface(
+                        onClick = { onSelectTypeFilter("Archive") },
+                        color = if (archiveSelected) MintAccent.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.12f),
+                        border = BorderStroke(
+                            if (archiveSelected) 1.5.dp else 1.dp,
+                            if (archiveSelected) MintAccent else Color.White.copy(alpha = 0.18f)
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text("📦", fontSize = 11.sp)
+                            Text(
+                                text = "$archiveCount Archive",
+                                fontSize = 10.5.sp,
+                                fontWeight = if (archiveSelected) FontWeight.ExtraBold else FontWeight.Bold,
+                                color = if (archiveSelected) MintAccent else Color.White,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun EmptyStateContent(
-    onScanReceiptClick: () -> Unit
+    onScanReceiptClick: () -> Unit,
+    onExplorePoliciesClick: () -> Unit = {}
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(24.dp)
+        verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Box(
-            modifier = Modifier
-                .size(100.dp)
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.2f), CircleShape),
-            contentAlignment = Alignment.Center
+        Card(
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Box(
-                modifier = Modifier
-                    .size(70.dp)
-                    .background(MaterialTheme.colorScheme.primary, CircleShape),
-                contentAlignment = Alignment.Center
+            Column(
+                modifier = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ReceiptLong,
-                    contentDescription = null,
-                    tint = if (isSystemInDarkTheme()) Color.Black else MintAccent,
-                    modifier = Modifier.size(36.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(80.dp)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .background(MaterialTheme.colorScheme.primary, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ReceiptLong,
+                            contentDescription = null,
+                            tint = if (isSystemInDarkTheme()) Color.Black else MintAccent,
+                            modifier = Modifier.size(30.dp)
+                        )
+                    }
+                }
+
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "Smart Return Protection",
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = "Never miss a return window or waste money again. Snap a photo of any receipt to track deadlines automatically.",
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 20.sp
+                    )
+                }
+
+                Button(
+                    onClick = onScanReceiptClick,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                ) {
+                    Icon(Icons.Default.PhotoCamera, contentDescription = null, tint = if (isSystemInDarkTheme()) Color.Black else Color.White)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Scan Your First Receipt",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isSystemInDarkTheme()) Color.Black else Color.White
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = onExplorePoliciesClick,
+                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
+                ) {
+                    Icon(Icons.Default.Storefront, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Look Up Retailer Store Policies", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
             }
         }
 
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text = "No Receipts Tracked Yet",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = "Snap a photo of your latest store receipt. We'll automatically detect items, parse return policies, and set deadline reminders.",
-                fontSize = 14.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                lineHeight = 20.sp,
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
-        }
-
+        // Value Pillars Grid
         Card(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
                 modifier = Modifier.padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                GuideStep(icon = "📸", title = "Snap", description = "Capture a paper receipt or upload an e-receipt")
-                GuideStep(icon = "⏳", title = "Track", description = "AI extracts items and sets return calendar alerts")
-                GuideStep(icon = "💰", title = "Save", description = "Never miss a return deadline or lose money")
+                Text(
+                    text = "How SnapReturn Works",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                GuideStep(icon = "📸", title = "1. AI Receipt Extraction", description = "Snap paper or e-receipts. Items, merchant & return window are extracted in seconds.")
+                GuideStep(icon = "🔔", title = "2. Smart Calendar Alerts", description = "Receive timely reminders before return deadlines close so your money is always safe.")
+                GuideStep(icon = "🛡️", title = "3. Digital Proof & Warranties", description = "Barcodes, receipts, and warranty coverage stored safely in one location.")
             }
         }
-
-        Button(
-            onClick = onScanReceiptClick,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp),
-            shape = RoundedCornerShape(24.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = Color.Black)
-        ) {
-            Icon(Icons.Default.PhotoCamera, contentDescription = null, tint = Color.White)
-            Spacer(modifier = Modifier.width(12.dp))
-            Text(
-                text = "Scan Your First Receipt",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
-            )
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
     }
 }
 
@@ -1410,81 +2380,85 @@ fun FreeTierUsageCard(
     onScanClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        onClick = if (trackedItem == null) onScanClick else ({}),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.onSecondaryFixedVariant),
-        border = BorderStroke(1.dp, if (trackedItem == null) Color.Green.copy(alpha = 0.6f) else Color.Red.copy(alpha = 0.6f)),
+    Surface(
+        onClick = if (trackedItem == null) onScanClick else onUpgradeClick,
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
+        shadowElevation = 1.dp,
         modifier = modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f)
             ) {
-                Text(
-                    text = "FREE TRACKING SLOT",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White,
-                    letterSpacing = 1.sp
-                )
-                
                 Surface(
-                    color = if (trackedItem == null) Color.Green.copy(alpha = 0.15f) else Color.Red.copy(alpha = 0.9f),
-                    shape = RoundedCornerShape(8.dp)
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                    shape = CircleShape,
+                    modifier = Modifier.size(32.dp)
                 ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(if (trackedItem == null) "🔓" else "🔒", fontSize = 14.sp)
+                    }
+                }
+
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (trackedItem == null) "AVAILABLE" else "FULL",
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        fontSize = 10.sp,
+                        text = if (trackedItem == null) "1 Free Slot Available" else "Free Slot Used (1/1)",
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        color = MaterialTheme.colorScheme.onSurface
                     )
-                }
-            }
-            
-            Spacer(modifier = Modifier.height(16.dp))
-            
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .background(if (trackedItem == null) Color.White.copy(alpha = 0.15f) else Color.LightGray.copy(alpha = 0.2f), CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(if (trackedItem == null) "🔓" else "🔒", fontSize = 18.sp)
-                }
-                
-                Spacer(modifier = Modifier.width(16.dp))
-                
-                Column {
                     Text(
-                        text = trackedItem?.itemName ?: "Track Your First Item",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
+                        text = trackedItem?.itemName ?: "Tap to scan & track a receipt",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
-                    Text(
-                        text = if (trackedItem == null) "You have 1 free tracking slot." else "Delete this item to track another.",
-                        fontSize = 12.sp,
-                        color = Color.White
-                    )
                 }
             }
-            
+
+            Spacer(modifier = Modifier.width(8.dp))
+
             if (trackedItem != null) {
-                Spacer(modifier = Modifier.height(16.dp))
                 Button(
                     onClick = onUpgradeClick,
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = if (isSystemInDarkTheme()) Color.Black else Color.White
+                    ),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    modifier = Modifier.height(32.dp)
                 ) {
-                    Text("Unlock Unlimited Tracking", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = "Unlock Pro",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = if (isSystemInDarkTheme()) Color.Black else Color.White
+                    )
+                }
+            } else {
+                Surface(
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                    shape = RoundedCornerShape(6.dp)
+                ) {
+                    Text(
+                        text = "FREE TIER",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
                 }
             }
         }

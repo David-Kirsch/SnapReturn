@@ -28,7 +28,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.davidkirsch.snapreturn.data.model.StorePolicy
 import com.davidkirsch.snapreturn.presentation.ui.components.PaywallBottomSheet
+import com.davidkirsch.snapreturn.presentation.ui.components.RegwallBottomSheet
+import com.davidkirsch.snapreturn.presentation.ui.viewmodel.SettingsViewModel
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.StorePoliciesViewModel
+import com.davidkirsch.snapreturn.presentation.ui.viewmodel.UserAuthState
 import com.davidkirsch.snapreturn.presentation.utils.horizontalFadingEdges
 import com.davidkirsch.snapreturn.presentation.utils.horizontalScrollbar
 import com.davidkirsch.snapreturn.ui.theme.PrimaryEmerald
@@ -39,17 +42,25 @@ import com.davidkirsch.snapreturn.R
 fun StorePoliciesScreen(
     viewModel: StorePoliciesViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
     billingViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
-    onScanReceiptForStore: (String) -> Unit
+    settingsViewModel: SettingsViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
+    onScanReceiptForStore: (String) -> Unit,
+    onNavigateToEmailAuth: () -> Unit = {}
 ) {
     val searchQuery by viewModel.searchQuery.collectAsState()
     val selectedCategory by viewModel.selectedCategory.collectAsState()
     val policies by viewModel.filteredPolicies.collectAsState()
     val categories by viewModel.categories.collectAsState()
     val isSyncing by viewModel.isSyncing.collectAsState()
+
+    val authState by settingsViewModel.authState.collectAsState()
+    val isSignedIn = authState is UserAuthState.Authenticated
     val isSubscribed by billingViewModel.billingRepository.isSubscribed.collectAsState()
     val subscriptionTier by billingViewModel.billingRepository.subscriptionTier.collectAsState()
+
+    val hasStorePolicyAccess = isSignedIn || isSubscribed
     
     var showPaywall by remember { mutableStateOf(false) }
+    var showRegwall by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -169,15 +180,29 @@ fun StorePoliciesScreen(
                 items(policies) { policy ->
                     PolicyCard(
                         policy = policy,
-                        isSubscribed = isSubscribed,
+                        isSubscribed = hasStorePolicyAccess,
                         onScanClick = { onScanReceiptForStore(policy.storeName) },
                         onLockedClick = { 
                             viewModel.analyticsManager.logLockedPolicyTapped(policy.storeName)
-                            showPaywall = true 
+                            showRegwall = true 
                         }
                     )
                 }
             }
+        }
+
+        if (showRegwall) {
+            RegwallBottomSheet(
+                onDismiss = { showRegwall = false },
+                onCreateAccountClick = {
+                    showRegwall = false
+                    onNavigateToEmailAuth()
+                },
+                onSubscribeClick = {
+                    showRegwall = false
+                    showPaywall = true
+                }
+            )
         }
 
         if (showPaywall) {

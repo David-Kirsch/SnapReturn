@@ -64,6 +64,11 @@ interface AuthRepository {
     suspend fun signUpWithEmail(email: String, password: String): Result<FirebaseUser>
 
     /**
+     * Sends a password reset email to the specified email address.
+     */
+    suspend fun sendPasswordResetEmail(email: String): Result<Unit>
+
+    /**
      * Signs out the current user, clears local data, and restores a fresh guest session.
      */
     suspend fun signOut()
