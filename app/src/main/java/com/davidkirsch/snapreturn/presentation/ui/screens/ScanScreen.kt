@@ -312,7 +312,7 @@ fun ScanChoiceScreen(
                                 color = Color.White
                             )
                             Text(
-                                text = "Instant OCR extraction for items, prices, and return deadlines",
+                                text = "AI-powered receipt analysis for automatic item tracking & warranty protection",
                                 fontSize = 12.sp,
                                 color = Color.White.copy(alpha = 0.75f)
                             )
