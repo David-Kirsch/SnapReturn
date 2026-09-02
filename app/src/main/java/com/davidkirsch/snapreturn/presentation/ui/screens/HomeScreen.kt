@@ -669,7 +669,12 @@ fun HomeScreen(
                                     activeTasksCount = returnsCount,
                                     activeTasksTotalValue = activeTasksTotalValue,
                                     warrantiesCount = warrantiesCount,
-                                    archiveCount = archiveCount
+                                    archiveCount = archiveCount,
+                                    selectedTypeFilter = selectedTypeFilter,
+                                    onSelectTypeFilter = { type ->
+                                        viewModel.updateTaskTypeFilter(type)
+                                        viewModel.updateCategoryFilter("All")
+                                    }
                                 )
                             }
 
@@ -680,7 +685,7 @@ fun HomeScreen(
                                         .background(MaterialTheme.colorScheme.background)
                                         .padding(horizontal = 20.dp)
                                         .padding(top = 12.dp, bottom = 8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     OutlinedTextField(
                                         value = searchQuery,
@@ -704,79 +709,6 @@ fun HomeScreen(
                                             unfocusedContainerColor = MaterialTheme.colorScheme.surface
                                         )
                                     )
-
-                                    val typeFilterState = rememberLazyListState()
-                                    LazyRow(
-                                        state = typeFilterState,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier
-                                            .horizontalFadingEdges(typeFilterState, edgeColor = MaterialTheme.colorScheme.background)
-                                            .horizontalScrollbar(typeFilterState)
-                                    ) {
-                                        item {
-                                            FilterChip(
-                                                selected = selectedTypeFilter == "Returns",
-                                                onClick = { viewModel.updateTaskTypeFilter("Returns"); viewModel.updateCategoryFilter("All") },
-                                                label = { Text("⏱️ Returnable ($returnsCount)") },
-                                                colors = FilterChipDefaults.filterChipColors(
-                                                    selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                                                    selectedLabelColor = MaterialTheme.colorScheme.primary,
-                                                    containerColor = MaterialTheme.colorScheme.surface,
-                                                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                                ),
-                                                border = FilterChipDefaults.filterChipBorder(
-                                                    borderColor = if (selectedTypeFilter == "Returns") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                                                    enabled = true,
-                                                    selected = selectedTypeFilter == "Returns",
-                                                    borderWidth = 1.dp
-                                                ),
-                                                shape = RoundedCornerShape(14.dp)
-                                            )
-                                        }
-
-                                        item {
-                                            FilterChip(
-                                                selected = selectedTypeFilter == "Warranties",
-                                                onClick = { viewModel.updateTaskTypeFilter("Warranties"); viewModel.updateCategoryFilter("All") },
-                                                label = { Text("🛡️ Warranties ($warrantiesCount)") },
-                                                colors = FilterChipDefaults.filterChipColors(
-                                                    selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                                                    selectedLabelColor = MaterialTheme.colorScheme.primary,
-                                                    containerColor = MaterialTheme.colorScheme.surface,
-                                                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                                ),
-                                                border = FilterChipDefaults.filterChipBorder(
-                                                    borderColor = if (selectedTypeFilter == "Warranties") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                                                    enabled = true,
-                                                    selected = selectedTypeFilter == "Warranties",
-                                                    borderWidth = 1.dp
-                                                ),
-                                                shape = RoundedCornerShape(14.dp)
-                                            )
-                                        }
-
-                                        item {
-                                            FilterChip(
-                                                selected = selectedTypeFilter == "Archive",
-                                                onClick = { viewModel.updateTaskTypeFilter("Archive"); viewModel.updateCategoryFilter("All") },
-                                                label = { Text("📦 Archive ($archiveCount)") },
-                                                colors = FilterChipDefaults.filterChipColors(
-                                                    selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                                                    selectedLabelColor = MaterialTheme.colorScheme.primary,
-                                                    containerColor = MaterialTheme.colorScheme.surface,
-                                                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                                ),
-                                                border = FilterChipDefaults.filterChipBorder(
-                                                    borderColor = if (selectedTypeFilter == "Archive") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                                                    enabled = true,
-                                                    selected = selectedTypeFilter == "Archive",
-                                                    borderWidth = 1.dp
-                                                ),
-                                                shape = RoundedCornerShape(12.dp)
-                                            )
-                                        }
-                                    }
 
                                     val categoryFilterState = rememberLazyListState()
                                     LazyRow(
@@ -1966,7 +1898,9 @@ fun TrackingHeaderBanner(
     activeTasksCount: Int,
     activeTasksTotalValue: Double,
     warrantiesCount: Int,
-    archiveCount: Int
+    archiveCount: Int,
+    selectedTypeFilter: String = "Returns",
+    onSelectTypeFilter: (String) -> Unit = {}
 ) {
     val gradientBrush = Brush.linearGradient(
         colors = listOf(
@@ -2035,65 +1969,86 @@ fun TrackingHeaderBanner(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    val returnsSelected = selectedTypeFilter == "Returns"
                     Surface(
-                        color = Color.White.copy(alpha = 0.12f),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+                        onClick = { onSelectTypeFilter("Returns") },
+                        color = if (returnsSelected) MintAccent.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.12f),
+                        border = BorderStroke(
+                            if (returnsSelected) 1.5.dp else 1.dp,
+                            if (returnsSelected) MintAccent else Color.White.copy(alpha = 0.18f)
+                        ),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.weight(1f)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Text("⏱️", fontSize = 12.sp)
+                            Text("⏱️", fontSize = 11.sp)
                             Text(
-                                text = "$activeTasksCount Returns",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
+                                text = "$activeTasksCount Returnables",
+                                fontSize = 10.5.sp,
+                                fontWeight = if (returnsSelected) FontWeight.ExtraBold else FontWeight.Bold,
+                                color = if (returnsSelected) MintAccent else Color.White,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                             )
                         }
                     }
 
+                    val warrantiesSelected = selectedTypeFilter == "Warranties"
                     Surface(
-                        color = Color.White.copy(alpha = 0.12f),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+                        onClick = { onSelectTypeFilter("Warranties") },
+                        color = if (warrantiesSelected) MintAccent.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.12f),
+                        border = BorderStroke(
+                            if (warrantiesSelected) 1.5.dp else 1.dp,
+                            if (warrantiesSelected) MintAccent else Color.White.copy(alpha = 0.18f)
+                        ),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.weight(1f)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Text("🛡️", fontSize = 12.sp)
+                            Text("🛡️", fontSize = 11.sp)
                             Text(
-                                text = "$warrantiesCount Active",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
+                                text = "$warrantiesCount Warranties",
+                                fontSize = 10.5.sp,
+                                fontWeight = if (warrantiesSelected) FontWeight.ExtraBold else FontWeight.Bold,
+                                color = if (warrantiesSelected) MintAccent else Color.White,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                             )
                         }
                     }
 
+                    val archiveSelected = selectedTypeFilter == "Archive"
                     Surface(
-                        color = Color.White.copy(alpha = 0.12f),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+                        onClick = { onSelectTypeFilter("Archive") },
+                        color = if (archiveSelected) MintAccent.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.12f),
+                        border = BorderStroke(
+                            if (archiveSelected) 1.5.dp else 1.dp,
+                            if (archiveSelected) MintAccent else Color.White.copy(alpha = 0.18f)
+                        ),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.weight(1f)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Text("📦", fontSize = 12.sp)
+                            Text("📦", fontSize = 11.sp)
                             Text(
                                 text = "$archiveCount Archive",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
+                                fontSize = 10.5.sp,
+                                fontWeight = if (archiveSelected) FontWeight.ExtraBold else FontWeight.Bold,
+                                color = if (archiveSelected) MintAccent else Color.White,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                             )
                         }
                     }
