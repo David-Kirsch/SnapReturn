@@ -28,29 +28,29 @@ class WishlistRepositoryImpl @Inject constructor(
 
     override fun getWishlistFlow(): Flow<List<WishlistItem>> = callbackFlow {
         val collection = getWishlistCollection()
-        if (collection == null) {
+        val registration = if (collection != null) {
+            collection
+                .orderBy("createdAt", Query.Direction.DESCENDING)
+                .addSnapshotListener { snapshot, error ->
+                    if (error != null) {
+                        Log.e("WishlistRepo", "Listen failed.", error)
+                        return@addSnapshotListener
+                    }
+
+                    if (snapshot != null) {
+                        val items = snapshot.documents.mapNotNull { doc ->
+                            doc.toObject(WishlistItem::class.java)?.copy(id = doc.id)
+                        }
+                        trySend(items)
+                    }
+                }
+        } else {
             trySend(emptyList())
-            return@callbackFlow
+            null
         }
 
-        val registration = collection
-            .orderBy("createdAt", Query.Direction.DESCENDING)
-            .addSnapshotListener { snapshot, error ->
-                if (error != null) {
-                    Log.e("WishlistRepo", "Listen failed.", error)
-                    return@addSnapshotListener
-                }
-
-                if (snapshot != null) {
-                    val items = snapshot.documents.mapNotNull { doc ->
-                        doc.toObject(WishlistItem::class.java)?.copy(id = doc.id)
-                    }
-                    trySend(items)
-                }
-            }
-
         awaitClose {
-            registration.remove()
+            registration?.remove()
         }
     }
 

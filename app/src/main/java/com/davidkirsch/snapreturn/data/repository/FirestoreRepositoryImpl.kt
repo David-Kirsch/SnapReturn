@@ -53,31 +53,30 @@ class FirestoreRepositoryImpl @Inject constructor(
 
     override fun getReceiptsFlow(): Flow<List<Receipt>> = callbackFlow {
         val collection = getReceiptsCollection()
-        if (collection == null) {
-            trySend(emptyList<Receipt>())
-            return@callbackFlow
-        }
-
-        // REAL-TIME SNAPSHOT LISTENER
-        val registration = collection.addSnapshotListener { snapshot, error ->
-            if (error != null) {
-                android.util.Log.e("FirestoreRepo", "Listen failed.", error)
-                return@addSnapshotListener
-            }
-
-            if (snapshot != null) {
-                val receipts = snapshot.documents.mapNotNull { doc ->
-                    doc.toObject(Receipt::class.java)?.copy(id = doc.id)
+        val registration = if (collection != null) {
+            collection.addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    android.util.Log.e("FirestoreRepo", "Listen failed.", error)
+                    return@addSnapshotListener
                 }
-                trySend(receipts)
+
+                if (snapshot != null) {
+                    val receipts = snapshot.documents.mapNotNull { doc ->
+                        doc.toObject(Receipt::class.java)?.copy(id = doc.id)
+                    }
+                    trySend(receipts)
+                }
             }
+        } else {
+            trySend(emptyList())
+            null
         }
 
         // CRITICAL: This removes the listener when the Flow collector is cancelled
         // (e.g., when the ViewModel's scope is cleared or the Composable leaves the tree)
         awaitClose {
             android.util.Log.d("FirestoreRepo", "Closing real-time listener")
-            registration.remove()
+            registration?.remove()
         }
     }
 
