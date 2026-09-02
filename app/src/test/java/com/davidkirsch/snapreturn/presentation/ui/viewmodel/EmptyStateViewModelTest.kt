@@ -37,6 +37,7 @@ class EmptyStateViewModelTest {
     private val billingRepository = mockk<BillingRepository>(relaxed = true)
     private val analyticsManager = mockk<AnalyticsManager>(relaxed = true)
     private val barcodeManager = mockk<BarcodeManager>()
+    private val preferenceManager = mockk<com.davidkirsch.snapreturn.data.local.PreferenceManager>(relaxed = true)
 
     private lateinit var viewModel: EmptyStateViewModel
 
@@ -62,7 +63,8 @@ class EmptyStateViewModelTest {
         receiptParser,
         billingRepository,
         analyticsManager,
-        barcodeManager
+        barcodeManager,
+        preferenceManager
     )
 
     @After

@@ -129,6 +129,13 @@ class PreferenceManager @Inject constructor(
         get() = sharedPreferences.getBoolean(KEY_SWIPE_HINT_SHOWN, false)
         set(value) = sharedPreferences.edit().putBoolean(KEY_SWIPE_HINT_SHOWN, value).apply()
 
+    fun resetOnboarding() {
+        sharedPreferences.edit()
+            .putBoolean(KEY_ONBOARDING_COMPLETED, false)
+            .putBoolean(KEY_SWIPE_HINT_SHOWN, false)
+            .apply()
+    }
+
     var priorityHighThreshold: Int
         get() = sharedPreferences.getInt(KEY_PRIORITY_HIGH_THRESHOLD, 100)
         set(value) = sharedPreferences.edit().putInt(KEY_PRIORITY_HIGH_THRESHOLD, value).apply()

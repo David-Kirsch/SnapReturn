@@ -31,7 +31,7 @@ sealed class UserAuthState {
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
-    private val preferenceManager: PreferenceManager,
+    val preferenceManager: PreferenceManager,
     private val googleAuthManager: GoogleAuthManager,
     private val authRepository: AuthRepository,
     private val billingRepository: BillingRepository,

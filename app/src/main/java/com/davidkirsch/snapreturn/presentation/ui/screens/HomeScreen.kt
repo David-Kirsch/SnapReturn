@@ -96,6 +96,7 @@ fun HomeScreen(
     onNavigateToEmailAuth: () -> Unit = {},
     onNavigateToReportIssue: () -> Unit = {},
     onNavigateToHelpFAQ: () -> Unit = {},
+    onNavigateToOnboarding: () -> Unit = {},
     onLoginSuccess: () -> Unit = {}
 ) {
     val selectedNavItem by viewModel.selectedNavigationItem.collectAsState()
@@ -795,6 +796,7 @@ fun HomeScreen(
                             onNavigateToEmailAuth = onNavigateToEmailAuth,
                             onNavigateToReportIssue = onNavigateToReportIssue,
                             onNavigateToHelpFAQ = onNavigateToHelpFAQ,
+                            onReplayOnboarding = onNavigateToOnboarding,
                             onNavigateToStorePolicies = {
                                 viewModel.updateSelectedNavItem(
                                     NavigationItem("stores", "Store Policies", Icons.Default.Storefront, "Store Policies")

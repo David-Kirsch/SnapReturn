@@ -42,7 +42,8 @@ class EmptyStateViewModel @Inject constructor(
     private val receiptParser: com.davidkirsch.snapreturn.data.local.dao.GeminiReceiptParser,
     private val billingRepository: com.davidkirsch.snapreturn.data.repository.BillingRepository,
     val analyticsManager: AnalyticsManager,
-    val barcodeManager: BarcodeManager
+    val barcodeManager: BarcodeManager,
+    val preferenceManager: com.davidkirsch.snapreturn.data.local.PreferenceManager
 ) : ViewModel() {
 
     val isSubscribed = billingRepository.isSubscribed
