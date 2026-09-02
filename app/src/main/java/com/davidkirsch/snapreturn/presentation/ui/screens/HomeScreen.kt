@@ -145,7 +145,6 @@ fun HomeScreen(
     val hasStorePolicyAccess = isSignedIn || isSubscribed
 
     val currentTab = selectedNavItem?.id ?: "home"
-    var showManualEntryDialog by remember { mutableStateOf(false) }
     var showLimitPaywall by remember { mutableStateOf(false) }
     var showRegwall by remember { mutableStateOf(false) }
 
@@ -401,8 +400,6 @@ fun HomeScreen(
                                 },
                                 onViewWarranty = {
                                     viewModel.selectTaskForWarranty(it)
-                                    // Removed: viewModel.selectTaskForView(null) 
-                                    // Keeping viewTask active so swiping back returns to it.
                                 },
                                 onResetMatch = {
                                     viewModel.resetItemMatch(it)
@@ -444,211 +441,168 @@ fun HomeScreen(
                             }.sumOf { it.totalPrice }
                         }
 
-                        if (activeTasks.isEmpty() && returnedTasks.isEmpty()) {
-                            Box(modifier = Modifier.fillMaxSize()) {
-                                // 1. Fixed Header (Sticky)
-                                if (!isSubscribed) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .background(MaterialTheme.colorScheme.background)
-                                            .zIndex(1f)
-                                            .padding(horizontal = 20.dp)
-                                            .padding(top = 16.dp, bottom = 8.dp)
-                                    ) {
-                                        FreeTierUsageCard(
-                                            trackedItem = tasks.firstOrNull(),
-                                            onUpgradeClick = { showLimitPaywall = true },
-                                            onScanClick = navigateToScan
-                                        )
-                                    }
-                                }
+                        val lastChanceWindow = maxOf(3, remindersDaysBefore)
+                        val lastChance = remember(activeTasks, currentDate, lastChanceWindow) {
+                            activeTasks.filter { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate) <= lastChanceWindow }
+                                .sortedBy { it.returnDeadlineDate }
+                        }
+                        val safeActiveTasks = remember(activeTasks, lastChance) {
+                            activeTasks.filterNot { item -> lastChance.any { it.id == item.id } }
+                                .sortedBy { it.returnDeadlineDate }
+                        }
 
-                                // 2. Scrollable Body
-                                val scrollPadding = if (!isSubscribed) 180.dp else 16.dp
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .verticalScroll(rememberScrollState())
-                                        .padding(horizontal = 20.dp)
-                                        .padding(top = scrollPadding, bottom = 120.dp),
-                                    verticalArrangement = Arrangement.spacedBy(24.dp)
-                                ) {
-                                    EmptyStateContent(onScanReceiptClick = navigateToScan)
+                        val daysUntilNext = remember(activeTasks, currentDate) {
+                            activeTasks.minOfOrNull { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate).toInt() }
+                        }
+
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(start = 20.dp, top = 16.dp, end = 20.dp, bottom = 120.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            // 1. Financial Summary Hero (shown when any item exists)
+                            if (tasks.isNotEmpty()) {
+                                item {
+                                    FinancialSummaryHero(
+                                        pendingValue = activeTasks.sumOf { it.totalPrice },
+                                        lifetimeRecovered = lifetimeRecovered,
+                                        ytdRecovered = ytdRecovered,
+                                        monthlyRecovered = monthlyRecovered,
+                                        daysUntilNext = daysUntilNext,
+                                        remindersDaysBefore = lastChanceWindow
+                                    )
                                 }
                             }
-                        } else {
-                            Box(modifier = Modifier.fillMaxSize()) {
-                                // 1. Fixed Header Area
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(MaterialTheme.colorScheme.background)
-                                        .zIndex(1f)
-                                        .padding(bottom = 8.dp)
-                                ) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 20.dp)
-                                            .padding(top = 16.dp),
-                                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                                    ) {
-                                        val daysUntilNext = activeTasks.minOfOrNull { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate).toInt() }
 
-                                        FinancialSummaryHero(
-                                            pendingValue = activeTasks.sumOf { it.totalPrice },
-                                            lifetimeRecovered = lifetimeRecovered,
-                                            ytdRecovered = ytdRecovered,
-                                            monthlyRecovered = monthlyRecovered,
-                                            daysUntilNext = daysUntilNext,
-                                            remindersDaysBefore = maxOf(3, remindersDaysBefore)
-                                        )
-
-                                        if (!isSubscribed) {
-                                            FreeTierUsageCard(
-                                                trackedItem = tasks.firstOrNull(),
-                                                onUpgradeClick = { showLimitPaywall = true },
-                                                onScanClick = navigateToScan
-                                            )
-                                        }
-
-//                                        DashboardQuickActions(
-//                                            onManualClick = {
-//                                                if (!isSubscribed && tasks.isNotEmpty()) {
-//                                                    showLimitPaywall = true
-//                                                } else {
-//                                                    showManualEntryDialog = true
-//                                                }
-//                                            },
-//                                            onImportClick = {
-//                                                if (!isSubscribed && tasks.isNotEmpty()) {
-//                                                    showLimitPaywall = true
-//                                                } else {
-//                                                    viewModel.triggerAutoOpenGallery()
-//                                                    navigateToScan()
-//                                                }
-//                                            }
-//                                        )
-
-                                        if (warrantiesCount > 0) {
-                                            WarrantiesSummaryPill(
-                                                count = warrantiesCount,
-                                                onClick = {
-                                                    viewModel.updateTaskTypeFilter("Warranties")
-                                                    viewModel.updateCategoryFilter("All")
-                                                    viewModel.updateSelectedNavItem(tasksNavItem)
-                                                }
-                                            )
-                                        }
-                                    }
+                            // 2. Free Tier Slot Usage Card (shown for non-subscribers)
+                            if (!isSubscribed) {
+                                item {
+                                    FreeTierUsageCard(
+                                        trackedItem = tasks.firstOrNull(),
+                                        onUpgradeClick = { showLimitPaywall = true },
+                                        onScanClick = navigateToScan
+                                    )
                                 }
+                            }
 
-                                // 2. Scrollable Items
-                                val lastChanceWindow = maxOf(3, remindersDaysBefore)
-                                val lastChance = activeTasks.filter { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate) <= lastChanceWindow }
-                                    .sortedBy { it.returnDeadlineDate }
-
-                                var headerPadding = if (warrantiesCount > 0) 330.dp else 270.dp
-                                if (!isSubscribed) {
-                                    headerPadding += 160.dp // Accommodate FreeTierUsageCard
-                                }
-
-                                LazyColumn(
-                                    modifier = Modifier.fillMaxSize(),
-                                    // Use contentPadding top to push items below the fixed header
-                                    contentPadding = PaddingValues(top = headerPadding, bottom = 120.dp),
-                                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                                ) {
-                                    if (activeTasks.isNotEmpty()) {
-                                        item {
-                                            Text(
-                                                text = if (lastChance.isNotEmpty()) "Last Chance Returns" else "Status Update",
-                                                fontSize = 16.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                                modifier = Modifier.padding(horizontal = 20.dp)
-                                            )
-                                        }
-
-                                        if (lastChance.isNotEmpty()) {
-                                            itemsIndexed(lastChance) { index, item ->
-                                                val isLocked = !isSubscribed && tasks.indexOfFirst { it.id == item.id } > 0
-                                                Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                                                    TaskListItem(
-                                                        task = item.toUiModel(currentDate, lastChanceWindow, isLocked = isLocked, subscriptionTier = subscriptionTier),
-                                                        onTaskClick = { 
-                                                            if (isLocked) showLimitPaywall = true
-                                                            else viewModel.selectTaskForView(item) 
-                                                        }
-                                                    )
-                                                }
-                                            }
+                            // 3. Quick Actions Bar
+                            item {
+                                QuickActionsHomeRow(
+                                    onScanClick = navigateToScan,
+                                    onStorePoliciesClick = {
+                                        if (hasStorePolicyAccess) {
+                                            viewModel.updateSelectedNavItem(NavigationItem("stores", "Policies", Icons.Default.Storefront, "Policies"))
                                         } else {
-                                            item {
-                                                val earliestItem = activeTasks.minByOrNull { it.returnDeadlineDate }
-                                                if (earliestItem != null) {
-                                                    val formatter = java.time.format.DateTimeFormatter.ofPattern("MMM dd, yyyy")
-                                                    val deadlineDate = earliestItem.returnDeadlineDate.format(formatter)
-                                                    Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                                                        Card(
-                                                            shape = RoundedCornerShape(16.dp),
-                                                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
-                                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                                                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                                                            modifier = Modifier.fillMaxWidth()
-                                                        ) {
-                                                            Row(
-                                                                modifier = Modifier.padding(20.dp),
-                                                                verticalAlignment = Alignment.Top,
-                                                                horizontalArrangement = Arrangement.spacedBy(16.dp)
-                                                            ) {
-                                                                Surface(modifier = Modifier.size(40.dp), shape = CircleShape, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)) {
-                                                                    Box(contentAlignment = Alignment.Center) {
-                                                                        Icon(imageVector = Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                                                                    }
-                                                                }
-                                                                Text(
-                                                                    text = buildAnnotatedString {
-                                                                        val bodyStyle = SpanStyle(color = MaterialTheme.colorScheme.onSurface)
-                                                                        val highlightStyle = SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
-                                                                        withStyle(bodyStyle) { append("You’re all set with a ") }
-                                                                        withStyle(highlightStyle) { append("comfortable return window") }
-                                                                        withStyle(bodyStyle) { append(". We’ll remind you starting ") }
-                                                                        val dayLabel = if (remindersDaysBefore == 1) "day" else "days"
-                                                                        withStyle(highlightStyle) { append("$remindersDaysBefore $dayLabel") }
-                                                                        withStyle(bodyStyle) { append(" before your return window closes on ") }
-                                                                        withStyle(highlightStyle) { append(deadlineDate) }
-                                                                        withStyle(bodyStyle) { append(".") }
-                                                                    },
-                                                                    fontSize = 14.sp,
-                                                                    lineHeight = 20.sp
-                                                                )
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-
-                                        // 3. Optional: Store Policy Shortcut (Shown when no active last chance)
-                                        if (lastChance.isEmpty()) {
-                                            item {
-                                                Spacer(modifier = Modifier.height(8.dp))
-                                                Box(modifier = Modifier.padding(horizontal = 20.dp)) {
-                                                    StorePolicyShortcutCard(
-                                                        onClick = { 
-                                                            if (hasStorePolicyAccess) {
-                                                                viewModel.updateSelectedNavItem(NavigationItem("stores", "Policies", Icons.Default.Storefront, "Policies"))
-                                                            } else {
-                                                                showRegwall = true
-                                                            }
-                                                        }
-                                                    )
-                                                }
-                                            }
+                                            showRegwall = true
                                         }
                                     }
+                                )
+                            }
+
+                            // 4. Main State Section
+                            if (activeTasks.isEmpty() && returnedTasks.isEmpty()) {
+                                // CASE 1: No scanned items yet
+                                item {
+                                    EmptyStateContent(
+                                        onScanReceiptClick = navigateToScan,
+                                        onExplorePoliciesClick = {
+                                            if (hasStorePolicyAccess) {
+                                                viewModel.updateSelectedNavItem(NavigationItem("stores", "Policies", Icons.Default.Storefront, "Policies"))
+                                            } else {
+                                                showRegwall = true
+                                            }
+                                        }
+                                    )
+                                }
+                            } else if (activeTasks.isEmpty()) {
+                                // CASE 4: All items returned!
+                                item {
+                                    AllReturnedSuccessCard(
+                                        totalRecovered = lifetimeRecovered,
+                                        returnedCount = returnedTasks.size,
+                                        onScanNextClick = navigateToScan
+                                    )
+                                }
+                            } else if (lastChance.isNotEmpty()) {
+                                // CASE 3: 1 or more items in urgent return window (Spotlight ONLY urgent items)
+                                item {
+                                    UrgentReturnHeader(count = lastChance.size)
+                                }
+
+                                itemsIndexed(lastChance) { index, item ->
+                                    val isLocked = !isSubscribed && tasks.indexOfFirst { it.id == item.id } > 0
+                                    SpotlightUrgentCard(
+                                        task = item,
+                                        currentDate = currentDate,
+                                        remindersDaysBefore = lastChanceWindow,
+                                        isLocked = isLocked,
+                                        subscriptionTier = subscriptionTier,
+                                        onViewDetails = {
+                                            if (isLocked) showLimitPaywall = true
+                                            else viewModel.selectTaskForView(item)
+                                        },
+                                        onMarkReturned = {
+                                            if (isLocked) showLimitPaywall = true
+                                            else viewModel.markAsReturned(item)
+                                        }
+                                    )
+                                }
+
+                                item {
+                                    OutlinedButton(
+                                        onClick = {
+                                            viewModel.updateTaskTypeFilter("Returns")
+                                            viewModel.updateCategoryFilter("All")
+                                            viewModel.updateSelectedNavItem(tasksNavItem)
+                                        },
+                                        shape = RoundedCornerShape(14.dp),
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
+                                        modifier = Modifier.fillMaxWidth().height(46.dp)
+                                    ) {
+                                        Text("View All Tracked Items in Tracking Tab", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                            } else {
+                                // CASE 2: Scanned items exist, and ALL return windows are safe!
+                                item {
+                                    PriceProtectionRadarCard(
+                                        activeValue = activeTasks.sumOf { it.totalPrice },
+                                        activeCount = activeTasks.size,
+                                        isProSubscriber = subscriptionTier == com.davidkirsch.snapreturn.domain.model.SubscriptionTier.PRO,
+                                        onUpgradeClick = { showLimitPaywall = true }
+                                    )
+                                }
+
+                                item {
+                                    RetailerPolicyQuickLookupCard(
+                                        onExploreStorePolicies = {
+                                            if (hasStorePolicyAccess) {
+                                                viewModel.updateSelectedNavItem(NavigationItem("stores", "Policies", Icons.Default.Storefront, "Policies"))
+                                            } else {
+                                                showRegwall = true
+                                            }
+                                        }
+                                    )
+                                }
+
+                                item {
+                                    ProShoppingTipCard()
+                                }
+                            }
+
+                            // 5. Warranties Pill
+                            if (warrantiesCount > 0) {
+                                item {
+                                    WarrantiesSummaryPill(
+                                        count = warrantiesCount,
+                                        onClick = {
+                                            viewModel.updateTaskTypeFilter("Warranties")
+                                            viewModel.updateCategoryFilter("All")
+                                            viewModel.updateSelectedNavItem(tasksNavItem)
+                                        }
+                                    )
                                 }
                             }
                         }
@@ -956,7 +910,7 @@ fun StorePolicyShortcutCard(
                     Text("🏪", fontSize = 20.sp)
                 }
             }
-            
+
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "Know Before You Buy",
@@ -971,7 +925,7 @@ fun StorePolicyShortcutCard(
                     lineHeight = 16.sp
                 )
             }
-            
+
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
                 contentDescription = null,
@@ -1021,33 +975,43 @@ fun WarrantiesSummaryPill(
 }
 
 @Composable
-fun DashboardQuickActions(
-    onManualClick: () -> Unit,
-    onImportClick: () -> Unit,
+fun QuickActionsHomeRow(
+    onScanClick: () -> Unit,
+    onStorePoliciesClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlinedButton(
-            onClick = onManualClick,
-            modifier = Modifier.weight(1f).height(48.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Button(
+            onClick = onScanClick,
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = if (isSystemInDarkTheme()) Color.Black else Color.White
+            ),
+            modifier = Modifier.weight(1f).height(48.dp)
         ) {
-            Icon(Icons.Default.Add, null, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.width(6.dp))
-            Text("Manual", fontWeight = FontWeight.SemiBold)
+            Icon(
+                Icons.Default.PhotoCamera,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Scan Receipt", fontWeight = FontWeight.Bold, fontSize = 14.sp)
         }
+
         OutlinedButton(
-            onClick = onImportClick,
-            modifier = Modifier.weight(1f).height(48.dp),
-            shape = RoundedCornerShape(12.dp),
+            onClick = onStorePoliciesClick,
+            shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
+            modifier = Modifier.weight(1f).height(48.dp)
         ) {
-            Icon(Icons.Default.FileDownload, null, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.width(6.dp))
-            Text("Import", fontWeight = FontWeight.SemiBold)
+            Icon(Icons.Default.Storefront, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("Store Policies", fontWeight = FontWeight.Bold, fontSize = 14.sp)
         }
     }
 }
@@ -1075,67 +1039,172 @@ fun FinancialSummaryHero(
     }
 
     val timeframeLabel = when (timeframe) {
-        RecoveredTimeframe.LIFETIME -> "Total Money Recovered"
-        RecoveredTimeframe.YTD -> "YTD Recovered"
-        RecoveredTimeframe.MONTHLY -> "Monthly Recovered"
+        RecoveredTimeframe.LIFETIME -> "Total Saved"
+        RecoveredTimeframe.YTD -> "YTD Saved"
+        RecoveredTimeframe.MONTHLY -> "Monthly Saved"
     }
+
+    val gradientBrush = androidx.compose.ui.graphics.Brush.linearGradient(
+        colors = listOf(
+            TealPrimary,
+            DarkTeal,
+            Color(0xFF0F3A40)
+        )
+    )
 
     Card(
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary),
+        colors = CardDefaults.cardColors(containerColor = DarkTeal),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
         modifier = modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(24.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text("Pending Returns", color = (if (isSystemInDarkTheme()) Color.Black else Color.White).copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                    Text("$" + String.format(Locale.US, "%.2f", pendingValue), color = if (isSystemInDarkTheme()) Color.Black else Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(gradientBrush)
+                .padding(22.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Surface(
+                                color = Color.White.copy(alpha = 0.15f),
+                                shape = CircleShape,
+                                modifier = Modifier.size(20.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.HourglassTop,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                "PENDING RETURNS",
+                                color = Color.White.copy(alpha = 0.75f),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.5.sp
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            "$" + String.format(Locale.US, "%.2f", pendingValue),
+                            color = Color.White,
+                            fontSize = 30.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .height(44.dp)
+                            .background(Color.White.copy(alpha = 0.15f))
+                    )
+
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        modifier = Modifier.clickable {
+                            timeframe = when (timeframe) {
+                                RecoveredTimeframe.LIFETIME -> RecoveredTimeframe.YTD
+                                RecoveredTimeframe.YTD -> RecoveredTimeframe.MONTHLY
+                                RecoveredTimeframe.MONTHLY -> RecoveredTimeframe.LIFETIME
+                            }
+                        }
+                    ) {
+                        Surface(
+                            color = MintAccent.copy(alpha = 0.2f),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    timeframeLabel,
+                                    color = MintAccent,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Icon(
+                                    imageVector = Icons.Default.SwapHoriz,
+                                    contentDescription = null,
+                                    tint = MintAccent,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            "$" + String.format(Locale.US, "%.2f", recoveredValue),
+                            color = MintAccent,
+                            fontSize = 30.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
                 }
-                Box(modifier = Modifier.width(1.dp).height(40.dp).background((if (isSystemInDarkTheme()) Color.Black else Color.White).copy(alpha = 0.2f)))
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    modifier = Modifier.clickable {
-                        timeframe = when (timeframe) {
-                            RecoveredTimeframe.LIFETIME -> RecoveredTimeframe.YTD
-                            RecoveredTimeframe.YTD -> RecoveredTimeframe.MONTHLY
-                            RecoveredTimeframe.MONTHLY -> RecoveredTimeframe.LIFETIME
+
+                if (daysUntilNext != null) {
+                    val isUrgent = daysUntilNext <= remindersDaysBefore
+                    Surface(
+                        color = if (isUrgent) Color(0xFFE11D48).copy(alpha = 0.25f) else Color.White.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, if (isUrgent) Color(0xFFF43F5E).copy(alpha = 0.5f) else Color.White.copy(alpha = 0.2f)),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (isUrgent) Icons.Default.NotificationsActive else Icons.Default.CheckCircle,
+                                    contentDescription = null,
+                                    tint = if (isUrgent) Color(0xFFFF6B81) else MintAccent,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Column {
+                                    Text(
+                                        text = if (isUrgent) "Urgent Return Deadline" else "Return Window Safe",
+                                        color = Color.White,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = if (daysUntilNext == 0) "Return window closes Today!" else "$daysUntilNext ${if (daysUntilNext == 1) "day" else "days"} remaining",
+                                        color = Color.White.copy(alpha = 0.8f),
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                color = if (isUrgent) Color(0xFFE11D48) else MintAccent.copy(alpha = 0.3f),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(
+                                    text = if (daysUntilNext == 0) "DUE TODAY" else if (isUrgent) "ACTION REQ" else "SAFE",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (isUrgent) Color.White else MintAccent,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
                         }
                     }
-                ) {
-                    Text(timeframeLabel, color = (if (isSystemInDarkTheme()) Color.Black else Color.White).copy(alpha = 0.7f), fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                    Text("$" + String.format(Locale.US, "%.2f", recoveredValue), color = if (isSystemInDarkTheme()) MaterialTheme.colorScheme.background else MintAccent, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-            
-            if (daysUntilNext != null) {
-                Spacer(modifier = Modifier.height(16.dp))
-                HorizontalDivider(color = (if (isSystemInDarkTheme()) Color.Black else Color.White).copy(alpha = 0.1f))
-                Spacer(modifier = Modifier.height(16.dp))
-                
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Timer,
-                        contentDescription = null,
-                        tint = if (daysUntilNext <= remindersDaysBefore) Color(0xFFE11D48) else (if (isSystemInDarkTheme()) Color.Black else MintAccent),
-                        modifier = Modifier.size(30.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Next Deadline: ",
-                        color = (if (isSystemInDarkTheme()) Color.Black else Color.White).copy(alpha = 0.7f),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text(
-                        text = if (daysUntilNext == 0) "Today!" else "$daysUntilNext ${if (daysUntilNext == 1) "Day" else "Days"} Left",
-                        color = if (isSystemInDarkTheme()) Color.Black else Color.White,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
-                    )
                 }
             }
         }
@@ -1143,94 +1212,588 @@ fun FinancialSummaryHero(
 }
 
 @Composable
+fun PriceProtectionRadarCard(
+    activeValue: Double,
+    activeCount: Int,
+    isProSubscriber: Boolean,
+    modifier: Modifier = Modifier,
+    onUpgradeClick: () -> Unit = {}
+) {
+    Card(
+        onClick = { if (!isProSubscriber) onUpgradeClick() },
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, if (isProSubscriber) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f) else Color(0xFFF59E0B).copy(alpha = 0.3f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Surface(
+                    modifier = Modifier.size(44.dp),
+                    shape = CircleShape,
+                    color = if (isProSubscriber) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color(0xFFF59E0B).copy(alpha = 0.12f)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(if (isProSubscriber) "📉" else "⚡", fontSize = 22.sp)
+                    }
+                }
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "Price Drop Protection",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Surface(
+                            color = if (isProSubscriber) PrimaryEmerald.copy(alpha = 0.15f) else Color(0xFFF59E0B).copy(alpha = 0.15f),
+                            shape = RoundedCornerShape(6.dp)
+                        ) {
+                            Text(
+                                text = if (isProSubscriber) "ACTIVE" else "PRO FEATURE",
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (isProSubscriber) PrimaryEmerald else Color(0xFFD97706),
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = if (isProSubscriber) {
+                            "Monitoring $" + String.format(Locale.US, "%.2f", activeValue) + " across $activeCount ${if (activeCount == 1) "item" else "items"} for price drops & refund alerts."
+                        } else {
+                            "Monitors $" + String.format(Locale.US, "%.2f", activeValue) + " in purchases for price drops during return windows. Upgrade to Pro to activate."
+                        },
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        lineHeight = 16.sp
+                    )
+                }
+            }
+
+            if (!isProSubscriber) {
+                Surface(
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth().clickable { onUpgradeClick() }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Unlock Price Drop Radar",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun RetailerPolicyQuickLookupCard(
+    onExploreStorePolicies: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        onClick = onExploreStorePolicies,
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(
+                        modifier = Modifier.size(38.dp),
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Storefront,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Column {
+                        Text(
+                            text = "Know Before You Buy",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "Instant return rules for 100+ top retailers",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForwardIos,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val popularStores = listOf(
+                    "Target" to "90 Days",
+                    "Best Buy" to "14 Days",
+                    "Amazon" to "30 Days",
+                    "Nordstrom" to "Unlimited",
+                    "Costco" to "90 Days",
+                    "Apple" to "14 Days"
+                )
+                items(popularStores) { (store, window) ->
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.06f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(store, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                            Text("• $window", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ProShoppingTipCard(modifier: Modifier = Modifier) {
+    Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Surface(
+                modifier = Modifier.size(36.dp),
+                shape = CircleShape,
+                color = Color(0xFFF59E0B).copy(alpha = 0.15f)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("💡", fontSize = 18.sp)
+                }
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Return Tip of the Day",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "Paying with a major credit card often extends manufacturer warranties by up to 1 full year automatically.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    lineHeight = 16.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun UrgentReturnHeader(count: Int) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(
+                color = Color(0xFFE11D48).copy(alpha = 0.15f),
+                shape = CircleShape,
+                modifier = Modifier.size(24.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("⚡", fontSize = 12.sp)
+                }
+            }
+            Text(
+                text = "Last Chance Returns",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+
+        Surface(
+            color = Color(0xFFE11D48),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            Text(
+                text = "$count Action Needed",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color.White,
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+            )
+        }
+    }
+}
+
+@Composable
+fun SpotlightUrgentCard(
+    task: ReceiptItem,
+    currentDate: LocalDate,
+    remindersDaysBefore: Int,
+    isLocked: Boolean,
+    subscriptionTier: com.davidkirsch.snapreturn.domain.model.SubscriptionTier,
+    onViewDetails: () -> Unit,
+    onMarkReturned: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val daysUntil = ChronoUnit.DAYS.between(currentDate, task.returnDeadlineDate).toInt()
+    val formatter = java.time.format.DateTimeFormatter.ofPattern("MMM dd, yyyy")
+    val deadlineStr = task.returnDeadlineDate.format(formatter)
+
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isSystemInDarkTheme()) Color(0xFF2C181D) else Color(0xFFFFF1F2)
+        ),
+        border = BorderStroke(1.5.dp, Color(0xFFF43F5E).copy(alpha = 0.6f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    color = Color(0xFFE11D48),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        text = if (daysUntil == 0) "DUE TODAY" else "CLOSING IN $daysUntil DAYS",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+
+                Text(
+                    text = "Deadline: $deadlineStr",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFFE11D48)
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Surface(
+                    modifier = Modifier.size(48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.dp, Color(0xFFF43F5E).copy(alpha = 0.2f))
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("🛍️", fontSize = 24.sp)
+                    }
+                }
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = task.itemName,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = task.merchantName,
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                Text(
+                    text = "$" + String.format(Locale.US, "%.2f", task.totalPrice),
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color(0xFFE11D48)
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Button(
+                    onClick = onViewDetails,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFE11D48),
+                        contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f).height(42.dp)
+                ) {
+                    Icon(Icons.Default.Receipt, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("View Barcode", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+
+                OutlinedButton(
+                    onClick = onMarkReturned,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFE11D48)),
+                    border = BorderStroke(1.dp, Color(0xFFE11D48).copy(alpha = 0.4f)),
+                    modifier = Modifier.weight(1f).height(42.dp)
+                ) {
+                    Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Mark Returned", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AllReturnedSuccessCard(
+    totalRecovered: Double,
+    returnedCount: Int,
+    onScanNextClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, PrimaryEmerald.copy(alpha = 0.3f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Surface(
+                modifier = Modifier.size(60.dp),
+                shape = CircleShape,
+                color = PrimaryEmerald.copy(alpha = 0.15f)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("🎉", fontSize = 30.sp)
+                }
+            }
+
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "All Returns Completed!",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "You've returned $returnedCount ${if (returnedCount == 1) "item" else "items"} and recovered $" + String.format(Locale.US, "%.2f", totalRecovered) + ".",
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+            }
+
+            Button(
+                onClick = onScanNextClick,
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp)
+            ) {
+                Icon(Icons.Default.PhotoCamera, contentDescription = null, tint = if (isSystemInDarkTheme()) Color.Black else Color.White)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    "Scan Next Receipt",
+                    fontWeight = FontWeight.Bold,
+                    color = if (isSystemInDarkTheme()) Color.Black else Color.White
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun EmptyStateContent(
-    onScanReceiptClick: () -> Unit
+    onScanReceiptClick: () -> Unit,
+    onExplorePoliciesClick: () -> Unit = {}
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(24.dp)
+        verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Box(
-            modifier = Modifier
-                .size(100.dp)
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.2f), CircleShape),
-            contentAlignment = Alignment.Center
+        Card(
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            modifier = Modifier.fillMaxWidth()
         ) {
-            Box(
-                modifier = Modifier
-                    .size(70.dp)
-                    .background(MaterialTheme.colorScheme.primary, CircleShape),
-                contentAlignment = Alignment.Center
+            Column(
+                modifier = Modifier.padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ReceiptLong,
-                    contentDescription = null,
-                    tint = if (isSystemInDarkTheme()) Color.Black else MintAccent,
-                    modifier = Modifier.size(36.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(80.dp)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .background(MaterialTheme.colorScheme.primary, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ReceiptLong,
+                            contentDescription = null,
+                            tint = if (isSystemInDarkTheme()) Color.Black else MintAccent,
+                            modifier = Modifier.size(30.dp)
+                        )
+                    }
+                }
+
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = "Smart Return Protection",
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = "Never miss a return window or waste money again. Snap a photo of any receipt to track deadlines automatically.",
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 20.sp
+                    )
+                }
+
+                Button(
+                    onClick = onScanReceiptClick,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                ) {
+                    Icon(Icons.Default.PhotoCamera, contentDescription = null, tint = if (isSystemInDarkTheme()) Color.Black else Color.White)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Scan Your First Receipt",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isSystemInDarkTheme()) Color.Black else Color.White
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = onExplorePoliciesClick,
+                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
+                ) {
+                    Icon(Icons.Default.Storefront, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Look Up Retailer Store Policies", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
             }
         }
 
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text = "No Receipts Tracked Yet",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = "Snap a photo of your latest store receipt. We'll automatically detect items, parse return policies, and set deadline reminders.",
-                fontSize = 14.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                lineHeight = 20.sp,
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
-        }
-
+        // Value Pillars Grid
         Card(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
                 modifier = Modifier.padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                GuideStep(icon = "📸", title = "Snap", description = "Capture a paper receipt or upload an e-receipt")
-                GuideStep(icon = "⏳", title = "Track", description = "AI extracts items and sets return calendar alerts")
-                GuideStep(icon = "💰", title = "Save", description = "Never miss a return deadline or lose money")
+                Text(
+                    text = "How SnapReturn Works",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                GuideStep(icon = "📸", title = "1. AI Receipt Extraction", description = "Snap paper or e-receipts. Items, merchant & return window are extracted in seconds.")
+                GuideStep(icon = "🔔", title = "2. Smart Calendar Alerts", description = "Receive timely reminders before return deadlines close so your money is always safe.")
+                GuideStep(icon = "🛡️", title = "3. Digital Proof & Warranties", description = "Barcodes, receipts, and warranty coverage stored safely in one location.")
             }
         }
-
-        Button(
-            onClick = onScanReceiptClick,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp),
-            shape = RoundedCornerShape(24.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = Color.Black)
-        ) {
-            Icon(Icons.Default.PhotoCamera, contentDescription = null, tint = Color.White)
-            Spacer(modifier = Modifier.width(12.dp))
-            Text(
-                text = "Scan Your First Receipt",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
-            )
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
     }
 }
 
