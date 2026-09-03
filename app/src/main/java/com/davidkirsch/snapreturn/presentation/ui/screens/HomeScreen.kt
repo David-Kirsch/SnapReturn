@@ -162,6 +162,7 @@ fun HomeScreen(
 
     val currentTab = selectedNavItem?.id ?: "home"
     var showLimitPaywall by remember { mutableStateOf(false) }
+    var showActiveLimitDialog by remember { mutableStateOf(false) }
     var showRegwall by remember { mutableStateOf(false) }
 
     val scanNavItem = remember {
@@ -194,8 +195,9 @@ fun HomeScreen(
         if (results.values.all { it }) {
             when (val action = pendingAction) {
                 is PendingCalendarAction.SaveEdit -> {
-                    viewModel.saveTaskEdits(action.task)
-                    viewModel.selectTaskForEdit(null)
+                    if (viewModel.saveTaskEdits(action.task)) {
+                        viewModel.selectTaskForEdit(null)
+                    }
                 }
                 PendingCalendarAction.BackfillAll -> viewModel.syncMissingCalendarEvents()
                 null -> Unit
@@ -214,14 +216,29 @@ fun HomeScreen(
         }
     }
 
+    LaunchedEffect(Unit) {
+        viewModel.limitReachedEvent.collect { message ->
+            if (isSubscribed) {
+                showActiveLimitDialog = true
+            } else {
+                showLimitPaywall = true
+            }
+        }
+    }
+
     // Custom Back Behavior: Always return to Home before exiting
     val isNotOnHome = currentTab != "home"
     val hasOverlayActive = selectedTaskForEdit != null || selectedTaskForView != null || selectedTaskForWarranty != null
     
-    // Guarded navigation helper to enforce free tier limits
+    // Guarded navigation helper to enforce free tier / subscribed limits
     val navigateToScan = {
-        if (!isSubscribed && tasks.isNotEmpty()) {
-            showLimitPaywall = true
+        val maxLimit = if (isSubscribed) 10 else 1
+        if (returnsCount >= maxLimit) {
+            if (!isSubscribed) {
+                showLimitPaywall = true
+            } else {
+                showActiveLimitDialog = true
+            }
         } else {
             viewModel.updateSelectedNavItem(scanNavItem)
         }
@@ -390,8 +407,9 @@ fun HomeScreen(
                                 task = editTask,
                                 onSaveTask = { updatedTask ->
                                     if (viewModel.hasCalendarPermissions()) {
-                                        viewModel.saveTaskEdits(updatedTask)
-                                        viewModel.selectTaskForEdit(null)
+                                        if (viewModel.saveTaskEdits(updatedTask)) {
+                                            viewModel.selectTaskForEdit(null)
+                                        }
                                     } else {
                                         pendingAction = PendingCalendarAction.SaveEdit(updatedTask)
                                         calendarPermissionLauncher.launch(
@@ -421,9 +439,10 @@ fun HomeScreen(
                                     viewModel.clearPriceDropInfo()
                                 },
                                 onRevertReturn = {
-                                    viewModel.revertReturnedItem(it)
-                                    viewModel.selectTaskForView(null)
-                                    viewModel.clearPriceDropInfo()
+                                    if (viewModel.revertReturnedItem(it)) {
+                                        viewModel.selectTaskForView(null)
+                                        viewModel.clearPriceDropInfo()
+                                    }
                                 },
                                 onViewWarranty = {
                                     viewModel.selectTaskForWarranty(it)
@@ -842,6 +861,13 @@ fun HomeScreen(
             billingRepository = androidx.hilt.navigation.compose.hiltViewModel<com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel>().billingRepository,
             activity = context as android.app.Activity,
             currentTier = subscriptionTier
+        )
+    }
+
+    if (showActiveLimitDialog) {
+        com.davidkirsch.snapreturn.presentation.ui.components.ActiveReturnLimitDialog(
+            onDismiss = { showActiveLimitDialog = false },
+            maxLimit = 10
         )
     }
 }

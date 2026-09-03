@@ -61,11 +61,11 @@ fun ScanScreen(
 
     val isSubscribed by billingRepository.isSubscribed.collectAsState()
     val subscriptionTier by billingRepository.subscriptionTier.collectAsState()
-    val tasks by emptyStateViewModel.tasks.collectAsState()
     val activeReturnItemsCount by emptyStateViewModel.activeReturnItemsCount.collectAsState()
 
     var showPaywall by remember { mutableStateOf(false) }
     var showLimitReachedPaywall by remember { mutableStateOf(false) }
+    var showActiveLimitDialog by remember { mutableStateOf(false) }
 
     // Start billing connection on entry
     LaunchedEffect(Unit) {
@@ -202,11 +202,13 @@ fun ScanScreen(
                 ItemSelectionScreen(
                     receipt = (scanState as ScanState.SelectItems).receipt,
                     onConfirm = { selectedItems, merchantName, purchaseDate ->
-                        if (!isSubscribed && tasks.isNotEmpty()) {
-                            // If free user already has 1+ items, block and show paywall
-                            showLimitReachedPaywall = true
-                        } else if (activeReturnItemsCount + selectedItems.size > 10) {
-                            viewModel.setError("Limit Reached: You can only track 10 active items.")
+                        val maxLimit = if (isSubscribed) 10 else 1
+                        if (activeReturnItemsCount + selectedItems.size > maxLimit) {
+                            if (!isSubscribed) {
+                                showLimitReachedPaywall = true
+                            } else {
+                                showActiveLimitDialog = true
+                            }
                         } else {
                             viewModel.confirmItemSelection(selectedItems, merchantName, purchaseDate)
                         }
@@ -247,6 +249,13 @@ fun ScanScreen(
                 billingRepository = billingRepository,
                 activity = context as Activity,
                 currentTier = subscriptionTier
+            )
+        }
+
+        if (showActiveLimitDialog) {
+            com.davidkirsch.snapreturn.presentation.ui.components.ActiveReturnLimitDialog(
+                onDismiss = { showActiveLimitDialog = false },
+                maxLimit = 10
             )
         }
     }

@@ -135,10 +135,50 @@ class EmptyStateViewModel @Inject constructor(
         )
 
     val activeReturnItemsCount: StateFlow<Int> = tasks.map { items ->
+        val currentDate = java.time.LocalDate.now()
         items.count { item ->
-            item.determineActiveCoverage() is com.davidkirsch.snapreturn.domain.model.CoverageStatus.StoreReturnWindowActive
+            !item.isReturned && !item.returnDeadlineDate.isBefore(currentDate)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    private val _limitReachedEvent = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val limitReachedEvent: SharedFlow<String> = _limitReachedEvent.asSharedFlow()
+
+    fun getMaxActiveReturnItemsLimit(): Int {
+        return if (isSubscribed.value) 10 else 1
+    }
+
+    /**
+     * Checks whether [targetItem] can become active in the returnable section
+     * without exceeding the maximum active items limit (10 for subscribed, 1 for free tier).
+     */
+    fun canActivateItem(targetItem: ReceiptItem): Boolean {
+        val maxLimit = getMaxActiveReturnItemsLimit()
+        val currentDate = java.time.LocalDate.now()
+
+        val existingItem = tasks.value.find { it.id == targetItem.id }
+        val isCurrentlyActive = existingItem != null &&
+                !existingItem.isReturned &&
+                !existingItem.returnDeadlineDate.isBefore(currentDate)
+
+        // If it's ALREADY active, keeping or editing it does not require a new active slot
+        if (isCurrentlyActive) return true
+
+        // Check if target item WILL BE active in the returnable section
+        val targetWillBeActive = !targetItem.isReturned &&
+                !targetItem.returnDeadlineDate.isBefore(currentDate)
+
+        // If target will NOT be active, it won't consume an active return slot
+        if (!targetWillBeActive) return true
+
+        // Count how many items in tasks are currently active in the returnable section
+        val currentActiveCount = tasks.value.count { item ->
+            !item.isReturned && !item.returnDeadlineDate.isBefore(currentDate)
+        }
+
+        // Otherwise, it needs a new active slot. Ensure current active count is below limit.
+        return currentActiveCount < maxLimit
+    }
 
     private val attemptedSyncIds = mutableSetOf<String>()
     private val editMutex = Mutex() // Mutex for manual edits only
@@ -351,10 +391,16 @@ class EmptyStateViewModel @Inject constructor(
         }
     }
 
-    fun updateTask(task: ReceiptItem) {
+    fun updateTask(task: ReceiptItem): Boolean {
+        if (!canActivateItem(task)) {
+            val maxLimit = getMaxActiveReturnItemsLimit()
+            _limitReachedEvent.tryEmit("Limit Reached: You can only track up to $maxLimit active return ${if (maxLimit == 1) "item" else "items"}.")
+            return false
+        }
         viewModelScope.launch {
             updateReceiptItemUseCase.execute(task)
         }
+        return true
     }
 
     fun updateSerialNumber(taskId: String, serialNumber: String) {
@@ -454,7 +500,12 @@ class EmptyStateViewModel @Inject constructor(
     }
 
     /** Called from TaskDetailEditCard's save button. */
-    fun saveTaskEdits(task: ReceiptItem) {
+    fun saveTaskEdits(task: ReceiptItem): Boolean {
+        if (!canActivateItem(task)) {
+            val maxLimit = getMaxActiveReturnItemsLimit()
+            _limitReachedEvent.tryEmit("Limit Reached: You can only track up to $maxLimit active return ${if (maxLimit == 1) "item" else "items"}.")
+            return false
+        }
         viewModelScope.launch {
             val originalTask = tasks.value.find { it.id == task.id }
             val nameChanged = originalTask != null && originalTask.itemName != task.itemName
@@ -559,6 +610,7 @@ class EmptyStateViewModel @Inject constructor(
                 }
             }
         }
+        return true
     }
 
     /** Backfills events for tasks created by the scan flow. Safe to call on every emission. */
@@ -659,7 +711,13 @@ class EmptyStateViewModel @Inject constructor(
     /**
      * Revert a returned item back to active
      */
-    fun revertReturnedItem(task: ReceiptItem) {
+    fun revertReturnedItem(task: ReceiptItem): Boolean {
+        val targetItem = task.copy(isReturned = false)
+        if (!canActivateItem(targetItem)) {
+            val maxLimit = getMaxActiveReturnItemsLimit()
+            _limitReachedEvent.tryEmit("Limit Reached: You can only track up to $maxLimit active return ${if (maxLimit == 1) "item" else "items"}.")
+            return false
+        }
         viewModelScope.launch {
             val itemId = task.id.toLongOrNull() ?: 0L
             attemptedSyncIds.remove(task.id)
@@ -667,6 +725,7 @@ class EmptyStateViewModel @Inject constructor(
             // No need to call syncMissingCalendarEvents() here, 
             // the tasks flow observer in init will pick it up after the DB update
         }
+        return true
     }
 
     fun createManualEntry(
@@ -675,7 +734,35 @@ class EmptyStateViewModel @Inject constructor(
         price: Double,
         deadlineDate: java.time.LocalDate,
         category: String
-    ) {
+    ): Boolean {
+        val tempItem = ReceiptItem(
+            id = "0",
+            receiptId = "0",
+            itemName = itemName,
+            description = null,
+            quantity = 1,
+            unitPrice = price,
+            totalPrice = price,
+            returnDeadlineDateString = deadlineDate.toString(),
+            returnPolicyDays = java.time.temporal.ChronoUnit.DAYS.between(
+                java.time.LocalDate.now(),
+                deadlineDate
+            ).toInt(),
+            category = category,
+            merchantName = merchantName,
+            merchantFaviconUrl = null,
+            purchaseDateString = java.time.LocalDate.now().toString(),
+            isDeadlineManuallyEdited = true,
+            factualReturnDate = true,
+            notes = "Added manually"
+        )
+
+        if (!canActivateItem(tempItem)) {
+            val maxLimit = getMaxActiveReturnItemsLimit()
+            _limitReachedEvent.tryEmit("Limit Reached: You can only track up to $maxLimit active return ${if (maxLimit == 1) "item" else "items"}.")
+            return false
+        }
+
         viewModelScope.launch {
             analyticsManager.logReceiptManualAdded()
             val merchantDomain = receiptParser.findMerchantDomain(merchantName)
@@ -696,33 +783,14 @@ class EmptyStateViewModel @Inject constructor(
                 merchantFaviconUrl = faviconUrl
             )
 
-            val item = ReceiptItem(
-                id = "0",
-                receiptId = receipt.id,
-                itemName = itemName,
-                description = null,
-                quantity = 1,
-                unitPrice = price,
-                totalPrice = price,
-                returnDeadlineDateString = deadlineDate.toString(),
-                returnPolicyDays = java.time.temporal.ChronoUnit.DAYS.between(
-                    java.time.LocalDate.now(),
-                    deadlineDate
-                ).toInt(),
-                category = category,
-                merchantName = merchantName,
-                merchantFaviconUrl = faviconUrl,
-                purchaseDateString = java.time.LocalDate.now().toString(),
-                isDeadlineManuallyEdited = true,
-                factualReturnDate = true,
-                notes = "Added manually"
-            )
+            val item = tempItem.copy(receiptId = receipt.id, merchantFaviconUrl = faviconUrl)
 
             val result = repository.scanReceipt(receipt.copy(items = listOf(item)))
             if (result.isSuccess) {
                 refreshData()
             }
         }
+        return true
     }
 
     fun createTestWarrantyItem() {
