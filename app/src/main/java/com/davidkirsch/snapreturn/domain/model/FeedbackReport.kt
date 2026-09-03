@@ -18,5 +18,6 @@ data class FeedbackReport(
     val subscriptionStatus: String,
     val userId: String?,
     val imageUrl: String? = null,
+    val imageUrls: List<String> = emptyList(),
     val timestamp: Timestamp = Timestamp.now()
 )
