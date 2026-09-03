@@ -141,7 +141,7 @@ fun MeetTheCreatorScreen(
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     Text(
-                        text = "Long before diving into software engineering, I spent 10 years performing in musical theater. When that chapter closed, I decided to go back to college to study computer science, earning my B.Tech in 2020 right at the start of the pandemic.",
+                        text = "Long before diving into software engineering, I spent a decade performing in musical theater. When that chapter closed, I decided to go back to college to study software development, earning my B.Tech in 2020 right at the start of the pandemic.",
                         fontSize = 15.sp,
                         color = MaterialTheme.colorScheme.onSurface,
                         lineHeight = 22.sp,
@@ -157,7 +157,7 @@ fun MeetTheCreatorScreen(
                     )
 
                     Text(
-                        text = "After working in the tech industry over the subsequent six years, including engineering native Android features professionally, I channeled that background into solving another universal frustration: losing hard-earned money to missed return windows, faded thermal receipts, and unorganized purchase paperwork. What started as a solo-developed passion project quickly evolved into SnapReturn.",
+                        text = "After working in the tech industry for many years, including engineering native Android features professionally, I channeled that background into solving another universal frustration: losing hard-earned money to missed return windows, faded thermal receipts, and unorganized purchase paperwork. What started as a solo-developed passion project quickly evolved into SnapReturn.",
                         fontSize = 15.sp,
                         color = MaterialTheme.colorScheme.onSurface,
                         lineHeight = 22.sp,
