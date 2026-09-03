@@ -61,12 +61,17 @@ class ReceiptRepositoryImpl @Inject constructor(
             val receiptIdFromModel = receipt.id.toLongOrNull() ?: 0L
             val receiptEntity = receipt.toEntity()
             
+            val existingLocalItems = if (receiptIdFromModel != 0L) {
+                receiptDao.getItemsByReceiptId(receiptIdFromModel).first()
+            } else {
+                emptyList()
+            }
+
             // 1. If this is an existing receipt, identify items to be removed
             if (receiptIdFromModel != 0L) {
                 val incomingItemIds = receipt.items.mapNotNull { it.id.toLongOrNull() }.filter { it != 0L }.toSet()
-                val existingItems = receiptDao.getItemsByReceiptId(receiptIdFromModel).first()
                 
-                for (existingItem in existingItems) {
+                for (existingItem in existingLocalItems) {
                     if (!incomingItemIds.contains(existingItem.id)) {
                         android.util.Log.d("ReceiptRepo", "Reconciliation: Deleting orphaned item ${existingItem.id} from receipt $receiptIdFromModel")
                         receiptDao.deleteReceiptItem(existingItem)
@@ -74,15 +79,18 @@ class ReceiptRepositoryImpl @Inject constructor(
                 }
             }
 
+            val localById = existingLocalItems.associateBy { it.id }
+            val localByName = existingLocalItems.associateBy { it.itemName.trim().lowercase() }
+
             // 2. Perform atomic upsert of receipt and its items, preserving local calendarEventId
             val itemEntities = receipt.items.map { item ->
                 val entity = item.toEntity(receiptEntity.id)
-                if (entity.calendarEventId == null && entity.id != 0L) {
-                    val existingLocal = receiptDao.getReceiptItemById(entity.id).firstOrNull()
-                    if (existingLocal?.calendarEventId != null) {
-                        entity.copy(calendarEventId = existingLocal.calendarEventId)
-                    } else entity
-                } else entity
+                val localMatch = localById[entity.id] ?: localByName[entity.itemName.trim().lowercase()]
+                val preservedCalendarEventId = item.calendarEventId 
+                    ?: entity.calendarEventId 
+                    ?: localMatch?.calendarEventId
+
+                entity.copy(calendarEventId = preservedCalendarEventId)
             }
             val receiptId = receiptDao.upsertReceiptWithItems(receiptEntity, itemEntities)
 

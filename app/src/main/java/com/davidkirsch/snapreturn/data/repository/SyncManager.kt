@@ -1,6 +1,7 @@
 package com.davidkirsch.snapreturn.data.repository
 
 import android.util.Log
+import com.davidkirsch.snapreturn.presentation.utils.CalendarSyncManager
 import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,7 +21,8 @@ import javax.inject.Singleton
 class SyncManager @Inject constructor(
     private val firestoreRepository: FirestoreRepository,
     private val localRepository: ReceiptRepository,
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val calendarSync: CalendarSyncManager
 ) {
     private val syncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -40,7 +42,6 @@ class SyncManager @Inject constructor(
 
                     // Collect the real-time flow from Firestore
                     firestoreRepository.getReceiptsFlow().collect { cloudReceipts ->
-// ... (rest of the block)
                         Log.d("SyncManager", "Received ${cloudReceipts.size} receipts from Firestore. Checking for sync updates...")
                         
                         val cloudIds = cloudReceipts.map { it.id }.toSet()
@@ -90,6 +91,26 @@ class SyncManager @Inject constructor(
                                 }
                             }
                         }
+
+                        // 3. Post-sync Calendar Check: Ensure missing calendar events are created
+                        if (calendarSync.hasCalendarPermissions()) {
+                            val unreturnedItems = localRepository.getAllUnreturnedItems().first()
+                            val unSyncedItems = unreturnedItems.filter { it.calendarEventId == null && it.returnPolicyDays >= 0 }
+                            if (unSyncedItems.isNotEmpty()) {
+                                val syncedItems = mutableListOf<com.davidkirsch.snapreturn.domain.model.ReceiptItem>()
+                                for (item in unSyncedItems) {
+                                    val eventId = calendarSync.upsertReturnDeadlineEvent(item)
+                                    if (eventId != null) {
+                                        syncedItems.add(item.copy(calendarEventId = eventId))
+                                    }
+                                }
+                                if (syncedItems.isNotEmpty()) {
+                                    localRepository.updateReceiptItems(syncedItems)
+                                    calendarSync.notifyCalendarChanged(showToast = false)
+                                }
+                            }
+                        }
+
                         Log.d("SyncManager", "Local sync complete.")
                     }
                 } else {

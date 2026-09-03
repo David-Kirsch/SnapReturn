@@ -221,4 +221,43 @@ class EmptyStateViewModelTest {
         val success = viewModel.saveTaskEdits(editedActiveItem)
         assertTrue(success)
     }
+
+    @Test
+    fun `revertReturnedItem upserts calendar event when permissions granted`() = runTest {
+        val today = java.time.LocalDate.now()
+        val returnedItem = ReceiptItem(id = "2", itemName = "Returned Item", returnDeadlineDateString = today.plusDays(5).toString(), isReturned = true)
+
+        val tasksFlow = MutableStateFlow(listOf(returnedItem))
+        every { getUpcomingDeadlinesUseCase.execute(any(), any(), any(), any()) } returns tasksFlow
+        every { calendarSync.hasCalendarPermissions() } returns true
+        coEvery { calendarSync.upsertReturnDeadlineEvent(any()) } returns 777L
+
+        viewModel = createViewModel()
+        backgroundScope.launch { viewModel.tasks.collect {} }
+        testScheduler.advanceTimeBy(300)
+        testScheduler.runCurrent()
+
+        val success = viewModel.revertReturnedItem(returnedItem)
+        testScheduler.advanceUntilIdle()
+        assertTrue(success)
+        coVerify(exactly = 1) { calendarSync.upsertReturnDeadlineEvent(match { it.id == "2" && !it.isReturned }) }
+        coVerify(exactly = 1) { updateReceiptItemUseCase.execute(match { it.calendarEventId == 777L }) }
+    }
+
+    @Test
+    fun `updateTask upserts calendar event when permissions granted`() = runTest {
+        val today = java.time.LocalDate.now()
+        val activeItem = ReceiptItem(id = "3", itemName = "Item To Update", returnDeadlineDateString = today.plusDays(10).toString(), isReturned = false)
+
+        every { calendarSync.hasCalendarPermissions() } returns true
+        coEvery { calendarSync.upsertReturnDeadlineEvent(any()) } returns 888L
+
+        viewModel = createViewModel()
+
+        val success = viewModel.updateTask(activeItem)
+        testScheduler.advanceUntilIdle()
+        assertTrue(success)
+        coVerify(exactly = 1) { calendarSync.upsertReturnDeadlineEvent(match { it.id == "3" }) }
+        coVerify(exactly = 1) { updateReceiptItemUseCase.execute(match { it.calendarEventId == 888L }) }
+    }
 }

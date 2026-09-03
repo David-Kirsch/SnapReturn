@@ -192,11 +192,17 @@ class EmptyStateViewModel @Inject constructor(
             .debounce(400) // Gate rapid re-emissions from Room during multi-item updates
             .onEach { items ->
                 if (calendarSync.hasCalendarPermissions()) {
-                    // ONLY sync if the item has a valid return policy (>= 0)
-                    // This prevents trying to sync "placeholder" items before they are confirmed
+                    // Items that already have a calendarEventId are recorded in attemptedSyncIds
+                    items.forEach { 
+                        if (it.calendarEventId != null) {
+                            attemptedSyncIds.add(it.id)
+                        }
+                    }
+                    // ONLY sync if the item has a valid return policy (>= 0) and is unreturned
                     val needsSync = items.any { 
                         it.calendarEventId == null && 
                         it.returnPolicyDays >= 0 && 
+                        !it.isReturned &&
                         !attemptedSyncIds.contains(it.id) 
                     }
                     if (needsSync) {
@@ -398,7 +404,16 @@ class EmptyStateViewModel @Inject constructor(
             return false
         }
         viewModelScope.launch {
-            updateReceiptItemUseCase.execute(task)
+            var updatedTask = task
+            if (calendarSync.hasCalendarPermissions() && task.returnPolicyDays >= 0 && !task.isReturned) {
+                val eventId = calendarSync.upsertReturnDeadlineEvent(task)
+                if (eventId != null) {
+                    updatedTask = task.copy(calendarEventId = eventId)
+                    calendarSync.notifyCalendarChanged(showToast = false)
+                }
+            }
+            attemptedSyncIds.add(updatedTask.id)
+            updateReceiptItemUseCase.execute(updatedTask)
         }
         return true
     }
@@ -722,8 +737,17 @@ class EmptyStateViewModel @Inject constructor(
             val itemId = task.id.toLongOrNull() ?: 0L
             attemptedSyncIds.remove(task.id)
             repository.unmarkItemAsReturned(itemId)
-            // No need to call syncMissingCalendarEvents() here, 
-            // the tasks flow observer in init will pick it up after the DB update
+            
+            // Immediately sync calendar event for the reverted item
+            if (calendarSync.hasCalendarPermissions() && targetItem.returnPolicyDays >= 0) {
+                val eventId = calendarSync.upsertReturnDeadlineEvent(targetItem)
+                if (eventId != null) {
+                    val updated = targetItem.copy(calendarEventId = eventId)
+                    attemptedSyncIds.add(updated.id)
+                    updateReceiptItemUseCase.execute(updated)
+                    calendarSync.notifyCalendarChanged(showToast = true)
+                }
+            }
         }
         return true
     }
@@ -787,6 +811,18 @@ class EmptyStateViewModel @Inject constructor(
 
             val result = repository.scanReceipt(receipt.copy(items = listOf(item)))
             if (result.isSuccess) {
+                val savedReceipt = result.getOrNull()
+                savedReceipt?.items?.firstOrNull()?.let { savedItem ->
+                    if (calendarSync.hasCalendarPermissions() && savedItem.returnPolicyDays >= 0) {
+                        val eventId = calendarSync.upsertReturnDeadlineEvent(savedItem)
+                        if (eventId != null) {
+                            val updated = savedItem.copy(calendarEventId = eventId)
+                            attemptedSyncIds.add(updated.id)
+                            updateReceiptItemUseCase.execute(updated)
+                            calendarSync.notifyCalendarChanged(showToast = true)
+                        }
+                    }
+                }
                 refreshData()
             }
         }
