@@ -116,7 +116,7 @@ fun MeetTheCreatorScreen(
                             textAlign = TextAlign.Center
                         )
                         Text(
-                            text = "Senior Android Engineer & Creator of SnapReturn",
+                            text = "Senior Android Engineer\n&\nCreator of SnapReturn",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary,
@@ -144,52 +144,56 @@ fun MeetTheCreatorScreen(
                         text = "Long before diving into software engineering, I spent 10 years performing in musical theater. When that chapter closed, I decided to go back to college to study computer science, earning my B.Tech in 2020 right at the start of the pandemic.",
                         fontSize = 15.sp,
                         color = MaterialTheme.colorScheme.onSurface,
-                        lineHeight = 22.sp
+                        lineHeight = 22.sp,
+                        textAlign = TextAlign.Center
                     )
 
                     Text(
                         text = "During those uncertain early months, getting groceries delivered—especially through Amazon—was notoriously difficult. It required sitting in front of a computer for hours, endlessly refreshing tabs while anxiety mounted over securing basic supplies. Turning to programming to alleviate that stress, I wrote a background script that monitored Amazon's checkout page for open time slots, automatically refreshing every minute and texting my phone with a direct link the moment a slot finally opened. Experiencing firsthand how technology could genuinely relieve daily human stress sparked a lasting passion for building practical tools.",
                         fontSize = 15.sp,
                         color = MaterialTheme.colorScheme.onSurface,
-                        lineHeight = 22.sp
+                        lineHeight = 22.sp,
+                        textAlign = TextAlign.Center
                     )
 
                     Text(
                         text = "After working in the tech industry over the subsequent six years, including engineering native Android features professionally, I channeled that background into solving another universal frustration: losing hard-earned money to missed return windows, faded thermal receipts, and unorganized purchase paperwork. What started as a solo-developed passion project quickly evolved into SnapReturn.",
                         fontSize = 15.sp,
                         color = MaterialTheme.colorScheme.onSurface,
-                        lineHeight = 22.sp
+                        lineHeight = 22.sp,
+                        textAlign = TextAlign.Center
                     )
 
                     Text(
                         text = "SnapReturn is driven by a simple belief: utility apps should be lightning-fast, privacy-conscious, and built with genuine care by someone who actually uses them every day. When I'm not writing clean Kotlin and Jetpack Compose code, you can usually find me traveling the world (having explored 30+ countries so far), speedcubing with quiet magnetic puzzles, 3D-printing custom Android bugdroid figurines, or out walking my French Bulldog, Ajax, with my partner.",
                         fontSize = 15.sp,
                         color = MaterialTheme.colorScheme.onSurface,
-                        lineHeight = 22.sp
+                        lineHeight = 22.sp,
+                        textAlign = TextAlign.Center
                     )
                 }
             }
 
             Spacer(modifier = Modifier.height(24.dp))
         }
-    }
 
-    if (showFullImage) {
-        Dialog(onDismissRequest = { showFullImage = false }) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1f)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(MaterialTheme.colorScheme.surface),
-                contentAlignment = Alignment.Center
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.david),
-                    contentDescription = "Full Size Developer Portrait",
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Fit
-                )
+        if (showFullImage) {
+            Dialog(onDismissRequest = { showFullImage = false }) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(MaterialTheme.colorScheme.surface),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.david),
+                        contentDescription = "Full Size Developer Portrait",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Fit
+                    )
+                }
             }
         }
     }

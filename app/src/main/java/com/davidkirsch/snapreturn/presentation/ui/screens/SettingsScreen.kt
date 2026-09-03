@@ -521,20 +521,20 @@ fun SettingsScreen(
                     Text("Report an Issue", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
 
-                OutlinedButton(
-                    onClick = {
-                        viewModel.preferenceManager.resetOnboarding()
-                        onReplayOnboarding()
-                    },
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Icon(Icons.Default.School, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Replay App Onboarding Tour", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                }
+//                OutlinedButton(
+//                    onClick = {
+//                        viewModel.preferenceManager.resetOnboarding()
+//                        onReplayOnboarding()
+//                    },
+//                    modifier = Modifier.fillMaxWidth().height(44.dp),
+//                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+//                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+//                    shape = RoundedCornerShape(14.dp)
+//                ) {
+//                    Icon(Icons.Default.School, contentDescription = null, modifier = Modifier.size(16.dp))
+//                    Spacer(modifier = Modifier.width(8.dp))
+//                    Text("Replay App Onboarding Tour", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+//                }
 
                 OutlinedButton(
                     onClick = {
