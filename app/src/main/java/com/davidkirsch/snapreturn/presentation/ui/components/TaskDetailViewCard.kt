@@ -485,7 +485,12 @@ fun TaskDetailViewCard(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    DetailItem("Category", task.category, Modifier.weight(1f))
+                    val displayCategory = if (task.category == "Returned Items") {
+                        task.originalCategory?.takeIf { it.isNotBlank() && it != "Returned Items" } ?: "Other"
+                    } else {
+                        task.category
+                    }
+                    DetailItem("Category", displayCategory, Modifier.weight(1f))
                     if (!task.serialNumber.isNullOrBlank()) {
                         DetailItem("Serial Number", task.serialNumber, Modifier.weight(1f))
                     }

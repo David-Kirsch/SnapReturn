@@ -752,7 +752,19 @@ class EmptyStateViewModel @Inject constructor(
      * Revert a returned item back to active
      */
     fun revertReturnedItem(task: ReceiptItem): Boolean {
-        val targetItem = task.copy(isReturned = false)
+        val restoredCategory = if (!task.originalCategory.isNullOrBlank() && task.originalCategory != "Returned Items") {
+            task.originalCategory
+        } else if (task.category != "Returned Items") {
+            task.category
+        } else {
+            "Other"
+        }
+        val targetItem = task.copy(
+            isReturned = false,
+            returnedAt = null,
+            category = restoredCategory,
+            originalCategory = null
+        )
         if (!canActivateItem(targetItem)) {
             val maxLimit = getMaxActiveReturnItemsLimit()
             _limitReachedEvent.tryEmit("Limit Reached: You can only track up to $maxLimit active return ${if (maxLimit == 1) "item" else "items"}.")

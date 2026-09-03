@@ -152,7 +152,17 @@ class ReceiptRepositoryImpl @Inject constructor(
     override suspend fun updateReceiptItem(item: ReceiptItem): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             val receiptIdLong = item.receiptId.toLongOrNull() ?: 0L
-            val entity = item.toEntity(receiptIdLong)
+            val sanitizedItem = if (!item.isReturned && item.category == "Returned Items") {
+                val restoredCategory = if (!item.originalCategory.isNullOrBlank() && item.originalCategory != "Returned Items") {
+                    item.originalCategory
+                } else {
+                    "Other"
+                }
+                item.copy(category = restoredCategory, originalCategory = null)
+            } else {
+                item
+            }
+            val entity = sanitizedItem.toEntity(receiptIdLong)
             receiptDao.updateReceiptItem(entity)
             
             // Update parent receipt timestamp to trigger sync on other devices
@@ -172,7 +182,19 @@ class ReceiptRepositoryImpl @Inject constructor(
     override suspend fun updateReceiptItems(items: List<ReceiptItem>): Result<Unit> = withContext(Dispatchers.IO) {
         if (items.isEmpty()) return@withContext Result.success(Unit)
         try {
-            val entities = items.map { it.toEntity(it.receiptId.toLongOrNull() ?: 0L) }
+            val sanitizedItems = items.map { item ->
+                if (!item.isReturned && item.category == "Returned Items") {
+                    val restoredCategory = if (!item.originalCategory.isNullOrBlank() && item.originalCategory != "Returned Items") {
+                        item.originalCategory
+                    } else {
+                        "Other"
+                    }
+                    item.copy(category = restoredCategory, originalCategory = null)
+                } else {
+                    item
+                }
+            }
+            val entities = sanitizedItems.map { it.toEntity(it.receiptId.toLongOrNull() ?: 0L) }
             receiptDao.updateReceiptItems(entities)
 
             // Sync all affected receipts to cloud
@@ -270,10 +292,15 @@ class ReceiptRepositoryImpl @Inject constructor(
         try {
             val entity = receiptDao.getReceiptItemById(itemId).firstOrNull()
             if (entity != null) {
+                val origCat = if (entity.category != "Returned Items") {
+                    entity.category
+                } else {
+                    entity.originalCategory?.takeIf { it != "Returned Items" } ?: "Other"
+                }
                 val updated = entity.copy(
                     isReturned = true,
                     returnedAt = System.currentTimeMillis(),
-                    originalCategory = entity.category,
+                    originalCategory = origCat,
                     category = "Returned Items",
                     calendarEventId = null,
                     updatedAt = System.currentTimeMillis()
@@ -301,10 +328,15 @@ class ReceiptRepositoryImpl @Inject constructor(
             try {
                 val entity = receiptDao.getReceiptItemById(itemId).firstOrNull()
                 if (entity != null) {
+                    val origCat = if (entity.category != "Returned Items") {
+                        entity.category
+                    } else {
+                        entity.originalCategory?.takeIf { it != "Returned Items" } ?: "Other"
+                    }
                     val updated = entity.copy(
                         isReturned = true,
                         returnedAt = System.currentTimeMillis(),
-                        originalCategory = entity.category,
+                        originalCategory = origCat,
                         category = "Returned Items",
                         calendarEventId = null,
                         updatedAt = System.currentTimeMillis()
@@ -331,10 +363,17 @@ class ReceiptRepositoryImpl @Inject constructor(
         try {
             val entity = receiptDao.getReceiptItemById(itemId).firstOrNull()
             if (entity != null) {
+                val restoredCategory = if (!entity.originalCategory.isNullOrBlank() && entity.originalCategory != "Returned Items") {
+                    entity.originalCategory
+                } else if (entity.category != "Returned Items") {
+                    entity.category
+                } else {
+                    "Other"
+                }
                 val updated = entity.copy(
                     isReturned = false,
                     returnedAt = null,
-                    category = entity.originalCategory ?: "Other",
+                    category = restoredCategory,
                     originalCategory = null,
                     updatedAt = System.currentTimeMillis()
                 )
@@ -544,8 +583,16 @@ class ReceiptRepositoryImpl @Inject constructor(
             totalPrice = this.totalPrice,
             returnDeadlineDateString = java.time.Instant.ofEpochMilli(this.returnDeadlineDate).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString(),
             returnPolicyDays = this.returnPolicyDays,
-            category = this.category,
-            originalCategory = this.originalCategory,
+            category = if (!this.isReturned && this.category == "Returned Items") {
+                if (!this.originalCategory.isNullOrBlank() && this.originalCategory != "Returned Items") {
+                    this.originalCategory
+                } else {
+                    "Other"
+                }
+            } else {
+                this.category
+            },
+            originalCategory = if (!this.isReturned) null else this.originalCategory,
             notes = this.notes,
             imageUri = this.imageUri,
             barcodeValue = this.barcodeValue,

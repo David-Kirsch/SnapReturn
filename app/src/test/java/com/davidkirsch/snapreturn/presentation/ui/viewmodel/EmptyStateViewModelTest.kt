@@ -225,7 +225,14 @@ class EmptyStateViewModelTest {
     @Test
     fun `revertReturnedItem upserts calendar event when permissions granted`() = runTest {
         val today = java.time.LocalDate.now()
-        val returnedItem = ReceiptItem(id = "2", itemName = "Returned Item", returnDeadlineDateString = today.plusDays(5).toString(), isReturned = true)
+        val returnedItem = ReceiptItem(
+            id = "2",
+            itemName = "Returned Item",
+            category = "Returned Items",
+            originalCategory = "Electronics",
+            returnDeadlineDateString = today.plusDays(5).toString(),
+            isReturned = true
+        )
 
         val tasksFlow = MutableStateFlow(listOf(returnedItem))
         every { getUpcomingDeadlinesUseCase.execute(any(), any(), any(), any()) } returns tasksFlow
@@ -240,8 +247,8 @@ class EmptyStateViewModelTest {
         val success = viewModel.revertReturnedItem(returnedItem)
         testScheduler.advanceUntilIdle()
         assertTrue(success)
-        coVerify(exactly = 1) { calendarSync.upsertReturnDeadlineEvent(match { it.id == "2" && !it.isReturned }) }
-        coVerify(exactly = 1) { updateReceiptItemUseCase.execute(match { it.calendarEventId == 777L }) }
+        coVerify(exactly = 1) { calendarSync.upsertReturnDeadlineEvent(match { it.id == "2" && !it.isReturned && it.category == "Electronics" }) }
+        coVerify(exactly = 1) { updateReceiptItemUseCase.execute(match { it.calendarEventId == 777L && it.category == "Electronics" && it.originalCategory == null }) }
     }
 
     @Test
