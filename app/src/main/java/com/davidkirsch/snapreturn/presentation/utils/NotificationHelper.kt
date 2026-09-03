@@ -1,6 +1,7 @@
 package com.davidkirsch.snapreturn.presentation.utils
 
 import android.app.NotificationChannel
+import android.app.NotificationChannelGroup
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -20,25 +21,46 @@ class NotificationHelper @Inject constructor(
 ) {
 
     companion object {
-        const val CHANNEL_ID = "return_deadline_reminders"
+        const val CHANNEL_ID_RETURN_REMINDERS = "snapreturn_return_reminders_v1"
+        const val CHANNEL_ID_PRICE_ALERTS = "snapreturn_price_alerts_v1"
         const val NOTIFICATION_ID = 1001
     }
 
     init {
-        createNotificationChannel()
+        createNotificationChannels()
     }
 
-    private fun createNotificationChannel() {
+    private fun createNotificationChannels() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val name = "Return Reminders"
-            val descriptionText = "Notifications for upcoming return deadlines"
-            val importance = NotificationManager.IMPORTANCE_HIGH
-            val channel = NotificationChannel(CHANNEL_ID, name, importance).apply {
-                description = descriptionText
+            val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+            // 1. Create a custom Notification Channel Group
+            val groupId = "snapreturn_main_group"
+            val groupName = "SnapReturn Alerts"
+            val channelGroup = NotificationChannelGroup(groupId, groupName)
+            notificationManager.createNotificationChannelGroup(channelGroup)
+
+            // 2. Create Return Reminders Channel and assign it to the group
+            val returnChannel = NotificationChannel(
+                CHANNEL_ID_RETURN_REMINDERS,
+                "Return Reminders",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Notifications for upcoming return deadlines"
+                group = groupId // 👈 Assign to group
             }
-            val notificationManager: NotificationManager =
-                context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            notificationManager.createNotificationChannel(channel)
+            notificationManager.createNotificationChannel(returnChannel)
+
+            // 3. Create Price Alerts Channel and assign it to the group
+            val priceChannel = NotificationChannel(
+                CHANNEL_ID_PRICE_ALERTS,
+                "Price Alerts",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Notifications when tracked items drop in price"
+                group = groupId // 👈 Assign to group
+            }
+            notificationManager.createNotificationChannel(priceChannel)
         }
     }
 
@@ -52,36 +74,34 @@ class NotificationHelper @Inject constructor(
     }
 
     fun showDeadlineReminderWithMessage(
-        message: String, 
+        message: String,
         title: String = "Return Deadline Approaching",
         notificationId: Int = NOTIFICATION_ID,
-        customIntent: Intent? = null
+        customIntent: Intent? = null,
+        channelId: String = CHANNEL_ID_RETURN_REMINDERS // Default to return reminders
     ) {
-        android.util.Log.d("NotificationHelper", "Preparing notification [$notificationId] with message: $message")
-        
         val intent = customIntent ?: Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
         }
-        
+
         val pendingIntent: PendingIntent = PendingIntent.getActivity(
             context, notificationId, intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(context, channelId) // Use the passed channel ID here
             .setSmallIcon(R.drawable.snapreturn_icon_outline)
             .setContentTitle(title)
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
 
         with(NotificationManagerCompat.from(context)) {
             try {
-                android.util.Log.d("NotificationHelper", "Sending notification $notificationId...")
                 notify(notificationId, builder.build())
-                android.util.Log.d("NotificationHelper", "Notification $notificationId sent successfully.")
             } catch (e: SecurityException) {
                 android.util.Log.e("NotificationHelper", "SecurityException: Missing POST_NOTIFICATIONS permission", e)
             }
