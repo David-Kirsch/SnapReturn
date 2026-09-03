@@ -95,7 +95,7 @@ fun CategoriesScreen(
     val groupedTasks = remember(tasks, sessionCategories, dragAndDropState.draggingItem, currentDate) {
         val groups = tasks.groupBy { item ->
             when {
-                item.category == "Returned Items" -> "Returned Items"
+                item.isReturned || item.category == "Returned Items" -> "Returned Items"
                 item.returnDeadlineDate.isBefore(currentDate) -> "Expired Items"
                 else -> item.category.lowercase().replaceFirstChar { it.uppercase() }
             }

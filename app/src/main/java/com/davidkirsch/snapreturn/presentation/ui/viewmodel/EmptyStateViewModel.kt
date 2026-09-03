@@ -42,7 +42,8 @@ class EmptyStateViewModel @Inject constructor(
     private val receiptParser: com.davidkirsch.snapreturn.data.local.dao.GeminiReceiptParser,
     private val billingRepository: com.davidkirsch.snapreturn.data.repository.BillingRepository,
     val analyticsManager: AnalyticsManager,
-    val barcodeManager: BarcodeManager
+    val barcodeManager: BarcodeManager,
+    val preferenceManager: com.davidkirsch.snapreturn.data.local.PreferenceManager
 ) : ViewModel() {
 
     val isSubscribed = billingRepository.isSubscribed
@@ -134,10 +135,50 @@ class EmptyStateViewModel @Inject constructor(
         )
 
     val activeReturnItemsCount: StateFlow<Int> = tasks.map { items ->
+        val currentDate = java.time.LocalDate.now()
         items.count { item ->
-            item.determineActiveCoverage() is com.davidkirsch.snapreturn.domain.model.CoverageStatus.StoreReturnWindowActive
+            !item.isReturned && !item.returnDeadlineDate.isBefore(currentDate)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    private val _limitReachedEvent = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val limitReachedEvent: SharedFlow<String> = _limitReachedEvent.asSharedFlow()
+
+    fun getMaxActiveReturnItemsLimit(): Int {
+        return if (isSubscribed.value) 10 else 1
+    }
+
+    /**
+     * Checks whether [targetItem] can become active in the returnable section
+     * without exceeding the maximum active items limit (10 for subscribed, 1 for free tier).
+     */
+    fun canActivateItem(targetItem: ReceiptItem): Boolean {
+        val maxLimit = getMaxActiveReturnItemsLimit()
+        val currentDate = java.time.LocalDate.now()
+
+        val existingItem = tasks.value.find { it.id == targetItem.id }
+        val isCurrentlyActive = existingItem != null &&
+                !existingItem.isReturned &&
+                !existingItem.returnDeadlineDate.isBefore(currentDate)
+
+        // If it's ALREADY active, keeping or editing it does not require a new active slot
+        if (isCurrentlyActive) return true
+
+        // Check if target item WILL BE active in the returnable section
+        val targetWillBeActive = !targetItem.isReturned &&
+                !targetItem.returnDeadlineDate.isBefore(currentDate)
+
+        // If target will NOT be active, it won't consume an active return slot
+        if (!targetWillBeActive) return true
+
+        // Count how many items in tasks are currently active in the returnable section
+        val currentActiveCount = tasks.value.count { item ->
+            !item.isReturned && !item.returnDeadlineDate.isBefore(currentDate)
+        }
+
+        // Otherwise, it needs a new active slot. Ensure current active count is below limit.
+        return currentActiveCount < maxLimit
+    }
 
     private val attemptedSyncIds = mutableSetOf<String>()
     private val editMutex = Mutex() // Mutex for manual edits only
@@ -151,11 +192,17 @@ class EmptyStateViewModel @Inject constructor(
             .debounce(400) // Gate rapid re-emissions from Room during multi-item updates
             .onEach { items ->
                 if (calendarSync.hasCalendarPermissions()) {
-                    // ONLY sync if the item has a valid return policy (>= 0)
-                    // This prevents trying to sync "placeholder" items before they are confirmed
+                    // Items that already have a calendarEventId are recorded in attemptedSyncIds
+                    items.forEach { 
+                        if (it.calendarEventId != null) {
+                            attemptedSyncIds.add(it.id)
+                        }
+                    }
+                    // ONLY sync if the item has a valid return policy (>= 0) and is unreturned
                     val needsSync = items.any { 
                         it.calendarEventId == null && 
                         it.returnPolicyDays >= 0 && 
+                        !it.isReturned &&
                         !attemptedSyncIds.contains(it.id) 
                     }
                     if (needsSync) {
@@ -350,10 +397,25 @@ class EmptyStateViewModel @Inject constructor(
         }
     }
 
-    fun updateTask(task: ReceiptItem) {
-        viewModelScope.launch {
-            updateReceiptItemUseCase.execute(task)
+    fun updateTask(task: ReceiptItem): Boolean {
+        if (!canActivateItem(task)) {
+            val maxLimit = getMaxActiveReturnItemsLimit()
+            _limitReachedEvent.tryEmit("Limit Reached: You can only track up to $maxLimit active return ${if (maxLimit == 1) "item" else "items"}.")
+            return false
         }
+        viewModelScope.launch {
+            var updatedTask = task
+            if (calendarSync.hasCalendarPermissions() && task.returnPolicyDays >= 0 && !task.isReturned) {
+                val eventId = calendarSync.upsertReturnDeadlineEvent(task)
+                if (eventId != null) {
+                    updatedTask = task.copy(calendarEventId = eventId)
+                    calendarSync.notifyCalendarChanged(showToast = false)
+                }
+            }
+            attemptedSyncIds.add(updatedTask.id)
+            updateReceiptItemUseCase.execute(updatedTask)
+        }
+        return true
     }
 
     fun updateSerialNumber(taskId: String, serialNumber: String) {
@@ -412,13 +474,14 @@ class EmptyStateViewModel @Inject constructor(
                 )
                 
                 if (warranty.warranty_months > 0) {
-                    val mfrExpiry = task.purchaseDate.plusMonths(warranty.warranty_months.toLong())
+                    val latestItem = repository.getItemById(task.id.toLongOrNull() ?: -1L) ?: task
+                    val mfrExpiry = latestItem.purchaseDate.plusMonths(warranty.warranty_months.toLong())
                     
                     val primaryLayer = com.davidkirsch.snapreturn.domain.model.CoverageLayer(
                         type = com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED,
-                        providerName = warranty.provider_name ?: task.merchantName,
+                        providerName = warranty.provider_name ?: latestItem.merchantName,
                         durationMonths = warranty.warranty_months,
-                        startDateString = task.purchaseDateString,
+                        startDateString = latestItem.purchaseDateString,
                         expiryDateString = mfrExpiry.toString(),
                         claimPortalUrl = warranty.claim_url,
                         supportPhone = warranty.support_phone,
@@ -429,7 +492,7 @@ class EmptyStateViewModel @Inject constructor(
                         exclusionsSummary = warranty.exclusions_summary
                     )
                     
-                    val updatedTask = task.copy(
+                    val updatedTask = latestItem.copy(
                         hasWarranty = true,
                         warrantyMonths = warranty.warranty_months,
                         warrantyProviderName = warranty.provider_name,
@@ -440,7 +503,7 @@ class EmptyStateViewModel @Inject constructor(
                         whatIsCovered = warranty.covered_summary,
                         whatIsExcluded = warranty.exclusions_summary,
                         warrantyExpiryDateString = mfrExpiry.toString(),
-                        coverageLayers = (task.coverageLayers.filter { it.type != com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED }) + primaryLayer
+                        coverageLayers = (latestItem.coverageLayers.filter { it.type != com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED }) + primaryLayer
                     )
                     updateReceiptItemUseCase.execute(updatedTask)
                 }
@@ -453,7 +516,12 @@ class EmptyStateViewModel @Inject constructor(
     }
 
     /** Called from TaskDetailEditCard's save button. */
-    fun saveTaskEdits(task: ReceiptItem) {
+    fun saveTaskEdits(task: ReceiptItem): Boolean {
+        if (!canActivateItem(task)) {
+            val maxLimit = getMaxActiveReturnItemsLimit()
+            _limitReachedEvent.tryEmit("Limit Reached: You can only track up to $maxLimit active return ${if (maxLimit == 1) "item" else "items"}.")
+            return false
+        }
         viewModelScope.launch {
             val originalTask = tasks.value.find { it.id == task.id }
             val nameChanged = originalTask != null && originalTask.itemName != task.itemName
@@ -549,8 +617,32 @@ class EmptyStateViewModel @Inject constructor(
                             }
                         }
                         
-                        // Update Room again with the AI-enhanced data
-                        updateReceiptItemUseCase.execute(enhancedTask)
+                        // CRITICAL: Re-fetch the latest item state from local repository before saving,
+                        // to avoid overwriting fields (like stockImageUrl or price drop info) that were updated 
+                        // asynchronously by Firestore sync or Cloud Functions while AI calls were running.
+                        val latestItem = repository.getItemById(task.id.toLongOrNull() ?: -1L) ?: task
+
+                        val finalTask = latestItem.copy(
+                            itemName = task.itemName,
+                            hasWarranty = if (warranty.warranty_months > 0) true else latestItem.hasWarranty,
+                            warrantyMonths = if (warranty.warranty_months > 0) warranty.warranty_months else latestItem.warrantyMonths,
+                            warrantyType = if (warranty.warranty_months > 0) warranty.warranty_type else latestItem.warrantyType,
+                            warrantyProviderName = if (warranty.warranty_months > 0) warranty.provider_name else latestItem.warrantyProviderName,
+                            claimPortalUrl = if (warranty.warranty_months > 0) warranty.claim_url else latestItem.claimPortalUrl,
+                            supportPhone = if (warranty.warranty_months > 0) warranty.support_phone else latestItem.supportPhone,
+                            requiredForClaim = if (warranty.warranty_months > 0) warranty.requirements else latestItem.requiredForClaim,
+                            claimSteps = if (warranty.warranty_months > 0) warranty.claim_steps else latestItem.claimSteps,
+                            whatIsCovered = if (warranty.warranty_months > 0) warranty.covered_summary else latestItem.whatIsCovered,
+                            whatIsExcluded = if (warranty.warranty_months > 0) warranty.exclusions_summary else latestItem.whatIsExcluded,
+                            warrantyExpiryDateString = if (warranty.warranty_months > 0) task.purchaseDate.plusMonths(warranty.warranty_months.toLong()).toString() else latestItem.warrantyExpiryDateString,
+                            coverageLayers = if (enhancedTask.coverageLayers.isNotEmpty()) enhancedTask.coverageLayers else latestItem.coverageLayers,
+                            merchantFaviconUrl = enhancedTask.merchantFaviconUrl ?: latestItem.merchantFaviconUrl,
+                            returnPolicyDays = if (!latestItem.factualReturnDate && enhancedTask.returnPolicyDays >= 0) enhancedTask.returnPolicyDays else latestItem.returnPolicyDays,
+                            returnDeadlineDateString = if (!latestItem.factualReturnDate && enhancedTask.returnPolicyDays >= 0) enhancedTask.returnDeadlineDateString else latestItem.returnDeadlineDateString,
+                            confidence = if (!latestItem.factualReturnDate) enhancedTask.confidence else latestItem.confidence
+                        )
+
+                        updateReceiptItemUseCase.execute(finalTask)
                         
                     } catch (e: Exception) {
                         android.util.Log.e("EmptyStateViewModel", "Error background-fetching info for ${task.itemName}", e)
@@ -558,6 +650,7 @@ class EmptyStateViewModel @Inject constructor(
                 }
             }
         }
+        return true
     }
 
     /** Backfills events for tasks created by the scan flow. Safe to call on every emission. */
@@ -658,14 +751,42 @@ class EmptyStateViewModel @Inject constructor(
     /**
      * Revert a returned item back to active
      */
-    fun revertReturnedItem(task: ReceiptItem) {
+    fun revertReturnedItem(task: ReceiptItem): Boolean {
+        val restoredCategory = if (!task.originalCategory.isNullOrBlank() && task.originalCategory != "Returned Items") {
+            task.originalCategory
+        } else if (task.category != "Returned Items") {
+            task.category
+        } else {
+            "Other"
+        }
+        val targetItem = task.copy(
+            isReturned = false,
+            returnedAt = null,
+            category = restoredCategory,
+            originalCategory = null
+        )
+        if (!canActivateItem(targetItem)) {
+            val maxLimit = getMaxActiveReturnItemsLimit()
+            _limitReachedEvent.tryEmit("Limit Reached: You can only track up to $maxLimit active return ${if (maxLimit == 1) "item" else "items"}.")
+            return false
+        }
         viewModelScope.launch {
             val itemId = task.id.toLongOrNull() ?: 0L
             attemptedSyncIds.remove(task.id)
             repository.unmarkItemAsReturned(itemId)
-            // No need to call syncMissingCalendarEvents() here, 
-            // the tasks flow observer in init will pick it up after the DB update
+            
+            // Immediately sync calendar event for the reverted item
+            if (calendarSync.hasCalendarPermissions() && targetItem.returnPolicyDays >= 0) {
+                val eventId = calendarSync.upsertReturnDeadlineEvent(targetItem)
+                if (eventId != null) {
+                    val updated = targetItem.copy(calendarEventId = eventId)
+                    attemptedSyncIds.add(updated.id)
+                    updateReceiptItemUseCase.execute(updated)
+                    calendarSync.notifyCalendarChanged(showToast = true)
+                }
+            }
         }
+        return true
     }
 
     fun createManualEntry(
@@ -674,7 +795,35 @@ class EmptyStateViewModel @Inject constructor(
         price: Double,
         deadlineDate: java.time.LocalDate,
         category: String
-    ) {
+    ): Boolean {
+        val tempItem = ReceiptItem(
+            id = "0",
+            receiptId = "0",
+            itemName = itemName,
+            description = null,
+            quantity = 1,
+            unitPrice = price,
+            totalPrice = price,
+            returnDeadlineDateString = deadlineDate.toString(),
+            returnPolicyDays = java.time.temporal.ChronoUnit.DAYS.between(
+                java.time.LocalDate.now(),
+                deadlineDate
+            ).toInt(),
+            category = category,
+            merchantName = merchantName,
+            merchantFaviconUrl = null,
+            purchaseDateString = java.time.LocalDate.now().toString(),
+            isDeadlineManuallyEdited = true,
+            factualReturnDate = true,
+            notes = "Added manually"
+        )
+
+        if (!canActivateItem(tempItem)) {
+            val maxLimit = getMaxActiveReturnItemsLimit()
+            _limitReachedEvent.tryEmit("Limit Reached: You can only track up to $maxLimit active return ${if (maxLimit == 1) "item" else "items"}.")
+            return false
+        }
+
         viewModelScope.launch {
             analyticsManager.logReceiptManualAdded()
             val merchantDomain = receiptParser.findMerchantDomain(merchantName)
@@ -695,33 +844,26 @@ class EmptyStateViewModel @Inject constructor(
                 merchantFaviconUrl = faviconUrl
             )
 
-            val item = ReceiptItem(
-                id = "0",
-                receiptId = receipt.id,
-                itemName = itemName,
-                description = null,
-                quantity = 1,
-                unitPrice = price,
-                totalPrice = price,
-                returnDeadlineDateString = deadlineDate.toString(),
-                returnPolicyDays = java.time.temporal.ChronoUnit.DAYS.between(
-                    java.time.LocalDate.now(),
-                    deadlineDate
-                ).toInt(),
-                category = category,
-                merchantName = merchantName,
-                merchantFaviconUrl = faviconUrl,
-                purchaseDateString = java.time.LocalDate.now().toString(),
-                isDeadlineManuallyEdited = true,
-                factualReturnDate = true,
-                notes = "Added manually"
-            )
+            val item = tempItem.copy(receiptId = receipt.id, merchantFaviconUrl = faviconUrl)
 
             val result = repository.scanReceipt(receipt.copy(items = listOf(item)))
             if (result.isSuccess) {
+                val savedReceipt = result.getOrNull()
+                savedReceipt?.items?.firstOrNull()?.let { savedItem ->
+                    if (calendarSync.hasCalendarPermissions() && savedItem.returnPolicyDays >= 0) {
+                        val eventId = calendarSync.upsertReturnDeadlineEvent(savedItem)
+                        if (eventId != null) {
+                            val updated = savedItem.copy(calendarEventId = eventId)
+                            attemptedSyncIds.add(updated.id)
+                            updateReceiptItemUseCase.execute(updated)
+                            calendarSync.notifyCalendarChanged(showToast = true)
+                        }
+                    }
+                }
                 refreshData()
             }
         }
+        return true
     }
 
     fun createTestWarrantyItem() {

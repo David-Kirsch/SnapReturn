@@ -2,6 +2,7 @@ package com.davidkirsch.snapreturn.domain.usecase
 
 import com.davidkirsch.snapreturn.data.repository.ReceiptRepository
 import com.davidkirsch.snapreturn.domain.model.Receipt
+import com.davidkirsch.snapreturn.presentation.utils.CalendarSyncManager
 import javax.inject.Inject
 
 /**
@@ -9,17 +10,17 @@ import javax.inject.Inject
  * and creates calendar events for each item.
  */
 class SaveReceiptWithSelectedItemsUseCase @Inject constructor(
-    private val repository: ReceiptRepository
+    private val repository: ReceiptRepository,
+    private val calendarSync: CalendarSyncManager
 ) {
     /**
      * Save receipt to database with only selected items.
-     * Calendar events will be created automatically by the background observer.
+     * Upserts calendar events for selected items immediately if permissions are available.
      * @param receipt Receipt with already-filtered selected items
      * @param selectedItemIndices Original indices (not used anymore, kept for API compatibility)
      */
     suspend fun execute(receipt: Receipt, selectedItemIndices: Set<Int>): Result<Receipt> {
         return try {
-            // The receipt already has only the selected items filtered by the ViewModel
             val selectedItems = receipt.items
 
             android.util.Log.d("SaveReceiptUseCase", "Saving receipt with ${selectedItems.size} items")
@@ -32,8 +33,27 @@ class SaveReceiptWithSelectedItemsUseCase @Inject constructor(
             }
 
             // Get the receipt with database IDs assigned
-            val savedReceipt = saveResult.getOrNull()!!
-            android.util.Log.d("SaveReceiptUseCase", "Receipt saved successfully with ${savedReceipt.items.size} items. ViewModel will handle calendar sync.")
+            var savedReceipt = saveResult.getOrNull()!!
+            
+            // Upsert calendar events immediately for saved items with valid return policies
+            if (calendarSync.hasCalendarPermissions()) {
+                val syncedItems = savedReceipt.items.map { item ->
+                    if (item.returnPolicyDays >= 0 && !item.isReturned && item.calendarEventId == null) {
+                        val eventId = calendarSync.upsertReturnDeadlineEvent(item)
+                        if (eventId != null) item.copy(calendarEventId = eventId) else item
+                    } else item
+                }
+                
+                val hasNewCalendarIds = syncedItems.zip(savedReceipt.items).any { (new, old) -> new.calendarEventId != old.calendarEventId }
+                if (hasNewCalendarIds) {
+                    repository.updateReceiptItems(syncedItems)
+                    val syncedCount = syncedItems.count { it.calendarEventId != null }
+                    calendarSync.notifyCalendarChanged(showToast = true, itemCount = syncedCount)
+                    savedReceipt = savedReceipt.copy(items = syncedItems)
+                }
+            }
+
+            android.util.Log.d("SaveReceiptUseCase", "Receipt saved successfully with ${savedReceipt.items.size} items.")
 
             Result.success(savedReceipt)
         } catch (e: Exception) {

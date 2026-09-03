@@ -147,13 +147,13 @@ fun TaskDetailViewCard(
                                 Color.White.copy(alpha = 0.12f),
                                 Color.White.copy(alpha = 0.25f),
                                 Color.White.copy(alpha = 0.8f),
-                                "Window Expired"
+                                "Return Window Expired"
                             )
                             daysUntil == 0L -> Quadruple(
                                 Color(0xFFE11D48).copy(alpha = 0.3f),
                                 Color(0xFFE11D48),
                                 Color.White,
-                                "⚡ Due Today"
+                                "⚡ Return Today"
                             )
                             daysUntil <= 3 -> Quadruple(
                                 Color(0xFFE11D48).copy(alpha = 0.3f),
@@ -293,8 +293,8 @@ fun TaskDetailViewCard(
             ) {
                 QuickActionButton(
                     icon = Icons.Default.Receipt,
-                    title = "Scan Barcode",
-                    subtitle = if (hasBarcode) (task.barcodeValue ?: "Register Ready") else "No Barcode",
+                    title = "Barcode",
+                    subtitle = if (hasBarcode) ("Scan Barcode") else "No Barcode",
                     enabled = hasBarcode,
                     onClick = { showFullBarcode = true },
                     modifier = Modifier.weight(1f)
@@ -485,7 +485,12 @@ fun TaskDetailViewCard(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    DetailItem("Category", task.category, Modifier.weight(1f))
+                    val displayCategory = if (task.category == "Returned Items") {
+                        task.originalCategory?.takeIf { it.isNotBlank() && it != "Returned Items" } ?: "Other"
+                    } else {
+                        task.category
+                    }
+                    DetailItem("Category", displayCategory, Modifier.weight(1f))
                     if (!task.serialNumber.isNullOrBlank()) {
                         DetailItem("Serial Number", task.serialNumber, Modifier.weight(1f))
                     }

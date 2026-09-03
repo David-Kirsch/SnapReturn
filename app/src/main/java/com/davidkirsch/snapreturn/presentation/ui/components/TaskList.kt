@@ -56,6 +56,7 @@ fun TaskListSection(
     isSubscribed: Boolean = true,
     subscriptionTier: SubscriptionTier = SubscriptionTier.FREE,
     showSwipeHint: Boolean = false,
+    hideExpiredReturnStatus: Boolean = false,
     onTaskClick: (ReceiptItem) -> Unit = {},
     onTaskEdit: (ReceiptItem) -> Unit = {},
     onTaskDelete: (ReceiptItem) -> Unit = {},
@@ -107,7 +108,7 @@ fun TaskListSection(
                         triggerHint = showSwipeHint && index == 0
                     ) {
                         TaskListItem(
-                            task = task.toUiModel(currentDate, remindersDaysBefore, isLocked = isLocked, subscriptionTier = subscriptionTier),
+                            task = task.toUiModel(currentDate, remindersDaysBefore, isLocked = isLocked, subscriptionTier = subscriptionTier, hideExpiredReturnStatus = hideExpiredReturnStatus),
                             onTaskClick = { 
                                 if (isLocked) onLockedTaskClick() 
                                 else onTaskClick(task) 
@@ -125,7 +126,8 @@ fun ReceiptItem.toUiModel(
     currentDate: LocalDate, 
     remindersDaysBefore: Int = 3, 
     isLocked: Boolean = false,
-    subscriptionTier: SubscriptionTier = SubscriptionTier.FREE
+    subscriptionTier: SubscriptionTier = SubscriptionTier.FREE,
+    hideExpiredReturnStatus: Boolean = false
 ): TaskListItemData {
     val daysUntil = ChronoUnit.DAYS.between(currentDate, this.returnDeadlineDate)
     val status = when {
@@ -190,6 +192,8 @@ fun ReceiptItem.toUiModel(
         }
     }
 
+    val hideReturnStatus = hideExpiredReturnStatus && daysUntil < 0
+
     return TaskListItemData(
         id = this.id,
         icon = if (this.isReturned) Icons.Default.CheckCircle else categoryIcon,
@@ -210,7 +214,8 @@ fun ReceiptItem.toUiModel(
         unitPrice = this.unitPrice,
         isReturnWindowActive = !this.isReturned && !currentDate.isAfter(this.returnDeadlineDate),
         isProTier = subscriptionTier == SubscriptionTier.PRO,
-        merchantFaviconUrl = this.merchantFaviconUrl
+        merchantFaviconUrl = this.merchantFaviconUrl,
+        hideReturnStatus = hideReturnStatus
     )
 }
 
@@ -243,7 +248,8 @@ data class TaskListItemData(
     val unitPrice: Double = 0.0,
     val isReturnWindowActive: Boolean = true,
     val isProTier: Boolean = false,
-    val merchantFaviconUrl: String? = null
+    val merchantFaviconUrl: String? = null,
+    val hideReturnStatus: Boolean = false
 )
 
 val PLACEHOLDER_TASKS = listOf(
@@ -654,43 +660,45 @@ fun TaskListItem(
                             )
                         }
 
-                        val badgeBg = when {
-                            isLocked -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
-                            task.status == "Returned" -> Color(0xFF00B259).copy(alpha = 0.12f)
-                            task.isOverdue -> Color(0xFFE11D48).copy(alpha = 0.12f)
-                            else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                        }
-                        val badgeBorder = when {
-                            isLocked -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-                            task.status == "Returned" -> Color(0xFF00B259).copy(alpha = 0.25f)
-                            task.isOverdue -> Color(0xFFE11D48).copy(alpha = 0.25f)
-                            else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
-                        }
-                        val badgeTextColor = when {
-                            isLocked -> Color.Gray
-                            task.status == "Returned" -> Color(0xFF00B259)
-                            task.isOverdue -> Color(0xFFE11D48)
-                            else -> MaterialTheme.colorScheme.primary
-                        }
-                        val badgeText = when {
-                            isLocked -> "🔒 Item Locked"
-                            task.status == "Returned" -> if (task.deadlineDate != null) "✓ Returned (${task.deadlineDate})" else "✓ Returned"
-                            task.isOverdue -> if (task.deadlineDate != null) "⚡ ${task.status} (${task.deadlineDate})" else "⚡ ${task.status}"
-                            else -> if (task.deadlineDate != null) "⏱️ ${task.status} (${task.deadlineDate})" else "⏱️ ${task.status}"
-                        }
+                        if (!task.hideReturnStatus) {
+                            val badgeBg = when {
+                                isLocked -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                                task.status == "Returned" -> Color(0xFF00B259).copy(alpha = 0.12f)
+                                task.isOverdue -> Color(0xFFE11D48).copy(alpha = 0.12f)
+                                else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                            }
+                            val badgeBorder = when {
+                                isLocked -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+                                task.status == "Returned" -> Color(0xFF00B259).copy(alpha = 0.25f)
+                                task.isOverdue -> Color(0xFFE11D48).copy(alpha = 0.25f)
+                                else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                            }
+                            val badgeTextColor = when {
+                                isLocked -> Color.Gray
+                                task.status == "Returned" -> Color(0xFF00B259)
+                                task.isOverdue -> Color(0xFFE11D48)
+                                else -> MaterialTheme.colorScheme.primary
+                            }
+                            val badgeText = when {
+                                isLocked -> "🔒 Item Locked"
+                                task.status == "Returned" -> if (task.deadlineDate != null) "✓ Returned (${task.deadlineDate})" else "✓ Returned"
+                                task.isOverdue -> if (task.deadlineDate != null) "⚡ ${task.status} (${task.deadlineDate})" else "⚡ ${task.status}"
+                                else -> if (task.deadlineDate != null) "⏱️ ${task.status} (${task.deadlineDate})" else "⏱️ ${task.status}"
+                            }
 
-                        Surface(
-                            color = badgeBg,
-                            border = BorderStroke(1.dp, badgeBorder),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text(
-                                text = badgeText,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = badgeTextColor,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
+                            Surface(
+                                color = badgeBg,
+                                border = BorderStroke(1.dp, badgeBorder),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(
+                                    text = badgeText,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = badgeTextColor,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
                         }
                     }
                 }

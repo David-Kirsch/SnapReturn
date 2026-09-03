@@ -96,6 +96,7 @@ fun HomeScreen(
     onNavigateToEmailAuth: () -> Unit = {},
     onNavigateToReportIssue: () -> Unit = {},
     onNavigateToHelpFAQ: () -> Unit = {},
+    onNavigateToOnboarding: () -> Unit = {},
     onLoginSuccess: () -> Unit = {}
 ) {
     val selectedNavItem by viewModel.selectedNavigationItem.collectAsState()
@@ -161,6 +162,7 @@ fun HomeScreen(
 
     val currentTab = selectedNavItem?.id ?: "home"
     var showLimitPaywall by remember { mutableStateOf(false) }
+    var showActiveLimitDialog by remember { mutableStateOf(false) }
     var showRegwall by remember { mutableStateOf(false) }
 
     val scanNavItem = remember {
@@ -193,8 +195,9 @@ fun HomeScreen(
         if (results.values.all { it }) {
             when (val action = pendingAction) {
                 is PendingCalendarAction.SaveEdit -> {
-                    viewModel.saveTaskEdits(action.task)
-                    viewModel.selectTaskForEdit(null)
+                    if (viewModel.saveTaskEdits(action.task)) {
+                        viewModel.selectTaskForEdit(null)
+                    }
                 }
                 PendingCalendarAction.BackfillAll -> viewModel.syncMissingCalendarEvents()
                 null -> Unit
@@ -213,14 +216,29 @@ fun HomeScreen(
         }
     }
 
+    LaunchedEffect(Unit) {
+        viewModel.limitReachedEvent.collect { message ->
+            if (isSubscribed) {
+                showActiveLimitDialog = true
+            } else {
+                showLimitPaywall = true
+            }
+        }
+    }
+
     // Custom Back Behavior: Always return to Home before exiting
     val isNotOnHome = currentTab != "home"
     val hasOverlayActive = selectedTaskForEdit != null || selectedTaskForView != null || selectedTaskForWarranty != null
     
-    // Guarded navigation helper to enforce free tier limits
+    // Guarded navigation helper to enforce free tier / subscribed limits
     val navigateToScan = {
-        if (!isSubscribed && tasks.isNotEmpty()) {
-            showLimitPaywall = true
+        val maxLimit = if (isSubscribed) 10 else 1
+        if (returnsCount >= maxLimit) {
+            if (!isSubscribed) {
+                showLimitPaywall = true
+            } else {
+                showActiveLimitDialog = true
+            }
         } else {
             viewModel.updateSelectedNavItem(scanNavItem)
         }
@@ -389,8 +407,9 @@ fun HomeScreen(
                                 task = editTask,
                                 onSaveTask = { updatedTask ->
                                     if (viewModel.hasCalendarPermissions()) {
-                                        viewModel.saveTaskEdits(updatedTask)
-                                        viewModel.selectTaskForEdit(null)
+                                        if (viewModel.saveTaskEdits(updatedTask)) {
+                                            viewModel.selectTaskForEdit(null)
+                                        }
                                     } else {
                                         pendingAction = PendingCalendarAction.SaveEdit(updatedTask)
                                         calendarPermissionLauncher.launch(
@@ -420,9 +439,10 @@ fun HomeScreen(
                                     viewModel.clearPriceDropInfo()
                                 },
                                 onRevertReturn = {
-                                    viewModel.revertReturnedItem(it)
-                                    viewModel.selectTaskForView(null)
-                                    viewModel.clearPriceDropInfo()
+                                    if (viewModel.revertReturnedItem(it)) {
+                                        viewModel.selectTaskForView(null)
+                                        viewModel.clearPriceDropInfo()
+                                    }
                                 },
                                 onViewWarranty = {
                                     viewModel.selectTaskForWarranty(it)
@@ -515,7 +535,13 @@ fun HomeScreen(
                             // 3. Quick Actions Bar
                             item {
                                 QuickActionsHomeRow(
+                                    warrantyCount = warrantiesCount,
                                     onScanClick = navigateToScan,
+                                    onWarrantyClick = {
+                                        viewModel.updateTaskTypeFilter("Warranties")
+                                        viewModel.updateCategoryFilter("All")
+                                        viewModel.updateSelectedNavItem(tasksNavItem)
+                                    },
                                     onStorePoliciesClick = { navigateToStorePolicies(null) }
                                 )
                             }
@@ -603,20 +629,6 @@ fun HomeScreen(
                                     TipOfTheWeekCard(
                                         firstLaunchEpochDay = settingsViewModel.firstLaunchEpochDay,
                                         currentDate = currentDate
-                                    )
-                                }
-                            }
-
-                            // 5. Warranties Pill
-                            if (warrantiesCount > 0) {
-                                item {
-                                    WarrantiesSummaryPill(
-                                        count = warrantiesCount,
-                                        onClick = {
-                                            viewModel.updateTaskTypeFilter("Warranties")
-                                            viewModel.updateCategoryFilter("All")
-                                            viewModel.updateSelectedNavItem(tasksNavItem)
-                                        }
                                     )
                                 }
                             }
@@ -764,6 +776,7 @@ fun HomeScreen(
                                             isSubscribed = isSubscribed,
                                             subscriptionTier = subscriptionTier,
                                             showSwipeHint = !swipeHintShown && filteredTasks.isNotEmpty(),
+                                            hideExpiredReturnStatus = selectedTypeFilter == "Warranties",
                                             onTaskClick = { viewModel.selectTaskForView(it) },
                                             onTaskEdit = { viewModel.selectTaskForEdit(it) },
                                             onTaskDelete = { viewModel.deleteTask(it) },
@@ -795,6 +808,7 @@ fun HomeScreen(
                             onNavigateToEmailAuth = onNavigateToEmailAuth,
                             onNavigateToReportIssue = onNavigateToReportIssue,
                             onNavigateToHelpFAQ = onNavigateToHelpFAQ,
+                            onReplayOnboarding = onNavigateToOnboarding,
                             onNavigateToStorePolicies = {
                                 viewModel.updateSelectedNavItem(
                                     NavigationItem("stores", "Store Policies", Icons.Default.Storefront, "Store Policies")
@@ -840,6 +854,13 @@ fun HomeScreen(
             billingRepository = androidx.hilt.navigation.compose.hiltViewModel<com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel>().billingRepository,
             activity = context as android.app.Activity,
             currentTier = subscriptionTier
+        )
+    }
+
+    if (showActiveLimitDialog) {
+        com.davidkirsch.snapreturn.presentation.ui.components.ActiveReturnLimitDialog(
+            onDismiss = { showActiveLimitDialog = false },
+            maxLimit = 10
         )
     }
 }
@@ -937,7 +958,9 @@ fun WarrantiesSummaryPill(
 
 @Composable
 fun QuickActionsHomeRow(
+    warrantyCount: Int,
     onScanClick: () -> Unit,
+    onWarrantyClick: () -> Unit,
     onStorePoliciesClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -945,22 +968,35 @@ fun QuickActionsHomeRow(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Button(
-            onClick = onScanClick,
-            shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = if (isSystemInDarkTheme()) Color.Black else Color.White
-            ),
-            modifier = Modifier.weight(1f).height(48.dp)
-        ) {
-            Icon(
-                Icons.Default.PhotoCamera,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("Scan Receipt", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        if (warrantyCount != 0) {
+            Button(
+                onClick = onWarrantyClick,
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
+                modifier = Modifier.weight(1f).height(48.dp)
+            ) {
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("🛡️View Warranties", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            }
+        } else {
+            Button(
+                onClick = onScanClick,
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = if (isSystemInDarkTheme()) Color.Black else Color.White
+                ),
+                modifier = Modifier.weight(1f).height(48.dp)
+            ) {
+                Icon(
+                    Icons.Default.PhotoCamera,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Scan Receipt", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            }
         }
 
         OutlinedButton(

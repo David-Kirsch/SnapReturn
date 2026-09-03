@@ -195,6 +195,11 @@ fun AppNavigation(
         }
         composable("onboarding_2") {
             OnboardingScreenTwo(
+                onNextClick = { navController.navigate("onboarding_gesture") }
+            )
+        }
+        composable("onboarding_gesture") {
+            OnboardingScreenGesture(
                 onNextClick = { navController.navigate("onboarding_3") }
             )
         }
@@ -215,6 +220,7 @@ fun AppNavigation(
                 onNavigateToEmailAuth = { navController.navigate("email_auth") },
                 onNavigateToReportIssue = { navController.navigate("report_issue") },
                 onNavigateToHelpFAQ = { navController.navigate("help_faq") },
+                onNavigateToOnboarding = { navController.navigate("onboarding_1") },
                 onLoginSuccess = triggerCalendarSync
             )
         }
@@ -227,7 +233,11 @@ fun AppNavigation(
 
         composable("help_faq") {
             HelpFAQScreen(
-                onNavigateBack = { navController.popBackStack() }
+                onNavigateBack = { navController.popBackStack() },
+                onReplayOnboarding = {
+                    preferenceManager.resetOnboarding()
+                    navController.navigate("onboarding_1")
+                }
             )
         }
 

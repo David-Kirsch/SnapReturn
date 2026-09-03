@@ -30,34 +30,26 @@ class SnapReturnMessagingService : FirebaseMessagingService() {
 
         val data = message.data
         if (data.isNotEmpty()) {
-            val receiptId = data["receiptId"]
-            val itemId = data["itemId"]
-            val cheaperPrice = data["cheaperPrice"]?.toDoubleOrNull()
-            val merchantName = data["merchantName"]
-            val shoppingUrl = data["shoppingUrl"] ?: data["shopping_url"] ?: ""
-            val listingsJson = data["listingsJson"] ?: data["listings_json"]
+            val action = data["action"]
 
-            if (receiptId != null && itemId != null && cheaperPrice != null && merchantName != null) {
-                // It's a price drop alert
-                val notificationTitle = "Price Drop Alert! 💰"
-                val notificationBody = "Found a lower price for 1 or more of your items!"
+            if (action == "price_drop_summary") {
+                val title = data["title"] ?: "Price Drop Alert! 📉"
+                val body = data["body"] ?: "Some of your tracked items have dropped in price!"
+                val totalDropped = data["totalDropped"]?.toIntOrNull() ?: 1
 
                 val intent = Intent(this, MainActivity::class.java).apply {
                     addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                    putExtra("receiptId", receiptId)
-                    putExtra("itemId", itemId)
-                    putExtra("cheaperPrice", cheaperPrice)
-                    putExtra("merchantName", merchantName)
-                    putExtra("shoppingUrl", shoppingUrl)
-                    putExtra("listingsJson", listingsJson)
-                    putExtra("action", "price_drop")
+                    putExtra("action", "price_drop_summary")
+                    putExtra("droppedItemsJson", data["droppedItemsJson"])
                 }
 
+                // Uses your existing high-priority channel via NotificationHelper
                 notificationHelper.showDeadlineReminderWithMessage(
-                    message = notificationBody,
-                    title = notificationTitle,
-                    notificationId = itemId.hashCode(),
-                    customIntent = intent
+                    message = body,
+                    title = title,
+                    notificationId = 300001, // Unique ID for price drop summaries
+                    customIntent = intent,
+                    channelId = NotificationHelper.CHANNEL_ID_PRICE_ALERTS
                 )
             }
         }
