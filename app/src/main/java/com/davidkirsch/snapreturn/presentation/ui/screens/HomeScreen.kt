@@ -535,7 +535,13 @@ fun HomeScreen(
                             // 3. Quick Actions Bar
                             item {
                                 QuickActionsHomeRow(
+                                    warrantyCount = warrantiesCount,
                                     onScanClick = navigateToScan,
+                                    onWarrantyClick = {
+                                        viewModel.updateTaskTypeFilter("Warranties")
+                                        viewModel.updateCategoryFilter("All")
+                                        viewModel.updateSelectedNavItem(tasksNavItem)
+                                    },
                                     onStorePoliciesClick = { navigateToStorePolicies(null) }
                                 )
                             }
@@ -623,20 +629,6 @@ fun HomeScreen(
                                     TipOfTheWeekCard(
                                         firstLaunchEpochDay = settingsViewModel.firstLaunchEpochDay,
                                         currentDate = currentDate
-                                    )
-                                }
-                            }
-
-                            // 5. Warranties Pill
-                            if (warrantiesCount > 0) {
-                                item {
-                                    WarrantiesSummaryPill(
-                                        count = warrantiesCount,
-                                        onClick = {
-                                            viewModel.updateTaskTypeFilter("Warranties")
-                                            viewModel.updateCategoryFilter("All")
-                                            viewModel.updateSelectedNavItem(tasksNavItem)
-                                        }
                                     )
                                 }
                             }
@@ -965,7 +957,9 @@ fun WarrantiesSummaryPill(
 
 @Composable
 fun QuickActionsHomeRow(
+    warrantyCount: Int,
     onScanClick: () -> Unit,
+    onWarrantyClick: () -> Unit,
     onStorePoliciesClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -973,22 +967,35 @@ fun QuickActionsHomeRow(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Button(
-            onClick = onScanClick,
-            shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = if (isSystemInDarkTheme()) Color.Black else Color.White
-            ),
-            modifier = Modifier.weight(1f).height(48.dp)
-        ) {
-            Icon(
-                Icons.Default.PhotoCamera,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("Scan Receipt", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        if (warrantyCount != 0) {
+            Button(
+                onClick = onWarrantyClick,
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
+                modifier = Modifier.weight(1f).height(48.dp)
+            ) {
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("🛡️View Warranties", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            }
+        } else {
+            Button(
+                onClick = onScanClick,
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = if (isSystemInDarkTheme()) Color.Black else Color.White
+                ),
+                modifier = Modifier.weight(1f).height(48.dp)
+            ) {
+                Icon(
+                    Icons.Default.PhotoCamera,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Scan Receipt", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            }
         }
 
         OutlinedButton(

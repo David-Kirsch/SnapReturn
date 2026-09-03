@@ -474,13 +474,14 @@ class EmptyStateViewModel @Inject constructor(
                 )
                 
                 if (warranty.warranty_months > 0) {
-                    val mfrExpiry = task.purchaseDate.plusMonths(warranty.warranty_months.toLong())
+                    val latestItem = repository.getItemById(task.id.toLongOrNull() ?: -1L) ?: task
+                    val mfrExpiry = latestItem.purchaseDate.plusMonths(warranty.warranty_months.toLong())
                     
                     val primaryLayer = com.davidkirsch.snapreturn.domain.model.CoverageLayer(
                         type = com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED,
-                        providerName = warranty.provider_name ?: task.merchantName,
+                        providerName = warranty.provider_name ?: latestItem.merchantName,
                         durationMonths = warranty.warranty_months,
-                        startDateString = task.purchaseDateString,
+                        startDateString = latestItem.purchaseDateString,
                         expiryDateString = mfrExpiry.toString(),
                         claimPortalUrl = warranty.claim_url,
                         supportPhone = warranty.support_phone,
@@ -491,7 +492,7 @@ class EmptyStateViewModel @Inject constructor(
                         exclusionsSummary = warranty.exclusions_summary
                     )
                     
-                    val updatedTask = task.copy(
+                    val updatedTask = latestItem.copy(
                         hasWarranty = true,
                         warrantyMonths = warranty.warranty_months,
                         warrantyProviderName = warranty.provider_name,
@@ -502,7 +503,7 @@ class EmptyStateViewModel @Inject constructor(
                         whatIsCovered = warranty.covered_summary,
                         whatIsExcluded = warranty.exclusions_summary,
                         warrantyExpiryDateString = mfrExpiry.toString(),
-                        coverageLayers = (task.coverageLayers.filter { it.type != com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED }) + primaryLayer
+                        coverageLayers = (latestItem.coverageLayers.filter { it.type != com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED }) + primaryLayer
                     )
                     updateReceiptItemUseCase.execute(updatedTask)
                 }
@@ -616,8 +617,32 @@ class EmptyStateViewModel @Inject constructor(
                             }
                         }
                         
-                        // Update Room again with the AI-enhanced data
-                        updateReceiptItemUseCase.execute(enhancedTask)
+                        // CRITICAL: Re-fetch the latest item state from local repository before saving,
+                        // to avoid overwriting fields (like stockImageUrl or price drop info) that were updated 
+                        // asynchronously by Firestore sync or Cloud Functions while AI calls were running.
+                        val latestItem = repository.getItemById(task.id.toLongOrNull() ?: -1L) ?: task
+
+                        val finalTask = latestItem.copy(
+                            itemName = task.itemName,
+                            hasWarranty = if (warranty.warranty_months > 0) true else latestItem.hasWarranty,
+                            warrantyMonths = if (warranty.warranty_months > 0) warranty.warranty_months else latestItem.warrantyMonths,
+                            warrantyType = if (warranty.warranty_months > 0) warranty.warranty_type else latestItem.warrantyType,
+                            warrantyProviderName = if (warranty.warranty_months > 0) warranty.provider_name else latestItem.warrantyProviderName,
+                            claimPortalUrl = if (warranty.warranty_months > 0) warranty.claim_url else latestItem.claimPortalUrl,
+                            supportPhone = if (warranty.warranty_months > 0) warranty.support_phone else latestItem.supportPhone,
+                            requiredForClaim = if (warranty.warranty_months > 0) warranty.requirements else latestItem.requiredForClaim,
+                            claimSteps = if (warranty.warranty_months > 0) warranty.claim_steps else latestItem.claimSteps,
+                            whatIsCovered = if (warranty.warranty_months > 0) warranty.covered_summary else latestItem.whatIsCovered,
+                            whatIsExcluded = if (warranty.warranty_months > 0) warranty.exclusions_summary else latestItem.whatIsExcluded,
+                            warrantyExpiryDateString = if (warranty.warranty_months > 0) task.purchaseDate.plusMonths(warranty.warranty_months.toLong()).toString() else latestItem.warrantyExpiryDateString,
+                            coverageLayers = if (enhancedTask.coverageLayers.isNotEmpty()) enhancedTask.coverageLayers else latestItem.coverageLayers,
+                            merchantFaviconUrl = enhancedTask.merchantFaviconUrl ?: latestItem.merchantFaviconUrl,
+                            returnPolicyDays = if (!latestItem.factualReturnDate && enhancedTask.returnPolicyDays >= 0) enhancedTask.returnPolicyDays else latestItem.returnPolicyDays,
+                            returnDeadlineDateString = if (!latestItem.factualReturnDate && enhancedTask.returnPolicyDays >= 0) enhancedTask.returnDeadlineDateString else latestItem.returnDeadlineDateString,
+                            confidence = if (!latestItem.factualReturnDate) enhancedTask.confidence else latestItem.confidence
+                        )
+
+                        updateReceiptItemUseCase.execute(finalTask)
                         
                     } catch (e: Exception) {
                         android.util.Log.e("EmptyStateViewModel", "Error background-fetching info for ${task.itemName}", e)
