@@ -147,13 +147,13 @@ fun TaskDetailViewCard(
                                 Color.White.copy(alpha = 0.12f),
                                 Color.White.copy(alpha = 0.25f),
                                 Color.White.copy(alpha = 0.8f),
-                                "Window Expired"
+                                "Return Window Expired"
                             )
                             daysUntil == 0L -> Quadruple(
                                 Color(0xFFE11D48).copy(alpha = 0.3f),
                                 Color(0xFFE11D48),
                                 Color.White,
-                                "⚡ Due Today"
+                                "⚡ Return Today"
                             )
                             daysUntil <= 3 -> Quadruple(
                                 Color(0xFFE11D48).copy(alpha = 0.3f),

@@ -776,6 +776,7 @@ fun HomeScreen(
                                             isSubscribed = isSubscribed,
                                             subscriptionTier = subscriptionTier,
                                             showSwipeHint = !swipeHintShown && filteredTasks.isNotEmpty(),
+                                            hideExpiredReturnStatus = selectedTypeFilter == "Warranties",
                                             onTaskClick = { viewModel.selectTaskForView(it) },
                                             onTaskEdit = { viewModel.selectTaskForEdit(it) },
                                             onTaskDelete = { viewModel.deleteTask(it) },
