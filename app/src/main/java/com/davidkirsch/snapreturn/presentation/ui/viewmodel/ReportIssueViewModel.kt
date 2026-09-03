@@ -4,12 +4,14 @@ import android.app.Application
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.Uri
 import android.os.Build
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.davidkirsch.snapreturn.data.repository.AuthRepository
 import com.davidkirsch.snapreturn.data.repository.BillingRepository
 import com.davidkirsch.snapreturn.data.repository.FeedbackRepository
+import com.davidkirsch.snapreturn.data.repository.StorageRepository
 import com.davidkirsch.snapreturn.domain.model.FeedbackReport
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,6 +23,7 @@ import javax.inject.Inject
 data class ReportIssueUiState(
     val category: String = "",
     val description: String = "",
+    val imageUri: Uri? = null,
     val isLoading: Boolean = false,
     val isSuccess: Boolean = false,
     val error: String? = null
@@ -31,7 +34,8 @@ class ReportIssueViewModel @Inject constructor(
     application: Application,
     private val feedbackRepository: FeedbackRepository,
     private val authRepository: AuthRepository,
-    private val billingRepository: BillingRepository
+    private val billingRepository: BillingRepository,
+    private val storageRepository: StorageRepository
 ) : AndroidViewModel(application) {
 
     private val _uiState = MutableStateFlow(ReportIssueUiState())
@@ -45,6 +49,10 @@ class ReportIssueViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(description = description)
     }
 
+    fun onImageSelected(uri: Uri?) {
+        _uiState.value = _uiState.value.copy(imageUri = uri)
+    }
+
     fun submitReport() {
         val currentState = _uiState.value
         if (currentState.category.isBlank() || currentState.description.isBlank()) {
@@ -55,7 +63,21 @@ class ReportIssueViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = currentState.copy(isLoading = true, error = null)
             
-            val report = createReport(currentState.category, currentState.description)
+            var imageUrl: String? = null
+            if (currentState.imageUri != null) {
+                val uploadResult = storageRepository.uploadBugReportImage(currentState.imageUri)
+                if (uploadResult.isSuccess) {
+                    imageUrl = uploadResult.getOrNull()
+                } else {
+                    _uiState.value = currentState.copy(
+                        isLoading = false,
+                        error = uploadResult.exceptionOrNull()?.message ?: "Failed to upload screenshot"
+                    )
+                    return@launch
+                }
+            }
+            
+            val report = createReport(currentState.category, currentState.description, imageUrl)
             val result = feedbackRepository.submitFeedback(report)
             
             if (result.isSuccess) {
@@ -69,7 +91,7 @@ class ReportIssueViewModel @Inject constructor(
         }
     }
 
-    private fun createReport(category: String, description: String): FeedbackReport {
+    private fun createReport(category: String, description: String, imageUrl: String?): FeedbackReport {
         val context = getApplication<Application>().applicationContext
         val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
         
@@ -88,7 +110,8 @@ class ReportIssueViewModel @Inject constructor(
             model = Build.MODEL,
             isOnline = isNetworkAvailable(context),
             subscriptionStatus = if (billingRepository.isSubscribed.value) "Premium" else "Free",
-            userId = authRepository.currentUser?.uid
+            userId = authRepository.currentUser?.uid,
+            imageUrl = imageUrl
         )
     }
 

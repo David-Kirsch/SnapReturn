@@ -17,5 +17,6 @@ data class FeedbackReport(
     val isOnline: Boolean,
     val subscriptionStatus: String,
     val userId: String?,
+    val imageUrl: String? = null,
     val timestamp: Timestamp = Timestamp.now()
 )
