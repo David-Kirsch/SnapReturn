@@ -23,6 +23,7 @@ import com.davidkirsch.snapreturn.data.local.PreferenceManager
 import com.davidkirsch.snapreturn.presentation.ui.screens.HomeScreen
 import com.davidkirsch.snapreturn.presentation.ui.screens.HelpFAQScreen
 import com.davidkirsch.snapreturn.presentation.ui.screens.ReportIssueScreen
+import com.davidkirsch.snapreturn.presentation.ui.screens.MeetTheCreatorScreen
 import com.davidkirsch.snapreturn.presentation.ui.screens.SplashScreen
 import com.davidkirsch.snapreturn.presentation.ui.screens.auth.EmailAuthScreen
 import com.davidkirsch.snapreturn.presentation.ui.screens.onboarding.*
@@ -220,6 +221,7 @@ fun AppNavigation(
                 onNavigateToEmailAuth = { navController.navigate("email_auth") },
                 onNavigateToReportIssue = { navController.navigate("report_issue") },
                 onNavigateToHelpFAQ = { navController.navigate("help_faq") },
+                onNavigateToMeetTheCreator = { navController.navigate("meet_the_creator") },
                 onNavigateToOnboarding = { navController.navigate("onboarding_1") },
                 onLoginSuccess = triggerCalendarSync
             )
@@ -238,6 +240,12 @@ fun AppNavigation(
                     preferenceManager.resetOnboarding()
                     navController.navigate("onboarding_1")
                 }
+            )
+        }
+
+        composable("meet_the_creator") {
+            MeetTheCreatorScreen(
+                onNavigateBack = { navController.popBackStack() }
             )
         }
 

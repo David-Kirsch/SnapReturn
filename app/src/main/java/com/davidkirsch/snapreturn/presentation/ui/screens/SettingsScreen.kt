@@ -53,6 +53,7 @@ fun SettingsScreen(
     onNavigateToReportIssue: () -> Unit = {},
     onNavigateToHelpFAQ: () -> Unit = {},
     onNavigateToStorePolicies: () -> Unit = {},
+    onNavigateToMeetTheCreator: () -> Unit = {},
     onReplayOnboarding: () -> Unit = {},
     onLoginSuccess: () -> Unit = {}
 ) {
@@ -494,6 +495,18 @@ fun SettingsScreen(
                     Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Help & FAQ", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+
+                OutlinedButton(
+                    onClick = onNavigateToMeetTheCreator,
+                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Meet the Creator", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 }
 
                 OutlinedButton(

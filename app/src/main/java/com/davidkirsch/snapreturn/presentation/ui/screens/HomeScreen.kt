@@ -96,6 +96,7 @@ fun HomeScreen(
     onNavigateToEmailAuth: () -> Unit = {},
     onNavigateToReportIssue: () -> Unit = {},
     onNavigateToHelpFAQ: () -> Unit = {},
+    onNavigateToMeetTheCreator: () -> Unit = {},
     onNavigateToOnboarding: () -> Unit = {},
     onLoginSuccess: () -> Unit = {}
 ) {
@@ -808,6 +809,7 @@ fun HomeScreen(
                             onNavigateToEmailAuth = onNavigateToEmailAuth,
                             onNavigateToReportIssue = onNavigateToReportIssue,
                             onNavigateToHelpFAQ = onNavigateToHelpFAQ,
+                            onNavigateToMeetTheCreator = onNavigateToMeetTheCreator,
                             onReplayOnboarding = onNavigateToOnboarding,
                             onNavigateToStorePolicies = {
                                 viewModel.updateSelectedNavItem(
