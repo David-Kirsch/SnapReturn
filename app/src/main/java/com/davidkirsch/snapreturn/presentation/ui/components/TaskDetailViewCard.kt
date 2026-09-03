@@ -293,8 +293,8 @@ fun TaskDetailViewCard(
             ) {
                 QuickActionButton(
                     icon = Icons.Default.Receipt,
-                    title = "Scan Barcode",
-                    subtitle = if (hasBarcode) (task.barcodeValue ?: "Register Ready") else "No Barcode",
+                    title = "Barcode",
+                    subtitle = if (hasBarcode) ("Scan Barcode") else "No Barcode",
                     enabled = hasBarcode,
                     onClick = { showFullBarcode = true },
                     modifier = Modifier.weight(1f)
