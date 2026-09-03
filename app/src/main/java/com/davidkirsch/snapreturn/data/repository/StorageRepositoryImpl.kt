@@ -37,6 +37,23 @@ class StorageRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun uploadBugReportImage(localUri: Uri): Result<String> {
+        return try {
+            val uid = userId ?: "anonymous"
+            val fileName = "bug_${System.currentTimeMillis()}"
+            val storageRef = storage.reference
+                .child("bug_reports")
+                .child(uid)
+                .child("${fileName}.jpg")
+
+            storageRef.putFile(localUri).await()
+            val downloadUrl = storageRef.downloadUrl.await().toString()
+            Result.success(downloadUrl)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     override suspend fun deleteImage(storageUrl: String): Result<Unit> {
         return try {
             // Firebase Storage can delete directly from a URL

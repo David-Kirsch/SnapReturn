@@ -16,6 +16,14 @@ interface StorageRepository {
     suspend fun uploadReceiptImage(localUri: Uri, fileName: String): Result<String>
 
     /**
+     * Uploads a bug report image to Firebase Storage.
+     * 
+     * @param localUri The local Uri of the image file.
+     * @return Result containing the download URL String or an exception.
+     */
+    suspend fun uploadBugReportImage(localUri: Uri): Result<String>
+
+    /**
      * Deletes an image from Firebase Storage.
      * 
      * @param storageUrl The full download URL or storage path of the image.

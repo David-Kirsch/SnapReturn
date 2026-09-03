@@ -123,7 +123,7 @@ fun HelpFAQScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            "If you couldn't find the answer you're looking for, please use the 'Report an Issue' feature to contact us directly.",
+                            "If you couldn't find the answer you're looking for, please use the 'Report an Issue' feature to contact the developer directly.",
                             fontSize = 14.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 8.dp)
