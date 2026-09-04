@@ -236,6 +236,7 @@ fun AppNavigation(
         composable("help_faq") {
             HelpFAQScreen(
                 onNavigateBack = { navController.popBackStack() },
+                onNavigateToReportIssue = { navController.navigate("report_issue") },
                 onReplayOnboarding = {
                     preferenceManager.resetOnboarding()
                     navController.navigate("onboarding_1")
