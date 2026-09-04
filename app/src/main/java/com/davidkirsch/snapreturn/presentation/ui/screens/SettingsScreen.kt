@@ -282,7 +282,7 @@ fun SettingsScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = if (isSubscribed) "Tap to manage or switch subscription tiers." else "Unlock unlimited receipts and automated price drop tracking.",
+                            text = if (isSubscribed) "Tap to view or switch subscription tiers." else "Unlock unlimited receipts and automated price drop tracking.",
                             fontSize = 13.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -306,26 +306,25 @@ fun SettingsScreen(
                     }
                 }
 
-                if (isSubscribed) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
-                    Text(
-                        text = "Manage or cancel in Google Play Store ↗",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clickable {
-                            try {
-                                val intent = android.content.Intent(
-                                    android.content.Intent.ACTION_VIEW,
-                                    android.net.Uri.parse("https://play.google.com/store/account/subscriptions?package=${context.packageName}")
-                                )
-                                context.startActivity(intent)
-                            } catch (e: Exception) {
-                                android.widget.Toast.makeText(context, "Could not open Play Store", android.widget.Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                    )
-                }
+//                if (isSubscribed) {
+//                    HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+//                    Text(
+//                        text = "Manage or cancel in Google Play Store ↗",
+//                        fontSize = 11.sp,
+//                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+//                        modifier = Modifier.clickable {
+//                            try {
+//                                val intent = android.content.Intent(
+//                                    android.content.Intent.ACTION_VIEW,
+//                                    android.net.Uri.parse("https://play.google.com/store/account/subscriptions?package=${context.packageName}")
+//                                )
+//                                context.startActivity(intent)
+//                            } catch (e: Exception) {
+//                                android.widget.Toast.makeText(context, "Could not open Play Store", android.widget.Toast.LENGTH_SHORT).show()
+//                            }
+//                        }
+//                    )
+//                }
             }
         }
 
