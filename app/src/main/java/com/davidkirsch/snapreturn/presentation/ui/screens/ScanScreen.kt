@@ -232,6 +232,10 @@ fun ScanScreen(
                         viewModel.reset()
                         launchScanner()
                     },
+                    onGallery = {
+                        viewModel.reset()
+                        launchGallery()
+                    },
                     onBack = onBack
                 )
             }

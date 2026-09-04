@@ -97,13 +97,17 @@ class ScanViewModel @Inject constructor(
                     )
                     _scanState.value = ScanState.SelectItems(receiptWithDetails)
                 } else {
-                    val error = result.exceptionOrNull()?.message ?: "Unknown error"
+                    val throwable = result.exceptionOrNull()
+                    val userFriendlyError = getUserFriendlyErrorMessage(throwable)
+                    android.util.Log.e("ScanViewModel", "Scan failed: ${throwable?.message}", throwable)
                     analyticsManager.logReceiptScanned(success = false)
-                    _scanState.value = ScanState.ScanError(error)
+                    _scanState.value = ScanState.ScanError(userFriendlyError)
                 }
             } catch (e: Exception) {
+                val userFriendlyError = getUserFriendlyErrorMessage(e)
+                android.util.Log.e("ScanViewModel", "Scan exception: ${e.message}", e)
                 analyticsManager.logReceiptScanned(success = false)
-                _scanState.value = ScanState.ScanError(e.message ?: "Failed to process image")
+                _scanState.value = ScanState.ScanError(userFriendlyError)
             }
         }
     }
@@ -215,11 +219,32 @@ class ScanViewModel @Inject constructor(
                     android.util.Log.d("ScanViewModel", "Successfully saved receipt with ${saved.items.size} items. Transitioning to success.")
                     _scanState.value = ScanState.ScanSuccess(saved)
                 } else {
-                    _scanState.value = ScanState.ScanError("Failed to save selected items")
+                    val throwable = result.exceptionOrNull()
+                    val userFriendlyError = getUserFriendlyErrorMessage(throwable)
+                    android.util.Log.e("ScanViewModel", "Save failed: ${throwable?.message}", throwable)
+                    _scanState.value = ScanState.ScanError(userFriendlyError)
                 }
             } catch (e: Exception) {
-                _scanState.value = ScanState.ScanError(e.message ?: "Failed to save items")
+                val userFriendlyError = getUserFriendlyErrorMessage(e)
+                android.util.Log.e("ScanViewModel", "Save exception: ${e.message}", e)
+                _scanState.value = ScanState.ScanError(userFriendlyError)
             }
+        }
+    }
+
+    private fun getUserFriendlyErrorMessage(throwable: Throwable?): String {
+        val message = throwable?.message?.lowercase() ?: ""
+        return when {
+            message.contains("unknownhost") || message.contains("sockettimeout") || message.contains("timeout") || message.contains("network") || message.contains("connect") ->
+                "Network connection issue. Please check your internet connection and try again."
+            message.contains("json") || message.contains("parse") || message.contains("deserialize") || message.contains("syntax") ->
+                "We had trouble reading the text on this receipt. Please try taking a clearer photo with good lighting."
+            message.contains("gemini") || message.contains("api") || message.contains("quota") || message.contains("rate") || message.contains("500") || message.contains("503") ->
+                "Our AI scanning service is temporarily busy. Please try again in a moment."
+            message.contains("image") || message.contains("bitmap") || message.contains("decode") || message.contains("null") ->
+                "We couldn't process this image. Please try taking another photo or choosing one from your gallery."
+            else ->
+                "We couldn't process this receipt. Please ensure the receipt is flat, well-lit, and try again."
         }
     }
 
