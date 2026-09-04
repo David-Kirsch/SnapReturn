@@ -102,7 +102,10 @@ fun TaskDetailViewCard(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
                             if (!task.merchantFaviconUrl.isNullOrBlank()) {
                                 Surface(
                                     modifier = Modifier.size(28.dp),
@@ -131,9 +134,13 @@ fun TaskDetailViewCard(
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = MintAccent,
-                                letterSpacing = 1.sp
+                                letterSpacing = 1.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
+
+                        Spacer(modifier = Modifier.width(12.dp))
 
                         val daysUntil = ChronoUnit.DAYS.between(today, task.returnDeadlineDate)
                         val (badgeBg, badgeBorder, badgeTextColor, badgeText) = when {

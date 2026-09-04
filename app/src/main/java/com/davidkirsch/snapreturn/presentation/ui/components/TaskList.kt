@@ -506,7 +506,10 @@ fun TaskListItem(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
                             if (task.merchantFaviconUrl != null) {
                                 Surface(
                                     modifier = Modifier.size(24.dp),
@@ -541,7 +544,9 @@ fun TaskListItem(
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
@@ -552,10 +557,14 @@ fun TaskListItem(
                                     text = task.merchantName,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.onSurface
+                                    color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
+
+                        Spacer(modifier = Modifier.width(8.dp))
 
                         // Price Drop Indicator
                         if (!isLocked && task.isProTier && task.lastAlertedPrice != null && task.lastAlertedPrice < task.unitPrice && task.isReturnWindowActive) {
