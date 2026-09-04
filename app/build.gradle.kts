@@ -1,4 +1,4 @@
-import java.util.Properties
+
 
 plugins {
     alias(libs.plugins.android.application)
@@ -29,14 +29,7 @@ android {
             useSupportLibrary = true
         }
 
-        // Add Gemini API Key from local.properties
-        val properties = Properties()
-        val propertiesFile = project.rootProject.file("local.properties")
-        if (propertiesFile.exists()) {
-            properties.load(propertiesFile.inputStream())
-        }
-        val apiKey = properties.getProperty("GOOGLE_AI_API_KEY") ?: ""
-        buildConfigField("String", "GOOGLE_AI_API_KEY", "\"$apiKey\"")
+
     }
 
     buildTypes {
@@ -131,8 +124,8 @@ dependencies {
     // Jetpack Graphics Path - Compose graphics (with 16KB alignment support)
     implementation(libs.androidx.graphics.path)
 
-    // Google Generative AI - Gemini
-    implementation(libs.google.generativeai)
+    // Firebase Functions (for backend Cloud Function proxy calls)
+    implementation("com.google.firebase:firebase-functions")
 
     // WorkManager - Background Tasks & Notifications
     implementation(libs.androidx.work.runtime.ktx)
