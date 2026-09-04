@@ -301,17 +301,23 @@ fun SwipeableTaskItem(
     val density = androidx.compose.ui.platform.LocalDensity.current
     LaunchedEffect(triggerHint, componentSize) {
         if (triggerHint && componentSize.width > 0) {
-            val peekDistance = with(density) { 300.dp.toPx() }
-            kotlinx.coroutines.delay(800) // Wait for screen transition
-            // Peek Right (Edit)
-            offsetX.animateTo(peekDistance, tween(600))
-            kotlinx.coroutines.delay(300)
-            offsetX.animateTo(0f, tween(400))
-            kotlinx.coroutines.delay(200)
-            // Peek Left (Delete)
-            offsetX.animateTo(-peekDistance, tween(600))
-            kotlinx.coroutines.delay(300)
-            offsetX.animateTo(0f, tween(400))
+            try {
+                val peekDistance = with(density) { 300.dp.toPx() }
+                kotlinx.coroutines.delay(800) // Wait for screen transition
+                // Peek Right (Edit)
+                offsetX.animateTo(peekDistance, tween(600))
+                kotlinx.coroutines.delay(300)
+                offsetX.animateTo(0f, tween(400))
+                kotlinx.coroutines.delay(200)
+                // Peek Left (Delete)
+                offsetX.animateTo(-peekDistance, tween(600))
+                kotlinx.coroutines.delay(300)
+                offsetX.animateTo(0f, tween(400))
+            } finally {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                    offsetX.snapTo(0f)
+                }
+            }
         }
     }
     

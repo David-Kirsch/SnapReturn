@@ -102,11 +102,7 @@ fun WishlistScreen(
                     WishlistItemCard(
                         item = item,
                         onClick = {
-                            if (subscriptionTier == SubscriptionTier.PRO) {
-                                selectedItemId = item.id
-                            } else {
-                                showPaywall = true
-                            }
+                            selectedItemId = item.id
                         }
                     )
                 }
@@ -157,6 +153,7 @@ fun WishlistScreen(
     if (selectedItem != null) {
         WishlistDetailSheet(
             item = selectedItem,
+            isPro = subscriptionTier == SubscriptionTier.PRO,
             onDismiss = { selectedItemId = null },
             onDelete = {
                 viewModel.deleteItem(selectedItem.id)
@@ -164,6 +161,10 @@ fun WishlistScreen(
             },
             onResetMatch = {
                 viewModel.resetItemMatch(selectedItem)
+            },
+            onUpgradeClick = {
+                selectedItemId = null
+                showPaywall = true
             }
         )
     }
@@ -394,9 +395,11 @@ private fun PlaceholderImage() {
 @Composable
 fun WishlistDetailSheet(
     item: WishlistItem,
+    isPro: Boolean,
     onDismiss: () -> Unit,
     onDelete: () -> Unit,
-    onResetMatch: () -> Unit = {}
+    onResetMatch: () -> Unit = {},
+    onUpgradeClick: () -> Unit = {}
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -483,71 +486,114 @@ fun WishlistDetailSheet(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Sub-header matching the "Compare Deals" section styling
-            Surface(
-                color = Color(0xFF0D9488).copy(alpha = 0.08f),
-                shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+            if (isPro) {
+                // Sub-header matching the "Compare Deals" section styling
+                Surface(
+                    color = Color(0xFF0D9488).copy(alpha = 0.08f),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("💰", fontSize = 14.sp)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Live Price Comparisons",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF0D9488)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            if (item.topPrices.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 32.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
-                            strokeWidth = 2.dp,
-                            color = Color(0xFF0D9488).copy(alpha = 0.4f)
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("💰", fontSize = 14.sp)
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Finding the best deals for you...",
+                            text = "Live Price Comparisons",
                             fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF0D9488)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                if (item.topPrices.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 32.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(24.dp),
+                                strokeWidth = 2.dp,
+                                color = Color(0xFF0D9488).copy(alpha = 0.4f)
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Text(
+                                text = "Finding the best deals for you...",
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        item.topPrices.forEach { listing ->
+                            ListingRow(listing)
+                        }
+                    }
+                }
+
+                if (item.topPrices.isNotEmpty() || !item.productId.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    TextButton(
+                        onClick = onResetMatch,
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    ) {
+                        Text(
+                            text = "Incorrect item? Reset match",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                         )
                     }
                 }
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    item.topPrices.forEach { listing ->
-                        ListingRow(listing)
-                    }
-                }
-            }
-
-            if (item.topPrices.isNotEmpty() || !item.productId.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(16.dp))
-                TextButton(
-                    onClick = onResetMatch,
-                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                Surface(
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        text = "Incorrect item? Reset match",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                    )
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "📉 Live Price Tracking",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Unlock SnapReturn Pro to compare prices across major retailers, track deals, and get notified of price drops.",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            lineHeight = 18.sp
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Button(
+                            onClick = onUpgradeClick,
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Unlock Pro Features 🌟",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.Black
+                            )
+                        }
+                    }
                 }
             }
         }
