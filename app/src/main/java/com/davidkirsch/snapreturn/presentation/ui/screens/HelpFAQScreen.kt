@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun HelpFAQScreen(
     onNavigateBack: () -> Unit,
+    onNavigateToReportIssue: () -> Unit = {},
     onReplayOnboarding: () -> Unit = {}
 ) {
     val faqItems = remember {
@@ -64,6 +65,12 @@ fun HelpFAQScreen(
             FAQItem(
                 question = "Can I view my money recovered by year or month?",
                 answer = "Yes! Tapping on the Total Money Recovered column in the Home screen will cycle through Yearly and Monthly Money Recovered as well."
+            ),
+            FAQItem(
+                question = "Have a feature request?",
+                answer = "We would love to hear your ideas and suggestions! You can submit feature requests directly through the Report an Issue tab.",
+                actionText = "Open Report an Issue",
+                onActionClick = onNavigateToReportIssue
             )
         )
     }
@@ -168,7 +175,12 @@ fun HelpFAQScreen(
     }
 }
 
-data class FAQItem(val question: String, val answer: String)
+data class FAQItem(
+    val question: String,
+    val answer: String,
+    val actionText: String? = null,
+    val onActionClick: (() -> Unit)? = null
+)
 
 @Composable
 fun FAQExpandableCard(item: FAQItem) {
@@ -217,6 +229,19 @@ fun FAQExpandableCard(item: FAQItem) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         lineHeight = 20.sp
                     )
+                    if (item.actionText != null && item.onActionClick != null) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Button(
+                            onClick = item.onActionClick,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = Color.White
+                            ),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text(item.actionText, fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
         }
