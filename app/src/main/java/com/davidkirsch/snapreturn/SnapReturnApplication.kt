@@ -40,6 +40,17 @@ class SnapReturnApplication : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         
+        // 0. Initialize Firebase App Check
+        com.google.firebase.FirebaseApp.initializeApp(this)
+        val firebaseAppCheck = com.google.firebase.appcheck.FirebaseAppCheck.getInstance()
+        firebaseAppCheck.installAppCheckProviderFactory(
+            if (BuildConfig.DEBUG) {
+                com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory.getInstance()
+            } else {
+                com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory.getInstance()
+            }
+        )
+
         // 1. Initialize Analytics with current state
         analyticsManager.setUserSubscriptionStatus(preferenceManager.isSubscribed)
         analyticsManager.setUserSubscriptionTier(preferenceManager.subscriptionTier)
