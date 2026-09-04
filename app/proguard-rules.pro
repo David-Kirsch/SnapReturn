@@ -18,6 +18,8 @@
 
 # Moshi JSON serialization rules
 -keep @com.squareup.moshi.JsonClass class * { *; }
+-keep class *JsonAdapter { *; }
+-keep class com.davidkirsch.snapreturn.data.local.dao.** { *; }
 -keepclassmembers class * {
     @com.squareup.moshi.Json *;
 }
