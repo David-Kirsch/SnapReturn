@@ -18,7 +18,9 @@ class GeminiReceiptParser @Inject constructor(
     @ParsingModel private val generativeModel: GenerativeModel,
     @SearchModel private val searchModel: GenerativeModel
 ) {
-    private val moshi = Moshi.Builder().build()
+    private val moshi = Moshi.Builder()
+        .add(com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory())
+        .build()
 
     @JsonClass(generateAdapter = true)
     data class ParsedReceipt(
