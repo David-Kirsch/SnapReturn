@@ -528,7 +528,7 @@ fun SettingsScreen(
                     onClick = {
                         val intent = android.content.Intent(android.content.Intent.ACTION_SENDTO).apply {
                             data = android.net.Uri.parse("mailto:")
-                            putExtra(android.content.Intent.EXTRA_EMAIL, arrayOf("DavidKirschllc@gmail.com"))
+                            putExtra(android.content.Intent.EXTRA_EMAIL, arrayOf("David@SnapReturn.app"))
                             putExtra(android.content.Intent.EXTRA_SUBJECT, "Contacting you via SnapReturn")
                         }
                         try {
