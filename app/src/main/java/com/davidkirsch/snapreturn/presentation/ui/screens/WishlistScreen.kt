@@ -64,11 +64,14 @@ fun WishlistScreen(
     val wishlist by viewModel.wishlist.collectAsState()
     val isAddingItem by viewModel.isAddingItem.collectAsState()
     val subscriptionTier by viewModel.subscriptionTier.collectAsState()
+    val searchResults by viewModel.searchResults.collectAsState()
     val context = LocalContext.current
     
     var showAddDialog by remember { mutableStateOf(false) }
     var showPaywall by remember { mutableStateOf(false) }
     var selectedItemId by remember { mutableStateOf<String?>(null) }
+    var pendingItemName by remember { mutableStateOf("") }
+    var pendingItemBrand by remember { mutableStateOf("") }
 
     val selectedItem = remember(selectedItemId, wishlist) {
         wishlist.find { it.id == selectedItemId }
@@ -144,10 +147,205 @@ fun WishlistScreen(
         AddItemDialog(
             onDismiss = { showAddDialog = false },
             onConfirm = { name, brand ->
-                viewModel.addItem(name, brand)
+                pendingItemName = name
+                pendingItemBrand = brand
+                viewModel.searchWishlistProducts(name, brand)
                 showAddDialog = false
             }
         )
+    }
+
+    if (searchResults != null) {
+        Dialog(
+            onDismissRequest = { viewModel.clearSearchResults() },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth(0.94f)
+                    .fillMaxHeight(0.85f),
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)),
+                shadowElevation = 8.dp
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                modifier = Modifier.size(44.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.Search,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                            }
+                            Column {
+                                Text(
+                                    text = "Select Wishlist Product",
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "Choose the exact item to track prices for",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        IconButton(
+                            onClick = { viewModel.clearSearchResults() },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Close",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+
+                    if (searchResults.orEmpty().isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text("🔍", fontSize = 36.sp)
+                                Text(
+                                    text = "No matching products found",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp
+                                )
+                                Text(
+                                    text = "Try adding more specific terms or brand name.",
+                                    fontSize = 13.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    } else {
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(2),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                        ) {
+                            items(searchResults.orEmpty()) { product ->
+                                Card(
+                                    shape = RoundedCornerShape(18.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)),
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            viewModel.addWishlistItemWithProduct(
+                                                name = pendingItemName.ifBlank { product.title },
+                                                brand = pendingItemBrand,
+                                                productId = product.productId,
+                                                imageUrl = product.imageUrl
+                                            )
+                                        }
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(14.dp),
+                                            color = Color.White,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(130.dp)
+                                        ) {
+                                            SubcomposeAsyncImage(
+                                                model = product.imageUrl,
+                                                contentDescription = product.title,
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .padding(6.dp),
+                                                contentScale = ContentScale.Fit
+                                            )
+                                        }
+
+                                        Text(
+                                            text = product.title,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            if (product.price != null && product.price > 0) {
+                                                Text(
+                                                    text = "$" + String.format(Locale.US, "%.2f", product.price),
+                                                    fontSize = 14.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
+                                            }
+                                            Surface(
+                                                shape = RoundedCornerShape(6.dp),
+                                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+                                            ) {
+                                                Text(
+                                                    text = product.seller,
+                                                    fontSize = 9.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     if (selectedItem != null) {
@@ -540,20 +738,20 @@ fun WishlistDetailSheet(
                     }
                 }
 
-                if (item.topPrices.isNotEmpty() || !item.productId.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    TextButton(
-                        onClick = onResetMatch,
-                        modifier = Modifier.align(Alignment.CenterHorizontally)
-                    ) {
-                        Text(
-                            text = "Incorrect item? Reset match",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                        )
-                    }
-                }
+//                if (item.topPrices.isNotEmpty() || !item.productId.isNullOrBlank()) {
+//                    Spacer(modifier = Modifier.height(16.dp))
+//                    TextButton(
+//                        onClick = onResetMatch,
+//                        modifier = Modifier.align(Alignment.CenterHorizontally)
+//                    ) {
+//                        Text(
+//                            text = "Incorrect item? Reset match",
+//                            fontSize = 12.sp,
+//                            fontWeight = FontWeight.Medium,
+//                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+//                        )
+//                    }
+//                }
             } else {
                 Surface(
                     color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),

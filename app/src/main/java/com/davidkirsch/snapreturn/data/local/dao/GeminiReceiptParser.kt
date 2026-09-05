@@ -65,6 +65,7 @@ class GeminiReceiptParser @Inject constructor() {
     data class DetailedWarrantyResult(
         val warranty_months: Int,
         val warranty_type: String,
+        val brand: String? = null,
         val provider_name: String?,
         val claim_url: String?,
         val support_phone: String?,
@@ -89,6 +90,74 @@ class GeminiReceiptParser @Inject constructor() {
         val covered_summary: String?,
         val exclusions_summary: String?
     )
+
+    @JsonClass(generateAdapter = true)
+    data class ProductSearchResult(
+        val productId: String,
+        val title: String,
+        val imageUrl: String,
+        val price: Double? = null,
+        val merchant: String,
+        val seller: String
+    )
+
+    private fun extractJsonArrayFromResponse(response: String): String {
+        val jsonStart = response.indexOf("[")
+        val jsonEnd = response.lastIndexOf("]") + 1
+        return if (jsonStart >= 0 && jsonEnd > jsonStart) {
+            response.substring(jsonStart, jsonEnd)
+        } else {
+            response
+        }
+    }
+
+    suspend fun searchProducts(query: String, merchant: String, brand: String?): List<ProductSearchResult> {
+        return try {
+            val data = hashMapOf(
+                "query" to query,
+                "merchant" to merchant,
+                "brand" to (brand ?: "")
+            )
+            val result = functions.getHttpsCallable("searchProductsWithDataForSeo").call(data).await()
+            val resultMap = result.data as? Map<*, *>
+            val responseText = resultMap?.get("text") as? String ?: throw Exception("Empty response")
+            val jsonString = extractJsonArrayFromResponse(responseText)
+            val type = com.squareup.moshi.Types.newParameterizedType(List::class.java, ProductSearchResult::class.java)
+            val adapter = moshi.adapter<List<ProductSearchResult>>(type)
+            adapter.fromJson(jsonString) ?: emptyList()
+        } catch (e: Exception) {
+            Log.e("GeminiReceiptParser", "Failed to search products", e)
+            emptyList()
+        }
+    }
+
+    suspend fun enrichProduct(productId: String, item: ReceiptItem): ReceiptItem {
+        return try {
+            val data = hashMapOf(
+                "productId" to productId,
+                "itemName" to item.itemName,
+                "merchantName" to item.merchantName
+            )
+            val result = functions.getHttpsCallable("enrichProductWithDataForSeo").call(data).await()
+            val resultMap = result.data as? Map<*, *>
+            val responseText = resultMap?.get("text") as? String ?: throw Exception("Empty response")
+            val jsonString = extractJsonFromResponse(responseText)
+            val adapter = moshi.adapter(ParsedItem::class.java)
+            val enriched = adapter.fromJson(jsonString) ?: return item.copy(productId = productId, isCorrected = true)
+
+            item.copy(
+                productId = productId,
+                itemName = enriched.name,
+                unitPrice = if (enriched.price > 0) enriched.price else item.unitPrice,
+                totalPrice = if (enriched.price > 0) enriched.price else item.totalPrice,
+                brand = enriched.brand ?: item.brand,
+                isCorrected = true
+            )
+        } catch (e: Exception) {
+            Log.e("GeminiReceiptParser", "Failed to enrich product with productId $productId", e)
+            item.copy(productId = productId, isCorrected = true)
+        }
+    }
 
     suspend fun parseReceiptImage(bitmaps: List<Bitmap>): Receipt {
         return try {

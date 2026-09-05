@@ -1,6 +1,9 @@
 package com.davidkirsch.snapreturn.data.repository
 
+import android.content.Context
+import android.net.Uri
 import com.davidkirsch.snapreturn.data.local.PreferenceManager
+import dagger.hilt.android.qualifiers.ApplicationContext
 import com.davidkirsch.snapreturn.data.local.dao.ReceiptDao
 import com.davidkirsch.snapreturn.domain.model.Receipt
 import com.google.firebase.auth.*
@@ -23,7 +26,8 @@ class AuthRepositoryImpl @Inject constructor(
     private val firestoreRepository: FirestoreRepository,
     private val receiptDao: ReceiptDao,
     private val storageRepository: StorageRepository,
-    private val preferenceManager: PreferenceManager
+    private val preferenceManager: PreferenceManager,
+    @ApplicationContext private val context: Context
 ) : AuthRepository {
 
     override val currentUser: FirebaseUser?
@@ -302,6 +306,51 @@ class AuthRepositoryImpl @Inject constructor(
             android.util.Log.i("AuthRepository", "Sign-out complete. Local data cleared and fresh guest session established.")
         } catch (e: Exception) {
             android.util.Log.e("AuthRepository", "Error during sign-out/guest restoration", e)
+        }
+    }
+
+    private fun clearLocalProfilePhotos() {
+        preferenceManager.profilePhotoUri = null
+        try {
+            context.filesDir.listFiles { _, name -> name.startsWith("profile_photo_") }?.forEach { file ->
+                file.delete()
+            }
+        } catch (e: Exception) {}
+    }
+
+    override suspend fun syncProfilePhoto(): String? {
+        val user = auth.currentUser ?: return null
+        return try {
+            val result = storageRepository.getProfilePhotoDownloadUrl()
+            if (result.isSuccess) {
+                val downloadUrl = result.getOrNull()
+                if (!downloadUrl.isNullOrBlank()) {
+                    if (user.photoUrl == null || user.photoUrl.toString() != downloadUrl) {
+                        user.updateProfile(
+                            UserProfileChangeRequest.Builder()
+                                .setPhotoUri(Uri.parse(downloadUrl))
+                                .build()
+                        ).await()
+                    }
+                    return downloadUrl
+                }
+            }
+
+            // Image was deleted from Firebase Storage! Clean up locally and in Auth profile
+            clearLocalProfilePhotos()
+            if (user.photoUrl != null) {
+                try {
+                    user.updateProfile(
+                        UserProfileChangeRequest.Builder()
+                            .setPhotoUri(null)
+                            .build()
+                    ).await()
+                } catch (ex: Exception) {}
+            }
+            null
+        } catch (e: Exception) {
+            clearLocalProfilePhotos()
+            null
         }
     }
 

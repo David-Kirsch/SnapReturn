@@ -1,6 +1,7 @@
 package com.davidkirsch.snapreturn.data.repository
 
 import com.davidkirsch.snapreturn.domain.model.WishlistItem
+import com.davidkirsch.snapreturn.data.local.dao.GeminiReceiptParser
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -12,6 +13,16 @@ interface WishlistRepository {
      * Path: users/{userId}/wishlist
      */
     fun getWishlistFlow(): Flow<List<WishlistItem>>
+
+    /**
+     * Search products for wishlist item selection (Phase 1 search).
+     */
+    suspend fun searchProducts(query: String, brand: String?): Result<List<GeminiReceiptParser.ProductSearchResult>>
+
+    /**
+     * Adds a new item with selected product ID and image URL to the user's wishlist.
+     */
+    suspend fun addWishlistItemWithProduct(name: String, brand: String, productId: String, imageUrl: String)
 
     /**
      * Adds a new item to the user's wishlist.

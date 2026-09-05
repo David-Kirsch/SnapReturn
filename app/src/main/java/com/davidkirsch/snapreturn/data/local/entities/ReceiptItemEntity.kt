@@ -46,6 +46,8 @@ data class ReceiptItemEntity(
     val isReturned: Boolean = false,
     val returnedAt: Long? = null,
     val factualReturnDate: Boolean = false,
+    @ColumnInfo(defaultValue = "0")
+    val isCorrected: Boolean = false,
 
     // --- Actionable Warranty Fields ---
     val hasWarranty: Boolean = false,

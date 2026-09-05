@@ -3,6 +3,7 @@ package com.davidkirsch.snapreturn.data.repository
 import android.graphics.Bitmap
 import com.davidkirsch.snapreturn.domain.model.Receipt
 import com.davidkirsch.snapreturn.domain.model.ReceiptItem
+import com.davidkirsch.snapreturn.data.local.dao.GeminiReceiptParser
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -65,6 +66,16 @@ interface ReceiptRepository {
      * Update an existing receipt item (e.g., price, deadline, notes).
      */
     suspend fun updateReceiptItem(item: ReceiptItem): Result<Unit>
+
+    /**
+     * Search products for item correction (Phase 1 search re-run).
+     */
+    suspend fun searchProducts(query: String, merchant: String, brand: String?): Result<List<GeminiReceiptParser.ProductSearchResult>>
+
+    /**
+     * Correct and enrich a receipt item with selected product ID (Phase 2 SEO enrichment).
+     */
+    suspend fun correctAndEnrichItem(itemId: Long, productId: String, stockImageUrl: String?, productTitle: String? = null, productBrand: String? = null): Result<ReceiptItem>
 
     /**
      * Update multiple receipt items in a single transaction.

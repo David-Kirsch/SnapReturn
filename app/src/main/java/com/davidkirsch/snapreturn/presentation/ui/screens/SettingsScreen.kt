@@ -6,6 +6,11 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.core.net.toUri
+import coil.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
+import java.io.File
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -126,6 +131,35 @@ fun SettingsScreen(
         }
     }
 
+    val profilePhotoUri by viewModel.profilePhotoUri.collectAsState()
+    var showPhotoOptionsDialog by remember { mutableStateOf(false) }
+
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                val fileName = "profile_photo_${System.currentTimeMillis()}.jpg"
+                val file = File(context.filesDir, fileName)
+                
+                context.filesDir.listFiles { _, name -> name.startsWith("profile_photo_") }?.forEach { oldFile ->
+                    if (oldFile.absolutePath != file.absolutePath) {
+                        oldFile.delete()
+                    }
+                }
+
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    file.outputStream().use { output ->
+                        input.copyTo(output)
+                    }
+                }
+                viewModel.setProfilePhotoUri(file.toUri().toString())
+            } catch (e: Exception) {
+                android.util.Log.e("SettingsScreen", "Failed to save profile photo", e)
+            }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -140,7 +174,19 @@ fun SettingsScreen(
             isSubscribed = isSubscribed,
             subscriptionTier = subscriptionTier,
             remindersEnabled = remindersEnabled,
-            remindersDaysBefore = remindersDaysBefore
+            remindersDaysBefore = remindersDaysBefore,
+            profilePhotoUri = profilePhotoUri,
+            onPhotoClick = {
+                if (profilePhotoUri.isNullOrEmpty()) {
+                    photoPickerLauncher.launch(
+                        PickVisualMediaRequest(
+                            ActivityResultContracts.PickVisualMedia.ImageOnly
+                        )
+                    )
+                } else {
+                    showPhotoOptionsDialog = true
+                }
+            }
         )
 
         // 1. Account Section
@@ -388,7 +434,7 @@ fun SettingsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Alert Window", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                            Text("Reminder Lead Time", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
 
                             Surface(
                                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
@@ -415,6 +461,23 @@ fun SettingsScreen(
                                 activeTrackColor = MaterialTheme.colorScheme.primary,
                                 inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                             )
+                        )
+
+                        Text(
+                            text = remember(remindersDaysBefore, reminderHour, reminderMinute) {
+                                val hour = if (reminderHour % 12 == 0) 12 else reminderHour % 12
+                                val amPm = if (reminderHour < 12) "AM" else "PM"
+                                String.format(
+                                    Locale.US,
+                                    "Begin daily notifications %d days before deadline at %d:%02d %s",
+                                    remindersDaysBefore,
+                                    hour,
+                                    reminderMinute,
+                                    amPm
+                                )
+                            },
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                         )
                     }
 
@@ -701,6 +764,47 @@ fun SettingsScreen(
         )
     }
 
+    if (showPhotoOptionsDialog) {
+        AlertDialog(
+            shape = RoundedCornerShape(24.dp),
+            onDismissRequest = { showPhotoOptionsDialog = false },
+            title = { Text("Profile Photo", fontWeight = FontWeight.Bold) },
+            text = { Text("Would you like to change your profile photo or remove it?") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showPhotoOptionsDialog = false
+                        photoPickerLauncher.launch(
+                            PickVisualMediaRequest(
+                                ActivityResultContracts.PickVisualMedia.ImageOnly
+                            )
+                        )
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Change Photo", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(
+                        onClick = {
+                            showPhotoOptionsDialog = false
+                            viewModel.removeProfilePhoto()
+                        }
+                    ) {
+                        Text("Remove", color = Color(0xFFE11D48), fontWeight = FontWeight.Bold)
+                    }
+                    TextButton(onClick = { showPhotoOptionsDialog = false }) {
+                        Text("Cancel")
+                    }
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.surface
+        )
+    }
+
     if (showPaywall) {
         val activity = context.findActivity()
         if (activity != null) {
@@ -842,7 +946,9 @@ fun SettingsHeaderBanner(
     isSubscribed: Boolean,
     subscriptionTier: SubscriptionTier,
     remindersEnabled: Boolean,
-    remindersDaysBefore: Int
+    remindersDaysBefore: Int,
+    profilePhotoUri: String?,
+    onPhotoClick: () -> Unit
 ) {
     val gradientBrush = Brush.linearGradient(
         colors = listOf(
@@ -879,7 +985,7 @@ fun SettingsHeaderBanner(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "ACCOUNT & PREFERENCES",
                             fontSize = 11.sp,
@@ -901,14 +1007,46 @@ fun SettingsHeaderBanner(
                         )
                     }
 
+                    Spacer(modifier = Modifier.width(12.dp))
+
                     Surface(
                         color = Color.White.copy(alpha = 0.15f),
                         shape = CircleShape,
                         border = BorderStroke(1.dp, MintAccent.copy(alpha = 0.4f)),
-                        modifier = Modifier.size(48.dp)
+                        modifier = Modifier
+                            .size(100.dp)
+                            .clickable { onPhotoClick() }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Text(if (isSubscribed) "👑" else if (isSignedIn) "👤" else "🪪", fontSize = 22.sp)
+                            if (!profilePhotoUri.isNullOrEmpty()) {
+                                AsyncImage(
+                                    model = profilePhotoUri,
+                                    contentDescription = "Profile Photo",
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop
+                                )
+                            } else {
+                                Text(
+                                    text = if (isSubscribed) "👑" else if (isSignedIn) "👤" else "🪪",
+                                    fontSize = 32.sp
+                                )
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .fillMaxHeight(0.25f)
+                                    .align(Alignment.BottomCenter)
+                                    .background(Color.White.copy(alpha = 0.20f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Edit",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                            }
                         }
                     }
                 }

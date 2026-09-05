@@ -3,6 +3,7 @@ package com.davidkirsch.snapreturn.presentation.ui.viewmodel
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.davidkirsch.snapreturn.data.local.dao.GeminiReceiptParser
 import com.davidkirsch.snapreturn.data.repository.WishlistRepository
 import com.davidkirsch.snapreturn.domain.model.WishlistItem
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -25,6 +26,13 @@ class WishlistViewModel @Inject constructor(
     private val _isAddingItem = MutableStateFlow(false)
     val isAddingItem: StateFlow<Boolean> = _isAddingItem.asStateFlow()
 
+    private val _searchResults = MutableStateFlow<List<GeminiReceiptParser.ProductSearchResult>?>(null)
+    val searchResults: StateFlow<List<GeminiReceiptParser.ProductSearchResult>?> = _searchResults.asStateFlow()
+
+    fun clearSearchResults() {
+        _searchResults.value = null
+    }
+
     val wishlist: StateFlow<List<WishlistItem>> = repository.getWishlistFlow()
         .stateIn(
             scope = viewModelScope,
@@ -32,7 +40,7 @@ class WishlistViewModel @Inject constructor(
             initialValue = emptyList()
         )
 
-    fun addItem(name: String, brand: String) {
+    fun searchWishlistProducts(name: String, brand: String) {
         if (wishlist.value.size >= 6) {
             Log.w("WishlistViewModel", "Wishlist limit reached (6 items)")
             return
@@ -40,13 +48,33 @@ class WishlistViewModel @Inject constructor(
         viewModelScope.launch {
             _isAddingItem.value = true
             try {
-                repository.addWishlistItem(name, brand)
+                val results = repository.searchProducts(name, brand.takeIf { it.isNotBlank() }).getOrDefault(emptyList())
+                _searchResults.value = results
             } catch (e: Exception) {
-                Log.e("WishlistViewModel", "Error adding item", e)
+                Log.e("WishlistViewModel", "Error searching products", e)
+                _searchResults.value = emptyList()
             } finally {
                 _isAddingItem.value = false
             }
         }
+    }
+
+    fun addWishlistItemWithProduct(name: String, brand: String, productId: String, imageUrl: String) {
+        viewModelScope.launch {
+            _isAddingItem.value = true
+            try {
+                repository.addWishlistItemWithProduct(name, brand, productId, imageUrl)
+                _searchResults.value = null
+            } catch (e: Exception) {
+                Log.e("WishlistViewModel", "Error adding item with product", e)
+            } finally {
+                _isAddingItem.value = false
+            }
+        }
+    }
+
+    fun addItem(name: String, brand: String) {
+        searchWishlistProducts(name, brand)
     }
 
     fun deleteItem(id: String) {
@@ -56,7 +84,7 @@ class WishlistViewModel @Inject constructor(
             } catch (e: Exception) {
                 // In a real app, handle error via UI state
             }
-        }
+        }	
     }
 
     fun resetItemMatch(item: WishlistItem) {

@@ -1,22 +1,26 @@
 package com.davidkirsch.snapreturn.data.repository
 
 import android.util.Log
+import com.davidkirsch.snapreturn.data.local.dao.GeminiReceiptParser
 import com.davidkirsch.snapreturn.domain.model.WishlistItem
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
 class WishlistRepositoryImpl @Inject constructor(
     private val firestore: FirebaseFirestore,
-    private val auth: FirebaseAuth
+    private val auth: FirebaseAuth,
+    private val geminiParser: GeminiReceiptParser
 ) : WishlistRepository {
 
     private val userId: String?
@@ -52,6 +56,30 @@ class WishlistRepositoryImpl @Inject constructor(
         awaitClose {
             registration?.remove()
         }
+    }
+
+    override suspend fun searchProducts(query: String, brand: String?): Result<List<GeminiReceiptParser.ProductSearchResult>> = withContext(Dispatchers.IO) {
+        try {
+            val results = geminiParser.searchProducts(query, "", brand)
+            Result.success(results)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun addWishlistItemWithProduct(name: String, brand: String, productId: String, imageUrl: String) {
+        val collection = getWishlistCollection()
+            ?: throw IllegalStateException("User not authenticated")
+
+        val item = WishlistItem(
+            itemName = name,
+            brand = brand,
+            imageUrl = imageUrl,
+            productId = productId,
+            createdAt = System.currentTimeMillis()
+        )
+
+        collection.add(item).await()
     }
 
     override suspend fun addWishlistItem(name: String, brand: String) {

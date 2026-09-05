@@ -7,6 +7,11 @@ import com.davidkirsch.snapreturn.data.repository.AuthRepository
 import com.davidkirsch.snapreturn.data.repository.BillingRepository
 import com.davidkirsch.snapreturn.domain.usecase.SyncCloudReceiptsUseCase
 import com.davidkirsch.snapreturn.data.local.PreferenceManager
+import com.davidkirsch.snapreturn.data.repository.StorageRepository
+import android.net.Uri
+import androidx.core.net.toUri
+import com.google.firebase.auth.UserProfileChangeRequest
+import kotlinx.coroutines.tasks.await
 import com.davidkirsch.snapreturn.presentation.auth.GoogleAuthManager
 import com.davidkirsch.snapreturn.presentation.utils.DeadlineReminderWorker
 import com.google.firebase.auth.FirebaseUser
@@ -36,12 +41,54 @@ class SettingsViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val billingRepository: BillingRepository,
     private val syncCloudReceiptsUseCase: SyncCloudReceiptsUseCase,
+    private val storageRepository: StorageRepository,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
+
+    init {
+        viewModelScope.launch {
+            val existingPhotoFile = context.filesDir.listFiles { _, name -> name.startsWith("profile_photo_") }?.maxByOrNull { it.lastModified() }
+            if (existingPhotoFile != null && existingPhotoFile.exists()) {
+                if (preferenceManager.profilePhotoUri.isNullOrEmpty()) {
+                    preferenceManager.profilePhotoUri = existingPhotoFile.toUri().toString()
+                }
+            } else {
+                authRepository.currentUser?.photoUrl?.let { photoUri ->
+                    if (preferenceManager.profilePhotoUri.isNullOrEmpty()) {
+                        preferenceManager.profilePhotoUri = photoUri.toString()
+                    }
+                }
+            }
+        }
+    }
+
+    private var previousWasAnonymous: Boolean? = null
 
     val authState: StateFlow<UserAuthState> = authRepository.authStateFlow
         .map { user ->
             android.util.Log.d("SettingsViewModel", "Auth State Update - Email: ${user?.email}, isAnon: ${user?.isAnonymous}")
+            if (user != null) {
+                val isAnon = user.isAnonymous
+                val wasAnon = previousWasAnonymous
+                previousWasAnonymous = isAnon
+
+                viewModelScope.launch {
+                    val photoUrl = authRepository.syncProfilePhoto()
+                    if (!photoUrl.isNullOrEmpty()) {
+                        if (wasAnon == true && !isAnon) {
+                            context.filesDir.listFiles { _, name -> name.startsWith("profile_photo_") }?.forEach { file ->
+                                file.delete()
+                            }
+                        }
+                        preferenceManager.profilePhotoUri = photoUrl
+                    } else if (wasAnon == true && !isAnon) {
+                        context.filesDir.listFiles { _, name -> name.startsWith("profile_photo_") }?.forEach { file ->
+                            file.delete()
+                        }
+                        preferenceManager.profilePhotoUri = null
+                    }
+                }
+            }
             when {
                 user == null -> UserAuthState.Unauthenticated
                 user.isAnonymous -> UserAuthState.Guest(user)
@@ -92,6 +139,51 @@ class SettingsViewModel @Inject constructor(
 
     val priorityMediumThreshold: StateFlow<Int> = preferenceManager.priorityMediumThresholdFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preferenceManager.priorityMediumThreshold)
+
+    val profilePhotoUri: StateFlow<String?> = preferenceManager.profilePhotoUriFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preferenceManager.profilePhotoUri)
+
+    fun setProfilePhotoUri(uriString: String?) {
+        preferenceManager.profilePhotoUri = uriString
+        if (!uriString.isNullOrEmpty() && authRepository.currentUser != null) {
+            viewModelScope.launch {
+                try {
+                    val localUri = uriString.toUri()
+                    val result = storageRepository.uploadProfilePhoto(localUri)
+                    result.onSuccess { downloadUrl ->
+                        authRepository.currentUser?.updateProfile(
+                            UserProfileChangeRequest.Builder()
+                                .setPhotoUri(Uri.parse(downloadUrl))
+                                .build()
+                        )?.await()
+                        // Intentionally do not overwrite preferenceManager.profilePhotoUri with downloadUrl
+                        // to keep displaying the local file URI instantly without flashing/reloading.
+                    }
+                } catch (e: Exception) {
+                    android.util.Log.e("SettingsViewModel", "Failed to upload profile photo to storage", e)
+                }
+            }
+        }
+    }
+
+    fun removeProfilePhoto() {
+        preferenceManager.profilePhotoUri = null
+        viewModelScope.launch {
+            try {
+                context.filesDir.listFiles { _, name -> name.startsWith("profile_photo_") }?.forEach { file ->
+                    file.delete()
+                }
+                authRepository.currentUser?.updateProfile(
+                    UserProfileChangeRequest.Builder()
+                        .setPhotoUri(null)
+                        .build()
+                )?.await()
+                storageRepository.deleteProfilePhoto()
+            } catch (e: Exception) {
+                android.util.Log.e("SettingsViewModel", "Failed to remove profile photo", e)
+            }
+        }
+    }
 
     val firstLaunchEpochDay: Long
         get() = preferenceManager.firstLaunchEpochDay
@@ -212,9 +304,15 @@ class SettingsViewModel @Inject constructor(
     private suspend fun handleSignInResult(result: Result<FirebaseUser>) {
         android.util.Log.d("SettingsViewModel", "Sign-in result: ${result.isSuccess}")
         
-        result.onSuccess {
+        result.onSuccess { user ->
             viewModelScope.launch {
                 android.util.Log.i("SettingsViewModel", "Sign-in successful. Triggering cloud sync.")
+                val file = java.io.File(context.filesDir, "profile_photo.jpg")
+                if (!file.exists()) {
+                    user.photoUrl?.let { photoUri ->
+                        preferenceManager.profilePhotoUri = photoUri.toString()
+                    }
+                }
                 syncCloudReceiptsUseCase.execute()
                 billingRepository.refreshSubscription()
                 _loginSuccessEvent.emit(Unit)
@@ -252,6 +350,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             _isAuthenticating.value = true
             try {
+                preferenceManager.profilePhotoUri = null
+                context.filesDir.listFiles { _, name -> name.startsWith("profile_photo_") }?.forEach { file ->
+                    file.delete()
+                }
                 authRepository.signOut()
             } catch (e: Exception) {
                 android.util.Log.e("SettingsViewModel", "Sign-out failed", e)
