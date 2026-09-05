@@ -168,6 +168,11 @@ class ReceiptRepositoryImpl @Inject constructor(
                 productId = productId,
                 stockImageUrl = stockImageUrl ?: domainItem.stockImageUrl,
                 imageUri = stockImageUrl ?: domainItem.imageUri,
+                marketListings = emptyList(),
+                lastAlertedPrice = null,
+                lastAlertedMerchant = null,
+                lastAlertedUrl = null,
+                lastAlertedListingsJson = null,
                 isCorrected = true
             )
             updateReceiptItem(updatedItem)

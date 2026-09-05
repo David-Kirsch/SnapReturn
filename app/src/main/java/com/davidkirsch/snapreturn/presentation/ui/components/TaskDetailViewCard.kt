@@ -405,11 +405,11 @@ fun TaskDetailViewCard(
 
                             Button(
                                 onClick = {
-                                    showCorrectionDialog = false
                                     isSearching = true
                                     coroutineScope.launch {
                                         val results = onSearchProducts(editTitle, editMerchant, editBrand.takeIf { it.isNotBlank() })
                                         isSearching = false
+                                        showCorrectionDialog = false
                                         searchResults = results
                                     }
                                 },
@@ -420,7 +420,13 @@ fun TaskDetailViewCard(
                                 enabled = !isSearching && editTitle.isNotBlank() && editMerchant.isNotBlank()
                             ) {
                                 if (isSearching) {
-                                    CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White)
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                                        Text("Searching...", fontWeight = FontWeight.Bold)
+                                    }
                                 } else {
                                     Text("Search Products", fontWeight = FontWeight.Bold)
                                 }
