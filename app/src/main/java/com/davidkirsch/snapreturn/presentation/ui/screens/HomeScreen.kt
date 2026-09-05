@@ -448,9 +448,9 @@ fun HomeScreen(
                                 onViewWarranty = {
                                     viewModel.selectTaskForWarranty(it)
                                 },
-                                onResetMatch = {
-                                    viewModel.resetItemMatch(it)
-                                },
+//                                onResetMatch = {
+//                                    viewModel.resetItemMatch(it)
+//                                },
                                 barcodeManager = viewModel.barcodeManager,
                                 onSearchProducts = { query, merchant, brand ->
                                     viewModel.searchProducts(query, merchant, brand)

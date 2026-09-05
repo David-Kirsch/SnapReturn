@@ -54,7 +54,7 @@ fun TaskDetailViewCard(
     onMarkAsReturned: (ReceiptItem) -> Unit = {},
     onRevertReturn: (ReceiptItem) -> Unit = {},
     onViewWarranty: (ReceiptItem) -> Unit = {},
-    onResetMatch: (ReceiptItem) -> Unit = {},
+//    onResetMatch: (ReceiptItem) -> Unit = {},
     barcodeManager: BarcodeManager,
     onSearchProducts: suspend (query: String, merchant: String, brand: String?) -> List<GeminiReceiptParser.ProductSearchResult> = { _, _, _ -> emptyList() },
     onCorrectAndEnrich: suspend (itemId: Long, productId: String, stockImageUrl: String?) -> Result<ReceiptItem> = { _, _, _ -> Result.failure(Exception("Not implemented")) }
@@ -658,7 +658,7 @@ fun TaskDetailViewCard(
                         }
                     }
                 },
-                onResetMatch = { onResetMatch(task) }
+//                onResetMatch = { onResetMatch(task) }
             )
         }
 
@@ -1222,27 +1222,27 @@ fun PriceDropBanner(
                 }
             }
 
-            if (onResetMatch != null) {
-                TextButton(
-                    onClick = onResetMatch,
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                    contentPadding = PaddingValues(vertical = 0.dp, horizontal = 8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Refresh,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Incorrect item? Reset price match",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                    )
-                }
-            }
+//            if (onResetMatch != null) {
+//                TextButton(
+//                    onClick = onResetMatch,
+//                    modifier = Modifier.align(Alignment.CenterHorizontally),
+//                    contentPadding = PaddingValues(vertical = 0.dp, horizontal = 8.dp)
+//                ) {
+//                    Icon(
+//                        imageVector = Icons.Default.Refresh,
+//                        contentDescription = null,
+//                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+//                        modifier = Modifier.size(14.dp)
+//                    )
+//                    Spacer(modifier = Modifier.width(6.dp))
+//                    Text(
+//                        text = "Incorrect item? Reset price match",
+//                        fontSize = 11.sp,
+//                        fontWeight = FontWeight.Medium,
+//                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+//                    )
+//                }
+//            }
         }
     }
 }
