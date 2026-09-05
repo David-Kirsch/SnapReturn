@@ -13,6 +13,7 @@ import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,6 +31,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.davidkirsch.snapreturn.domain.model.*
+import com.davidkirsch.snapreturn.data.local.dao.GeminiReceiptParser
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.GridCells
 import com.davidkirsch.snapreturn.presentation.ui.utils.MerchantUtils
 import com.davidkirsch.snapreturn.presentation.utils.BarcodeManager
 import com.davidkirsch.snapreturn.presentation.utils.ShareHelper
@@ -48,7 +53,9 @@ fun TaskDetailViewCard(
     onRevertReturn: (ReceiptItem) -> Unit = {},
     onViewWarranty: (ReceiptItem) -> Unit = {},
     onResetMatch: (ReceiptItem) -> Unit = {},
-    barcodeManager: BarcodeManager
+    barcodeManager: BarcodeManager,
+    onSearchProducts: suspend (query: String, merchant: String, brand: String?) -> List<GeminiReceiptParser.ProductSearchResult> = { _, _, _ -> emptyList() },
+    onCorrectAndEnrich: suspend (itemId: Long, productId: String, stockImageUrl: String?) -> Result<ReceiptItem> = { _, _, _ -> Result.failure(Exception("Not implemented")) }
 ) {
     val today = LocalDate.now()
     val context = LocalContext.current
@@ -243,6 +250,201 @@ fun TaskDetailViewCard(
                                 fontSize = 12.sp,
                                 color = Color.White.copy(alpha = 0.7f)
                             )
+                        }
+                    }
+                }
+            }
+        }
+
+        // PRO-only "Not right item?" Correction CTA
+        val coroutineScope = rememberCoroutineScope()
+        var showCorrectionDialog by remember { mutableStateOf(false) }
+        var editMerchant by remember { mutableStateOf(task.merchantName) }
+        var editTitle by remember { mutableStateOf(task.itemName) }
+        var editBrand by remember { mutableStateOf(task.brand ?: "") }
+        var isSearching by remember { mutableStateOf(false) }
+        var searchResults by remember { mutableStateOf<List<GeminiReceiptParser.ProductSearchResult>?>(null) }
+
+        if (subscriptionTier == SubscriptionTier.PRO && !task.isCorrected) {
+            OutlinedButton(
+                onClick = { showCorrectionDialog = true },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MintAccent
+                ),
+                border = BorderStroke(1.dp, MintAccent.copy(alpha = 0.5f))
+            ) {
+                Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Not right item? Correct & re-match", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            }
+        }
+
+        if (showCorrectionDialog) {
+            AlertDialog(
+                onDismissRequest = { showCorrectionDialog = false },
+                title = { Text("Correct Item Details") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Edit item info if Gemini or OCR extracted it incorrectly.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        OutlinedTextField(
+                            value = editMerchant,
+                            onValueChange = { editMerchant = it },
+                            label = { Text("Merchant / Retailer Name") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true
+                        )
+                        OutlinedTextField(
+                            value = editTitle,
+                            onValueChange = { editTitle = it },
+                            label = { Text("Item Title") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = editBrand,
+                            onValueChange = { editBrand = it },
+                            label = { Text("Brand (Optional)") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            showCorrectionDialog = false
+                            isSearching = true
+                            coroutineScope.launch {
+                                val results = onSearchProducts(editTitle, editMerchant, editBrand.takeIf { it.isNotBlank() })
+                                isSearching = false
+                                searchResults = results
+                            }
+                        },
+                        enabled = !isSearching && editTitle.isNotBlank() && editMerchant.isNotBlank()
+                    ) {
+                        if (isSearching) {
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White)
+                        } else {
+                            Text("Send & Search")
+                        }
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showCorrectionDialog = false }) {
+                        Text("Cancel")
+                    }
+                }
+            )
+        }
+
+        // Visual Product Picker Dialog (Phase 1 Results - Image majority with title underneath)
+        if (searchResults != null) {
+            androidx.compose.ui.window.Dialog(onDismissRequest = { searchResults = null }) {
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fillMaxHeight(0.85f)
+                        .padding(16.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text("Select Correct Item", fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+                                Text("Tap the exact item you purchased", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            IconButton(onClick = { searchResults = null }) {
+                                Icon(Icons.Default.Close, contentDescription = "Close")
+                            }
+                        }
+
+                        if (searchResults.orEmpty().isEmpty()) {
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text("No matching products found. Try editing your query.")
+                            }
+                        } else {
+                            LazyVerticalGrid(
+                                columns = GridCells.Fixed(2),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                            ) {
+                                items(searchResults.orEmpty()) { product ->
+                                    Card(
+                                        shape = RoundedCornerShape(16.dp),
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                coroutineScope.launch {
+                                                    isSearching = true
+                                                    val itemIdLong = task.id.toLongOrNull() ?: 0L
+                                                    onCorrectAndEnrich(itemIdLong, product.productId, product.imageUrl)
+                                                    isSearching = false
+                                                    searchResults = null
+                                                }
+                                            }
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(10.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Surface(
+                                                shape = RoundedCornerShape(12.dp),
+                                                color = Color.White,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(130.dp)
+                                            ) {
+                                                AsyncImage(
+                                                    model = product.imageUrl,
+                                                    contentDescription = product.title,
+                                                    modifier = Modifier.fillMaxSize().padding(4.dp),
+                                                    contentScale = ContentScale.Fit
+                                                )
+                                            }
+                                            Text(
+                                                text = product.title,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            if (product.price != null && product.price > 0) {
+                                                Text(
+                                                    text = "$" + String.format(Locale.US, "%.2f", product.price),
+                                                    fontSize = 14.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
+                                            }
+                                            Text(
+                                                text = product.seller,
+                                                fontSize = 10.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }

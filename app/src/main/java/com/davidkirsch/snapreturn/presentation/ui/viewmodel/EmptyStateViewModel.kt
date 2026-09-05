@@ -267,6 +267,22 @@ class EmptyStateViewModel @Inject constructor(
         _selectedTaskIdForView.value = task?.id
     }
 
+    suspend fun searchProducts(query: String, merchant: String, brand: String?): List<com.davidkirsch.snapreturn.data.local.dao.GeminiReceiptParser.ProductSearchResult> {
+        return repository.searchProducts(query, merchant, brand).getOrDefault(emptyList())
+    }
+
+    suspend fun correctAndEnrichItem(itemId: Long, productId: String, stockImageUrl: String?): Result<ReceiptItem> {
+        val result = repository.correctAndEnrichItem(itemId, productId, stockImageUrl)
+        if (result.isSuccess) {
+            val updated = result.getOrNull()
+            if (updated != null) {
+                // If this task is currently viewed, update view state
+                selectTaskForView(updated)
+            }
+        }
+        return result
+    }
+
     fun selectTaskForWarranty(task: ReceiptItem?) {
         _selectedTaskIdForWarranty.value = task?.id
     }

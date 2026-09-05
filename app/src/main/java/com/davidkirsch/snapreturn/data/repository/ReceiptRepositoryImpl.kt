@@ -149,6 +149,34 @@ class ReceiptRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun searchProducts(query: String, merchant: String, brand: String?): Result<List<GeminiReceiptParser.ProductSearchResult>> = withContext(Dispatchers.IO) {
+        try {
+            val results = geminiParser.searchProducts(query, merchant, brand)
+            Result.success(results)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun correctAndEnrichItem(itemId: Long, productId: String, stockImageUrl: String?): Result<ReceiptItem> = withContext(Dispatchers.IO) {
+        try {
+            val itemEntity = receiptDao.getReceiptItemById(itemId).firstOrNull()
+                ?: return@withContext Result.failure(Exception("Item not found"))
+            val domainItem = itemEntity.toDomainModel()
+
+            val updatedItem = domainItem.copy(
+                productId = productId,
+                stockImageUrl = stockImageUrl ?: domainItem.stockImageUrl,
+                imageUri = stockImageUrl ?: domainItem.imageUri,
+                isCorrected = true
+            )
+            updateReceiptItem(updatedItem)
+            Result.success(updatedItem)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     override suspend fun updateReceiptItem(item: ReceiptItem): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             val receiptIdLong = item.receiptId.toLongOrNull() ?: 0L
@@ -538,6 +566,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             confidence = this.confidence,
             isDeadlineManuallyEdited = this.isDeadlineManuallyEdited,
             factualReturnDate = this.factualReturnDate,
+            isCorrected = this.isCorrected,
             merchantName = this.merchantName,
             brand = this.brand,
             purchaseDate = this.purchaseDate.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(),
@@ -600,6 +629,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             confidence = this.confidence,
             isDeadlineManuallyEdited = this.isDeadlineManuallyEdited,
             factualReturnDate = this.factualReturnDate,
+            isCorrected = this.isCorrected,
             merchantName = this.merchantName,
             brand = this.brand,
             purchaseDateString = java.time.Instant.ofEpochMilli(this.purchaseDate).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString(),

@@ -451,7 +451,13 @@ fun HomeScreen(
                                 onResetMatch = {
                                     viewModel.resetItemMatch(it)
                                 },
-                                barcodeManager = viewModel.barcodeManager
+                                barcodeManager = viewModel.barcodeManager,
+                                onSearchProducts = { query, merchant, brand ->
+                                    viewModel.searchProducts(query, merchant, brand)
+                                },
+                                onCorrectAndEnrich = { itemId, productId, imageUrl ->
+                                    viewModel.correctAndEnrichItem(itemId, productId, imageUrl)
+                                }
                             )
                         }
                     }
