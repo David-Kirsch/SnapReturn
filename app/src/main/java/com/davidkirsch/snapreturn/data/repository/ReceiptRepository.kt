@@ -75,7 +75,7 @@ interface ReceiptRepository {
     /**
      * Correct and enrich a receipt item with selected product ID (Phase 2 SEO enrichment).
      */
-    suspend fun correctAndEnrichItem(itemId: Long, productId: String, stockImageUrl: String?): Result<ReceiptItem>
+    suspend fun correctAndEnrichItem(itemId: Long, productId: String, stockImageUrl: String?, productTitle: String? = null): Result<ReceiptItem>
 
     /**
      * Update multiple receipt items in a single transaction.

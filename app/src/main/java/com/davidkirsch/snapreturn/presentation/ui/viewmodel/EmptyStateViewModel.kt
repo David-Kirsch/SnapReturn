@@ -271,12 +271,13 @@ class EmptyStateViewModel @Inject constructor(
         return repository.searchProducts(query, merchant, brand).getOrDefault(emptyList())
     }
 
-    suspend fun correctAndEnrichItem(itemId: Long, productId: String, stockImageUrl: String?): Result<ReceiptItem> {
-        val result = repository.correctAndEnrichItem(itemId, productId, stockImageUrl)
+    suspend fun correctAndEnrichItem(itemId: Long, productId: String, stockImageUrl: String?, productTitle: String? = null): Result<ReceiptItem> {
+        val result = repository.correctAndEnrichItem(itemId, productId, stockImageUrl, productTitle)
         if (result.isSuccess) {
             val updated = result.getOrNull()
             if (updated != null) {
-                // If this task is currently viewed, update view state
+                // Trigger saveTaskEdits so that title change triggers warranty background update
+                saveTaskEdits(updated)
                 selectTaskForView(updated)
             }
         }

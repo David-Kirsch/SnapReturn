@@ -158,7 +158,7 @@ class ReceiptRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun correctAndEnrichItem(itemId: Long, productId: String, stockImageUrl: String?): Result<ReceiptItem> = withContext(Dispatchers.IO) {
+    override suspend fun correctAndEnrichItem(itemId: Long, productId: String, stockImageUrl: String?, productTitle: String?): Result<ReceiptItem> = withContext(Dispatchers.IO) {
         try {
             val itemEntity = receiptDao.getReceiptItemById(itemId).firstOrNull()
                 ?: return@withContext Result.failure(Exception("Item not found"))
@@ -166,7 +166,9 @@ class ReceiptRepositoryImpl @Inject constructor(
 
             val updatedItem = domainItem.copy(
                 productId = productId,
+                itemName = if (!productTitle.isNullOrBlank()) productTitle else domainItem.itemName,
                 stockImageUrl = stockImageUrl ?: domainItem.stockImageUrl,
+                imageUri = domainItem.imageUri,
                 marketListings = emptyList(),
                 lastAlertedPrice = null,
                 lastAlertedMerchant = null,
