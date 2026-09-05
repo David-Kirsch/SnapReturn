@@ -388,7 +388,7 @@ fun SettingsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Alert Window", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                            Text("Reminder Lead Time", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
 
                             Surface(
                                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
@@ -415,6 +415,23 @@ fun SettingsScreen(
                                 activeTrackColor = MaterialTheme.colorScheme.primary,
                                 inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                             )
+                        )
+
+                        Text(
+                            text = remember(remindersDaysBefore, reminderHour, reminderMinute) {
+                                val hour = if (reminderHour % 12 == 0) 12 else reminderHour % 12
+                                val amPm = if (reminderHour < 12) "AM" else "PM"
+                                String.format(
+                                    Locale.US,
+                                    "Begin daily notifications %d days before deadline at %d:%02d %s",
+                                    remindersDaysBefore,
+                                    hour,
+                                    reminderMinute,
+                                    amPm
+                                )
+                            },
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                         )
                     }
 
