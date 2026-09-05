@@ -455,8 +455,8 @@ fun HomeScreen(
                                 onSearchProducts = { query, merchant, brand ->
                                     viewModel.searchProducts(query, merchant, brand)
                                 },
-                                onCorrectAndEnrich = { itemId, productId, imageUrl, title ->
-                                    viewModel.correctAndEnrichItem(itemId, productId, imageUrl, title)
+                                onCorrectAndEnrich = { itemId, productId, imageUrl, title, brand ->
+                                    viewModel.correctAndEnrichItem(itemId, productId, imageUrl, title, brand)
                                 }
                             )
                         }

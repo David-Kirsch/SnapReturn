@@ -65,6 +65,7 @@ class GeminiReceiptParser @Inject constructor() {
     data class DetailedWarrantyResult(
         val warranty_months: Int,
         val warranty_type: String,
+        val brand: String? = null,
         val provider_name: String?,
         val claim_url: String?,
         val support_phone: String?,

@@ -57,7 +57,7 @@ fun TaskDetailViewCard(
 //    onResetMatch: (ReceiptItem) -> Unit = {},
     barcodeManager: BarcodeManager,
     onSearchProducts: suspend (query: String, merchant: String, brand: String?) -> List<GeminiReceiptParser.ProductSearchResult> = { _, _, _ -> emptyList() },
-    onCorrectAndEnrich: suspend (itemId: Long, productId: String, stockImageUrl: String?, productTitle: String?) -> Result<ReceiptItem> = { _, _, _, _ -> Result.failure(Exception("Not implemented")) }
+    onCorrectAndEnrich: suspend (itemId: Long, productId: String, stockImageUrl: String?, productTitle: String?, productBrand: String?) -> Result<ReceiptItem> = { _, _, _, _, _ -> Result.failure(Exception("Not implemented")) }
 ) {
     val today = LocalDate.now()
     val context = LocalContext.current
@@ -557,7 +557,7 @@ fun TaskDetailViewCard(
                                                 coroutineScope.launch {
                                                     isSearching = true
                                                     val itemIdLong = task.id.toLongOrNull() ?: 0L
-                                                    onCorrectAndEnrich(itemIdLong, product.productId, product.imageUrl, product.title)
+                                                    onCorrectAndEnrich(itemIdLong, product.productId, product.imageUrl, product.title, editBrand.takeIf { it.isNotBlank() })
                                                     isSearching = false
                                                     searchResults = null
                                                 }

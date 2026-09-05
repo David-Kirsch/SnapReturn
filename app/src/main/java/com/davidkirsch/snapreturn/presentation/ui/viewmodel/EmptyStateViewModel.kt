@@ -271,17 +271,93 @@ class EmptyStateViewModel @Inject constructor(
         return repository.searchProducts(query, merchant, brand).getOrDefault(emptyList())
     }
 
-    suspend fun correctAndEnrichItem(itemId: Long, productId: String, stockImageUrl: String?, productTitle: String? = null): Result<ReceiptItem> {
-        val result = repository.correctAndEnrichItem(itemId, productId, stockImageUrl, productTitle)
+    suspend fun correctAndEnrichItem(itemId: Long, productId: String, stockImageUrl: String?, productTitle: String? = null, productBrand: String? = null): Result<ReceiptItem> {
+        val result = repository.correctAndEnrichItem(itemId, productId, stockImageUrl, productTitle, productBrand)
         if (result.isSuccess) {
             val updated = result.getOrNull()
             if (updated != null) {
-                // Trigger saveTaskEdits so that title change triggers warranty background update
-                saveTaskEdits(updated)
+                // Force warranty lookup and refresh for the newly selected product
+                refreshItemWarranty(updated)
                 selectTaskForView(updated)
             }
         }
         return result
+    }
+
+    private fun refreshItemWarranty(task: ReceiptItem) {
+        viewModelScope.launch {
+            try {
+                val detectedBrand = task.brand
+                val brandOrMerchant = if (!detectedBrand.isNullOrBlank()) detectedBrand else task.merchantName
+                val warranty = receiptParser.findDetailedWarrantyInfo(
+                    task.itemName,
+                    brandOrMerchant,
+                    task.category
+                )
+                
+                val finalBrand = if (task.brand.isNullOrBlank()) warranty.brand else task.brand
+                val finalBrandOrMerchant = if (!finalBrand.isNullOrBlank()) finalBrand else task.merchantName
+
+                val months = if (warranty.warranty_months > 0) warranty.warranty_months else 12
+                val mfrExpiry = task.purchaseDate.plusMonths(months.toLong())
+                
+                val primaryLayer = com.davidkirsch.snapreturn.domain.model.CoverageLayer(
+                    type = com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED,
+                    providerName = warranty.provider_name ?: finalBrandOrMerchant,
+                    durationMonths = months,
+                    startDateString = task.purchaseDateString,
+                    expiryDateString = mfrExpiry.toString(),
+                    claimPortalUrl = warranty.claim_url,
+                    supportPhone = warranty.support_phone,
+                    coversAccidental = false,
+                    requirements = warranty.requirements.ifEmpty { listOf("Original Receipt", "Serial Number") },
+                    claimSteps = warranty.claim_steps.ifEmpty { listOf("Contact manufacturer support", "Provide proof of purchase") },
+                    coveredSummary = warranty.covered_summary ?: "Hardware defects, manufacturing flaws, parts & labor.",
+                    exclusionsSummary = warranty.exclusions_summary ?: "Accidental drops, liquid damage, misuse."
+                )
+
+                val returnLayer = if (task.returnPolicyDays >= 0) {
+                    com.davidkirsch.snapreturn.domain.model.CoverageLayer(
+                        type = com.davidkirsch.snapreturn.domain.model.CoverageType.RETAILER_RETURN,
+                        providerName = task.merchantName,
+                        durationMonths = 0,
+                        startDateString = task.purchaseDateString,
+                        expiryDateString = task.returnDeadlineDateString,
+                        claimPortalUrl = null,
+                        supportPhone = null,
+                        coversAccidental = true,
+                        requirements = listOf("Original Receipt", "Original Packaging"),
+                        claimSteps = listOf("Bring item and receipt to store", "Request full refund or exchange")
+                    )
+                } else null
+
+                val existingOtherLayers = task.coverageLayers.filter { 
+                    it.type != com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED && 
+                    it.type != com.davidkirsch.snapreturn.domain.model.CoverageType.RETAILER_RETURN 
+                }
+
+                val enhancedTask = task.copy(
+                    hasWarranty = true,
+                    brand = finalBrand,
+                    warrantyMonths = months,
+                    warrantyType = warranty.warranty_type,
+                    warrantyProviderName = warranty.provider_name ?: finalBrandOrMerchant,
+                    claimPortalUrl = warranty.claim_url,
+                    supportPhone = warranty.support_phone,
+                    requiredForClaim = warranty.requirements.ifEmpty { listOf("Original Receipt", "Serial Number") },
+                    claimSteps = warranty.claim_steps.ifEmpty { listOf("Contact manufacturer support", "Provide proof of purchase") },
+                    whatIsCovered = warranty.covered_summary ?: "Hardware defects, manufacturing flaws, parts & labor.",
+                    whatIsExcluded = warranty.exclusions_summary ?: "Accidental drops, liquid damage, misuse.",
+                    warrantyExpiryDateString = mfrExpiry.toString(),
+                    coverageLayers = listOfNotNull(returnLayer, primaryLayer) + existingOtherLayers
+                )
+
+                updateReceiptItemUseCase.execute(enhancedTask)
+                selectTaskForView(enhancedTask)
+            } catch (e: Exception) {
+                android.util.Log.e("EmptyStateViewModel", "Failed to refresh warranty for re-matched item ${task.itemName}", e)
+            }
+        }
     }
 
     fun selectTaskForWarranty(task: ReceiptItem?) {

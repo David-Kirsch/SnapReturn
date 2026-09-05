@@ -89,10 +89,11 @@ fun WarrantyDetailScreen(
     val coverageStatus = remember(displayItem, today) { displayItem.determineActiveCoverage(today) }
 
     val primaryLayer = when (coverageStatus) {
+        is CoverageStatus.StoreReturnWindowActive -> calculatedLayers.find { it.type == CoverageType.RETAILER_RETURN }
         is CoverageStatus.PrimaryStorePlanActive -> calculatedLayers.find { it.type == CoverageType.STORE_PROTECTION_PLAN }
         is CoverageStatus.ManufacturerWarrantyActive -> calculatedLayers.find { it.type == CoverageType.MANUFACTURER_LIMITED }
         is CoverageStatus.CreditCardExtendedActive -> calculatedLayers.find { it.type == CoverageType.CREDIT_CARD_EXTENDED }
-        else -> null
+        else -> calculatedLayers.find { it.type == CoverageType.RETAILER_RETURN }
     }
 
     Box(
