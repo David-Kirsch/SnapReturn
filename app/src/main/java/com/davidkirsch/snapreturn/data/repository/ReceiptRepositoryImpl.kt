@@ -167,7 +167,6 @@ class ReceiptRepositoryImpl @Inject constructor(
             val updatedItem = domainItem.copy(
                 productId = productId,
                 stockImageUrl = stockImageUrl ?: domainItem.stockImageUrl,
-                imageUri = stockImageUrl ?: domainItem.imageUri,
                 marketListings = emptyList(),
                 lastAlertedPrice = null,
                 lastAlertedMerchant = null,
