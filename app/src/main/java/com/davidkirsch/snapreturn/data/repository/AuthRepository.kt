@@ -77,4 +77,10 @@ interface AuthRepository {
      * Permanently deletes the user account and all associated cloud data.
      */
     suspend fun deleteAccount(): Result<Unit>
+
+    /**
+     * Checks Firebase Auth photoUrl and Firebase Storage for a profile photo,
+     * and updates the user profile if found.
+     */
+    suspend fun syncProfilePhoto(): String?
 }

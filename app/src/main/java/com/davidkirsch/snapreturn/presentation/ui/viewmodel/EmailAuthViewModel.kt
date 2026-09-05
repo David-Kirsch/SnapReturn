@@ -94,6 +94,9 @@ class EmailAuthViewModel @Inject constructor(
     private suspend fun handleSignInResult(result: Result<com.google.firebase.auth.FirebaseUser>) {
         result.onSuccess {
             viewModelScope.launch {
+                try {
+                    authRepository.syncProfilePhoto()
+                } catch (e: Exception) {}
                 syncCloudReceiptsUseCase.execute()
                 billingRepository.refreshSubscription()
                 _loginSuccessEvent.emit(Unit)
@@ -115,6 +118,9 @@ class EmailAuthViewModel @Inject constructor(
             val result = authRepository.signUpWithEmail(email, password)
             result.onSuccess {
                 viewModelScope.launch {
+                    try {
+                        authRepository.syncProfilePhoto()
+                    } catch (e: Exception) {}
                     syncCloudReceiptsUseCase.execute()
                     billingRepository.refreshSubscription()
                     _loginSuccessEvent.emit(Unit)

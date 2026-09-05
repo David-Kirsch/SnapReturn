@@ -54,6 +54,47 @@ class StorageRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun uploadProfilePhoto(localUri: Uri): Result<String> {
+        return try {
+            val uid = userId ?: return Result.failure(IllegalStateException("User not authenticated"))
+            val storageRef = storage.reference
+                .child("profile_photos")
+                .child("$uid.jpg")
+
+            storageRef.putFile(localUri).await()
+            val downloadUrl = storageRef.downloadUrl.await().toString()
+            Result.success(downloadUrl)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun deleteProfilePhoto(): Result<Unit> {
+        return try {
+            val uid = userId ?: return Result.failure(IllegalStateException("User not authenticated"))
+            val storageRef = storage.reference
+                .child("profile_photos")
+                .child("$uid.jpg")
+            storageRef.delete().await()
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun getProfilePhotoDownloadUrl(): Result<String> {
+        return try {
+            val uid = userId ?: return Result.failure(IllegalStateException("User not authenticated"))
+            val storageRef = storage.reference
+                .child("profile_photos")
+                .child("$uid.jpg")
+            val downloadUrl = storageRef.downloadUrl.await().toString()
+            Result.success(downloadUrl)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     override suspend fun deleteImage(storageUrl: String): Result<Unit> {
         return try {
             // Firebase Storage can delete directly from a URL

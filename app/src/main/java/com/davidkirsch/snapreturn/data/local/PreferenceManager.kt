@@ -33,7 +33,18 @@ class PreferenceManager @Inject constructor(
         const val KEY_SUBSCRIPTION_LAST_SYNC_TIME = "subscription_last_sync_time"
         const val KEY_STORE_POLICIES_LAST_SYNC = "store_policies_last_sync"
         const val KEY_FIRST_LAUNCH_EPOCH_DAY = "first_launch_epoch_day"
+        const val KEY_PROFILE_PHOTO_URI = "profile_photo_uri"
     }
+
+    val profilePhotoUriFlow: Flow<String?> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+            if (key == KEY_PROFILE_PHOTO_URI) {
+                trySend(prefs.getString(KEY_PROFILE_PHOTO_URI, null))
+            }
+        }
+        sharedPreferences.registerOnSharedPreferenceChangeListener(listener)
+        awaitClose { sharedPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.onStart { emit(profilePhotoUri) }
 
     val remindersEnabledFlow: Flow<Boolean> = callbackFlow {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
@@ -174,6 +185,10 @@ class PreferenceManager @Inject constructor(
             return day
         }
         set(value) = sharedPreferences.edit().putLong(KEY_FIRST_LAUNCH_EPOCH_DAY, value).apply()
+
+    var profilePhotoUri: String?
+        get() = sharedPreferences.getString(KEY_PROFILE_PHOTO_URI, null)
+        set(value) = sharedPreferences.edit().putString(KEY_PROFILE_PHOTO_URI, value).apply()
 
     fun clearSubscriptionData() {
         sharedPreferences.edit()
