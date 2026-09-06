@@ -1671,20 +1671,13 @@ fun SpotlightUrgentCard(
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Text(
-                            text = if (isLocked) "🔒 ITEM LOCKED" else if (daysUntil == 0) "⚡ DUE TODAY" else "⚡ CLOSING IN $daysUntil DAYS",
+                            text = if (isLocked) "🔒 ITEM LOCKED" else if (daysUntil == 0) "﹗DUE TODAY" else "RETURN WITHIN $daysUntil DAYS ($deadlineStr)",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = if (isLocked) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFFE11D48),
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
-
-                    Text(
-                        text = if (isLocked) "Deadline: Locked" else "Deadline: $deadlineStr",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = if (isLocked) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
 
                 Row(

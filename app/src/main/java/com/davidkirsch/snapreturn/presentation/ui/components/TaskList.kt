@@ -488,6 +488,7 @@ fun TaskListItem(
     val imgColorFilter = remember(isLocked) {
         if (isLocked) androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0f) }) else null
     }
+    val showDeal = !isLocked && task.isProTier && task.lastAlertedPrice != null && task.lastAlertedPrice < task.unitPrice && task.isReturnWindowActive
 
     Surface(
         onClick = onTaskClick,
@@ -495,7 +496,7 @@ fun TaskListItem(
         color = if (isLocked) {
             if (isSystemInDarkTheme()) Color.DarkGray.copy(alpha = 0.2f) else Color(0xFFF3F4F6)
         } else MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
+        border = BorderStroke(1.dp, if (showDeal) Color(0xFFFFC107).copy(alpha = 0.35f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
         shadowElevation = if (isLocked) 0.dp else 2.dp,
         modifier = modifier.fillMaxWidth()
     ) {
@@ -573,7 +574,7 @@ fun TaskListItem(
                         Spacer(modifier = Modifier.width(8.dp))
 
                         // Price Drop Indicator
-                        if (!isLocked && task.isProTier && task.lastAlertedPrice != null && task.lastAlertedPrice < task.unitPrice && task.isReturnWindowActive) {
+                        if (showDeal) {
                             Surface(
                                 color = Color(0xFF0D9488).copy(alpha = 0.12f),
                                 border = BorderStroke(1.dp, Color(0xFF0D9488).copy(alpha = 0.25f)),
@@ -697,7 +698,7 @@ fun TaskListItem(
                             val badgeText = when {
                                 isLocked -> "🔒 Item Locked"
                                 task.status == "Returned" -> if (task.deadlineDate != null) "✓ Returned (${task.deadlineDate})" else "✓ Returned"
-                                task.isOverdue -> if (task.deadlineDate != null) "⚡ ${task.status} (${task.deadlineDate})" else "⚡ ${task.status}"
+                                task.isOverdue -> if (task.deadlineDate != null) "${task.status} (${task.deadlineDate})" else "${task.status}"
                                 else -> if (task.deadlineDate != null) "⏱️ ${task.status} (${task.deadlineDate})" else "⏱️ ${task.status}"
                             }
 
