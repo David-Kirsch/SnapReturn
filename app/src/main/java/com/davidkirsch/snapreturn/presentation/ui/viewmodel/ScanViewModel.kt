@@ -84,18 +84,24 @@ class ScanViewModel @Inject constructor(
 
                 if (result.isSuccess) {
                     val receipt = result.getOrNull()!!
-                    analyticsManager.logReceiptScanned(success = true, merchant = receipt.merchantName)
-                    // Prioritize ML Kit barcode, fallback to Gemini's OCR extraction
-                    val finalBarcodeValue = barcodeData?.first ?: receipt.barcodeValue
-                    val finalBarcodeFormat = barcodeData?.second ?: receipt.barcodeFormat
-                    
-                    // Add image URI and finalized barcode data to the receipt object
-                    val receiptWithDetails = receipt.copy(
-                        imageUri = imageUri,
-                        barcodeValue = finalBarcodeValue,
-                        barcodeFormat = finalBarcodeFormat
-                    )
-                    _scanState.value = ScanState.SelectItems(receiptWithDetails)
+                    if (receipt.items.isEmpty()) {
+                        android.util.Log.w("ScanViewModel", "Scan succeeded but no items were detected.")
+                        analyticsManager.logReceiptScanned(success = false)
+                        _scanState.value = ScanState.ScanError("No items were detected on this receipt. Please ensure the receipt is flat, well-lit, and try again.")
+                    } else {
+                        analyticsManager.logReceiptScanned(success = true, merchant = receipt.merchantName)
+                        // Prioritize ML Kit barcode, fallback to Gemini's OCR extraction
+                        val finalBarcodeValue = barcodeData?.first ?: receipt.barcodeValue
+                        val finalBarcodeFormat = barcodeData?.second ?: receipt.barcodeFormat
+                        
+                        // Add image URI and finalized barcode data to the receipt object
+                        val receiptWithDetails = receipt.copy(
+                            imageUri = imageUri,
+                            barcodeValue = finalBarcodeValue,
+                            barcodeFormat = finalBarcodeFormat
+                        )
+                        _scanState.value = ScanState.SelectItems(receiptWithDetails)
+                    }
                 } else {
                     val throwable = result.exceptionOrNull()
                     val userFriendlyError = getUserFriendlyErrorMessage(throwable)
