@@ -424,7 +424,7 @@ fun WishlistInfoBanner(isPro: Boolean) {
                 }
 
                 Text(
-                    text = "Compare prices across major retailers and track the best deals in one place. Your wishlist items are automatically updated with live pricing every 24 hours.",
+                    text = "Compare prices across major retailers and track the best deals in one place. Your wishlist items are automatically updated with live pricing every 24 hours. Max 5 items.",
                     fontSize = 13.sp,
                     color = Color.White.copy(alpha = 0.85f),
                     lineHeight = 18.sp
