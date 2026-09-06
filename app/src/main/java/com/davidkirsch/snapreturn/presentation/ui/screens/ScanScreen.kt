@@ -170,7 +170,7 @@ fun ScanScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(MaterialTheme.colorScheme.background)
     ) {
         when (scanState) {
             is ScanState.Idle, is ScanState.CameraReady -> {

@@ -129,9 +129,8 @@ class CalendarSyncManager(private val context: Context) {
             put(
                 CalendarContract.Events.DESCRIPTION,
                 "Today is the final day to return ${task.itemName} ($$price) to $merchant " +
-                        "for a full refund. Check SnapReturn for the scanned receipt image.\n\n" +
-                        "[SnapReturn_ItemID: ${task.id}]\n" +
-                        "[SnapReturn_Key: ${task.receiptId}_$cleanName]"
+                        "for a full refund (subject to store return policy). Check SnapReturn for the scanned receipt image."
+
             )
             put(CalendarContract.Events.EVENT_LOCATION, merchant)
             put(CalendarContract.Events.DTSTART, start)
