@@ -717,24 +717,26 @@ fun WishlistDetailSheet(
             Spacer(modifier = Modifier.height(24.dp))
 
             if (isPro) {
-                // Sub-header matching the "Compare Deals" section styling
-                Surface(
-                    color = Color(0xFF0D9488).copy(alpha = 0.08f),
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                if (!item.topPrices.isEmpty()) {
+                    // Sub-header matching the "Compare Deals" section styling
+                    Surface(
+                        color = Color(0xFF0D9488).copy(alpha = 0.08f),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("💰", fontSize = 14.sp)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Live Price Comparisons",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF0D9488)
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("💰", fontSize = 14.sp)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Live Price Comparisons",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF0D9488)
+                            )
+                        }
                     }
                 }
 
@@ -748,14 +750,9 @@ fun WishlistDetailSheet(
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(24.dp),
-                                strokeWidth = 2.dp,
-                                color = Color(0xFF0D9488).copy(alpha = 0.4f)
-                            )
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
-                                text = "Finding the best deals for you...",
+                                text = "Item added! \nWe'll have pricing updates for you within the next 24 hours. 🎉",
                                 fontSize = 13.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
@@ -1165,7 +1162,7 @@ fun AddItemDialog(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Search & Add",
+                            text = "Search",
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp
                         )
