@@ -149,7 +149,7 @@ class EmptyStateViewModel @Inject constructor(
         .flatMapLatest { subscribed ->
             preferenceManager.maxActiveItemsFlow.map { preferenceManager.getMaxActiveItems(subscribed) }
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preferenceManager.getMaxActiveItems(isSubscribed.value))
+        .stateIn(viewModelScope, SharingStarted.Eagerly, preferenceManager.getMaxActiveItems(isSubscribed.value))
 
     fun getMaxActiveReturnItemsLimit(): Int {
         return maxActiveItemsLimit.value

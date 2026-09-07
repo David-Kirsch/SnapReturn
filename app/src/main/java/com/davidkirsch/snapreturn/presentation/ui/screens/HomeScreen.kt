@@ -227,13 +227,15 @@ fun HomeScreen(
         }
     }
 
+    val maxActiveLimit by viewModel.maxActiveItemsLimit.collectAsState()
+
     // Custom Back Behavior: Always return to Home before exiting
     val isNotOnHome = currentTab != "home"
     val hasOverlayActive = selectedTaskForEdit != null || selectedTaskForView != null || selectedTaskForWarranty != null
     
     // Guarded navigation helper to enforce free tier / subscribed limits
     val navigateToScan = {
-        val maxLimit = viewModel.getMaxActiveReturnItemsLimit()
+        val maxLimit = maxActiveLimit
         if (returnsCount >= maxLimit  || !isSubscribed && tasks.count() >= maxLimit) {
             if (!isSubscribed) {
                 showLimitPaywall = true
@@ -873,7 +875,7 @@ fun HomeScreen(
     if (showActiveLimitDialog) {
         com.davidkirsch.snapreturn.presentation.ui.components.ActiveReturnLimitDialog(
             onDismiss = { showActiveLimitDialog = false },
-            maxLimit = viewModel.getMaxActiveReturnItemsLimit()
+            maxLimit = maxActiveLimit
         )
     }
 }
