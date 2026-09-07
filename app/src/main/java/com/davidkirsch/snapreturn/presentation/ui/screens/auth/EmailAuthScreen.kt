@@ -90,7 +90,7 @@ fun EmailAuthScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
-                text = if (isLinking) "Upgrade Your Account" else if (isSignUp) "Protect Your Receipts" else "Welcome Back",
+                text = if (isLinking) "Link Your Account" else if (isSignUp) "Protect Your Receipts" else "Welcome Back",
                 fontSize = 28.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = TextDarkGrey,

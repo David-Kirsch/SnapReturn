@@ -560,7 +560,7 @@ fun HomeScreen(
                             }
 
                             // 4. Main State Section
-                            if (activeTasks.isEmpty() && returnedTasks.isEmpty()) {
+                            if (tasks.isEmpty()) {
                                 // CASE 1: No scanned items yet
                                 item {
                                     EmptyStateContent(
@@ -568,7 +568,7 @@ fun HomeScreen(
                                         onExplorePoliciesClick = { navigateToStorePolicies(null) }
                                     )
                                 }
-                            } else if (activeTasks.isEmpty()) {
+                            } else if (activeTasks.isEmpty() && !returnedTasks.isEmpty()) {
                                 // CASE 4: All items returned!
                                 item {
                                     AllReturnedSuccessCard(
@@ -2214,7 +2214,7 @@ fun EmptyStateContent(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                GuideStep(icon = "📸", title = "1. AI Receipt Extraction", description = "Snap paper or e-receipts. Items, merchant & return window are extracted in seconds.")
+                GuideStep(icon = "📸", title = "1. Receipt Extraction", description = "Snap paper or e-receipts. Items, merchant & return window are extracted in seconds.")
                 GuideStep(icon = "🔔", title = "2. Smart Calendar Alerts", description = "Receive timely reminders before return deadlines close so your money is always safe.")
                 GuideStep(icon = "🛡️", title = "3. Digital Proof & Warranties", description = "Barcodes, receipts, and warranty coverage stored safely in one location.")
             }
