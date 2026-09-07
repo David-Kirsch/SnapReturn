@@ -784,6 +784,7 @@ fun SettingsScreen(
         // Credits Footer
         Column(
             modifier = Modifier
+                .clickable(onClick = onNavigateToMeetTheCreator)
                 .fillMaxWidth()
                 .padding(bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
