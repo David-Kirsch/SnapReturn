@@ -571,10 +571,16 @@ private fun ItemSelectionRow(
                 }
             }
 
-            // Warranty Card (if durable category or explicitly flagged)
-            val durableCategories = listOf("Electronics", "Home", "Jewelry", "Accessories")
-            if (item.hasWarranty || item.category in durableCategories) {
+            // Store Protection Plan (if found on receipt) or Auto-Tracked Manufacturer Warranty Badge
+            val hasStorePlanOnReceipt = item.warrantyType == "STORE_PLAN" ||
+                item.coverageLayers.any { it.type == com.davidkirsch.snapreturn.domain.model.CoverageType.STORE_PROTECTION_PLAN }
+            val mfrLayer = item.coverageLayers.find { it.type == com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED }
+
+            if (hasStorePlanOnReceipt) {
                 var showCustomDialog by remember { mutableStateOf(false) }
+                val storeLayer = item.coverageLayers.find { it.type == com.davidkirsch.snapreturn.domain.model.CoverageType.STORE_PROTECTION_PLAN }
+                val isStorePlanTracked = item.hasWarranty && item.warrantyType == "STORE_PLAN"
+                val storeMonths = storeLayer?.durationMonths ?: if (item.warrantyMonths > 0) item.warrantyMonths else 12
 
                 Surface(
                     color = MaterialTheme.colorScheme.background,
@@ -595,70 +601,46 @@ private fun ItemSelectionRow(
                                 Text("🛡️", fontSize = 14.sp)
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = "Warranty Protection",
+                                    text = "Store Protection Plan",
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
-
-                            if (item.hasWarranty) {
-                                Row(
-                                    modifier = Modifier
-                                        .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(10.dp))
-                                        .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
-                                        .padding(2.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    val isMfr = item.warrantyType != "STORE_PLAN"
-                                    val activeColor = MaterialTheme.colorScheme.primary
-                                    val inactiveColor = Color.Transparent
-                                    val activeTextColor = if (isSystemInDarkTheme()) Color.Black else Color.White
-                                    val inactiveTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-
-                                    Box(
-                                        modifier = Modifier
-                                            .background(if (isMfr) activeColor else inactiveColor, RoundedCornerShape(8.dp))
-                                            .clickable {
-                                                onItemUpdated(item.copy(warrantyType = "MANUFACTURER"))
-                                            }
-                                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                                    ) {
-                                        Text("Mfr", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = if (isMfr) activeTextColor else inactiveTextColor)
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .background(if (!isMfr) activeColor else inactiveColor, RoundedCornerShape(8.dp))
-                                            .clickable {
-                                                onItemUpdated(item.copy(warrantyType = "STORE_PLAN"))
-                                            }
-                                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                                    ) {
-                                        Text("Store", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = if (!isMfr) activeTextColor else inactiveTextColor)
-                                    }
-                                }
+                            Surface(
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                shape = RoundedCornerShape(6.dp)
+                            ) {
+                                Text(
+                                    text = "From Receipt",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
                             }
                         }
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(
-                                checked = item.hasWarranty,
+                                checked = isStorePlanTracked,
                                 onCheckedChange = { checked ->
-                                    val newMonths = if (checked && item.warrantyMonths <= 0) 12 else item.warrantyMonths
-                                    val newType = if (checked && item.warrantyType == null) "MANUFACTURER" else item.warrantyType
-
+                                    val newMonths = if (checked && storeMonths <= 0) 12 else storeMonths
                                     val updatedLayers = item.coverageLayers.map { layer ->
-                                        if (layer.type == com.davidkirsch.snapreturn.domain.model.CoverageType.STORE_PROTECTION_PLAN ||
-                                            layer.type == com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED) {
-                                            layer.copy(durationMonths = newMonths)
+                                        if (layer.type == com.davidkirsch.snapreturn.domain.model.CoverageType.STORE_PROTECTION_PLAN) {
+                                            layer.copy(
+                                                durationMonths = newMonths,
+                                                expiryDateString = purchaseDate.plusMonths(newMonths.toLong()).toString()
+                                            )
                                         } else layer
                                     }
 
+                                    val hasMfr = item.coverageLayers.any { it.type == com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED }
                                     onItemUpdated(item.copy(
-                                        hasWarranty = checked,
-                                        warrantyType = newType,
-                                        warrantyMonths = newMonths,
-                                        warrantyExpiryDateString = if (checked) purchaseDate.plusMonths(newMonths.toLong()).toString() else null,
+                                        hasWarranty = checked || hasMfr,
+                                        warrantyType = if (checked) "STORE_PLAN" else if (hasMfr) "MANUFACTURER" else null,
+                                        warrantyMonths = if (checked) newMonths else (mfrLayer?.durationMonths ?: 0),
+                                        warrantyExpiryDateString = if (checked) purchaseDate.plusMonths(newMonths.toLong()).toString() else mfrLayer?.expiryDateString,
                                         coverageLayers = updatedLayers
                                     ))
                                 },
@@ -667,15 +649,12 @@ private fun ItemSelectionRow(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
 
-                            val displayType = if (item.warrantyType == "STORE_PLAN") "Store Plan" else "Mfr Warranty"
-                            val displayMonths = if (item.warrantyMonths <= 0) 12 else item.warrantyMonths
-
                             Text(
-                                text = if (displayMonths >= 12 && displayMonths % 12 == 0) {
-                                    val yrs = displayMonths / 12
-                                    "Track $yrs-Year $displayType"
+                                text = if (storeMonths >= 12 && storeMonths % 12 == 0) {
+                                    val yrs = storeMonths / 12
+                                    "Track $yrs-Year Store Protection Plan"
                                 } else {
-                                    "Track $displayMonths-Month $displayType"
+                                    "Track $storeMonths-Month Store Protection Plan"
                                 },
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -683,9 +662,8 @@ private fun ItemSelectionRow(
                             )
                         }
 
-                        if (item.hasWarranty) {
-                            val displayMonths = if (item.warrantyMonths <= 0) 12 else item.warrantyMonths
-                            val expiryDate = item.warrantyExpiryDate ?: purchaseDate.plusMonths(displayMonths.toLong())
+                        if (isStorePlanTracked) {
+                            val expiryDate = purchaseDate.plusMonths(storeMonths.toLong())
                             Text(
                                 "Expires: ${expiryDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}",
                                 fontSize = 11.sp,
@@ -697,16 +675,16 @@ private fun ItemSelectionRow(
                                 modifier = Modifier.padding(start = 28.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                WarrantyChip("1 Yr", item.warrantyMonths == 12) {
-                                    updateWarrantyDuration(12, item, purchaseDate, onItemUpdated)
+                                WarrantyChip("1 Yr", storeMonths == 12) {
+                                    updateStoreWarrantyDuration(12, item, purchaseDate, onItemUpdated)
                                 }
-                                WarrantyChip("2 Yrs", item.warrantyMonths == 24) {
-                                    updateWarrantyDuration(24, item, purchaseDate, onItemUpdated)
+                                WarrantyChip("2 Yrs", storeMonths == 24) {
+                                    updateStoreWarrantyDuration(24, item, purchaseDate, onItemUpdated)
                                 }
-                                val isCustom = item.warrantyMonths != 12 && item.warrantyMonths != 24
+                                val isCustom = storeMonths != 12 && storeMonths != 24
                                 WarrantyChip(
-                                    label = if (isCustom && item.warrantyMonths > 0) {
-                                        if (item.warrantyMonths % 12 == 0) "${item.warrantyMonths / 12} Yrs" else "${item.warrantyMonths} Mo"
+                                    label = if (isCustom && storeMonths > 0) {
+                                        if (storeMonths % 12 == 0) "${storeMonths / 12} Yrs" else "$storeMonths Mo"
                                     } else "Custom",
                                     selected = isCustom
                                 ) {
@@ -717,12 +695,45 @@ private fun ItemSelectionRow(
 
                         if (showCustomDialog) {
                             CustomWarrantyDialog(
-                                initialMonths = item.warrantyMonths,
+                                initialMonths = storeMonths,
                                 onDismiss = { showCustomDialog = false },
                                 onConfirm = { months ->
-                                    updateWarrantyDuration(months, item, purchaseDate, onItemUpdated)
+                                    updateStoreWarrantyDuration(months, item, purchaseDate, onItemUpdated)
                                     showCustomDialog = false
                                 }
+                            )
+                        }
+                    }
+                }
+            } else if (mfrLayer != null && mfrLayer.durationMonths > 0) {
+                Surface(
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("🛡️", fontSize = 14.sp)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Manufacturer Warranty Auto-Tracked",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            val yrs = if (mfrLayer.durationMonths >= 12 && mfrLayer.durationMonths % 12 == 0) {
+                                "${mfrLayer.durationMonths / 12}-Year"
+                            } else {
+                                "${mfrLayer.durationMonths}-Month"
+                            }
+                            Text(
+                                text = "$yrs policy from (${mfrLayer.providerName})",
+                                fontSize = 10.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -750,19 +761,20 @@ fun WarrantyChip(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-private fun updateWarrantyDuration(
+private fun updateStoreWarrantyDuration(
     months: Int,
     item: ReceiptItem,
     purchaseDate: LocalDate,
     onItemUpdated: (ReceiptItem) -> Unit
 ) {
     val updatedLayers = item.coverageLayers.map { layer ->
-        if (layer.type == com.davidkirsch.snapreturn.domain.model.CoverageType.STORE_PROTECTION_PLAN ||
-            layer.type == com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED) {
+        if (layer.type == com.davidkirsch.snapreturn.domain.model.CoverageType.STORE_PROTECTION_PLAN) {
             layer.copy(durationMonths = months, expiryDateString = purchaseDate.plusMonths(months.toLong()).toString())
         } else layer
     }
+    
     onItemUpdated(item.copy(
+        warrantyType = "STORE_PLAN",
         warrantyMonths = months,
         warrantyExpiryDateString = purchaseDate.plusMonths(months.toLong()).toString(),
         coverageLayers = updatedLayers
