@@ -78,6 +78,8 @@ fun EmailAuthScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .consumeWindowInsets(padding)
+                .imePadding()
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(Color.White, LightCanvas)
