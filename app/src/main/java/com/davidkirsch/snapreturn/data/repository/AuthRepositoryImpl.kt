@@ -6,6 +6,7 @@ import com.davidkirsch.snapreturn.data.local.PreferenceManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import com.davidkirsch.snapreturn.data.local.dao.ReceiptDao
 import com.davidkirsch.snapreturn.domain.model.Receipt
+import com.davidkirsch.snapreturn.domain.model.WishlistItem
 import com.google.firebase.auth.*
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.channels.awaitClose
@@ -25,6 +26,7 @@ class AuthRepositoryImpl @Inject constructor(
     private val firestore: FirebaseFirestore,
     private val firestoreRepository: FirestoreRepository,
     private val receiptDao: ReceiptDao,
+    private val receiptRepository: ReceiptRepository,
     private val storageRepository: StorageRepository,
     private val preferenceManager: PreferenceManager,
     @ApplicationContext private val context: Context
@@ -150,7 +152,57 @@ class AuthRepositoryImpl @Inject constructor(
                 .collection("receipts").limit(1).get().await().isEmpty
         } catch (e: Exception) { false }
 
-        return hasRemoteData
+        if (hasRemoteData) return true
+
+        val hasWishlistData = try {
+            !firestore.collection("users").document(user.uid)
+                .collection("wishlist").limit(1).get().await().isEmpty
+        } catch (e: Exception) { false }
+
+        return hasWishlistData
+    }
+
+    private suspend fun getGuestReceipts(guestUid: String): List<Receipt> {
+        val localReceipts = try {
+            receiptRepository.getAllReceiptsWithItems().first()
+        } catch (e: Exception) {
+            android.util.Log.e("AuthRepository", "Failed to fetch local receipts for guest merge", e)
+            emptyList()
+        }
+
+        val remoteReceipts = try {
+            val snapshot = firestore.collection("users").document(guestUid)
+                .collection("receipts").get().await()
+            snapshot.documents.mapNotNull { doc ->
+                doc.toObject(Receipt::class.java)?.copy(id = doc.id)
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("AuthRepository", "Failed to fetch remote receipts for guest merge", e)
+            emptyList()
+        }
+
+        val combined = mutableListOf<Receipt>()
+        combined.addAll(localReceipts)
+        val localIds = localReceipts.map { it.id }.toSet()
+        remoteReceipts.forEach { remote ->
+            if (remote.id.isNotEmpty() && remote.id !in localIds) {
+                combined.add(remote)
+            }
+        }
+        return combined
+    }
+
+    private suspend fun getGuestWishlistItems(guestUid: String): List<WishlistItem> {
+        return try {
+            val snapshot = firestore.collection("users").document(guestUid)
+                .collection("wishlist").get().await()
+            snapshot.documents.mapNotNull { doc ->
+                doc.toObject(WishlistItem::class.java)?.copy(id = doc.id)
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("AuthRepository", "Failed to fetch guest wishlist items for merge", e)
+            emptyList()
+        }
     }
 
     override suspend fun signInAndMerge(googleIdToken: String): Result<FirebaseUser> {
@@ -159,12 +211,9 @@ class AuthRepositoryImpl @Inject constructor(
             val guestUser = auth.currentUser ?: return Result.failure(IllegalStateException("No guest user to merge"))
             val guestUid = guestUser.uid
 
-            // 1. Fetch Guest Data from Firestore before switching accounts
-            val snapshot = firestore.collection("users").document(guestUid)
-                .collection("receipts").get().await()
-            val guestReceipts = snapshot.documents.mapNotNull { doc ->
-                doc.toObject(Receipt::class.java)?.copy(id = doc.id)
-            }
+            // 1. Fetch Guest Data (receipts + wishlist) before switching accounts
+            val allGuestReceipts = getGuestReceipts(guestUid)
+            val allGuestWishlist = getGuestWishlistItems(guestUid)
 
             // 2. Sign in to Google account
             val authResult = auth.signInWithCredential(credential).await()
@@ -172,8 +221,8 @@ class AuthRepositoryImpl @Inject constructor(
             
             preferenceManager.resetSubscriptionSyncStatus()
 
-            // 3. Migrate data
-            migrateData(guestUid, permanentUser.uid, guestReceipts)
+            // 3. Migrate data to permanent account in Firestore
+            migrateData(guestUid, permanentUser.uid, allGuestReceipts, allGuestWishlist)
 
             Result.success(permanentUser)
         } catch (e: Exception) {
@@ -186,12 +235,9 @@ class AuthRepositoryImpl @Inject constructor(
             val guestUser = auth.currentUser ?: return Result.failure(IllegalStateException("No guest user to merge"))
             val guestUid = guestUser.uid
 
-            // 1. Fetch Guest Data from Firestore before switching accounts
-            val snapshot = firestore.collection("users").document(guestUid)
-                .collection("receipts").get().await()
-            val guestReceipts = snapshot.documents.mapNotNull { doc ->
-                doc.toObject(Receipt::class.java)?.copy(id = doc.id)
-            }
+            // 1. Fetch Guest Data (receipts + wishlist) before switching accounts
+            val allGuestReceipts = getGuestReceipts(guestUid)
+            val allGuestWishlist = getGuestWishlistItems(guestUid)
 
             // 2. Sign in to Email account
             val authResult = auth.signInWithEmailAndPassword(email, password).await()
@@ -199,8 +245,8 @@ class AuthRepositoryImpl @Inject constructor(
             
             preferenceManager.resetSubscriptionSyncStatus()
 
-            // 3. Migrate data
-            migrateData(guestUid, permanentUser.uid, guestReceipts)
+            // 3. Migrate data to permanent account in Firestore
+            migrateData(guestUid, permanentUser.uid, allGuestReceipts, allGuestWishlist)
 
             Result.success(permanentUser)
         } catch (e: Exception) {
@@ -208,18 +254,48 @@ class AuthRepositoryImpl @Inject constructor(
         }
     }
 
-    private suspend fun migrateData(guestUid: String, permanentUid: String, guestReceipts: List<Receipt>) {
-        if (guestReceipts.isNotEmpty() && guestUid != permanentUid) {
-            val batch = firestore.batch()
-            guestReceipts.forEach { receipt ->
-                val newDocRef = firestore.collection("users").document(permanentUid).collection("receipts").document(receipt.id)
-                batch.set(newDocRef, receipt)
-                
-                val oldDocRef = firestore.collection("users").document(guestUid).collection("receipts").document(receipt.id)
-                batch.delete(oldDocRef)
+    private suspend fun migrateData(
+        guestUid: String,
+        permanentUid: String,
+        guestReceipts: List<Receipt>,
+        guestWishlistItems: List<WishlistItem>
+    ) {
+        if (guestUid == permanentUid) return
+
+        if (guestReceipts.isNotEmpty()) {
+            try {
+                val userReceiptsRef = firestore.collection("users").document(permanentUid).collection("receipts")
+                val batch = firestore.batch()
+                guestReceipts.forEach { receipt ->
+                    val docId = receipt.id.ifEmpty { userReceiptsRef.document().id }
+                    val receiptToSave = receipt.copy(id = docId)
+                    val newDocRef = userReceiptsRef.document(docId)
+                    batch.set(newDocRef, receiptToSave)
+                }
+                batch.commit().await()
+                android.util.Log.i("AuthRepository", "Successfully migrated ${guestReceipts.size} receipts to permanent account ($permanentUid).")
+            } catch (e: Exception) {
+                android.util.Log.e("AuthRepository", "Error migrating receipts to permanent account", e)
+                throw e
             }
-            batch.commit().await()
-            android.util.Log.i("AuthRepository", "Successfully migrated ${guestReceipts.size} receipts to permanent account.")
+        }
+
+        if (guestWishlistItems.isNotEmpty()) {
+            try {
+                val userWishlistRef = firestore.collection("users").document(permanentUid).collection("wishlist")
+                val batch = firestore.batch()
+                guestWishlistItems.forEach { item ->
+                    val docId = item.id.ifEmpty { userWishlistRef.document().id }
+                    val itemToSave = item.copy(id = docId)
+                    val newDocRef = userWishlistRef.document(docId)
+                    batch.set(newDocRef, itemToSave)
+                }
+                batch.commit().await()
+                android.util.Log.i("AuthRepository", "Successfully migrated ${guestWishlistItems.size} wishlist items to permanent account ($permanentUid).")
+            } catch (e: Exception) {
+                android.util.Log.e("AuthRepository", "Error migrating wishlist items to permanent account", e)
+                throw e
+            }
         }
     }
 

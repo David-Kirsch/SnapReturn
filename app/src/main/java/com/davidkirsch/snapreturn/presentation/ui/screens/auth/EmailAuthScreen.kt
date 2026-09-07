@@ -78,6 +78,8 @@ fun EmailAuthScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .consumeWindowInsets(padding)
+                .imePadding()
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(Color.White, LightCanvas)
@@ -90,7 +92,7 @@ fun EmailAuthScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
-                text = if (isLinking) "Upgrade Your Account" else if (isSignUp) "Protect Your Receipts" else "Welcome Back",
+                text = if (isLinking) "Link Your Account" else if (isSignUp) "Protect Your Receipts" else "Welcome Back",
                 fontSize = 28.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = TextDarkGrey,

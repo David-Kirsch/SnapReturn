@@ -22,7 +22,9 @@ class SyncManager @Inject constructor(
     private val firestoreRepository: FirestoreRepository,
     private val localRepository: ReceiptRepository,
     private val authRepository: AuthRepository,
-    private val calendarSync: CalendarSyncManager
+    private val calendarSync: CalendarSyncManager,
+    private val storageRepository: StorageRepository,
+    private val preferenceManager: com.davidkirsch.snapreturn.data.local.PreferenceManager
 ) {
     private val syncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -31,6 +33,9 @@ class SyncManager @Inject constructor(
      * Whenever a change happens in Firestore, it updates the local Room database.
      */
     fun startRealTimeSync() {
+        // Fetch remote configuration from Firebase Storage on startup
+        fetchRemoteConfig()
+
         syncScope.launch {
             // Wait for a user to be authenticated
             authRepository.authStateFlow.collectLatest { user ->
@@ -39,6 +44,8 @@ class SyncManager @Inject constructor(
                     
                     // Refresh FCM Token whenever auth state becomes active
                     refreshFcmToken()
+
+                    var knownCloudIds: Set<String>? = null
 
                     // Collect the real-time flow from Firestore
                     firestoreRepository.getReceiptsFlow().collect { cloudReceipts ->
@@ -50,14 +57,22 @@ class SyncManager @Inject constructor(
                         Log.d("SyncManager", "Local state has ${localReceipts.size} receipts. Comparing IDs...")
 
                         // 1. Handle Deletions: Remove local receipts that no longer exist in Firestore
-                        val itemsToDelete = localReceipts.filter { !cloudIds.contains(it.id) }
-                        if (itemsToDelete.isNotEmpty()) {
-                            Log.i("SyncManager", "Syncing ${itemsToDelete.size} deletions from cloud to local.")
-                            for (localReceipt in itemsToDelete) {
-                                Log.d("SyncManager", "Deleting local receipt ${localReceipt.id} (removed on another device)")
-                                localRepository.deleteReceipt(localReceipt.id.toLongOrNull() ?: 0L)
+                        // ONLY delete if the item was previously known to exist in Firestore during this active session
+                        if (knownCloudIds != null) {
+                            val deletedCloudIds = knownCloudIds!! - cloudIds
+                            if (deletedCloudIds.isNotEmpty()) {
+                                val itemsToDelete = localReceipts.filter { deletedCloudIds.contains(it.id) }
+                                if (itemsToDelete.isNotEmpty()) {
+                                    Log.i("SyncManager", "Syncing ${itemsToDelete.size} deletions from cloud to local.")
+                                    for (localReceipt in itemsToDelete) {
+                                        Log.d("SyncManager", "Deleting local receipt ${localReceipt.id} (removed on another device)")
+                                        localRepository.deleteReceipt(localReceipt.id.toLongOrNull() ?: 0L)
+                                    }
+                                }
                             }
                         }
+
+                        knownCloudIds = cloudIds
 
                         // 2. Handle Upserts: Add or update receipts from Firestore
                         for (receipt in cloudReceipts) {
@@ -131,6 +146,26 @@ class SyncManager @Inject constructor(
                 Log.d("SyncManager", "FCM Token updated successfully.")
             } catch (e: Exception) {
                 Log.e("SyncManager", "Failed to refresh FCM Token", e)
+            }
+        }
+    }
+
+    /**
+     * Fetches remote app configuration JSON from Firebase Storage and updates local preferences.
+     */
+    fun fetchRemoteConfig(configPath: String = "config/app_config.json") {
+        syncScope.launch {
+            try {
+                val result = storageRepository.fetchAppConfig(configPath)
+                result.onSuccess { config ->
+                    preferenceManager.maxActiveItemsSubscribed = config.getMaxActiveItems(isSubscribed = true)
+                    preferenceManager.maxActiveItemsFree = config.getMaxActiveItems(isSubscribed = false)
+                    Log.d("SyncManager", "Remote config fetched successfully: maxSubscribed=${preferenceManager.maxActiveItemsSubscribed}, maxFree=${preferenceManager.maxActiveItemsFree}")
+                }.onFailure { e ->
+                    Log.w("SyncManager", "Failed to fetch remote config from Firebase Storage (using cached values)", e)
+                }
+            } catch (e: Exception) {
+                Log.e("SyncManager", "Error fetching remote config from Firebase Storage", e)
             }
         }
     }

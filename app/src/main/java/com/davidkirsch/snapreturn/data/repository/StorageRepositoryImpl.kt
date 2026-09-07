@@ -122,4 +122,36 @@ class StorageRepositoryImpl @Inject constructor(
             Result.failure(e)
         }
     }
+
+    private val moshi by lazy {
+        com.squareup.moshi.Moshi.Builder()
+            .addLast(com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory())
+            .build()
+    }
+
+    override suspend fun fetchAppConfig(configPath: String): Result<com.davidkirsch.snapreturn.data.model.AppConfig> {
+        return try {
+            val maxBytes: Long = 1024 * 1024 // 1 MB limit
+            val bytes = try {
+                storage.reference.child(configPath).getBytes(maxBytes).await()
+            } catch (e: Exception) {
+                if (configPath != "app_config.json") {
+                    storage.reference.child("app_config.json").getBytes(maxBytes).await()
+                } else {
+                    throw e
+                }
+            }
+
+            val jsonString = String(bytes, Charsets.UTF_8)
+            val adapter = moshi.adapter(com.davidkirsch.snapreturn.data.model.AppConfig::class.java)
+            val config = adapter.fromJson(jsonString)
+            if (config != null) {
+                Result.success(config)
+            } else {
+                Result.failure(IllegalStateException("Failed to parse AppConfig from remote JSON"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
 }

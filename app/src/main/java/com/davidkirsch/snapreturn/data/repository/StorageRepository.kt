@@ -52,4 +52,12 @@ interface StorageRepository {
      * Deletes all images belonging to the current user.
      */
     suspend fun deleteAllUserImages(): Result<Unit>
+
+    /**
+     * Fetches application remote configuration from Firebase Storage.
+     *
+     * @param configPath The storage path of the JSON configuration file.
+     * @return Result containing AppConfig or an exception.
+     */
+    suspend fun fetchAppConfig(configPath: String = "config/app_config.json"): Result<com.davidkirsch.snapreturn.data.model.AppConfig>
 }

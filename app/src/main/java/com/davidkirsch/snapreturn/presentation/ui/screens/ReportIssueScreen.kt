@@ -124,6 +124,8 @@ fun ReportIssueScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding)
+                    .consumeWindowInsets(padding)
+                    .imePadding()
                     .padding(16.dp)
                     .verticalScroll(scrollState)
             ) {
