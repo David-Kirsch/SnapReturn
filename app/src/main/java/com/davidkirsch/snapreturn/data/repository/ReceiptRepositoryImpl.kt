@@ -127,7 +127,12 @@ class ReceiptRepositoryImpl @Inject constructor(
         }
 
     override fun getAllReceiptsWithItems(): Flow<List<Receipt>> =
-        getAllReceipts()
+        receiptDao.getAllReceipts().map { entities ->
+            entities.map { entity ->
+                val items = receiptDao.getItemsByReceiptId(entity.id).first().map { it.toDomainModel() }
+                entity.toDomainModel().copy(items = items)
+            }
+        }
 
     override suspend fun updateReceipt(receipt: Receipt): Result<Unit> = withContext(Dispatchers.IO) {
         try {

@@ -45,6 +45,8 @@ class SyncManager @Inject constructor(
                     // Refresh FCM Token whenever auth state becomes active
                     refreshFcmToken()
 
+                    var knownCloudIds: Set<String>? = null
+
                     // Collect the real-time flow from Firestore
                     firestoreRepository.getReceiptsFlow().collect { cloudReceipts ->
                         Log.d("SyncManager", "Received ${cloudReceipts.size} receipts from Firestore. Checking for sync updates...")
@@ -55,14 +57,22 @@ class SyncManager @Inject constructor(
                         Log.d("SyncManager", "Local state has ${localReceipts.size} receipts. Comparing IDs...")
 
                         // 1. Handle Deletions: Remove local receipts that no longer exist in Firestore
-                        val itemsToDelete = localReceipts.filter { !cloudIds.contains(it.id) }
-                        if (itemsToDelete.isNotEmpty()) {
-                            Log.i("SyncManager", "Syncing ${itemsToDelete.size} deletions from cloud to local.")
-                            for (localReceipt in itemsToDelete) {
-                                Log.d("SyncManager", "Deleting local receipt ${localReceipt.id} (removed on another device)")
-                                localRepository.deleteReceipt(localReceipt.id.toLongOrNull() ?: 0L)
+                        // ONLY delete if the item was previously known to exist in Firestore during this active session
+                        if (knownCloudIds != null) {
+                            val deletedCloudIds = knownCloudIds!! - cloudIds
+                            if (deletedCloudIds.isNotEmpty()) {
+                                val itemsToDelete = localReceipts.filter { deletedCloudIds.contains(it.id) }
+                                if (itemsToDelete.isNotEmpty()) {
+                                    Log.i("SyncManager", "Syncing ${itemsToDelete.size} deletions from cloud to local.")
+                                    for (localReceipt in itemsToDelete) {
+                                        Log.d("SyncManager", "Deleting local receipt ${localReceipt.id} (removed on another device)")
+                                        localRepository.deleteReceipt(localReceipt.id.toLongOrNull() ?: 0L)
+                                    }
+                                }
                             }
                         }
+
+                        knownCloudIds = cloudIds
 
                         // 2. Handle Upserts: Add or update receipts from Firestore
                         for (receipt in cloudReceipts) {
