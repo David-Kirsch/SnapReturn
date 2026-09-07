@@ -44,7 +44,8 @@ fun ItemSelectionScreen(
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
     isSubscribed: Boolean = true,
-    currentActiveCount: Int = 0
+    currentActiveCount: Int = 0,
+    maxActiveItems: Int = 10
 ) {
     var selectedIndices by remember { mutableStateOf(setOf<Int>()) }
     var itemsState by remember { mutableStateOf(receipt.items) }
@@ -53,7 +54,7 @@ fun ItemSelectionScreen(
     var dateAdjusted by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
 
-    val MAX_ACTIVE_ITEMS = 10
+    val MAX_ACTIVE_ITEMS = maxActiveItems
     val willExceedLimit = currentActiveCount + selectedIndices.size > MAX_ACTIVE_ITEMS
     val showDateWarning = !receipt.isPurchaseDateFound && !dateAdjusted
 
@@ -275,13 +276,18 @@ fun ItemSelectionScreen(
                         }
 
                         if (!isSubscribed) {
+                            val remainingSlots = (MAX_ACTIVE_ITEMS - currentActiveCount).coerceAtLeast(0)
                             Surface(
                                 color = Color(0xFFE11D48).copy(alpha = 0.08f),
                                 shape = RoundedCornerShape(12.dp),
                                 border = BorderStroke(1.dp, Color(0xFFE11D48).copy(alpha = 0.2f))
                             ) {
                                 Text(
-                                    text = "Free Tier: You can select 1 item at a time.",
+                                    text = if (remainingSlots == 0) {
+                                        "Free Tier Limit Reached: 0 remaining items available ($currentActiveCount/$MAX_ACTIVE_ITEMS used)."
+                                    } else {
+                                        "Free Tier: You have $remainingSlots remaining ${if (remainingSlots == 1) "item" else "items"} available to track ($currentActiveCount/$MAX_ACTIVE_ITEMS used)."
+                                    },
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
@@ -371,15 +377,15 @@ fun ItemSelectionScreen(
                     modifier = Modifier
                         .weight(1.5f)
                         .height(52.dp),
-                    enabled = selectedIndices.isNotEmpty() && merchantName.isNotBlank() && (isSubscribed || selectedIndices.size == 1) && !willExceedLimit,
+                    enabled = selectedIndices.isNotEmpty() && merchantName.isNotBlank() && (isSubscribed || selectedIndices.size <= MAX_ACTIVE_ITEMS) && !willExceedLimit,
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if ((isSubscribed || selectedIndices.size <= 1) && !willExceedLimit) MaterialTheme.colorScheme.primary else Color.Gray,
-                        contentColor = if ((isSubscribed || selectedIndices.size <= 1) && !willExceedLimit) (if (isSystemInDarkTheme()) Color.Black else Color.White) else Color.White
+                        containerColor = if ((isSubscribed || selectedIndices.size <= MAX_ACTIVE_ITEMS) && !willExceedLimit) MaterialTheme.colorScheme.primary else Color.Gray,
+                        contentColor = if ((isSubscribed || selectedIndices.size <= MAX_ACTIVE_ITEMS) && !willExceedLimit) (if (isSystemInDarkTheme()) Color.Black else Color.White) else Color.White
                     )
                 ) {
-                    val btnText = if (!isSubscribed && selectedIndices.size > 1) {
-                        "1 Item Max"
+                    val btnText = if (!isSubscribed && selectedIndices.size > MAX_ACTIVE_ITEMS) {
+                        "$MAX_ACTIVE_ITEMS ${if (MAX_ACTIVE_ITEMS == 1) "Item" else "Items"} Max"
                     } else if (willExceedLimit) {
                         "Max Reached"
                     } else {

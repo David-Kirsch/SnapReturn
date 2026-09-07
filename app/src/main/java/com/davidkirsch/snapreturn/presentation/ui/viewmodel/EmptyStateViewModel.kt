@@ -144,8 +144,15 @@ class EmptyStateViewModel @Inject constructor(
     private val _limitReachedEvent = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val limitReachedEvent: SharedFlow<String> = _limitReachedEvent.asSharedFlow()
 
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val maxActiveItemsLimit: StateFlow<Int> = isSubscribed
+        .flatMapLatest { subscribed ->
+            preferenceManager.maxActiveItemsFlow.map { preferenceManager.getMaxActiveItems(subscribed) }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preferenceManager.getMaxActiveItems(isSubscribed.value))
+
     fun getMaxActiveReturnItemsLimit(): Int {
-        return if (isSubscribed.value) 10 else 1
+        return maxActiveItemsLimit.value
     }
 
     /**

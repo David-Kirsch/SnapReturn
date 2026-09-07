@@ -34,6 +34,8 @@ class PreferenceManager @Inject constructor(
         const val KEY_STORE_POLICIES_LAST_SYNC = "store_policies_last_sync"
         const val KEY_FIRST_LAUNCH_EPOCH_DAY = "first_launch_epoch_day"
         const val KEY_PROFILE_PHOTO_URI = "profile_photo_uri"
+        const val KEY_MAX_ACTIVE_ITEMS_SUBSCRIBED = "max_active_items_subscribed"
+        const val KEY_MAX_ACTIVE_ITEMS_FREE = "max_active_items_free"
     }
 
     val profilePhotoUriFlow: Flow<String?> = callbackFlow {
@@ -158,6 +160,28 @@ class PreferenceManager @Inject constructor(
     var isSubscribed: Boolean
         get() = sharedPreferences.getBoolean(KEY_IS_SUBSCRIBED, false)
         set(value) = sharedPreferences.edit().putBoolean(KEY_IS_SUBSCRIBED, value).apply()
+
+    var maxActiveItemsSubscribed: Int
+        get() = sharedPreferences.getInt(KEY_MAX_ACTIVE_ITEMS_SUBSCRIBED, 10)
+        set(value) = sharedPreferences.edit().putInt(KEY_MAX_ACTIVE_ITEMS_SUBSCRIBED, value).apply()
+
+    var maxActiveItemsFree: Int
+        get() = sharedPreferences.getInt(KEY_MAX_ACTIVE_ITEMS_FREE, 1)
+        set(value) = sharedPreferences.edit().putInt(KEY_MAX_ACTIVE_ITEMS_FREE, value).apply()
+
+    fun getMaxActiveItems(isSubscribed: Boolean = this.isSubscribed): Int {
+        return if (isSubscribed) maxActiveItemsSubscribed else maxActiveItemsFree
+    }
+
+    val maxActiveItemsFlow: Flow<Int> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == KEY_MAX_ACTIVE_ITEMS_SUBSCRIBED || key == KEY_MAX_ACTIVE_ITEMS_FREE || key == KEY_IS_SUBSCRIBED) {
+                trySend(getMaxActiveItems())
+            }
+        }
+        sharedPreferences.registerOnSharedPreferenceChangeListener(listener)
+        awaitClose { sharedPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.onStart { emit(getMaxActiveItems()) }
 
     var subscriptionTier: SubscriptionTier
         get() = SubscriptionTier.valueOf(sharedPreferences.getString(KEY_SUBSCRIPTION_TIER, SubscriptionTier.FREE.name) ?: SubscriptionTier.FREE.name)

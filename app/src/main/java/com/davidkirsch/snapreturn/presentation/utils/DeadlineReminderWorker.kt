@@ -60,13 +60,14 @@ class DeadlineReminderWorker @AssistedInject constructor(
         
         // --- Free Tier Restriction ---
         if (!preferenceManager.isSubscribed && expiringItems.isNotEmpty()) {
+            val maxFreeSlots = preferenceManager.maxActiveItemsFree
             val allItems = repository.getAllItems().first()
                 .filter { !it.isReturned }
                 .sortedBy { it.createdAt }
             
-            val activeFreeItem = allItems.firstOrNull()
-            expiringItems = expiringItems.filter { it.id == activeFreeItem?.id }
-            android.util.Log.d("DeadlineReminderWorker", "Free tier active: filtered expiring items to 1 slot. Active ID: ${activeFreeItem?.id}")
+            val activeFreeItemIds = allItems.take(maxFreeSlots).map { it.id }.toSet()
+            expiringItems = expiringItems.filter { activeFreeItemIds.contains(it.id) }
+            android.util.Log.d("DeadlineReminderWorker", "Free tier active: filtered expiring items to $maxFreeSlots slots.")
         }
         
         android.util.Log.d("DeadlineReminderWorker", "Found ${expiringItems.size} items expiring within the window")
@@ -115,13 +116,14 @@ class DeadlineReminderWorker @AssistedInject constructor(
         
         // --- Free Tier Restriction ---
         if (!preferenceManager.isSubscribed && warrantyExpiringItems.isNotEmpty()) {
+            val maxFreeSlots = preferenceManager.maxActiveItemsFree
             val allItems = repository.getAllItems().first()
                 .filter { !it.isReturned }
                 .sortedBy { it.createdAt }
             
-            val activeFreeItem = allItems.firstOrNull()
-            warrantyExpiringItems = warrantyExpiringItems.filter { it.id == activeFreeItem?.id }
-            android.util.Log.d("DeadlineReminderWorker", "Free tier active: filtered warranty items to 1 slot. Active ID: ${activeFreeItem?.id}")
+            val activeFreeItemIds = allItems.take(maxFreeSlots).map { it.id }.toSet()
+            warrantyExpiringItems = warrantyExpiringItems.filter { activeFreeItemIds.contains(it.id) }
+            android.util.Log.d("DeadlineReminderWorker", "Free tier active: filtered warranty items to $maxFreeSlots slots.")
         }
 
         if (warrantyExpiringItems.isNotEmpty()) {

@@ -56,6 +56,7 @@ class EmptyStateViewModelTest {
         every { android.util.Log.e(any<String>(), any<String>(), any<Throwable>()) } returns 0
 
         every { billingRepository.isSubscribed } returns MutableStateFlow(false)
+        every { preferenceManager.getMaxActiveItems(any()) } answers { if (firstArg()) 10 else 1 }
         every { getUpcomingDeadlinesUseCase.execute(any(), any(), any(), any()) } returns flowOf(emptyList())
         coEvery { updateReceiptItemUseCase.execute(any()) } returns Result.success(Unit)
         coEvery { repository.unmarkItemAsReturned(any()) } returns Result.success(Unit)

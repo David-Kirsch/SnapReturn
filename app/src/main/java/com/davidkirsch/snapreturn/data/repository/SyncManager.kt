@@ -22,7 +22,9 @@ class SyncManager @Inject constructor(
     private val firestoreRepository: FirestoreRepository,
     private val localRepository: ReceiptRepository,
     private val authRepository: AuthRepository,
-    private val calendarSync: CalendarSyncManager
+    private val calendarSync: CalendarSyncManager,
+    private val storageRepository: StorageRepository,
+    private val preferenceManager: com.davidkirsch.snapreturn.data.local.PreferenceManager
 ) {
     private val syncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -31,6 +33,9 @@ class SyncManager @Inject constructor(
      * Whenever a change happens in Firestore, it updates the local Room database.
      */
     fun startRealTimeSync() {
+        // Fetch remote configuration from Firebase Storage on startup
+        fetchRemoteConfig()
+
         syncScope.launch {
             // Wait for a user to be authenticated
             authRepository.authStateFlow.collectLatest { user ->
@@ -131,6 +136,26 @@ class SyncManager @Inject constructor(
                 Log.d("SyncManager", "FCM Token updated successfully.")
             } catch (e: Exception) {
                 Log.e("SyncManager", "Failed to refresh FCM Token", e)
+            }
+        }
+    }
+
+    /**
+     * Fetches remote app configuration JSON from Firebase Storage and updates local preferences.
+     */
+    fun fetchRemoteConfig(configPath: String = "config/app_config.json") {
+        syncScope.launch {
+            try {
+                val result = storageRepository.fetchAppConfig(configPath)
+                result.onSuccess { config ->
+                    preferenceManager.maxActiveItemsSubscribed = config.getMaxActiveItems(isSubscribed = true)
+                    preferenceManager.maxActiveItemsFree = config.getMaxActiveItems(isSubscribed = false)
+                    Log.d("SyncManager", "Remote config fetched successfully: maxSubscribed=${preferenceManager.maxActiveItemsSubscribed}, maxFree=${preferenceManager.maxActiveItemsFree}")
+                }.onFailure { e ->
+                    Log.w("SyncManager", "Failed to fetch remote config from Firebase Storage (using cached values)", e)
+                }
+            } catch (e: Exception) {
+                Log.e("SyncManager", "Error fetching remote config from Firebase Storage", e)
             }
         }
     }

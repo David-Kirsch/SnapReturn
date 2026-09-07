@@ -180,7 +180,7 @@ fun ScanScreen(
                 ItemSelectionScreen(
                     receipt = (scanState as ScanState.SelectItems).receipt,
                     onConfirm = { selectedItems, merchantName, purchaseDate ->
-                        val maxLimit = if (isSubscribed) 10 else 1
+                        val maxLimit = emptyStateViewModel.getMaxActiveReturnItemsLimit()
                         if (activeReturnItemsCount + selectedItems.size > maxLimit) {
                             if (!isSubscribed) {
                                 showLimitReachedPaywall = true
@@ -196,7 +196,8 @@ fun ScanScreen(
                         onBack()
                     },
                     isSubscribed = isSubscribed,
-                    currentActiveCount = activeReturnItemsCount
+                    currentActiveCount = activeReturnItemsCount,
+                    maxActiveItems = emptyStateViewModel.getMaxActiveReturnItemsLimit()
                 )
             }
             is ScanState.SavingItems, is ScanState.ProcessingImage,
@@ -237,7 +238,7 @@ fun ScanScreen(
         if (showActiveLimitDialog) {
             com.davidkirsch.snapreturn.presentation.ui.components.ActiveReturnLimitDialog(
                 onDismiss = { showActiveLimitDialog = false },
-                maxLimit = 10
+                maxLimit = emptyStateViewModel.getMaxActiveReturnItemsLimit()
             )
         }
     }

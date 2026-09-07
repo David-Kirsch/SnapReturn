@@ -233,8 +233,8 @@ fun HomeScreen(
     
     // Guarded navigation helper to enforce free tier / subscribed limits
     val navigateToScan = {
-        val maxLimit = if (isSubscribed) 10 else 1
-        if (returnsCount >= maxLimit) {
+        val maxLimit = viewModel.getMaxActiveReturnItemsLimit()
+        if (returnsCount >= maxLimit  || !isSubscribed && tasks.count() >= maxLimit) {
             if (!isSubscribed) {
                 showLimitPaywall = true
             } else {
@@ -530,11 +530,15 @@ fun HomeScreen(
 
                             // 2. Free Tier Slot Usage Card (shown for non-subscribers)
                             if (!isSubscribed) {
+                                val freeLimit = viewModel.preferenceManager.maxActiveItemsFree
+                                val usedCount = tasks.size.coerceAtMost(freeLimit)
                                 item {
                                     FreeTierUsageCard(
                                         trackedItem = tasks.firstOrNull(),
                                         onUpgradeClick = { showLimitPaywall = true },
-                                        onScanClick = navigateToScan
+                                        onScanClick = navigateToScan,
+                                        maxFreeSlots = freeLimit,
+                                        usedSlotsCount = usedCount
                                     )
                                 }
                             }
@@ -578,7 +582,7 @@ fun HomeScreen(
                                 }
 
                                 itemsIndexed(lastChance) { index, item ->
-                                    val isLocked = !isSubscribed && tasks.indexOfFirst { it.id == item.id } > 0
+                                    val isLocked = !isSubscribed && tasks.indexOfFirst { it.id == item.id } >= viewModel.preferenceManager.maxActiveItemsFree
                                     SpotlightUrgentCard(
                                         task = item,
                                         currentDate = currentDate,
@@ -778,6 +782,7 @@ fun HomeScreen(
                                         TaskListSection(
                                             tasks = filteredTasks,
                                             allTasks = tasks,
+                                            unlockedSlotsCount = viewModel.preferenceManager.maxActiveItemsFree,
                                             currentDate = currentDate,
                                             remindersDaysBefore = remindersDaysBefore,
                                             isSubscribed = isSubscribed,
@@ -868,7 +873,7 @@ fun HomeScreen(
     if (showActiveLimitDialog) {
         com.davidkirsch.snapreturn.presentation.ui.components.ActiveReturnLimitDialog(
             onDismiss = { showActiveLimitDialog = false },
-            maxLimit = 10
+            maxLimit = viewModel.getMaxActiveReturnItemsLimit()
         )
     }
 }
@@ -2415,10 +2420,12 @@ fun FreeTierUsageCard(
     trackedItem: ReceiptItem?,
     onUpgradeClick: () -> Unit,
     onScanClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    maxFreeSlots: Int = 1,
+    usedSlotsCount: Int = if (trackedItem != null) 1 else 0
 ) {
     Surface(
-        onClick = if (trackedItem == null) onScanClick else onUpgradeClick,
+        onClick = if (usedSlotsCount < maxFreeSlots) onScanClick else onUpgradeClick,
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
@@ -2443,23 +2450,20 @@ fun FreeTierUsageCard(
                     modifier = Modifier.size(32.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Text(if (trackedItem == null) "🔓" else "🔒", fontSize = 14.sp)
+                        Text(if (usedSlotsCount < maxFreeSlots) "🔓" else "🔒", fontSize = 14.sp)
                     }
                 }
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (trackedItem == null) "1 Free Slot Available" else "Free Slot Used (1/1)",
+                        text = if (usedSlotsCount == 0) {
+                            "$maxFreeSlots Free ${if (maxFreeSlots == 1) "Slot" else "Slots"} Available"
+                        } else {
+                            "Free ${if (maxFreeSlots == 1) "Slot" else "Slots"} Used ($usedSlotsCount/$maxFreeSlots)"
+                        },
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = trackedItem?.itemName ?: "Tap to scan & track a receipt",
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
                 }
             }

@@ -51,6 +51,7 @@ fun TaskListSection(
     tasks: List<ReceiptItem> = emptyList(),
     allTasks: List<ReceiptItem> = emptyList(),
     limit: Int? = null,
+    unlockedSlotsCount: Int = 1,
     currentDate: LocalDate = LocalDate.now(),
     remindersDaysBefore: Int = 3,
     isSubscribed: Boolean = true,
@@ -98,7 +99,7 @@ fun TaskListSection(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 displayTasks.forEachIndexed { index, task ->
-                    val isLocked = !isSubscribed && allTasks.indexOfFirst { it.id == task.id } > 0
+                    val isLocked = !isSubscribed && allTasks.indexOfFirst { it.id == task.id } >= unlockedSlotsCount
                     
                     SwipeableTaskItem(
                         key = task.id,

@@ -35,12 +35,17 @@ fun PaywallBottomSheet(
     billingRepository: BillingRepository,
     activity: Activity,
     analyticsManager: AnalyticsManager = hiltViewModel<com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel>().analyticsManager,
-    currentTier: SubscriptionTier = SubscriptionTier.FREE
+    currentTier: SubscriptionTier = SubscriptionTier.FREE,
+    emptyStateViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.EmptyStateViewModel = hiltViewModel()
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val products by billingRepository.products.collectAsState()
     val subscriptionProducts = remember(products) {
         products.filter { it.productType == BillingClient.ProductType.SUBS }
+    }
+    val maxActiveItemsLimit by emptyStateViewModel.maxActiveItemsLimit.collectAsState()
+    val maxSubscribedItems = remember(maxActiveItemsLimit) {
+        emptyStateViewModel.preferenceManager.getMaxActiveItems(isSubscribed = true)
     }
     
     // Track Paywall Impression & ensure billing connection is active
@@ -63,7 +68,8 @@ fun PaywallBottomSheet(
                 billingRepository.launchBillingFlow(activity, it)
                 onDismiss()
             },
-            onDismiss = onDismiss
+            onDismiss = onDismiss,
+            maxActiveItems = maxSubscribedItems
         )
     }
 }
@@ -73,7 +79,8 @@ fun PaywallContent(
     products: List<ProductDetails>,
     currentTier: SubscriptionTier,
     onProductSelected: (ProductDetails) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    maxActiveItems: Int = 10
 ) {
     var isLoading by remember { mutableStateOf(products.isEmpty()) }
 
@@ -347,7 +354,7 @@ fun PaywallContent(
         Spacer(modifier = Modifier.height(12.dp))
 
         Text(
-            text = "Subscription automatically renews. Cancel anytime in Google Play.\n*Up to 10 active return items monitored simultaneously",
+            text = "Subscription automatically renews. Cancel anytime in Google Play.\n*Up to $maxActiveItems active return items monitored simultaneously",
             fontSize = 11.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
