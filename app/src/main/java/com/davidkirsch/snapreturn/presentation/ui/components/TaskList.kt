@@ -175,7 +175,7 @@ fun ReceiptItem.toUiModel(
         if (activeWarranty != null) {
             val daysUntilWarranty = ChronoUnit.DAYS.between(currentDate, activeWarranty.expiryDate)
             val label = when(activeWarranty.type) {
-                com.davidkirsch.snapreturn.domain.model.CoverageType.STORE_PROTECTION_PLAN -> "Store Plan"
+                com.davidkirsch.snapreturn.domain.model.CoverageType.STORE_PROTECTION_PLAN -> if (activeWarranty.providerName.contains("AppleCare", ignoreCase = true)) "AppleCare+" else "Protection Plan"
                 com.davidkirsch.snapreturn.domain.model.CoverageType.CREDIT_CARD_EXTENDED -> "CC Extension"
                 else -> "Warranty"
             }

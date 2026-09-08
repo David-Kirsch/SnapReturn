@@ -315,21 +315,82 @@ class GeminiReceiptParser @Inject constructor() {
         val merchantDomain = com.davidkirsch.snapreturn.presentation.ui.utils.MerchantUtils.getMerchantDomain(merchantNameValue)
         val initialFaviconUrl = merchantDomain?.let { "https://www.google.com/s2/favicons?domain=$it&sz=128" }
 
-        val protectionPlans = items.filter { it.is_protection_plan }
-        val productItems = items.filter { !it.is_protection_plan && it.price > 0.0 }
+        val protectionPlanKeywords = listOf("applecare", "protection", "plan", "geek squad", "geeksquad", "squaretrade", "asurion", "allstate", "extended warranty", "warranty")
+        val noiseWords = setOf("applecare", "apple", "care", "protection", "plan", "warranty", "geek", "squad", "squaretrade", "asurion", "allstate", "extended", "for", "with", "the", "and", "yr", "year", "yrs", "years", "mo", "month", "months", "pro", "plus", "max", "gen", "generation", "2nd", "3rd", "1st", "4th")
 
-        val domainItems = productItems.map { item ->
+        val protectionPlans = items.filter { item ->
+            item.is_protection_plan || protectionPlanKeywords.any { kw -> item.name.contains(kw, ignoreCase = true) }
+        }
+        val productItems = items.filter { item ->
+            !item.is_protection_plan &&
+            item.price > 0.0 &&
+            protectionPlanKeywords.none { kw -> item.name.contains(kw, ignoreCase = true) }
+        }
+
+        val domainItems = productItems.mapIndexed { index, item ->
             val itemReturnDays = item.return_days ?: return_policy_days ?: -1
-            val matchingPlan = protectionPlans.firstOrNull { plan ->
-                plan.plan_covers_item_name?.contains(item.name, ignoreCase = true) == true ||
-                item.name.contains(plan.plan_covers_item_name ?: "", ignoreCase = true)
+            val itemNameLower = item.name.lowercase().trim()
+
+            // 1. Check for specific product plan match (e.g. AppleCare for iPhone, Geek Squad for TV)
+            var matchingPlan = protectionPlans.firstOrNull { plan ->
+                val planTarget = plan.plan_covers_item_name?.lowercase()?.trim()
+                if (!planTarget.isNullOrBlank()) {
+                    itemNameLower.contains(planTarget) || planTarget.contains(itemNameLower)
+                } else {
+                    val planNameLower = plan.name.lowercase().trim()
+                    val productTypeKeywords = listOf("iphone", "ipad", "macbook", "mac", "airpods", "watch", "tv", "galaxy", "pixel", "laptop", "desktop", "monitor", "camera", "headphone", "headset", "console", "xbox", "playstation", "nintendo", "switch")
+                    val matchingType = productTypeKeywords.find { kw -> planNameLower.contains(kw) && itemNameLower.contains(kw) }
+                    if (matchingType != null) {
+                        true
+                    } else {
+                        val planTokens = planNameLower.split(" ", "-", "+", "/", ",").map { it.trim() }.filter { it.length > 2 && it !in noiseWords }
+                        planTokens.isNotEmpty() && planTokens.any { token -> itemNameLower.contains(token) }
+                    }
+                }
             }
 
-            val finalWarrantyMonths = matchingPlan?.warranty_months ?: item.warranty_months
-            val finalWarrantyType = matchingPlan?.warranty_type ?: item.warranty_type
+            // 2. If no specific product match, check for generic store protection plans (e.g. "2-Year Protection Plan")
+            if (matchingPlan == null && protectionPlans.isNotEmpty()) {
+                val genericPlan = protectionPlans.firstOrNull { plan ->
+                    val planTarget = plan.plan_covers_item_name?.lowercase()?.trim()
+                    val planNameLower = plan.name.lowercase().trim()
+                    val productTypeKeywords = listOf("iphone", "ipad", "macbook", "mac", "airpods", "watch", "tv", "galaxy", "pixel", "laptop", "desktop", "monitor", "camera", "headphone", "headset", "console", "xbox", "playstation", "nintendo", "switch")
+                    
+                    planTarget.isNullOrBlank() && productTypeKeywords.none { kw -> planNameLower.contains(kw) }
+                }
+
+                if (genericPlan != null) {
+                    val isEligibleDurable = item.category.lowercase() in listOf("electronics", "home", "jewelry", "accessories", "appliances", "other") && item.price >= 30.0
+                    if (isEligibleDurable) {
+                        matchingPlan = genericPlan
+                    }
+                }
+            }
+
+            val planDurationMonths = matchingPlan?.warranty_months?.takeIf { it > 0 } ?: 24
+            val planName = matchingPlan?.name?.trim()?.ifBlank { null }
+                ?: if (merchantNameValue.contains("Apple", ignoreCase = true) || matchingPlan?.name?.contains("AppleCare", ignoreCase = true) == true) "AppleCare+" else "${merchantNameValue} Protection Plan"
+
+            val protectionLayer = if (matchingPlan != null) {
+                com.davidkirsch.snapreturn.domain.model.CoverageLayer(
+                    type = com.davidkirsch.snapreturn.domain.model.CoverageType.STORE_PROTECTION_PLAN,
+                    providerName = planName,
+                    durationMonths = planDurationMonths,
+                    startDateString = purchaseDate.toString(),
+                    expiryDateString = purchaseDate.plusMonths(planDurationMonths.toLong()).toString(),
+                    coversAccidental = true,
+                    requirements = listOf("Original Receipt", "Serial Number"),
+                    claimSteps = listOf("Visit service desk or contact support", "Present proof of purchase"),
+                    coveredSummary = "Covers accidental damage, drops, liquid spills, screen repairs, and hardware defects.",
+                    exclusionsSummary = "Excludes loss, theft, and intentional damage."
+                )
+            } else null
+
+            val finalWarrantyMonths = matchingPlan?.warranty_months ?: item.warranty_months ?: (if (matchingPlan != null) 24 else null)
+            val finalWarrantyType = if (matchingPlan != null) "STORE_PLAN" else item.warranty_type
 
             ReceiptItem(
-                id = "${System.nanoTime()}",
+                id = "${System.nanoTime()}_$index",
                 receiptId = "${System.currentTimeMillis()}",
                 itemName = item.name.trim(),
                 description = null,
@@ -340,15 +401,17 @@ class GeminiReceiptParser @Inject constructor() {
                 returnPolicyDays = itemReturnDays,
                 factualReturnDate = item.return_days != null || return_policy_days != null,
                 category = item.category,
-                notes = if (matchingPlan != null) "Covered by ${matchingPlan.name}" else null,
+                notes = if (matchingPlan != null) "Covered by $planName" else null,
                 merchantName = merchantNameValue,
                 brand = item.brand,
                 merchantFaviconUrl = initialFaviconUrl,
                 purchaseDateString = purchaseDate.toString(),
-                hasWarranty = finalWarrantyMonths != null && finalWarrantyMonths > 0,
+                hasWarranty = (finalWarrantyMonths != null && finalWarrantyMonths > 0) || matchingPlan != null,
                 warrantyMonths = finalWarrantyMonths ?: 0,
                 warrantyExpiryDateString = if (finalWarrantyMonths != null && finalWarrantyMonths > 0) purchaseDate.plusMonths(finalWarrantyMonths.toLong()).toString() else null,
                 warrantyType = finalWarrantyType,
+                warrantyProviderName = if (matchingPlan != null) planName else item.brand ?: merchantNameValue,
+                coverageLayers = listOfNotNull(protectionLayer),
                 paymentMethod = payment_method,
                 createdAt = System.currentTimeMillis()
             )

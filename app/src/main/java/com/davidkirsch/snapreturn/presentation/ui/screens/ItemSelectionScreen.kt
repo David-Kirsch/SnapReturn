@@ -578,15 +578,16 @@ private fun ItemSelectionRow(
             }
 
             // Store Protection Plan (if found on receipt) or Auto-Tracked Manufacturer Warranty Badge
+            val storeLayer = item.coverageLayers.find { it.type == com.davidkirsch.snapreturn.domain.model.CoverageType.STORE_PROTECTION_PLAN }
             val hasStorePlanOnReceipt = item.warrantyType == "STORE_PLAN" ||
-                item.coverageLayers.any { it.type == com.davidkirsch.snapreturn.domain.model.CoverageType.STORE_PROTECTION_PLAN }
+                storeLayer != null ||
+                item.notes?.contains("Covered by", ignoreCase = true) == true
             val mfrLayer = item.coverageLayers.find { it.type == com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED }
 
             if (hasStorePlanOnReceipt) {
                 var showCustomDialog by remember { mutableStateOf(false) }
-                val storeLayer = item.coverageLayers.find { it.type == com.davidkirsch.snapreturn.domain.model.CoverageType.STORE_PROTECTION_PLAN }
-                val isStorePlanTracked = item.hasWarranty && item.warrantyType == "STORE_PLAN"
-                val storeMonths = storeLayer?.durationMonths ?: if (item.warrantyMonths > 0) item.warrantyMonths else 12
+                val isStorePlanTracked = item.hasWarranty && item.warrantyType == "STORE_PLAN" && storeLayer != null
+                val storeMonths = storeLayer?.durationMonths ?: if (item.warrantyMonths > 0) item.warrantyMonths else 24
 
                 Surface(
                     color = MaterialTheme.colorScheme.background,
@@ -606,8 +607,10 @@ private fun ItemSelectionRow(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("🛡️", fontSize = 14.sp)
                                 Spacer(modifier = Modifier.width(6.dp))
+                                val displayPlanTitle = storeLayer?.providerName.takeIf { !it.isNullOrBlank() }
+                                    ?: if (item.merchantName.contains("Apple", ignoreCase = true)) "AppleCare+" else "Store Protection Plan"
                                 Text(
-                                    text = "Store Protection Plan",
+                                    text = displayPlanTitle,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface
@@ -631,24 +634,46 @@ private fun ItemSelectionRow(
                             Checkbox(
                                 checked = isStorePlanTracked,
                                 onCheckedChange = { checked ->
-                                    val newMonths = if (checked && storeMonths <= 0) 12 else storeMonths
-                                    val updatedLayers = item.coverageLayers.map { layer ->
-                                        if (layer.type == com.davidkirsch.snapreturn.domain.model.CoverageType.STORE_PROTECTION_PLAN) {
-                                            layer.copy(
-                                                durationMonths = newMonths,
-                                                expiryDateString = purchaseDate.plusMonths(newMonths.toLong()).toString()
-                                            )
-                                        } else layer
-                                    }
-
+                                    val newMonths = if (storeMonths > 0) storeMonths else 24
                                     val hasMfr = item.coverageLayers.any { it.type == com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED }
-                                    onItemUpdated(item.copy(
-                                        hasWarranty = checked || hasMfr,
-                                        warrantyType = if (checked) "STORE_PLAN" else if (hasMfr) "MANUFACTURER" else null,
-                                        warrantyMonths = if (checked) newMonths else (mfrLayer?.durationMonths ?: 0),
-                                        warrantyExpiryDateString = if (checked) purchaseDate.plusMonths(newMonths.toLong()).toString() else mfrLayer?.expiryDateString,
-                                        coverageLayers = updatedLayers
-                                    ))
+
+                                    if (checked) {
+                                        val planName = storeLayer?.providerName.takeIf { !it.isNullOrBlank() }
+                                            ?: if (item.merchantName.contains("Apple", ignoreCase = true)) "AppleCare+" else "${item.merchantName} Protection Plan"
+
+                                        val newStoreLayer = com.davidkirsch.snapreturn.domain.model.CoverageLayer(
+                                            type = com.davidkirsch.snapreturn.domain.model.CoverageType.STORE_PROTECTION_PLAN,
+                                            providerName = planName,
+                                            durationMonths = newMonths,
+                                            startDateString = purchaseDate.toString(),
+                                            expiryDateString = purchaseDate.plusMonths(newMonths.toLong()).toString(),
+                                            coversAccidental = true,
+                                            requirements = listOf("Original Receipt", "Serial Number"),
+                                            claimSteps = listOf("Visit service desk or contact support", "Present proof of purchase"),
+                                            coveredSummary = "Covers accidental damage, drops, liquid spills, screen repairs, and hardware defects.",
+                                            exclusionsSummary = "Excludes loss, theft, and intentional damage."
+                                        )
+                                        val updatedLayers = item.coverageLayers.filter { it.type != com.davidkirsch.snapreturn.domain.model.CoverageType.STORE_PROTECTION_PLAN } + newStoreLayer
+
+                                        onItemUpdated(item.copy(
+                                            hasWarranty = true,
+                                            warrantyType = "STORE_PLAN",
+                                            warrantyMonths = newMonths,
+                                            warrantyExpiryDateString = purchaseDate.plusMonths(newMonths.toLong()).toString(),
+                                            warrantyProviderName = planName,
+                                            coverageLayers = updatedLayers
+                                        ))
+                                    } else {
+                                        val updatedLayers = item.coverageLayers.filter { it.type != com.davidkirsch.snapreturn.domain.model.CoverageType.STORE_PROTECTION_PLAN }
+                                        onItemUpdated(item.copy(
+                                            hasWarranty = hasMfr,
+                                            warrantyType = if (hasMfr) "MANUFACTURER" else null,
+                                            warrantyMonths = if (hasMfr) (mfrLayer?.durationMonths ?: 0) else 0,
+                                            warrantyExpiryDateString = if (hasMfr) mfrLayer?.expiryDateString else null,
+                                            warrantyProviderName = if (hasMfr) (mfrLayer?.providerName ?: item.brand ?: item.merchantName) else null,
+                                            coverageLayers = updatedLayers
+                                        ))
+                                    }
                                 },
                                 modifier = Modifier.size(20.dp),
                                 colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary)

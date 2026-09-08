@@ -147,35 +147,71 @@ data class ReceiptItem(
             resultLayers.add(returnLayer)
         }
 
-        // 2. Primary Warranty Layer (Manufacturer Limited or Store Protection Plan)
-        val mfrPlan = coverageLayers.find { it.type == CoverageType.MANUFACTURER_LIMITED }
+        // 2. Store Protection Plan / AppleCare+ Layer
         val storePlan = coverageLayers.find { it.type == CoverageType.STORE_PROTECTION_PLAN }
-        val mfrMonths = (if (warrantyType == "MANUFACTURER") warrantyMonths else mfrPlan?.durationMonths ?: 0).coerceAtLeast(0)
+        if (storePlan != null || warrantyType == "STORE_PLAN") {
+            val defaultPlanName = if (merchantName.contains("Apple", ignoreCase = true)) "AppleCare+" else "${merchantName} Protection Plan"
+            val planName = storePlan?.providerName.takeIf { !it.isNullOrBlank() }
+                ?: warrantyProviderName.takeIf { !it.isNullOrBlank() && warrantyType == "STORE_PLAN" }
+                ?: defaultPlanName
+            val planMonths = if (storePlan != null && storePlan.durationMonths > 0) storePlan.durationMonths else if (warrantyMonths > 0) warrantyMonths else 24
 
-        if (hasWarranty && (warrantyMonths > 0 || mfrPlan != null || storePlan != null)) {
-            val isStorePlan = warrantyType == "STORE_PLAN" || storePlan != null
-            val layerType = if (isStorePlan) CoverageType.STORE_PROTECTION_PLAN else CoverageType.MANUFACTURER_LIMITED
-            val existingLayer = if (isStorePlan) storePlan else mfrPlan
-            val effectiveMonths = if (existingLayer != null && existingLayer.durationMonths > 0) existingLayer.durationMonths else warrantyMonths
-
-            val warrantyLayer = (existingLayer ?: CoverageLayer(
-                type = layerType,
-                providerName = warrantyProviderName ?: merchantName,
-                durationMonths = warrantyMonths,
+            val planLayer = (storePlan ?: CoverageLayer(
+                type = CoverageType.STORE_PROTECTION_PLAN,
+                providerName = planName,
+                durationMonths = planMonths,
                 claimPortalUrl = claimPortalUrl,
                 supportPhone = supportPhone,
-                coversAccidental = isStorePlan,
+                coversAccidental = true,
+                requirements = requiredForClaim.ifEmpty { listOf("Original Receipt", "Serial Number") },
+                claimSteps = claimSteps.ifEmpty { listOf("Contact provider or visit service desk", "Present proof of purchase") },
+                coveredSummary = whatIsCovered ?: "Covers accidental damage, drops, liquid spills, screen repairs, and hardware defects.",
+                exclusionsSummary = whatIsExcluded ?: "Loss, theft, and intentional damage."
+            )).copy(
+                providerName = planName,
+                durationMonths = planMonths,
+                startDateString = purchaseDateString,
+                expiryDateString = purchaseDate.plusMonths(planMonths.toLong()).toString()
+            )
+            resultLayers.add(planLayer)
+        }
+
+        // 3. Manufacturer Warranty Layer
+        val mfrPlan = coverageLayers.find { it.type == CoverageType.MANUFACTURER_LIMITED }
+        val mfrMonths = if (mfrPlan != null && mfrPlan.durationMonths > 0) {
+            mfrPlan.durationMonths
+        } else if (warrantyType == "MANUFACTURER" && warrantyMonths > 0) {
+            warrantyMonths
+        } else if (hasWarranty && warrantyMonths > 0 && warrantyType != "STORE_PLAN") {
+            warrantyMonths
+        } else 0
+
+        if (mfrPlan != null || mfrMonths > 0) {
+            val provider = mfrPlan?.providerName.takeIf { !it.isNullOrBlank() }
+                ?: (if (warrantyType == "MANUFACTURER") warrantyProviderName else null).takeIf { !it.isNullOrBlank() }
+                ?: brand.takeIf { !it.isNullOrBlank() }
+                ?: merchantName
+
+            val effectiveMfrMonths = if (mfrMonths > 0) mfrMonths else 12
+
+            val mfrLayer = (mfrPlan ?: CoverageLayer(
+                type = CoverageType.MANUFACTURER_LIMITED,
+                providerName = provider,
+                durationMonths = effectiveMfrMonths,
+                claimPortalUrl = claimPortalUrl,
+                supportPhone = supportPhone,
+                coversAccidental = false,
                 requirements = requiredForClaim,
                 claimSteps = claimSteps,
-                coveredSummary = whatIsCovered,
-                exclusionsSummary = whatIsExcluded
+                coveredSummary = whatIsCovered ?: "Hardware failure, defects in materials and workmanship.",
+                exclusionsSummary = whatIsExcluded ?: "Accidental damage, liquid submersion, drops."
             )).copy(
-                providerName = if (existingLayer != null && existingLayer.providerName.isNotBlank()) existingLayer.providerName else (warrantyProviderName ?: merchantName),
-                durationMonths = effectiveMonths,
+                providerName = provider,
+                durationMonths = effectiveMfrMonths,
                 startDateString = purchaseDateString,
-                expiryDateString = purchaseDate.plusMonths(effectiveMonths.toLong()).toString()
+                expiryDateString = purchaseDate.plusMonths(effectiveMfrMonths.toLong()).toString()
             )
-            resultLayers.add(warrantyLayer)
+            resultLayers.add(mfrLayer)
         }
 
         // 3. Additional layers (e.g. Credit Card Extended, Purchase Protection)
