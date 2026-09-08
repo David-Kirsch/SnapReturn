@@ -59,20 +59,23 @@ class ScanReceiptUseCase @Inject constructor(
                             )
                         } else null
 
-                        // 2. Store Protection Plan Layer (if seen on receipt)
-                        val storeLayer = if (item.warrantyType == "STORE_PLAN" && item.warrantyMonths > 0) {
+                        // 2. Store Protection Plan Layer (if seen on receipt, e.g. AppleCare+)
+                        val existingStoreLayer = item.coverageLayers.find { it.type == com.davidkirsch.snapreturn.domain.model.CoverageType.STORE_PROTECTION_PLAN }
+                        val storeLayer = existingStoreLayer ?: if (item.warrantyType == "STORE_PLAN" && item.warrantyMonths > 0) {
                             val storeExpiry = purchaseDate.plusMonths(item.warrantyMonths.toLong())
+                            val planName = item.warrantyProviderName.takeIf { !it.isNullOrBlank() }
+                                ?: if (merchantName.contains("Apple", ignoreCase = true)) "AppleCare+" else "${merchantName} Protection Plan"
                             com.davidkirsch.snapreturn.domain.model.CoverageLayer(
                                 type = com.davidkirsch.snapreturn.domain.model.CoverageType.STORE_PROTECTION_PLAN,
-                                providerName = "${merchantName} Protection Plan",
+                                providerName = planName,
                                 durationMonths = item.warrantyMonths,
                                 startDateString = purchaseDate.toString(),
                                 expiryDateString = storeExpiry.toString(),
                                 claimPortalUrl = null,
                                 supportPhone = null,
                                 coversAccidental = true,
-                                requirements = listOf("Receipt", "Plan Agreement Number"),
-                                claimSteps = listOf("Visit store service desk", "Present receipt and protection plan details")
+                                requirements = listOf("Receipt", "Plan Agreement Number or Serial Number"),
+                                claimSteps = listOf("Contact provider or visit service desk", "Present receipt and protection plan details")
                             )
                         } else null
 
