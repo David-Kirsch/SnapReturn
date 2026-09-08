@@ -271,7 +271,7 @@ fun WarrantyDetailScreen(
                                     Column(modifier = Modifier.weight(1f)) {
                                         val yearLabel = if (layer.durationMonths >= 12) "${layer.durationMonths / 12}-Yr " else ""
                                         Text(
-                                            "$yearLabel${item.merchantName}",
+                                            "$yearLabel${layer.providerName}",
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.onSurface
