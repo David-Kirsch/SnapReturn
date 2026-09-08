@@ -124,70 +124,70 @@ data class ReceiptItem(
 
     /**
      * Dynamically anchors start and expiry dates to [purchaseDate] to prevent stale dates.
+     * Ensures retailer return window, warranty, and card layers are properly represented.
      */
     fun getCalculatedCoverageLayers(): List<CoverageLayer> {
-        if (coverageLayers.isEmpty()) {
-            val returnLayer = if (returnPolicyDays >= 0) {
-                CoverageLayer(
-                    type = CoverageType.RETAILER_RETURN,
-                    providerName = merchantName,
-                    durationMonths = 0,
-                    startDateString = purchaseDateString,
-                    expiryDateString = returnDeadlineDateString,
-                    coversAccidental = true,
-                    requirements = listOf("Original Receipt", "Original Packaging"),
-                    claimSteps = listOf("Bring item and receipt to store", "Request full refund or exchange")
-                )
-            } else null
+        val resultLayers = mutableListOf<CoverageLayer>()
 
-            val mfrLayer = if (hasWarranty && warrantyMonths > 0) {
-                CoverageLayer(
-                    type = if (warrantyType == "STORE_PLAN") CoverageType.STORE_PROTECTION_PLAN else CoverageType.MANUFACTURER_LIMITED,
-                    providerName = warrantyProviderName ?: merchantName,
-                    durationMonths = warrantyMonths,
-                    startDateString = purchaseDateString,
-                    expiryDateString = purchaseDate.plusMonths(warrantyMonths.toLong()).toString(),
-                    claimPortalUrl = claimPortalUrl,
-                    supportPhone = supportPhone,
-                    coversAccidental = warrantyType == "STORE_PLAN",
-                    requirements = requiredForClaim,
-                    claimSteps = claimSteps,
-                    coveredSummary = whatIsCovered,
-                    exclusionsSummary = whatIsExcluded
-                )
-            } else null
-
-            return listOfNotNull(returnLayer, mfrLayer)
+        // 1. Retailer Return Window Layer
+        if (returnPolicyDays >= 0) {
+            val existingReturn = coverageLayers.find { it.type == CoverageType.RETAILER_RETURN }
+            val returnLayer = (existingReturn ?: CoverageLayer(
+                type = CoverageType.RETAILER_RETURN,
+                providerName = merchantName,
+                durationMonths = 0,
+                coversAccidental = true,
+                requirements = listOf("Original Receipt", "Original Packaging"),
+                claimSteps = listOf("Bring item and receipt to store", "Request full refund or exchange")
+            )).copy(
+                providerName = existingReturn?.providerName?.takeIf { it.isNotBlank() } ?: merchantName,
+                startDateString = purchaseDateString,
+                expiryDateString = returnDeadlineDateString
+            )
+            resultLayers.add(returnLayer)
         }
 
+        // 2. Primary Warranty Layer (Manufacturer Limited or Store Protection Plan)
         val mfrPlan = coverageLayers.find { it.type == CoverageType.MANUFACTURER_LIMITED }
+        val storePlan = coverageLayers.find { it.type == CoverageType.STORE_PROTECTION_PLAN }
         val mfrMonths = (if (warrantyType == "MANUFACTURER") warrantyMonths else mfrPlan?.durationMonths ?: 0).coerceAtLeast(0)
 
-        val filteredLayers = if (!hasWarranty) {
-            // If user opted out of tracking, filter out core warranty layers
-            coverageLayers.filter { 
-                it.type != CoverageType.MANUFACTURER_LIMITED && 
-                it.type != CoverageType.STORE_PROTECTION_PLAN &&
-                it.type != CoverageType.CREDIT_CARD_EXTENDED
-            }
-        } else coverageLayers
+        if (hasWarranty && (warrantyMonths > 0 || mfrPlan != null || storePlan != null)) {
+            val isStorePlan = warrantyType == "STORE_PLAN" || storePlan != null
+            val layerType = if (isStorePlan) CoverageType.STORE_PROTECTION_PLAN else CoverageType.MANUFACTURER_LIMITED
+            val existingLayer = if (isStorePlan) storePlan else mfrPlan
+            val effectiveMonths = if (existingLayer != null && existingLayer.durationMonths > 0) existingLayer.durationMonths else warrantyMonths
 
-        val mappedLayers = filteredLayers.map { layer ->
+            val warrantyLayer = (existingLayer ?: CoverageLayer(
+                type = layerType,
+                providerName = warrantyProviderName ?: merchantName,
+                durationMonths = warrantyMonths,
+                claimPortalUrl = claimPortalUrl,
+                supportPhone = supportPhone,
+                coversAccidental = isStorePlan,
+                requirements = requiredForClaim,
+                claimSteps = claimSteps,
+                coveredSummary = whatIsCovered,
+                exclusionsSummary = whatIsExcluded
+            )).copy(
+                providerName = if (existingLayer != null && existingLayer.providerName.isNotBlank()) existingLayer.providerName else (warrantyProviderName ?: merchantName),
+                durationMonths = effectiveMonths,
+                startDateString = purchaseDateString,
+                expiryDateString = purchaseDate.plusMonths(effectiveMonths.toLong()).toString()
+            )
+            resultLayers.add(warrantyLayer)
+        }
+
+        // 3. Additional layers (e.g. Credit Card Extended, Purchase Protection)
+        val otherLayers = coverageLayers.filter {
+            it.type != CoverageType.RETAILER_RETURN &&
+            it.type != CoverageType.MANUFACTURER_LIMITED &&
+            it.type != CoverageType.STORE_PROTECTION_PLAN
+        }.filter { layer ->
+            if (!hasWarranty && layer.type == CoverageType.CREDIT_CARD_EXTENDED) false else true
+        }.map { layer ->
             when (layer.type) {
-                CoverageType.RETAILER_RETURN -> layer.copy(
-                    startDateString = purchaseDateString,
-                    expiryDateString = returnDeadlineDateString
-                )
-                CoverageType.STORE_PROTECTION_PLAN -> layer.copy(
-                    startDateString = purchaseDateString,
-                    expiryDateString = purchaseDate.plusMonths(layer.durationMonths.toLong()).toString()
-                )
-                CoverageType.MANUFACTURER_LIMITED -> layer.copy(
-                    startDateString = purchaseDateString,
-                    expiryDateString = purchaseDate.plusMonths(layer.durationMonths.toLong()).toString()
-                )
                 CoverageType.CREDIT_CARD_EXTENDED -> {
-                    // Per user clarification: CC extension starts immediately after Manufacturer ends
                     val effectiveStart = purchaseDate.plusMonths(mfrMonths.toLong())
                     layer.copy(
                         startDateString = effectiveStart.toString(),
@@ -198,11 +198,14 @@ data class ReceiptItem(
                     startDateString = purchaseDateString,
                     expiryDateString = purchaseDate.plusDays(90).toString()
                 )
+                else -> layer
             }
         }
 
+        resultLayers.addAll(otherLayers)
+
         // Return sorted by priority then start date to ensure logical UI order
-        return mappedLayers.sortedWith(compareBy({ 
+        return resultLayers.sortedWith(compareBy({ 
             when(it.type) {
                 CoverageType.RETAILER_RETURN -> 1
                 CoverageType.CREDIT_CARD_PURCHASE_PROTECTION -> 2

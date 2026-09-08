@@ -278,10 +278,10 @@ fun WarrantyDetailScreen(
                                         )
                                         val subtitle = when (layer.type) {
                                             CoverageType.CREDIT_CARD_EXTENDED -> "Activates ${layer.startDate.format(DateTimeFormatter.ofPattern("MMM yyyy"))}"
-                                            CoverageType.MANUFACTURER_LIMITED -> "${item.merchantName} handles repairs faster"
+                                            CoverageType.MANUFACTURER_LIMITED -> "Active until ${layer.expiryDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}"
+                                            CoverageType.STORE_PROTECTION_PLAN -> "Active until ${layer.expiryDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}"
                                             CoverageType.CREDIT_CARD_PURCHASE_PROTECTION -> "Covers early damage & theft"
-                                            CoverageType.RETAILER_RETURN -> "Return window ended"
-                                            else -> ""
+                                            CoverageType.RETAILER_RETURN -> if (today.isAfter(layer.expiryDate)) "Return window ended" else "Store return active"
                                         }
                                         if (subtitle.isNotEmpty()) {
                                             Text(subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
