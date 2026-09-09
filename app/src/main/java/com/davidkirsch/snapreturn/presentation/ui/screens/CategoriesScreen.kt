@@ -29,7 +29,7 @@ import com.davidkirsch.snapreturn.domain.model.SubscriptionTier
 import com.davidkirsch.snapreturn.presentation.ui.components.SwipeableTaskItem
 import com.davidkirsch.snapreturn.presentation.ui.components.TaskListItem
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.EmptyStateViewModel
-import com.davidkirsch.snapreturn.ui.theme.*
+
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
