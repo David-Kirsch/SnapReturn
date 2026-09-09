@@ -78,7 +78,7 @@ fun ItemSelectionScreen(
                 .padding(horizontal = 20.dp)
                 .weight(1f),
             verticalArrangement = Arrangement.spacedBy(16.dp),
-            contentPadding = PaddingValues(top = 16.dp, bottom = 120.dp)
+            contentPadding = PaddingValues(top = 16.dp, bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 140.dp)
         ) {
             // 0. LIQUIDGLASS HERO HEADER
             item {
@@ -346,7 +346,7 @@ fun ItemSelectionScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 20.dp, top = 16.dp, end = 20.dp, bottom = 96.dp),
+                    .padding(start = 20.dp, top = 16.dp, end = 20.dp, bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 110.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 OutlinedButton(

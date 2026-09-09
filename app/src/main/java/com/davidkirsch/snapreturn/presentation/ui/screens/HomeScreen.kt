@@ -440,7 +440,7 @@ fun HomeScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .verticalScroll(rememberScrollState())
-                                .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 150.dp),
+                                .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 150.dp),
                             verticalArrangement = Arrangement.spacedBy(20.dp)
                         ) {
                             TaskDetailEditCard(
@@ -466,7 +466,7 @@ fun HomeScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .verticalScroll(rememberScrollState())
-                                .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 150.dp),
+                                .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 150.dp),
                             verticalArrangement = Arrangement.spacedBy(20.dp)
                         ) {
                             TaskDetailViewCard(
@@ -550,7 +550,7 @@ fun HomeScreen(
 
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(start = 20.dp, top = 16.dp, end = 20.dp, bottom = 120.dp),
+                            contentPadding = PaddingValues(start = 20.dp, top = 16.dp, end = 20.dp, bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 120.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             // 1. Financial Summary Hero (shown when any item exists)
@@ -724,7 +724,7 @@ fun HomeScreen(
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
                             verticalArrangement = Arrangement.spacedBy(16.dp),
-                            contentPadding = PaddingValues(bottom = 96.dp)
+                            contentPadding = PaddingValues(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 96.dp)
                         ) {
                             item {
                                 TrackingHeaderBanner(
