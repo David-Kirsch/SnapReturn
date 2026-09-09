@@ -44,6 +44,9 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var analyticsManager: AnalyticsManager
 
+    @Inject
+    lateinit var syncManager: com.davidkirsch.snapreturn.data.repository.SyncManager
+
     private var homeViewModel: EmptyStateViewModel? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -53,7 +56,7 @@ class MainActivity : ComponentActivity() {
         
         setContent {
             SnapReturnTheme {
-                AppNavigation(preferenceManager, analyticsManager) { vm ->
+                AppNavigation(preferenceManager, analyticsManager, syncManager) { vm ->
                     homeViewModel = vm
                     handleIntent(intent)
                 }
@@ -115,6 +118,7 @@ class MainActivity : ComponentActivity() {
 fun AppNavigation(
     preferenceManager: PreferenceManager,
     analyticsManager: AnalyticsManager,
+    syncManager: com.davidkirsch.snapreturn.data.repository.SyncManager,
     onViewModelInit: (EmptyStateViewModel) -> Unit = {}
 ) {
     val navController = rememberNavController()
@@ -149,6 +153,7 @@ fun AppNavigation(
     ) {
         // Even if denied, we move forward. The app will handle missing perms gracefully.
         preferenceManager.onboardingCompleted = true
+        syncManager.fetchRemoteConfig()
         navController.navigate("home") {
             popUpTo("onboarding_1") { inclusive = true }
         }

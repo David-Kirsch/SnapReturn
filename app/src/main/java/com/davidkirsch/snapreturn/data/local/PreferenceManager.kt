@@ -18,6 +18,19 @@ class PreferenceManager @Inject constructor(
     private val sharedPreferences: SharedPreferences =
         context.getSharedPreferences("snapreturn_prefs", Context.MODE_PRIVATE)
 
+    // Strong reference cache to prevent listeners from being garbage-collected by SharedPreferencesImpl
+    private val activeListeners = java.util.concurrent.CopyOnWriteArraySet<SharedPreferences.OnSharedPreferenceChangeListener>()
+
+    private fun registerPreferenceListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+        activeListeners.add(listener)
+        sharedPreferences.registerOnSharedPreferenceChangeListener(listener)
+    }
+
+    private fun unregisterPreferenceListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+        sharedPreferences.unregisterOnSharedPreferenceChangeListener(listener)
+        activeListeners.remove(listener)
+    }
+
     companion object {
         const val KEY_REMINDERS_ENABLED = "reminders_enabled"
         const val KEY_REMINDERS_DAYS_BEFORE = "reminders_days_before"
@@ -44,8 +57,8 @@ class PreferenceManager @Inject constructor(
                 trySend(prefs.getString(KEY_PROFILE_PHOTO_URI, null))
             }
         }
-        sharedPreferences.registerOnSharedPreferenceChangeListener(listener)
-        awaitClose { sharedPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
+        registerPreferenceListener(listener)
+        awaitClose { unregisterPreferenceListener(listener) }
     }.onStart { emit(profilePhotoUri) }
 
     val remindersEnabledFlow: Flow<Boolean> = callbackFlow {
@@ -54,8 +67,8 @@ class PreferenceManager @Inject constructor(
                 trySend(prefs.getBoolean(KEY_REMINDERS_ENABLED, true))
             }
         }
-        sharedPreferences.registerOnSharedPreferenceChangeListener(listener)
-        awaitClose { sharedPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
+        registerPreferenceListener(listener)
+        awaitClose { unregisterPreferenceListener(listener) }
     }.onStart { emit(remindersEnabled) }
 
     val swipeHintShownFlow: Flow<Boolean> = callbackFlow {
@@ -64,8 +77,8 @@ class PreferenceManager @Inject constructor(
                 trySend(prefs.getBoolean(KEY_SWIPE_HINT_SHOWN, false))
             }
         }
-        sharedPreferences.registerOnSharedPreferenceChangeListener(listener)
-        awaitClose { sharedPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
+        registerPreferenceListener(listener)
+        awaitClose { unregisterPreferenceListener(listener) }
     }.onStart { emit(swipeHintShown) }
 
     val remindersDaysBeforeFlow: Flow<Int> = callbackFlow {
@@ -74,8 +87,8 @@ class PreferenceManager @Inject constructor(
                 trySend(prefs.getInt(KEY_REMINDERS_DAYS_BEFORE, 3))
             }
         }
-        sharedPreferences.registerOnSharedPreferenceChangeListener(listener)
-        awaitClose { sharedPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
+        registerPreferenceListener(listener)
+        awaitClose { unregisterPreferenceListener(listener) }
     }.onStart { emit(remindersDaysBefore) }
 
     val reminderHourFlow: Flow<Int> = callbackFlow {
@@ -84,8 +97,8 @@ class PreferenceManager @Inject constructor(
                 trySend(prefs.getInt(KEY_REMINDER_HOUR, 9))
             }
         }
-        sharedPreferences.registerOnSharedPreferenceChangeListener(listener)
-        awaitClose { sharedPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
+        registerPreferenceListener(listener)
+        awaitClose { unregisterPreferenceListener(listener) }
     }.onStart { emit(reminderHour) }
 
     val reminderMinuteFlow: Flow<Int> = callbackFlow {
@@ -94,8 +107,8 @@ class PreferenceManager @Inject constructor(
                 trySend(prefs.getInt(KEY_REMINDER_MINUTE, 0))
             }
         }
-        sharedPreferences.registerOnSharedPreferenceChangeListener(listener)
-        awaitClose { sharedPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
+        registerPreferenceListener(listener)
+        awaitClose { unregisterPreferenceListener(listener) }
     }.onStart { emit(reminderMinute) }
 
     val priorityHighThresholdFlow: Flow<Int> = callbackFlow {
@@ -104,8 +117,8 @@ class PreferenceManager @Inject constructor(
                 trySend(prefs.getInt(KEY_PRIORITY_HIGH_THRESHOLD, 100))
             }
         }
-        sharedPreferences.registerOnSharedPreferenceChangeListener(listener)
-        awaitClose { sharedPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
+        registerPreferenceListener(listener)
+        awaitClose { unregisterPreferenceListener(listener) }
     }.onStart { emit(priorityHighThreshold) }
 
     val priorityMediumThresholdFlow: Flow<Int> = callbackFlow {
@@ -114,8 +127,8 @@ class PreferenceManager @Inject constructor(
                 trySend(prefs.getInt(KEY_PRIORITY_MEDIUM_THRESHOLD, 25))
             }
         }
-        sharedPreferences.registerOnSharedPreferenceChangeListener(listener)
-        awaitClose { sharedPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
+        registerPreferenceListener(listener)
+        awaitClose { unregisterPreferenceListener(listener) }
     }.onStart { emit(priorityMediumThreshold) }
 
     var remindersEnabled: Boolean
@@ -179,8 +192,8 @@ class PreferenceManager @Inject constructor(
                 trySend(getMaxActiveItems())
             }
         }
-        sharedPreferences.registerOnSharedPreferenceChangeListener(listener)
-        awaitClose { sharedPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
+        registerPreferenceListener(listener)
+        awaitClose { unregisterPreferenceListener(listener) }
     }.onStart { emit(getMaxActiveItems()) }
 
     var subscriptionTier: SubscriptionTier
