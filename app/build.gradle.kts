@@ -24,7 +24,7 @@ android {
         versionCode = 42
         versionName = "1.0.42"
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = "com.davidkirsch.snapreturn.HiltTestRunner"
         vectorDrawables {
             useSupportLibrary = true
         }
@@ -172,6 +172,8 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation("com.google.dagger:hilt-android-testing:2.60.1")
+    kspAndroidTest(libs.hilt.android.compiler)
 
     // Debug
     debugImplementation(libs.androidx.compose.ui.test.manifest)
