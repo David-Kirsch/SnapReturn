@@ -793,7 +793,7 @@ fun SettingsScreen(
             Text("David Kirsch", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
         }
 
-        Spacer(modifier = Modifier.height(90.dp))
+        Spacer(modifier = Modifier.height(WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 90.dp))
     }
 
     if (showRegwall) {

@@ -42,6 +42,9 @@ class SyncManager @Inject constructor(
                 if (user != null) {
                     Log.d("SyncManager", "Starting Firestore observer for UID: ${user.uid}")
                     
+                    // Re-fetch remote config now that an authenticated session exists
+                    fetchRemoteConfig()
+
                     // Refresh FCM Token whenever auth state becomes active
                     refreshFcmToken()
 

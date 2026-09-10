@@ -18,9 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -36,7 +34,6 @@ import com.davidkirsch.snapreturn.presentation.utils.horizontalFadingEdges
 import com.davidkirsch.snapreturn.presentation.utils.horizontalScrollbar
 import com.davidkirsch.snapreturn.ui.theme.PrimaryEmerald
 import com.davidkirsch.snapreturn.ui.theme.SnapReturnTheme
-import com.davidkirsch.snapreturn.R
 
 @Composable
 fun StorePoliciesScreen(
@@ -175,7 +172,7 @@ fun StorePoliciesScreen(
         } else {
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
-                contentPadding = PaddingValues(bottom = 96.dp)
+                contentPadding = PaddingValues(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 96.dp)
             ) {
                 items(policies) { policy ->
                     PolicyCard(

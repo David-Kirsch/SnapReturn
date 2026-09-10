@@ -29,7 +29,7 @@ import com.davidkirsch.snapreturn.domain.model.SubscriptionTier
 import com.davidkirsch.snapreturn.presentation.ui.components.SwipeableTaskItem
 import com.davidkirsch.snapreturn.presentation.ui.components.TaskListItem
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.EmptyStateViewModel
-import com.davidkirsch.snapreturn.ui.theme.*
+
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -190,7 +190,7 @@ fun CategoriesScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp),
-                    contentPadding = PaddingValues(bottom = 24.dp, top = 16.dp)
+                    contentPadding = PaddingValues(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp, top = 16.dp)
                 ) {
                     groupedTasks.forEach { (category, items) ->
                         item(key = category) {

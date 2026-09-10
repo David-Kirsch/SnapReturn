@@ -114,6 +114,11 @@ fun HomeScreen(
     val isSearchingWarranty by viewModel.isSearchingWarranty.collectAsState()
     val priceDropInfo by viewModel.priceDropInfo.collectAsState()
 
+    val scanViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.ScanViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+    val scanState by scanViewModel.scanState.collectAsState()
+    var pendingNavigationItem by remember { mutableStateOf<NavigationItem?>(null) }
+    var showLeaveSelectionDialog by remember { mutableStateOf(false) }
+
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -310,20 +315,52 @@ fun HomeScreen(
         bottomBar = {
             BottomNavigationBar(
                 selectedItem = selectedNavItem,
-                onNavigationItemClick = { 
-                    if (it.id == "scan") {
-                        navigateToScan()
-                    } else {
-                        if (it.id == "tasks") {
-                            viewModel.updateTaskTypeFilter("Returns")
-                            viewModel.updateCategoryFilter("All")
+                onNavigationItemClick = { item ->
+                    if (currentTab == "scan" && scanState is com.davidkirsch.snapreturn.presentation.ui.viewmodel.ScanState.SelectItems) {
+                        if (item.id != "scan") {
+                            pendingNavigationItem = item
+                            showLeaveSelectionDialog = true
                         }
-                        viewModel.updateSelectedNavItem(it) 
+                    } else {
+                        if (item.id == "scan") {
+                            navigateToScan()
+                        } else {
+                            if (item.id == "tasks") {
+                                viewModel.updateTaskTypeFilter("Returns")
+                                viewModel.updateCategoryFilter("All")
+                            }
+                            viewModel.updateSelectedNavItem(item)
+                        }
                     }
                 }
             )
         }
     ) { innerPadding ->
+        if (showLeaveSelectionDialog) {
+            LeaveItemSelectionDialog(
+                onConfirmLeave = {
+                    showLeaveSelectionDialog = false
+                    scanViewModel.reset()
+                    val targetItem = pendingNavigationItem
+                    pendingNavigationItem = null
+                    if (targetItem != null) {
+                        if (targetItem.id == "scan") {
+                            navigateToScan()
+                        } else {
+                            if (targetItem.id == "tasks") {
+                                viewModel.updateTaskTypeFilter("Returns")
+                                viewModel.updateCategoryFilter("All")
+                            }
+                            viewModel.updateSelectedNavItem(targetItem)
+                        }
+                    }
+                },
+                onDismiss = {
+                    showLeaveSelectionDialog = false
+                    pendingNavigationItem = null
+                }
+            )
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -403,7 +440,7 @@ fun HomeScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .verticalScroll(rememberScrollState())
-                                .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 150.dp),
+                                .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 150.dp),
                             verticalArrangement = Arrangement.spacedBy(20.dp)
                         ) {
                             TaskDetailEditCard(
@@ -429,7 +466,7 @@ fun HomeScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .verticalScroll(rememberScrollState())
-                                .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 150.dp),
+                                .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 150.dp),
                             verticalArrangement = Arrangement.spacedBy(20.dp)
                         ) {
                             TaskDetailViewCard(
@@ -513,7 +550,7 @@ fun HomeScreen(
 
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(start = 20.dp, top = 16.dp, end = 20.dp, bottom = 120.dp),
+                            contentPadding = PaddingValues(start = 20.dp, top = 16.dp, end = 20.dp, bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 120.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             // 1. Financial Summary Hero (shown when any item exists)
@@ -687,7 +724,7 @@ fun HomeScreen(
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
                             verticalArrangement = Arrangement.spacedBy(16.dp),
-                            contentPadding = PaddingValues(bottom = 96.dp)
+                            contentPadding = PaddingValues(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 96.dp)
                         ) {
                             item {
                                 TrackingHeaderBanner(

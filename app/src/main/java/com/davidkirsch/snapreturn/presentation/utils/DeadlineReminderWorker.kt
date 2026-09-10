@@ -14,13 +14,11 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
-import java.time.Duration
+
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import java.util.Calendar
-import java.util.concurrent.TimeUnit
 
 @HiltWorker
 class DeadlineReminderWorker @AssistedInject constructor(

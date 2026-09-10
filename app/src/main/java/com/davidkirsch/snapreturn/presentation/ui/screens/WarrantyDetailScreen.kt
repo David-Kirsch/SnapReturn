@@ -106,7 +106,7 @@ fun WarrantyDetailScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 100.dp),
+                .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 100.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Spacer(modifier = Modifier.height(8.dp))

@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.davidkirsch.snapreturn.data.repository.BillingRepository
 import com.davidkirsch.snapreturn.domain.model.Receipt
+import com.davidkirsch.snapreturn.presentation.ui.components.LeaveItemSelectionDialog
 import com.davidkirsch.snapreturn.presentation.ui.components.PaywallBottomSheet
 import com.davidkirsch.snapreturn.presentation.ui.screens.scan.*
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.ScanState
@@ -48,6 +49,7 @@ fun ScanScreen(
     var showPaywall by remember { mutableStateOf(false) }
     var showLimitReachedPaywall by remember { mutableStateOf(false) }
     var showActiveLimitDialog by remember { mutableStateOf(false) }
+    var showLeaveDialog by remember { mutableStateOf(false) }
 
     // Start billing connection on entry
     LaunchedEffect(Unit) {
@@ -162,7 +164,7 @@ fun ScanScreen(
 
     BackHandler {
         if (scanState is ScanState.SelectItems) {
-            viewModel.reset()
+            showLeaveDialog = true
         } else {
             onBack()
         }
@@ -192,8 +194,7 @@ fun ScanScreen(
                         }
                     },
                     onCancel = {
-                        viewModel.reset()
-                        onBack()
+                        showLeaveDialog = true
                     },
                     isSubscribed = isSubscribed,
                     currentActiveCount = activeReturnItemsCount,
@@ -239,6 +240,19 @@ fun ScanScreen(
             com.davidkirsch.snapreturn.presentation.ui.components.ActiveReturnLimitDialog(
                 onDismiss = { showActiveLimitDialog = false },
                 maxLimit = maxActiveLimit
+            )
+        }
+
+        if (showLeaveDialog) {
+            LeaveItemSelectionDialog(
+                onConfirmLeave = {
+                    showLeaveDialog = false
+                    viewModel.reset()
+                    onBack()
+                },
+                onDismiss = {
+                    showLeaveDialog = false
+                }
             )
         }
     }

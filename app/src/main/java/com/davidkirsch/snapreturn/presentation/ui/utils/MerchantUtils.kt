@@ -1,7 +1,7 @@
 package com.davidkirsch.snapreturn.presentation.ui.utils
 
 import android.content.Context
-import com.davidkirsch.snapreturn.R
+
 
 object MerchantUtils {
     /**

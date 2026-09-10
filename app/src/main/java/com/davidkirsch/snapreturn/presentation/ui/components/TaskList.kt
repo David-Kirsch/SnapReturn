@@ -37,7 +37,6 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.davidkirsch.snapreturn.domain.model.ReceiptItem
 import com.davidkirsch.snapreturn.domain.model.SubscriptionTier
-import com.davidkirsch.snapreturn.ui.theme.LightCanvas
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -219,15 +218,6 @@ fun ReceiptItem.toUiModel(
         hideReturnStatus = hideReturnStatus
     )
 }
-
-val TaskCardMetallicGradient = Brush.verticalGradient(
-    colors = listOf(
-        Color(0xFFFFFFFF), // Bright top edge specular reflection
-        Color(0xFFE5E8ED), // Light upper silver
-        Color(0xFFC4C9D3), // Mid-tone brushed aluminum
-        Color(0xFFB0B5C0)  // Darker base edge
-    )
-)
 
 data class TaskListItemData(
     val id: String,
