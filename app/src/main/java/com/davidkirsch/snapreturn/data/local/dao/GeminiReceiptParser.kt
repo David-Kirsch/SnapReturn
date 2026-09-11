@@ -26,9 +26,24 @@ class GeminiReceiptParser @Inject constructor(
         .build()
     private val functions = FirebaseFunctions.getInstance()
 
-    private fun bitmapToBase64(bitmap: Bitmap): String {
+    private fun bitmapToBase64(bitmap: Bitmap, maxDimension: Int = 1280): String {
+        val width = bitmap.width
+        val height = bitmap.height
+
+        val scaledBitmap = if (width > maxDimension || height > maxDimension) {
+            val ratio = width.toFloat() / height.toFloat()
+            val (targetW, targetH) = if (width > height) {
+                maxDimension to (maxDimension / ratio).toInt()
+            } else {
+                (maxDimension * ratio).toInt() to maxDimension
+            }
+            Bitmap.createScaledBitmap(bitmap, targetW, targetH, true)
+        } else {
+            bitmap
+        }
+
         val outputStream = ByteArrayOutputStream()
-        bitmap.compress(Bitmap.CompressFormat.JPEG, 80, outputStream)
+        scaledBitmap.compress(Bitmap.CompressFormat.JPEG, 75, outputStream)
         return Base64.getEncoder().encodeToString(outputStream.toByteArray())
     }
 
