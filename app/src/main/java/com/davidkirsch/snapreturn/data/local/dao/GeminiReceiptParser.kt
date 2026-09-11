@@ -2,6 +2,7 @@ package com.davidkirsch.snapreturn.data.local.dao
 
 import android.graphics.Bitmap
 import android.util.Log
+import com.davidkirsch.snapreturn.data.local.PreferenceManager
 import com.google.firebase.functions.FirebaseFunctions
 import com.davidkirsch.snapreturn.domain.model.Receipt
 import com.davidkirsch.snapreturn.domain.model.ReceiptItem
@@ -17,15 +18,32 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class GeminiReceiptParser @Inject constructor() {
+class GeminiReceiptParser @Inject constructor(
+    private val preferenceManager: PreferenceManager? = null
+) {
     private val moshi = Moshi.Builder()
         .add(KotlinJsonAdapterFactory())
         .build()
     private val functions = FirebaseFunctions.getInstance()
 
-    private fun bitmapToBase64(bitmap: Bitmap): String {
+    private fun bitmapToBase64(bitmap: Bitmap, maxDimension: Int = 1280): String {
+        val width = bitmap.width
+        val height = bitmap.height
+
+        val scaledBitmap = if (width > maxDimension || height > maxDimension) {
+            val ratio = width.toFloat() / height.toFloat()
+            val (targetW, targetH) = if (width > height) {
+                maxDimension to (maxDimension / ratio).toInt()
+            } else {
+                (maxDimension * ratio).toInt() to maxDimension
+            }
+            Bitmap.createScaledBitmap(bitmap, targetW, targetH, true)
+        } else {
+            bitmap
+        }
+
         val outputStream = ByteArrayOutputStream()
-        bitmap.compress(Bitmap.CompressFormat.JPEG, 80, outputStream)
+        scaledBitmap.compress(Bitmap.CompressFormat.JPEG, 75, outputStream)
         return Base64.getEncoder().encodeToString(outputStream.toByteArray())
     }
 
@@ -38,6 +56,7 @@ class GeminiReceiptParser @Inject constructor() {
         val barcode_value: String? = null,
         val barcode_format: String? = null,
         val payment_method: String? = null,
+        val currency: String? = null,
         val items: List<ParsedItem> = emptyList()
     )
 
@@ -98,7 +117,8 @@ class GeminiReceiptParser @Inject constructor() {
         val imageUrl: String,
         val price: Double? = null,
         val merchant: String,
-        val seller: String
+        val seller: String,
+        val description: String? = null
     )
 
     private fun extractJsonArrayFromResponse(response: String): String {
@@ -116,7 +136,9 @@ class GeminiReceiptParser @Inject constructor() {
             val data = hashMapOf(
                 "query" to query,
                 "merchant" to merchant,
-                "brand" to (brand ?: "")
+                "brand" to (brand ?: ""),
+                "location_code" to (preferenceManager?.userLocationCode ?: 2840),
+                "language_code" to (preferenceManager?.userLanguageCode ?: "en")
             )
             val result = functions.getHttpsCallable("searchProductsWithDataForSeo").call(data).await()
             val resultMap = result.data as? Map<*, *>
@@ -136,7 +158,9 @@ class GeminiReceiptParser @Inject constructor() {
             val data = hashMapOf(
                 "productId" to productId,
                 "itemName" to item.itemName,
-                "merchantName" to item.merchantName
+                "merchantName" to item.merchantName,
+                "location_code" to (preferenceManager?.userLocationCode ?: 2840),
+                "language_code" to (preferenceManager?.userLanguageCode ?: "en")
             )
             val result = functions.getHttpsCallable("enrichProductWithDataForSeo").call(data).await()
             val resultMap = result.data as? Map<*, *>
@@ -162,7 +186,11 @@ class GeminiReceiptParser @Inject constructor() {
     suspend fun parseReceiptImage(bitmaps: List<Bitmap>): Receipt {
         return try {
             val base64Images = bitmaps.map { bitmapToBase64(it) }
-            val data = hashMapOf("images" to base64Images)
+            val data = hashMapOf(
+                "images" to base64Images,
+                "country_iso" to (preferenceManager?.userCountryIso ?: "US"),
+                "location_code" to (preferenceManager?.userLocationCode ?: 2840)
+            )
 
             val result = functions
                 .getHttpsCallable("parseReceiptWithGemini")
@@ -308,10 +336,43 @@ class GeminiReceiptParser @Inject constructor() {
         }
     }
 
+    private fun normalizeCurrencyCode(rawCurrency: String?, merchantName: String?, userCountryIso: String?): String {
+        val raw = rawCurrency?.trim()?.uppercase()
+        if (!raw.isNullOrBlank()) {
+            when {
+                raw == "PHP" || raw == "₱" || raw == "P" || raw.contains("PESO") -> return "PHP"
+                raw == "USD" || raw == "$" -> return "USD"
+                raw == "EUR" || raw == "€" -> return "EUR"
+                raw == "GBP" || raw == "£" -> return "GBP"
+                raw == "CAD" || raw == "CA$" || raw == "C$" -> return "CAD"
+                raw == "AUD" || raw == "A$" || raw == "AU$" -> return "AUD"
+                raw == "JPY" || raw == "¥" -> return "JPY"
+                raw == "INR" || raw == "₹" -> return "INR"
+                raw == "MXN" || raw == "MX$" -> return "MXN"
+                raw == "BRL" || raw == "R$" -> return "BRL"
+                raw.length == 3 && raw.all { it.isLetter() } -> return raw
+            }
+        }
+
+        // Secondary inference: Check if merchant or store name mentions a specific country
+        val merchantUpper = merchantName?.uppercase().orEmpty()
+        when {
+            merchantUpper.contains("PHILIPPINES") || merchantUpper.contains("CEBU") || merchantUpper.contains("MANILA") || merchantUpper.contains("SAVEMORE") -> return "PHP"
+            merchantUpper.contains("CANADA") -> return "CAD"
+            merchantUpper.contains("UNITED KINGDOM") || merchantUpper.contains(" UK") -> return "GBP"
+            merchantUpper.contains("JAPAN") -> return "JPY"
+            merchantUpper.contains("AUSTRALIA") -> return "AUD"
+            merchantUpper.contains("GERMANY") || merchantUpper.contains("FRANCE") || merchantUpper.contains("SPAIN") || merchantUpper.contains("ITALY") -> return "EUR"
+        }
+
+        return com.davidkirsch.snapreturn.data.model.LocationCodeManager.getLocationForIso(userCountryIso).currencyCode
+    }
+
     private fun ParsedReceipt.toDomainModel(): Receipt {
+        val merchantNameValue = merchant.takeUnless { it.isNullOrBlank() } ?: "Unknown Merchant"
+        val detectedCurrency = normalizeCurrencyCode(currency, merchantNameValue, preferenceManager?.userCountryIso)
         val purchaseDate = parsePurchaseDateOrDefault(purchase_date)
         val isDateFound = purchase_date != null
-        val merchantNameValue = merchant.takeUnless { it.isNullOrBlank() } ?: "Unknown Merchant"
         val merchantDomain = com.davidkirsch.snapreturn.presentation.ui.utils.MerchantUtils.getMerchantDomain(merchantNameValue)
         val initialFaviconUrl = merchantDomain?.let { "https://www.google.com/s2/favicons?domain=$it&sz=128" }
 
@@ -413,6 +474,7 @@ class GeminiReceiptParser @Inject constructor() {
                 warrantyProviderName = if (matchingPlan != null) planName else item.brand ?: merchantNameValue,
                 coverageLayers = listOfNotNull(protectionLayer),
                 paymentMethod = payment_method,
+                currency = detectedCurrency,
                 createdAt = System.currentTimeMillis()
             )
         }
@@ -452,6 +514,7 @@ class GeminiReceiptParser @Inject constructor() {
                             warrantyExpiryDateString = if (item.warranty_months != null && item.warranty_months > 0) purchaseDate.plusMonths(item.warranty_months.toLong()).toString() else null,
                             warrantyType = item.warranty_type,
                             paymentMethod = payment_method,
+                            currency = detectedCurrency,
                             createdAt = System.currentTimeMillis()
                         )
                     }
@@ -464,6 +527,7 @@ class GeminiReceiptParser @Inject constructor() {
             isPurchaseDateFound = isDateFound,
             returnPolicy = finalReturnPolicy,
             paymentMethod = payment_method,
+            currency = detectedCurrency,
             merchantFaviconUrl = initialFaviconUrl,
             createdAt = System.currentTimeMillis()
         )

@@ -16,6 +16,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import com.davidkirsch.snapreturn.data.model.LocationCodeManager
+import com.davidkirsch.snapreturn.presentation.utils.CurrencyFormatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -101,6 +105,9 @@ fun SettingsScreen(
             onLoginSuccess()
         }
     }
+
+    val userLocationConfig by viewModel.userLocationConfig.collectAsState()
+    var showCountryPicker by remember { mutableStateOf(false) }
 
     val remindersEnabled by viewModel.remindersEnabled.collectAsState()
     val remindersDaysBefore by viewModel.remindersDaysBefore.collectAsState()
@@ -412,7 +419,24 @@ fun SettingsScreen(
             }
         }
 
-        // 4. Notification & Reminders Settings
+        // 4. Shopping Region & Language Settings
+        SettingsCard(title = "Shopping Region & Language") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showCountryPicker = true },
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Country / Region", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                    Text("${userLocationConfig.locationName} (${userLocationConfig.countryIsoCode}) • Currency: ${userLocationConfig.currencyCode} (${CurrencyFormatter.getCurrencySymbol(userLocationConfig.currencyCode)})", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text("Change", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+
+        // 5. Notification & Reminders Settings
         SettingsCard(title = "Reminders & Alerts") {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(
@@ -979,6 +1003,59 @@ fun SettingsScreen(
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     TimePicker(state = timePickerState)
+                }
+            }
+        )
+    }
+
+    if (showCountryPicker) {
+        AlertDialog(
+            shape = RoundedCornerShape(24.dp),
+            onDismissRequest = { showCountryPicker = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("Select Shopping Country", fontWeight = FontWeight.Bold) },
+            text = {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp)
+                ) {
+                    items(LocationCodeManager.supportedLocations) { item ->
+                        val isSelected = item.locationCode == userLocationConfig.locationCode
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    viewModel.updateLocationConfig(item)
+                                    showCountryPicker = false
+                                }
+                                .padding(vertical = 12.dp, horizontal = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text(
+                                    text = "${item.locationName} (${item.countryIsoCode})",
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "${item.locationName} (${item.countryIsoCode}) • Currency: ${item.currencyCode} (${CurrencyFormatter.getCurrencySymbol(item.currencyCode)})",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (isSelected) {
+                                Text("✓", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showCountryPicker = false }) {
+                    Text("Close")
                 }
             }
         )

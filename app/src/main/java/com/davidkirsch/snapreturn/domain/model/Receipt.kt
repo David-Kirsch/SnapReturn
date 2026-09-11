@@ -24,6 +24,7 @@ data class Receipt(
     val returnPolicy: String? = null,
     val merchantFaviconUrl: String? = null,
     val paymentMethod: String? = null,
+    val currency: String = "USD",
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 ) {

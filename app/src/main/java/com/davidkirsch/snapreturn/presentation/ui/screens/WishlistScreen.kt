@@ -27,6 +27,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import com.davidkirsch.snapreturn.presentation.utils.CurrencyFormatter
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
@@ -49,7 +50,6 @@ import com.davidkirsch.snapreturn.domain.model.WishlistPriceListing
 import com.davidkirsch.snapreturn.presentation.ui.components.PaywallBottomSheet
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.WishlistViewModel
 import com.davidkirsch.snapreturn.ui.theme.*
-import java.text.NumberFormat
 import java.util.*
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -62,6 +62,7 @@ fun WishlistScreen(
     val isAddingItem by viewModel.isAddingItem.collectAsState()
     val subscriptionTier by viewModel.subscriptionTier.collectAsState()
     val searchResults by viewModel.searchResults.collectAsState()
+    val userCurrencyCode by viewModel.userCurrencyCode.collectAsState()
     val context = LocalContext.current
     
     var showAddDialog by remember { mutableStateOf(false) }
@@ -69,6 +70,7 @@ fun WishlistScreen(
     var selectedItemId by remember { mutableStateOf<String?>(null) }
     var pendingItemName by remember { mutableStateOf("") }
     var pendingItemBrand by remember { mutableStateOf("") }
+    var selectedProductForDetail by remember { mutableStateOf<com.davidkirsch.snapreturn.data.local.dao.GeminiReceiptParser.ProductSearchResult?>(null) }
 
     val selectedItem = remember(selectedItemId, wishlist) {
         wishlist.find { it.id == selectedItemId }
@@ -247,12 +249,7 @@ fun WishlistScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable {
-                                            viewModel.addWishlistItemWithProduct(
-                                                name = pendingItemName.ifBlank { product.title },
-                                                brand = pendingItemBrand,
-                                                productId = product.productId,
-                                                imageUrl = product.imageUrl
-                                            )
+                                            selectedProductForDetail = product
                                         }
                                 ) {
                                     Column(
@@ -294,7 +291,7 @@ fun WishlistScreen(
                                         ) {
                                             if (product.price != null && product.price > 0) {
                                                 Text(
-                                                    text = "$" + String.format(Locale.US, "%.2f", product.price),
+                                                    text = CurrencyFormatter.format(product.price, userCurrencyCode),
                                                     fontSize = 14.sp,
                                                     fontWeight = FontWeight.ExtraBold,
                                                     color = MaterialTheme.colorScheme.primary
@@ -325,10 +322,31 @@ fun WishlistScreen(
         }
     }
 
+    selectedProductForDetail?.let { selectedProduct ->
+        com.davidkirsch.snapreturn.presentation.ui.components.ProductDetailDialog(
+            product = selectedProduct,
+            currencyCode = userCurrencyCode,
+            onConfirm = {
+                viewModel.addWishlistItemWithProduct(
+                    name = pendingItemName.ifBlank { selectedProduct.title },
+                    brand = pendingItemBrand,
+                    productId = selectedProduct.productId,
+                    imageUrl = selectedProduct.imageUrl
+                )
+                selectedProductForDetail = null
+                viewModel.clearSearchResults()
+            },
+            onCancel = {
+                selectedProductForDetail = null
+            }
+        )
+    }
+
     if (selectedItem != null) {
         WishlistDetailSheet(
             item = selectedItem,
             isPro = subscriptionTier == SubscriptionTier.PRO,
+            currencyCode = userCurrencyCode,
             onDismiss = { selectedItemId = null },
             onDelete = {
                 viewModel.deleteItem(selectedItem.id)
@@ -626,7 +644,8 @@ fun WishlistDetailSheet(
     onDismiss: () -> Unit,
     onDelete: () -> Unit,
     onResetMatch: () -> Unit = {},
-    onUpgradeClick: () -> Unit = {}
+    onUpgradeClick: () -> Unit = {},
+    currencyCode: String = "USD"
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -759,7 +778,7 @@ fun WishlistDetailSheet(
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         item.topPrices.forEach { listing ->
-                            ListingRow(listing)
+                            ListingRow(listing, currencyCode = currencyCode)
                         }
                     }
                 }
@@ -825,9 +844,11 @@ fun WishlistDetailSheet(
 }
 
 @Composable
-fun ListingRow(listing: WishlistPriceListing) {
+fun ListingRow(
+    listing: WishlistPriceListing,
+    currencyCode: String = "USD"
+) {
     val context = LocalContext.current
-    val currencyFormatter = remember { NumberFormat.getCurrencyInstance(Locale.US) }
 
     val primaryColor = MaterialTheme.colorScheme.primary.toArgb()
 
@@ -858,7 +879,7 @@ fun ListingRow(listing: WishlistPriceListing) {
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = currencyFormatter.format(listing.base_price),
+                    text = CurrencyFormatter.format(listing.base_price, currencyCode),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = Color(0xFF0D9488)

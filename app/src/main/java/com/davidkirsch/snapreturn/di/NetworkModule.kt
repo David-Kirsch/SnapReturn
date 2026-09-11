@@ -1,5 +1,6 @@
 package com.davidkirsch.snapreturn.di
 
+import com.davidkirsch.snapreturn.data.local.PreferenceManager
 import com.davidkirsch.snapreturn.data.local.dao.GeminiReceiptParser
 import dagger.Module
 import dagger.Provides
@@ -13,7 +14,8 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideGeminiReceiptParser(): GeminiReceiptParser {
-        return GeminiReceiptParser()
+    fun provideGeminiReceiptParser(preferenceManager: PreferenceManager): GeminiReceiptParser {
+        return GeminiReceiptParser(preferenceManager)
     }
 }
+

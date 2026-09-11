@@ -42,19 +42,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.SpanStyle
+import com.davidkirsch.snapreturn.presentation.utils.CurrencyFormatter
 import androidx.compose.foundation.Image
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -72,7 +70,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
-import java.util.Locale
 
 sealed interface PendingCalendarAction {
     data class SaveEdit(val task: ReceiptItem) : PendingCalendarAction
@@ -651,7 +648,13 @@ fun HomeScreen(
                                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
                                         modifier = Modifier.fillMaxWidth().height(46.dp)
                                     ) {
-                                        Text("View All Tracked Items in Tracking Tab", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                        Text(
+                                            "View All Tracked Items in Tracking Tab",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 13.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
                                     }
@@ -1026,10 +1029,17 @@ fun QuickActionsHomeRow(
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                 modifier = Modifier.weight(1f).height(48.dp)
             ) {
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("🛡️View Warranties", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    "🛡️View Warranties",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         } else {
             Button(
@@ -1039,6 +1049,7 @@ fun QuickActionsHomeRow(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = if (isSystemInDarkTheme()) Color.Black else Color.White
                 ),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                 modifier = Modifier.weight(1f).height(48.dp)
             ) {
                 Icon(
@@ -1046,8 +1057,14 @@ fun QuickActionsHomeRow(
                     contentDescription = null,
                     modifier = Modifier.size(18.dp)
                 )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Scan Receipt", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    "Scan Receipt",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
 
@@ -1056,11 +1073,18 @@ fun QuickActionsHomeRow(
             shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
             modifier = Modifier.weight(1f).height(48.dp)
         ) {
             Icon(Icons.Default.Storefront, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("Store Policies", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                "Store Policies",
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -1145,7 +1169,7 @@ fun FinancialSummaryHero(
                         }
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            "$" + String.format(Locale.US, "%.2f", pendingValue),
+                            CurrencyFormatter.format(pendingValue),
                             color = Color.White,
                             fontSize = 30.sp,
                             fontWeight = FontWeight.ExtraBold
@@ -1194,7 +1218,7 @@ fun FinancialSummaryHero(
                         }
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            "$" + String.format(Locale.US, "%.2f", recoveredValue),
+                            CurrencyFormatter.format(recoveredValue),
                             color = MintAccent,
                             fontSize = 30.sp,
                             fontWeight = FontWeight.ExtraBold
@@ -1318,9 +1342,9 @@ fun PriceProtectionRadarCard(
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = if (isProSubscriber) {
-                            "Monitoring $" + String.format(Locale.US, "%.2f", activeValue) + " across $activeCount ${if (activeCount == 1) "item" else "items"} for price drops & refund alerts."
+                            "Monitoring " + CurrencyFormatter.format(activeValue) + " across $activeCount ${if (activeCount == 1) "item" else "items"} for price drops & refund alerts."
                         } else {
-                            "Monitors $" + String.format(Locale.US, "%.2f", activeValue) + " in purchases for price drops during return windows. Upgrade to Pro to activate."
+                            "Monitors " + CurrencyFormatter.format(activeValue) + " in purchases for price drops during return windows. Upgrade to Pro to activate."
                         },
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1611,9 +1635,9 @@ fun SpotlightUrgentCard(
     val formatter = java.time.format.DateTimeFormatter.ofPattern("MMM dd, yyyy")
     val deadlineStr = task.returnDeadlineDate.format(formatter)
 
-    val imageUrlToLoad = remember(task.stockImageUrl, task.imageUri) {
+    val imageUrlToLoad = remember(task.stockImageUrl, task.merchantFaviconUrl) {
         if (!task.stockImageUrl.isNullOrBlank()) task.stockImageUrl
-        else if (!task.imageUri.isNullOrBlank()) task.imageUri
+        else if (!task.merchantFaviconUrl.isNullOrBlank()) task.merchantFaviconUrl
         else null
     }
 
@@ -1795,7 +1819,7 @@ fun SpotlightUrgentCard(
                     }
 
                     Text(
-                        text = "$" + String.format(Locale.US, "%.2f", task.totalPrice),
+                        text = CurrencyFormatter.format(task.totalPrice, task.currency),
                         fontSize = 18.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.onSurface
@@ -1825,6 +1849,7 @@ fun SpotlightUrgentCard(
                             contentColor = if (isLocked) MaterialTheme.colorScheme.onSurfaceVariant else if (isSystemInDarkTheme()) Color.Black else Color.White
                         ),
                         shape = RoundedCornerShape(12.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                         modifier = Modifier.weight(1f).height(42.dp)
                     ) {
                         Icon(
@@ -1836,7 +1861,9 @@ fun SpotlightUrgentCard(
                         Text(
                             text = primaryButtonText,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
@@ -1850,6 +1877,7 @@ fun SpotlightUrgentCard(
                             1.dp,
                             if (isLocked) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
                         ),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                         modifier = Modifier.weight(1f).height(42.dp)
                     ) {
                         Icon(
@@ -1858,7 +1886,13 @@ fun SpotlightUrgentCard(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Mark Returned", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text(
+                            "Mark Returned",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
@@ -1949,7 +1983,7 @@ fun AllReturnedSuccessCard(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "You've returned $returnedCount ${if (returnedCount == 1) "item" else "items"} and recovered $" + String.format(Locale.US, "%.2f", totalRecovered) + ".",
+                    text = "You've returned $returnedCount ${if (returnedCount == 1) "item" else "items"} and recovered ${CurrencyFormatter.format(totalRecovered)}.",
                     fontSize = 14.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
@@ -2022,7 +2056,7 @@ fun TrackingHeaderBanner(
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "$" + String.format(Locale.US, "%.2f", activeTasksTotalValue),
+                            text = CurrencyFormatter.format(activeTasksTotalValue),
                             fontSize = 28.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = Color.White

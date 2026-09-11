@@ -23,10 +23,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import com.davidkirsch.snapreturn.presentation.utils.CurrencyFormatter
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.davidkirsch.snapreturn.ui.theme.*
-import java.util.Locale
 
 /**
  * Sleek row of actions for common tasks.
@@ -129,7 +129,7 @@ fun FinancialImpactCard(
                     fontWeight = FontWeight.Medium
                 )
                 Text(
-                    text = "$" + String.format(Locale.US, "%.2f", activeValue),
+                    text = CurrencyFormatter.format(activeValue),
                     color = Color.White,
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Bold
@@ -149,7 +149,7 @@ fun FinancialImpactCard(
                     fontWeight = FontWeight.Medium
                 )
                 Text(
-                    text = "$" + String.format(Locale.US, "%.2f", recoveredValue),
+                    text = CurrencyFormatter.format(recoveredValue),
                     color = MintAccent,
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Bold

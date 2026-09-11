@@ -39,12 +39,12 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import com.davidkirsch.snapreturn.presentation.ui.utils.MerchantUtils
 import com.davidkirsch.snapreturn.presentation.utils.BarcodeManager
+import com.davidkirsch.snapreturn.presentation.utils.CurrencyFormatter
 import com.davidkirsch.snapreturn.presentation.utils.ShareHelper
 import com.davidkirsch.snapreturn.ui.theme.*
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
-import java.util.Locale
 
 @Composable
 fun TaskDetailViewCard(
@@ -242,7 +242,7 @@ fun TaskDetailViewCard(
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "$" + String.format(Locale.US, "%.2f", task.totalPrice),
+                                text = CurrencyFormatter.format(task.totalPrice, task.currency),
                                 fontSize = 24.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = MintAccent
@@ -266,6 +266,7 @@ fun TaskDetailViewCard(
         var editBrand by remember { mutableStateOf(task.brand ?: "") }
         var isSearching by remember { mutableStateOf(false) }
         var searchResults by remember { mutableStateOf<List<GeminiReceiptParser.ProductSearchResult>?>(null) }
+        var selectedProductForDetail by remember { mutableStateOf<GeminiReceiptParser.ProductSearchResult?>(null) }
 
         if (subscriptionTier == SubscriptionTier.PRO && !task.isCorrected) {
             Button(
@@ -554,13 +555,7 @@ fun TaskDetailViewCard(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clickable {
-                                                coroutineScope.launch {
-                                                    isSearching = true
-                                                    val itemIdLong = task.id.toLongOrNull() ?: 0L
-                                                    onCorrectAndEnrich(itemIdLong, product.productId, product.imageUrl, product.title, editBrand.takeIf { it.isNotBlank() })
-                                                    isSearching = false
-                                                    searchResults = null
-                                                }
+                                                selectedProductForDetail = product
                                             }
                                     ) {
                                         Column(
@@ -602,7 +597,7 @@ fun TaskDetailViewCard(
                                             ) {
                                                 if (product.price != null && product.price > 0) {
                                                     Text(
-                                                        text = "$" + String.format(Locale.US, "%.2f", product.price),
+                                                        text = CurrencyFormatter.format(product.price, task.currency),
                                                         fontSize = 14.sp,
                                                         fontWeight = FontWeight.ExtraBold,
                                                         color = MaterialTheme.colorScheme.primary
@@ -633,6 +628,33 @@ fun TaskDetailViewCard(
             }
         }
 
+        selectedProductForDetail?.let { selectedProduct ->
+            ProductDetailDialog(
+                product = selectedProduct,
+                currencyCode = task.currency,
+                isLoading = isSearching,
+                onConfirm = {
+                    coroutineScope.launch {
+                        isSearching = true
+                        val itemIdLong = task.id.toLongOrNull() ?: 0L
+                        onCorrectAndEnrich(
+                            itemIdLong,
+                            selectedProduct.productId,
+                            selectedProduct.imageUrl,
+                            selectedProduct.title,
+                            editBrand.takeIf { it.isNotBlank() }
+                        )
+                        isSearching = false
+                        selectedProductForDetail = null
+                        searchResults = null
+                    }
+                },
+                onCancel = {
+                    selectedProductForDetail = null
+                }
+            )
+        }
+
         // PRICE DROP BANNER (If Active)
         val isProTier = subscriptionTier == SubscriptionTier.PRO
         val activePriceDrop = if (isProTier) {
@@ -653,6 +675,7 @@ fun TaskDetailViewCard(
         if (activePriceDrop != null && isReturnWindowActive) {
             PriceDropBanner(
                 priceDropInfo = activePriceDrop,
+                currency = task.currency,
                 marketListings = task.marketListings,
                 onViewDeal = { url ->
                     if (url.isNotEmpty()) {
@@ -1085,6 +1108,7 @@ private fun DetailItem(label: String, value: String, modifier: Modifier = Modifi
 @Composable
 fun PriceDropBanner(
     priceDropInfo: PriceDropInfo,
+    currency: String = "USD",
     marketListings: List<PriceDropListing> = emptyList(),
     onViewDeal: (String) -> Unit,
     onResetMatch: (() -> Unit)? = null
@@ -1203,7 +1227,7 @@ fun PriceDropBanner(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = "$" + String.format(Locale.US, "%.2f", listing.price),
+                                        text = CurrencyFormatter.format(listing.price, currency),
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = Color(0xFF0D9488)

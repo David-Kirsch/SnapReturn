@@ -48,6 +48,9 @@ class SyncManager @Inject constructor(
                     // Refresh FCM Token whenever auth state becomes active
                     refreshFcmToken()
 
+                    // Sync user location and language to Firestore
+                    syncUserLocationAndLanguage()
+
                     var knownCloudIds: Set<String>? = null
 
                     // Collect the real-time flow from Firestore
@@ -169,6 +172,25 @@ class SyncManager @Inject constructor(
                 }
             } catch (e: Exception) {
                 Log.e("SyncManager", "Error fetching remote config from Firebase Storage", e)
+            }
+        }
+    }
+
+    /**
+     * Syncs user's current location and language preferences to Firestore user profile.
+     */
+    private fun syncUserLocationAndLanguage() {
+        syncScope.launch {
+            try {
+                firestoreRepository.updateUserLocationAndLanguage(
+                    locationCode = preferenceManager.userLocationCode,
+                    languageCode = preferenceManager.userLanguageCode,
+                    countryIso = preferenceManager.userCountryIso,
+                    locationName = preferenceManager.userLocationName
+                )
+                Log.d("SyncManager", "User location and language synced to Firestore.")
+            } catch (e: Exception) {
+                Log.e("SyncManager", "Failed to sync user location to Firestore", e)
             }
         }
     }

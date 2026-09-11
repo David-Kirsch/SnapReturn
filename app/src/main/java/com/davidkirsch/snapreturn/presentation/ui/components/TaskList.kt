@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import com.davidkirsch.snapreturn.presentation.ui.utils.MerchantUtils
+import com.davidkirsch.snapreturn.presentation.utils.CurrencyFormatter
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Brush
@@ -148,7 +149,7 @@ fun ReceiptItem.toUiModel(
         this.returnDeadlineDate.format(deadlineFormatter)
     }
 
-    val priceText = "$${String.format(java.util.Locale.US, "%.2f", this.totalPrice)}"
+    val priceText = CurrencyFormatter.format(this.totalPrice, this.currency)
 
     val categoryIcon = when (this.category.lowercase()) {
         "clothing" -> Icons.Default.Checkroom
