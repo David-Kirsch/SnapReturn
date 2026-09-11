@@ -50,7 +50,6 @@ import com.davidkirsch.snapreturn.domain.model.WishlistPriceListing
 import com.davidkirsch.snapreturn.presentation.ui.components.PaywallBottomSheet
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.WishlistViewModel
 import com.davidkirsch.snapreturn.ui.theme.*
-import java.text.NumberFormat
 import java.util.*
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -63,6 +62,7 @@ fun WishlistScreen(
     val isAddingItem by viewModel.isAddingItem.collectAsState()
     val subscriptionTier by viewModel.subscriptionTier.collectAsState()
     val searchResults by viewModel.searchResults.collectAsState()
+    val userCurrencyCode by viewModel.userCurrencyCode.collectAsState()
     val context = LocalContext.current
     
     var showAddDialog by remember { mutableStateOf(false) }
@@ -295,7 +295,7 @@ fun WishlistScreen(
                                         ) {
                                             if (product.price != null && product.price > 0) {
                                                 Text(
-                                                    text = CurrencyFormatter.format(product.price),
+                                                    text = CurrencyFormatter.format(product.price, userCurrencyCode),
                                                     fontSize = 14.sp,
                                                     fontWeight = FontWeight.ExtraBold,
                                                     color = MaterialTheme.colorScheme.primary
@@ -330,6 +330,7 @@ fun WishlistScreen(
         WishlistDetailSheet(
             item = selectedItem,
             isPro = subscriptionTier == SubscriptionTier.PRO,
+            currencyCode = userCurrencyCode,
             onDismiss = { selectedItemId = null },
             onDelete = {
                 viewModel.deleteItem(selectedItem.id)
@@ -627,7 +628,8 @@ fun WishlistDetailSheet(
     onDismiss: () -> Unit,
     onDelete: () -> Unit,
     onResetMatch: () -> Unit = {},
-    onUpgradeClick: () -> Unit = {}
+    onUpgradeClick: () -> Unit = {},
+    currencyCode: String = "USD"
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -760,7 +762,7 @@ fun WishlistDetailSheet(
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         item.topPrices.forEach { listing ->
-                            ListingRow(listing)
+                            ListingRow(listing, currencyCode = currencyCode)
                         }
                     }
                 }
@@ -826,9 +828,11 @@ fun WishlistDetailSheet(
 }
 
 @Composable
-fun ListingRow(listing: WishlistPriceListing) {
+fun ListingRow(
+    listing: WishlistPriceListing,
+    currencyCode: String = "USD"
+) {
     val context = LocalContext.current
-    val currencyFormatter = remember { NumberFormat.getCurrencyInstance(Locale.US) }
 
     val primaryColor = MaterialTheme.colorScheme.primary.toArgb()
 
@@ -859,7 +863,7 @@ fun ListingRow(listing: WishlistPriceListing) {
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = currencyFormatter.format(listing.base_price),
+                    text = CurrencyFormatter.format(listing.base_price, currencyCode),
                     fontSize = 15.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = Color(0xFF0D9488)

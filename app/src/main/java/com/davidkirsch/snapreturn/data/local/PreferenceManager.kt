@@ -298,13 +298,28 @@ class PreferenceManager @Inject constructor(
             .apply()
     }
 
+    val userCurrencyCode: String
+        get() = LocationCodeManager.getLocationByCode(userLocationCode).currencyCode
+
+    val userLocationConfig: CountryLocationConfig
+        get() {
+            val codeConfig = LocationCodeManager.getLocationByCode(userLocationCode)
+            return CountryLocationConfig(
+                locationCode = userLocationCode,
+                locationName = userLocationName,
+                countryIsoCode = userCountryIso,
+                languageCode = userLanguageCode,
+                currencyCode = codeConfig.currencyCode
+            )
+        }
+
     val userLocationConfigFlow: Flow<CountryLocationConfig> = callbackFlow {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == KEY_USER_LOCATION_CODE || key == KEY_USER_LANGUAGE_CODE || key == KEY_USER_COUNTRY_ISO || key == KEY_USER_LOCATION_NAME) {
-                trySend(CountryLocationConfig(userLocationCode, userLocationName, userCountryIso, userLanguageCode))
+                trySend(userLocationConfig)
             }
         }
         registerPreferenceListener(listener)
         awaitClose { unregisterPreferenceListener(listener) }
-    }.onStart { emit(CountryLocationConfig(userLocationCode, userLocationName, userCountryIso, userLanguageCode)) }
+    }.onStart { emit(userLocationConfig) }
 }

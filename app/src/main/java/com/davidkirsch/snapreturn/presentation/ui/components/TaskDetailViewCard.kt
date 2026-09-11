@@ -45,7 +45,6 @@ import com.davidkirsch.snapreturn.ui.theme.*
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
-import java.util.Locale
 
 @Composable
 fun TaskDetailViewCard(
@@ -654,6 +653,7 @@ fun TaskDetailViewCard(
         if (activePriceDrop != null && isReturnWindowActive) {
             PriceDropBanner(
                 priceDropInfo = activePriceDrop,
+                currency = task.currency,
                 marketListings = task.marketListings,
                 onViewDeal = { url ->
                     if (url.isNotEmpty()) {
@@ -1086,6 +1086,7 @@ private fun DetailItem(label: String, value: String, modifier: Modifier = Modifi
 @Composable
 fun PriceDropBanner(
     priceDropInfo: PriceDropInfo,
+    currency: String = "USD",
     marketListings: List<PriceDropListing> = emptyList(),
     onViewDeal: (String) -> Unit,
     onResetMatch: (() -> Unit)? = null
@@ -1204,7 +1205,7 @@ fun PriceDropBanner(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = CurrencyFormatter.format(listing.price),
+                                        text = CurrencyFormatter.format(listing.price, currency),
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = Color(0xFF0D9488)

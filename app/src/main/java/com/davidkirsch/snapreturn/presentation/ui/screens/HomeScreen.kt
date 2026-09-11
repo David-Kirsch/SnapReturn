@@ -70,7 +70,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
-import java.util.Locale
 
 sealed interface PendingCalendarAction {
     data class SaveEdit(val task: ReceiptItem) : PendingCalendarAction
@@ -1984,7 +1983,7 @@ fun AllReturnedSuccessCard(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "You've returned $returnedCount ${if (returnedCount == 1) "item" else "items"} and recovered $" + String.format(Locale.US, "%.2f", totalRecovered) + ".",
+                    text = "You've returned $returnedCount ${if (returnedCount == 1) "item" else "items"} and recovered ${CurrencyFormatter.format(totalRecovered)}.",
                     fontSize = 14.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center

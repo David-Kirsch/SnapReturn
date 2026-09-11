@@ -3,6 +3,7 @@ package com.davidkirsch.snapreturn.presentation.ui.viewmodel
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.davidkirsch.snapreturn.data.local.PreferenceManager
 import com.davidkirsch.snapreturn.data.local.dao.GeminiReceiptParser
 import com.davidkirsch.snapreturn.data.repository.WishlistRepository
 import com.davidkirsch.snapreturn.domain.model.WishlistItem
@@ -14,7 +15,8 @@ import javax.inject.Inject
 @HiltViewModel
 class WishlistViewModel @Inject constructor(
     private val repository: WishlistRepository,
-    val billingRepository: com.davidkirsch.snapreturn.data.repository.BillingRepository
+    val billingRepository: com.davidkirsch.snapreturn.data.repository.BillingRepository,
+    private val preferenceManager: PreferenceManager
 ) : ViewModel() {
 
     init {
@@ -22,6 +24,14 @@ class WishlistViewModel @Inject constructor(
     }
 
     val subscriptionTier = billingRepository.subscriptionTier
+
+    val userCurrencyCode: StateFlow<String> = preferenceManager.userLocationConfigFlow
+        .map { it.currencyCode }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = preferenceManager.userCurrencyCode
+        )
 
     private val _isAddingItem = MutableStateFlow(false)
     val isAddingItem: StateFlow<Boolean> = _isAddingItem.asStateFlow()
