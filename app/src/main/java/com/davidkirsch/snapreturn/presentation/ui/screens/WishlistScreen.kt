@@ -70,6 +70,7 @@ fun WishlistScreen(
     var selectedItemId by remember { mutableStateOf<String?>(null) }
     var pendingItemName by remember { mutableStateOf("") }
     var pendingItemBrand by remember { mutableStateOf("") }
+    var selectedProductForDetail by remember { mutableStateOf<com.davidkirsch.snapreturn.data.local.dao.GeminiReceiptParser.ProductSearchResult?>(null) }
 
     val selectedItem = remember(selectedItemId, wishlist) {
         wishlist.find { it.id == selectedItemId }
@@ -248,12 +249,7 @@ fun WishlistScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable {
-                                            viewModel.addWishlistItemWithProduct(
-                                                name = pendingItemName.ifBlank { product.title },
-                                                brand = pendingItemBrand,
-                                                productId = product.productId,
-                                                imageUrl = product.imageUrl
-                                            )
+                                            selectedProductForDetail = product
                                         }
                                 ) {
                                     Column(
@@ -324,6 +320,26 @@ fun WishlistScreen(
                 }
             }
         }
+    }
+
+    selectedProductForDetail?.let { selectedProduct ->
+        com.davidkirsch.snapreturn.presentation.ui.components.ProductDetailDialog(
+            product = selectedProduct,
+            currencyCode = userCurrencyCode,
+            onConfirm = {
+                viewModel.addWishlistItemWithProduct(
+                    name = pendingItemName.ifBlank { selectedProduct.title },
+                    brand = pendingItemBrand,
+                    productId = selectedProduct.productId,
+                    imageUrl = selectedProduct.imageUrl
+                )
+                selectedProductForDetail = null
+                viewModel.clearSearchResults()
+            },
+            onCancel = {
+                selectedProductForDetail = null
+            }
+        )
     }
 
     if (selectedItem != null) {

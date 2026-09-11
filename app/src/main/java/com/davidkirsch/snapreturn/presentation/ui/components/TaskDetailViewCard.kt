@@ -266,6 +266,7 @@ fun TaskDetailViewCard(
         var editBrand by remember { mutableStateOf(task.brand ?: "") }
         var isSearching by remember { mutableStateOf(false) }
         var searchResults by remember { mutableStateOf<List<GeminiReceiptParser.ProductSearchResult>?>(null) }
+        var selectedProductForDetail by remember { mutableStateOf<GeminiReceiptParser.ProductSearchResult?>(null) }
 
         if (subscriptionTier == SubscriptionTier.PRO && !task.isCorrected) {
             Button(
@@ -554,13 +555,7 @@ fun TaskDetailViewCard(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clickable {
-                                                coroutineScope.launch {
-                                                    isSearching = true
-                                                    val itemIdLong = task.id.toLongOrNull() ?: 0L
-                                                    onCorrectAndEnrich(itemIdLong, product.productId, product.imageUrl, product.title, editBrand.takeIf { it.isNotBlank() })
-                                                    isSearching = false
-                                                    searchResults = null
-                                                }
+                                                selectedProductForDetail = product
                                             }
                                     ) {
                                         Column(
@@ -631,6 +626,33 @@ fun TaskDetailViewCard(
                     }
                 }
             }
+        }
+
+        selectedProductForDetail?.let { selectedProduct ->
+            ProductDetailDialog(
+                product = selectedProduct,
+                currencyCode = task.currency,
+                isLoading = isSearching,
+                onConfirm = {
+                    coroutineScope.launch {
+                        isSearching = true
+                        val itemIdLong = task.id.toLongOrNull() ?: 0L
+                        onCorrectAndEnrich(
+                            itemIdLong,
+                            selectedProduct.productId,
+                            selectedProduct.imageUrl,
+                            selectedProduct.title,
+                            editBrand.takeIf { it.isNotBlank() }
+                        )
+                        isSearching = false
+                        selectedProductForDetail = null
+                        searchResults = null
+                    }
+                },
+                onCancel = {
+                    selectedProductForDetail = null
+                }
+            )
         }
 
         // PRICE DROP BANNER (If Active)

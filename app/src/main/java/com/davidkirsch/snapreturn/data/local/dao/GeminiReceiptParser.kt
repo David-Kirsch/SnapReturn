@@ -117,7 +117,8 @@ class GeminiReceiptParser @Inject constructor(
         val imageUrl: String,
         val price: Double? = null,
         val merchant: String,
-        val seller: String
+        val seller: String,
+        val description: String? = null
     )
 
     private fun extractJsonArrayFromResponse(response: String): String {
