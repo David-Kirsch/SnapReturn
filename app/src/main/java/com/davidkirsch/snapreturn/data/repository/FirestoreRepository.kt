@@ -79,4 +79,15 @@ interface FirestoreRepository {
      * Fetches a specific receipt by ID and explicit userId.
      */
     suspend fun getReceiptById(userId: String, receiptId: String): Receipt?
+
+    /**
+     * Updates the user's location, language, and country code settings in their root document.
+     * Path: users/{userId}
+     */
+    suspend fun updateUserLocationAndLanguage(
+        locationCode: Int,
+        languageCode: String,
+        countryIso: String,
+        locationName: String
+    )
 }

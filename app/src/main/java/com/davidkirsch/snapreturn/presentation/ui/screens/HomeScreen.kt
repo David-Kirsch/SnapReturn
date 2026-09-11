@@ -1611,9 +1611,9 @@ fun SpotlightUrgentCard(
     val formatter = java.time.format.DateTimeFormatter.ofPattern("MMM dd, yyyy")
     val deadlineStr = task.returnDeadlineDate.format(formatter)
 
-    val imageUrlToLoad = remember(task.stockImageUrl, task.imageUri) {
+    val imageUrlToLoad = remember(task.stockImageUrl, task.merchantFaviconUrl) {
         if (!task.stockImageUrl.isNullOrBlank()) task.stockImageUrl
-        else if (!task.imageUri.isNullOrBlank()) task.imageUri
+        else if (!task.merchantFaviconUrl.isNullOrBlank()) task.merchantFaviconUrl
         else null
     }
 

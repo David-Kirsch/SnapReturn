@@ -193,4 +193,28 @@ class FirestoreRepositoryImpl @Inject constructor(
             null
         }
     }
+
+    override suspend fun updateUserLocationAndLanguage(
+        locationCode: Int,
+        languageCode: String,
+        countryIso: String,
+        locationName: String
+    ) {
+        val uid = userId ?: return
+        val userDocRef = firestore.collection("users").document(uid)
+
+        val updates = mapOf(
+            "locationCode" to locationCode,
+            "languageCode" to languageCode,
+            "countryIso" to countryIso,
+            "locationName" to locationName,
+            "locationLastUpdated" to com.google.firebase.Timestamp.now()
+        )
+
+        try {
+            userDocRef.update(updates).await()
+        } catch (_: Exception) {
+            userDocRef.set(updates, com.google.firebase.firestore.SetOptions.merge()).await()
+        }
+    }
 }

@@ -12,6 +12,8 @@ import android.net.Uri
 import androidx.core.net.toUri
 import com.google.firebase.auth.UserProfileChangeRequest
 import kotlinx.coroutines.tasks.await
+import com.davidkirsch.snapreturn.data.model.CountryLocationConfig
+import com.davidkirsch.snapreturn.data.repository.FirestoreRepository
 import com.davidkirsch.snapreturn.presentation.auth.GoogleAuthManager
 import com.davidkirsch.snapreturn.presentation.utils.DeadlineReminderWorker
 import com.google.firebase.auth.FirebaseUser
@@ -42,6 +44,7 @@ class SettingsViewModel @Inject constructor(
     private val billingRepository: BillingRepository,
     private val syncCloudReceiptsUseCase: SyncCloudReceiptsUseCase,
     private val storageRepository: StorageRepository,
+    private val firestoreRepository: FirestoreRepository,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
@@ -142,6 +145,34 @@ class SettingsViewModel @Inject constructor(
 
     val profilePhotoUri: StateFlow<String?> = preferenceManager.profilePhotoUriFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preferenceManager.profilePhotoUri)
+
+    val userLocationConfig: StateFlow<CountryLocationConfig> = preferenceManager.userLocationConfigFlow
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            CountryLocationConfig(
+                preferenceManager.userLocationCode,
+                preferenceManager.userLocationName,
+                preferenceManager.userCountryIso,
+                preferenceManager.userLanguageCode
+            )
+        )
+
+    fun updateLocationConfig(config: CountryLocationConfig) {
+        preferenceManager.setLocationConfig(config)
+        viewModelScope.launch {
+            try {
+                firestoreRepository.updateUserLocationAndLanguage(
+                    locationCode = config.locationCode,
+                    languageCode = config.languageCode,
+                    countryIso = config.countryIsoCode,
+                    locationName = config.locationName
+                )
+            } catch (e: Exception) {
+                android.util.Log.e("SettingsViewModel", "Failed to sync location config to Firestore", e)
+            }
+        }
+    }
 
     fun setProfilePhotoUri(uriString: String?) {
         preferenceManager.profilePhotoUri = uriString

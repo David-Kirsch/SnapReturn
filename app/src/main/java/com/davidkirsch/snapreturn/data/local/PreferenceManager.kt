@@ -2,6 +2,8 @@ package com.davidkirsch.snapreturn.data.local
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.davidkirsch.snapreturn.data.model.CountryLocationConfig
+import com.davidkirsch.snapreturn.data.model.LocationCodeManager
 import com.davidkirsch.snapreturn.domain.model.SubscriptionTier
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -49,6 +51,10 @@ class PreferenceManager @Inject constructor(
         const val KEY_PROFILE_PHOTO_URI = "profile_photo_uri"
         const val KEY_MAX_ACTIVE_ITEMS_SUBSCRIBED = "max_active_items_subscribed"
         const val KEY_MAX_ACTIVE_ITEMS_FREE = "max_active_items_free"
+        const val KEY_USER_LOCATION_CODE = "user_location_code"
+        const val KEY_USER_LANGUAGE_CODE = "user_language_code"
+        const val KEY_USER_COUNTRY_ISO = "user_country_iso"
+        const val KEY_USER_LOCATION_NAME = "user_location_name"
     }
 
     val profilePhotoUriFlow: Flow<String?> = callbackFlow {
@@ -246,4 +252,59 @@ class PreferenceManager @Inject constructor(
             .remove(KEY_SUBSCRIPTION_LAST_SYNC_TIME)
             .apply()
     }
+
+    var userLocationCode: Int
+        get() {
+            val savedCode = sharedPreferences.getInt(KEY_USER_LOCATION_CODE, 0)
+            if (savedCode != 0) return savedCode
+            val defaultConfig = LocationCodeManager.getLocationForIso(LocationCodeManager.getDefaultCountryIso())
+            return defaultConfig.locationCode
+        }
+        set(value) = sharedPreferences.edit().putInt(KEY_USER_LOCATION_CODE, value).apply()
+
+    var userLanguageCode: String
+        get() {
+            val saved = sharedPreferences.getString(KEY_USER_LANGUAGE_CODE, null)
+            if (!saved.isNullOrBlank()) return saved
+            val defaultConfig = LocationCodeManager.getLocationForIso(LocationCodeManager.getDefaultCountryIso())
+            return defaultConfig.languageCode
+        }
+        set(value) = sharedPreferences.edit().putString(KEY_USER_LANGUAGE_CODE, value).apply()
+
+    var userCountryIso: String
+        get() {
+            val saved = sharedPreferences.getString(KEY_USER_COUNTRY_ISO, null)
+            if (!saved.isNullOrBlank()) return saved
+            val defaultConfig = LocationCodeManager.getLocationForIso(LocationCodeManager.getDefaultCountryIso())
+            return defaultConfig.countryIsoCode
+        }
+        set(value) = sharedPreferences.edit().putString(KEY_USER_COUNTRY_ISO, value).apply()
+
+    var userLocationName: String
+        get() {
+            val saved = sharedPreferences.getString(KEY_USER_LOCATION_NAME, null)
+            if (!saved.isNullOrBlank()) return saved
+            val defaultConfig = LocationCodeManager.getLocationForIso(LocationCodeManager.getDefaultCountryIso())
+            return defaultConfig.locationName
+        }
+        set(value) = sharedPreferences.edit().putString(KEY_USER_LOCATION_NAME, value).apply()
+
+    fun setLocationConfig(config: CountryLocationConfig) {
+        sharedPreferences.edit()
+            .putInt(KEY_USER_LOCATION_CODE, config.locationCode)
+            .putString(KEY_USER_LANGUAGE_CODE, config.languageCode)
+            .putString(KEY_USER_COUNTRY_ISO, config.countryIsoCode)
+            .putString(KEY_USER_LOCATION_NAME, config.locationName)
+            .apply()
+    }
+
+    val userLocationConfigFlow: Flow<CountryLocationConfig> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == KEY_USER_LOCATION_CODE || key == KEY_USER_LANGUAGE_CODE || key == KEY_USER_COUNTRY_ISO || key == KEY_USER_LOCATION_NAME) {
+                trySend(CountryLocationConfig(userLocationCode, userLocationName, userCountryIso, userLanguageCode))
+            }
+        }
+        registerPreferenceListener(listener)
+        awaitClose { unregisterPreferenceListener(listener) }
+    }.onStart { emit(CountryLocationConfig(userLocationCode, userLocationName, userCountryIso, userLanguageCode)) }
 }

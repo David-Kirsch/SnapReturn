@@ -2,6 +2,7 @@ package com.davidkirsch.snapreturn.data.local.dao
 
 import android.graphics.Bitmap
 import android.util.Log
+import com.davidkirsch.snapreturn.data.local.PreferenceManager
 import com.google.firebase.functions.FirebaseFunctions
 import com.davidkirsch.snapreturn.domain.model.Receipt
 import com.davidkirsch.snapreturn.domain.model.ReceiptItem
@@ -17,7 +18,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class GeminiReceiptParser @Inject constructor() {
+class GeminiReceiptParser @Inject constructor(
+    private val preferenceManager: PreferenceManager? = null
+) {
     private val moshi = Moshi.Builder()
         .add(KotlinJsonAdapterFactory())
         .build()
@@ -116,7 +119,9 @@ class GeminiReceiptParser @Inject constructor() {
             val data = hashMapOf(
                 "query" to query,
                 "merchant" to merchant,
-                "brand" to (brand ?: "")
+                "brand" to (brand ?: ""),
+                "location_code" to (preferenceManager?.userLocationCode ?: 2840),
+                "language_code" to (preferenceManager?.userLanguageCode ?: "en")
             )
             val result = functions.getHttpsCallable("searchProductsWithDataForSeo").call(data).await()
             val resultMap = result.data as? Map<*, *>
@@ -136,7 +141,9 @@ class GeminiReceiptParser @Inject constructor() {
             val data = hashMapOf(
                 "productId" to productId,
                 "itemName" to item.itemName,
-                "merchantName" to item.merchantName
+                "merchantName" to item.merchantName,
+                "location_code" to (preferenceManager?.userLocationCode ?: 2840),
+                "language_code" to (preferenceManager?.userLanguageCode ?: "en")
             )
             val result = functions.getHttpsCallable("enrichProductWithDataForSeo").call(data).await()
             val resultMap = result.data as? Map<*, *>
