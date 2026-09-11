@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.platform.LocalContext
+import com.davidkirsch.snapreturn.presentation.utils.CurrencyFormatter
 import androidx.compose.foundation.Image
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -1169,7 +1170,7 @@ fun FinancialSummaryHero(
                         }
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            "$" + String.format(Locale.US, "%.2f", pendingValue),
+                            CurrencyFormatter.format(pendingValue),
                             color = Color.White,
                             fontSize = 30.sp,
                             fontWeight = FontWeight.ExtraBold
@@ -1218,7 +1219,7 @@ fun FinancialSummaryHero(
                         }
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            "$" + String.format(Locale.US, "%.2f", recoveredValue),
+                            CurrencyFormatter.format(recoveredValue),
                             color = MintAccent,
                             fontSize = 30.sp,
                             fontWeight = FontWeight.ExtraBold
@@ -1342,9 +1343,9 @@ fun PriceProtectionRadarCard(
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = if (isProSubscriber) {
-                            "Monitoring $" + String.format(Locale.US, "%.2f", activeValue) + " across $activeCount ${if (activeCount == 1) "item" else "items"} for price drops & refund alerts."
+                            "Monitoring " + CurrencyFormatter.format(activeValue) + " across $activeCount ${if (activeCount == 1) "item" else "items"} for price drops & refund alerts."
                         } else {
-                            "Monitors $" + String.format(Locale.US, "%.2f", activeValue) + " in purchases for price drops during return windows. Upgrade to Pro to activate."
+                            "Monitors " + CurrencyFormatter.format(activeValue) + " in purchases for price drops during return windows. Upgrade to Pro to activate."
                         },
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1819,7 +1820,7 @@ fun SpotlightUrgentCard(
                     }
 
                     Text(
-                        text = "$" + String.format(Locale.US, "%.2f", task.totalPrice),
+                        text = CurrencyFormatter.format(task.totalPrice, task.currency),
                         fontSize = 18.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.onSurface
@@ -2056,7 +2057,7 @@ fun TrackingHeaderBanner(
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "$" + String.format(Locale.US, "%.2f", activeTasksTotalValue),
+                            text = CurrencyFormatter.format(activeTasksTotalValue),
                             fontSize = 28.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = Color.White

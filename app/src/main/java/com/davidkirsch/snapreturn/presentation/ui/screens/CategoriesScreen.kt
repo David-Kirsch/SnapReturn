@@ -21,6 +21,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
+import com.davidkirsch.snapreturn.presentation.utils.CurrencyFormatter
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -378,11 +379,7 @@ private fun ReceiptItem.toUiModel(
         else -> "Return within $daysUntil Days"
     }
 
-    val formattedPrice = if (this.totalPrice > 0.0) {
-        "$${String.format(java.util.Locale.US, "%.2f", this.totalPrice)}"
-    } else {
-        "$0.00"
-    }
+    val formattedPrice = CurrencyFormatter.format(this.totalPrice, this.currency)
 
     val categoryIcon = when (this.category.lowercase()) {
         "clothing" -> Icons.Default.Checkroom

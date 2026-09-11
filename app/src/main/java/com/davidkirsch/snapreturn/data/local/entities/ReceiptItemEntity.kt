@@ -81,6 +81,8 @@ data class ReceiptItemEntity(
     val productId: String? = null,
     @ColumnInfo(defaultValue = "'[]'")
     val blacklistedProductIds: List<String> = emptyList(),
+    @ColumnInfo(defaultValue = "'USD'")
+    val currency: String = "USD",
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )

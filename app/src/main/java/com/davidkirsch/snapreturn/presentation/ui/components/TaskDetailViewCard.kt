@@ -39,6 +39,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import com.davidkirsch.snapreturn.presentation.ui.utils.MerchantUtils
 import com.davidkirsch.snapreturn.presentation.utils.BarcodeManager
+import com.davidkirsch.snapreturn.presentation.utils.CurrencyFormatter
 import com.davidkirsch.snapreturn.presentation.utils.ShareHelper
 import com.davidkirsch.snapreturn.ui.theme.*
 import java.time.LocalDate
@@ -242,7 +243,7 @@ fun TaskDetailViewCard(
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "$" + String.format(Locale.US, "%.2f", task.totalPrice),
+                                text = CurrencyFormatter.format(task.totalPrice, task.currency),
                                 fontSize = 24.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = MintAccent
@@ -602,7 +603,7 @@ fun TaskDetailViewCard(
                                             ) {
                                                 if (product.price != null && product.price > 0) {
                                                     Text(
-                                                        text = "$" + String.format(Locale.US, "%.2f", product.price),
+                                                        text = CurrencyFormatter.format(product.price, task.currency),
                                                         fontSize = 14.sp,
                                                         fontWeight = FontWeight.ExtraBold,
                                                         color = MaterialTheme.colorScheme.primary
@@ -1203,7 +1204,7 @@ fun PriceDropBanner(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = "$" + String.format(Locale.US, "%.2f", listing.price),
+                                        text = CurrencyFormatter.format(listing.price),
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = Color(0xFF0D9488)

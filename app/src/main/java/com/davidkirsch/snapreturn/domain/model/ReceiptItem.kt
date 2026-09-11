@@ -107,6 +107,7 @@ data class ReceiptItem(
     val marketListings: List<PriceDropListing> = emptyList(),
     val productId: String? = null,
     val blacklistedProductIds: List<String> = emptyList(),
+    val currency: String = "USD",
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 ) {

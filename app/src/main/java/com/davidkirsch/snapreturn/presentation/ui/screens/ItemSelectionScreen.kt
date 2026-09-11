@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import com.davidkirsch.snapreturn.presentation.utils.CurrencyFormatter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -534,7 +535,7 @@ private fun ItemSelectionRow(
                         Spacer(modifier = Modifier.width(8.dp))
 
                         Text(
-                            text = "$" + String.format(Locale.US, "%.2f", item.totalPrice),
+                            text = CurrencyFormatter.format(item.totalPrice, item.currency),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = MaterialTheme.colorScheme.primary

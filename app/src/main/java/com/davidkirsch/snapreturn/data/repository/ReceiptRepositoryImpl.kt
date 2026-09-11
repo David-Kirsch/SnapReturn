@@ -534,6 +534,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             returnPolicy = this.returnPolicy,
             merchantFaviconUrl = this.merchantFaviconUrl,
             paymentMethod = this.paymentMethod,
+            currency = this.currency,
             createdAt = this.createdAt,
             updatedAt = this.updatedAt
         )
@@ -554,6 +555,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             returnPolicy = this.returnPolicy,
             merchantFaviconUrl = this.merchantFaviconUrl,
             paymentMethod = this.paymentMethod,
+            currency = this.currency,
             createdAt = this.createdAt,
             updatedAt = this.updatedAt
         )
@@ -609,6 +611,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             marketListings = this.marketListings ?: emptyList(),
             productId = this.productId,
             blacklistedProductIds = this.blacklistedProductIds,
+            currency = this.currency,
             createdAt = this.createdAt,
             updatedAt = this.updatedAt
         )
@@ -672,6 +675,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             marketListings = this.marketListings ?: emptyList(),
             productId = this.productId,
             blacklistedProductIds = this.blacklistedProductIds,
+            currency = this.currency,
             createdAt = this.createdAt,
             updatedAt = this.updatedAt
         )

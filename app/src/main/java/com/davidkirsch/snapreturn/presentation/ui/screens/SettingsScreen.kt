@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import com.davidkirsch.snapreturn.data.model.LocationCodeManager
+import com.davidkirsch.snapreturn.presentation.utils.CurrencyFormatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -429,7 +430,7 @@ fun SettingsScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Country / Region", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                    Text("${userLocationConfig.locationName} (${userLocationConfig.countryIsoCode}) • Language: ${userLocationConfig.languageCode}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${userLocationConfig.locationName} (${userLocationConfig.countryIsoCode}) • Currency: ${userLocationConfig.currencyCode} (${CurrencyFormatter.getCurrencySymbol(userLocationConfig.currencyCode)})", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Text("Change", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             }
@@ -1039,7 +1040,7 @@ fun SettingsScreen(
                                     color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "${item.locationName} (${item.countryIsoCode}) • Language: ${item.languageCode}",
+                                    text = "${item.locationName} (${item.countryIsoCode}) • Currency: ${item.currencyCode} (${CurrencyFormatter.getCurrencySymbol(item.currencyCode)})",
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

@@ -1,5 +1,6 @@
 package com.davidkirsch.snapreturn.data.local.entities
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -22,6 +23,8 @@ data class ReceiptEntity(
     val returnPolicy: String? = null,
     val merchantFaviconUrl: String? = null,
     val paymentMethod: String? = null,
+    @ColumnInfo(defaultValue = "'USD'")
+    val currency: String = "USD",
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )

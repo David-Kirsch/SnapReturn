@@ -27,6 +27,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import com.davidkirsch.snapreturn.presentation.utils.CurrencyFormatter
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
@@ -294,7 +295,7 @@ fun WishlistScreen(
                                         ) {
                                             if (product.price != null && product.price > 0) {
                                                 Text(
-                                                    text = "$" + String.format(Locale.US, "%.2f", product.price),
+                                                    text = CurrencyFormatter.format(product.price),
                                                     fontSize = 14.sp,
                                                     fontWeight = FontWeight.ExtraBold,
                                                     color = MaterialTheme.colorScheme.primary

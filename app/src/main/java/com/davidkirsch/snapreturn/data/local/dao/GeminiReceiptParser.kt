@@ -41,6 +41,7 @@ class GeminiReceiptParser @Inject constructor(
         val barcode_value: String? = null,
         val barcode_format: String? = null,
         val payment_method: String? = null,
+        val currency: String? = null,
         val items: List<ParsedItem> = emptyList()
     )
 
@@ -169,7 +170,11 @@ class GeminiReceiptParser @Inject constructor(
     suspend fun parseReceiptImage(bitmaps: List<Bitmap>): Receipt {
         return try {
             val base64Images = bitmaps.map { bitmapToBase64(it) }
-            val data = hashMapOf("images" to base64Images)
+            val data = hashMapOf(
+                "images" to base64Images,
+                "country_iso" to (preferenceManager?.userCountryIso ?: "US"),
+                "location_code" to (preferenceManager?.userLocationCode ?: 2840)
+            )
 
             val result = functions
                 .getHttpsCallable("parseReceiptWithGemini")
@@ -315,10 +320,43 @@ class GeminiReceiptParser @Inject constructor(
         }
     }
 
+    private fun normalizeCurrencyCode(rawCurrency: String?, merchantName: String?, userCountryIso: String?): String {
+        val raw = rawCurrency?.trim()?.uppercase()
+        if (!raw.isNullOrBlank()) {
+            when {
+                raw == "PHP" || raw == "₱" || raw == "P" || raw.contains("PESO") -> return "PHP"
+                raw == "USD" || raw == "$" -> return "USD"
+                raw == "EUR" || raw == "€" -> return "EUR"
+                raw == "GBP" || raw == "£" -> return "GBP"
+                raw == "CAD" || raw == "CA$" || raw == "C$" -> return "CAD"
+                raw == "AUD" || raw == "A$" || raw == "AU$" -> return "AUD"
+                raw == "JPY" || raw == "¥" -> return "JPY"
+                raw == "INR" || raw == "₹" -> return "INR"
+                raw == "MXN" || raw == "MX$" -> return "MXN"
+                raw == "BRL" || raw == "R$" -> return "BRL"
+                raw.length == 3 && raw.all { it.isLetter() } -> return raw
+            }
+        }
+
+        // Secondary inference: Check if merchant or store name mentions a specific country
+        val merchantUpper = merchantName?.uppercase().orEmpty()
+        when {
+            merchantUpper.contains("PHILIPPINES") || merchantUpper.contains("CEBU") || merchantUpper.contains("MANILA") || merchantUpper.contains("SAVEMORE") -> return "PHP"
+            merchantUpper.contains("CANADA") -> return "CAD"
+            merchantUpper.contains("UNITED KINGDOM") || merchantUpper.contains(" UK") -> return "GBP"
+            merchantUpper.contains("JAPAN") -> return "JPY"
+            merchantUpper.contains("AUSTRALIA") -> return "AUD"
+            merchantUpper.contains("GERMANY") || merchantUpper.contains("FRANCE") || merchantUpper.contains("SPAIN") || merchantUpper.contains("ITALY") -> return "EUR"
+        }
+
+        return com.davidkirsch.snapreturn.data.model.LocationCodeManager.getLocationForIso(userCountryIso).currencyCode
+    }
+
     private fun ParsedReceipt.toDomainModel(): Receipt {
+        val merchantNameValue = merchant.takeUnless { it.isNullOrBlank() } ?: "Unknown Merchant"
+        val detectedCurrency = normalizeCurrencyCode(currency, merchantNameValue, preferenceManager?.userCountryIso)
         val purchaseDate = parsePurchaseDateOrDefault(purchase_date)
         val isDateFound = purchase_date != null
-        val merchantNameValue = merchant.takeUnless { it.isNullOrBlank() } ?: "Unknown Merchant"
         val merchantDomain = com.davidkirsch.snapreturn.presentation.ui.utils.MerchantUtils.getMerchantDomain(merchantNameValue)
         val initialFaviconUrl = merchantDomain?.let { "https://www.google.com/s2/favicons?domain=$it&sz=128" }
 
@@ -420,6 +458,7 @@ class GeminiReceiptParser @Inject constructor(
                 warrantyProviderName = if (matchingPlan != null) planName else item.brand ?: merchantNameValue,
                 coverageLayers = listOfNotNull(protectionLayer),
                 paymentMethod = payment_method,
+                currency = detectedCurrency,
                 createdAt = System.currentTimeMillis()
             )
         }
@@ -459,6 +498,7 @@ class GeminiReceiptParser @Inject constructor(
                             warrantyExpiryDateString = if (item.warranty_months != null && item.warranty_months > 0) purchaseDate.plusMonths(item.warranty_months.toLong()).toString() else null,
                             warrantyType = item.warranty_type,
                             paymentMethod = payment_method,
+                            currency = detectedCurrency,
                             createdAt = System.currentTimeMillis()
                         )
                     }
@@ -471,6 +511,7 @@ class GeminiReceiptParser @Inject constructor(
             isPurchaseDateFound = isDateFound,
             returnPolicy = finalReturnPolicy,
             paymentMethod = payment_method,
+            currency = detectedCurrency,
             merchantFaviconUrl = initialFaviconUrl,
             createdAt = System.currentTimeMillis()
         )
