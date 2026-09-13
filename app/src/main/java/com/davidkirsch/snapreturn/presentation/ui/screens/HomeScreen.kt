@@ -591,6 +591,13 @@ fun HomeScreen(
                                     },
                                     onStorePoliciesClick = { navigateToStorePolicies(null) }
                                 )
+                                Spacer(modifier = Modifier.height(16.dp))
+                                    PriceProtectionRadarCard(
+                                        activeValue = activeTasks.sumOf { it.totalPrice },
+                                        activeCount = activeTasks.size,
+                                        isProSubscriber = subscriptionTier == com.davidkirsch.snapreturn.domain.model.SubscriptionTier.PRO,
+                                        onUpgradeClick = { showLimitPaywall = true }
+                                    )
                             }
 
                             // 4. Main State Section
@@ -661,15 +668,6 @@ fun HomeScreen(
                                 }
                             } else {
                                 // CASE 2: Scanned items exist, and ALL return windows are safe!
-                                item {
-                                    PriceProtectionRadarCard(
-                                        activeValue = activeTasks.sumOf { it.totalPrice },
-                                        activeCount = activeTasks.size,
-                                        isProSubscriber = subscriptionTier == com.davidkirsch.snapreturn.domain.model.SubscriptionTier.PRO,
-                                        onUpgradeClick = { showLimitPaywall = true }
-                                    )
-                                }
-
                                 item {
                                     RetailerPolicyQuickLookupCard(
                                         onExploreStorePolicies = { storeQuery ->

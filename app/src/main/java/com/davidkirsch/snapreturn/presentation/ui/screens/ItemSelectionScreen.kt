@@ -27,6 +27,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.davidkirsch.snapreturn.domain.model.Receipt
@@ -314,7 +315,108 @@ fun ItemSelectionScreen(
                 }
             }
 
-            // 2. EXTRACTED ITEMS SECTION
+            // 2. EXTRACTED ITEMS SECTION HEADER WITH SELECT ALL / DESELECT ALL
+            item {
+                val isAllSelected = itemsState.isNotEmpty() && selectedIndices.size == itemsState.size
+                val isPartiallySelected = selectedIndices.isNotEmpty() && !isAllSelected
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "EXTRACTED ITEMS (${itemsState.size})",
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontSize = 11.sp,
+                        letterSpacing = 0.8.sp
+                    )
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (isPartiallySelected) {
+                            TextButton(
+                                onClick = { selectedIndices = itemsState.indices.toSet() },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                modifier = Modifier.height(32.dp)
+                            ) {
+                                Text(
+                                    text = "Select All",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
+                                modifier = Modifier.clickable { selectedIndices = emptySet() }
+                            ) {
+                                Text(
+                                    text = "Deselect All",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                        } else {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                                border = BorderStroke(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                                ),
+                                modifier = Modifier.clickable {
+                                    selectedIndices = if (isAllSelected) {
+                                        emptySet()
+                                    } else {
+                                        itemsState.indices.toSet()
+                                    }
+                                }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Checkbox(
+                                        checked = isAllSelected,
+                                        onCheckedChange = { checked ->
+                                            selectedIndices = if (checked) {
+                                                itemsState.indices.toSet()
+                                            } else {
+                                                emptySet()
+                                            }
+                                        },
+                                        colors = CheckboxDefaults.colors(
+                                            checkedColor = MaterialTheme.colorScheme.primary,
+                                            uncheckedColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                        ),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+
+                                    Text(
+                                        text = if (isAllSelected) "Deselect All" else "Select All",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. EXTRACTED ITEMS SECTION
             itemsIndexed(itemsState) { index, item ->
                 ItemSelectionRow(
                     item = item,
@@ -899,4 +1001,38 @@ fun CustomWarrantyDialog(
             }
         }
     )
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun ItemSelectionScreenPreview() {
+    SnapReturnTheme {
+        ItemSelectionScreen(
+            receipt = Receipt(
+                merchantName = "Best Buy",
+                purchaseDateString = LocalDate.now().toString(),
+                isPurchaseDateFound = true,
+                items = listOf(
+                    ReceiptItem(
+                        itemName = "Wireless Headphones",
+                        totalPrice = 199.99,
+                        currency = "USD",
+                        returnPolicyDays = 15,
+                        purchaseDateString = LocalDate.now().toString(),
+                        returnDeadlineDateString = LocalDate.now().plusDays(15).toString()
+                    ),
+                    ReceiptItem(
+                        itemName = "USB-C Charging Cable",
+                        totalPrice = 19.99,
+                        currency = "USD",
+                        returnPolicyDays = 30,
+                        purchaseDateString = LocalDate.now().toString(),
+                        returnDeadlineDateString = LocalDate.now().plusDays(30).toString()
+                    )
+                )
+            ),
+            onConfirm = { _, _, _ -> },
+            onCancel = {}
+        )
+    }
 }
