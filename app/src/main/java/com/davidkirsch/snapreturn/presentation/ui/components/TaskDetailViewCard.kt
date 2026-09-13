@@ -766,30 +766,59 @@ fun TaskDetailViewCard(
             if (isTempTrackingActive) {
                 val remainingMs = (task.priceTrackingUntil ?: 0L) - System.currentTimeMillis()
                 val remainingHours = ((remainingMs + (1000 * 60 * 60 - 1)) / (1000 * 60 * 60)).coerceAtLeast(0)
+                val lowestMarketPrice = task.marketListings.map { it.price }.filter { it > 0 }.minOrNull() ?: task.lastAlertedPrice
+                val userPaidLowest = lowestMarketPrice != null && lowestMarketPrice >= task.unitPrice
+
                 Surface(
                     color = PrimaryEmerald.copy(alpha = 0.1f),
                     shape = RoundedCornerShape(16.dp),
                     border = BorderStroke(1.dp, PrimaryEmerald.copy(alpha = 0.3f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("🎉", fontSize = 22.sp)
-                        Column {
-                            Text(
-                                text = "1-Day Price Drop Tracking Active",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "Automated price drop monitoring active for this item ($remainingHours hrs remaining).",
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text("🎉", fontSize = 22.sp)
+                            Column {
+                                Text(
+                                    text = "1-Day Price Drop Tracking Active",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "Automated price drop monitoring active for this item ($remainingHours hrs remaining).",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        if (userPaidLowest && lowestMarketPrice != null) {
+                            Surface(
+                                color = PrimaryEmerald.copy(alpha = 0.15f),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text("🏷️", fontSize = 14.sp)
+                                    Text(
+                                        text = "You paid the lowest price! Current market price is higher (${CurrencyFormatter.format(lowestMarketPrice, task.currency)}).",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = PrimaryEmerald
+                                    )
+                                }
+                            }
                         }
                     }
                 }
