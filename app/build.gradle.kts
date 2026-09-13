@@ -21,8 +21,8 @@ android {
         applicationId = "com.davidkirsch.snapreturn"
         minSdk = 26
         targetSdk = 36
-        versionCode = 44
-        versionName = "1.0.44"
+        versionCode = 45
+        versionName = "1.0.45"
 
         testInstrumentationRunner = "com.davidkirsch.snapreturn.HiltTestRunner"
         vectorDrawables {
@@ -203,6 +203,9 @@ dependencies {
     implementation("androidx.credentials:credentials:1.3.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
+
+    // Google Mobile Ads (AdMob)
+    implementation("com.google.android.gms:play-services-ads:23.6.0")
 
     // Google Play Billing
     implementation(libs.billing.ktx)

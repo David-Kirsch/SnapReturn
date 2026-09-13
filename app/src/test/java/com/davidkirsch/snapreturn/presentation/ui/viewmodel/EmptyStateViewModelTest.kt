@@ -41,6 +41,7 @@ class EmptyStateViewModelTest {
     private val analyticsManager = mockk<AnalyticsManager>(relaxed = true)
     private val barcodeManager = mockk<BarcodeManager>()
     private val preferenceManager = mockk<com.davidkirsch.snapreturn.data.local.PreferenceManager>(relaxed = true)
+    private val rewardedAdManager = mockk<com.davidkirsch.snapreturn.presentation.utils.RewardedAdManager>(relaxed = true)
 
     private lateinit var viewModel: EmptyStateViewModel
 
@@ -77,7 +78,8 @@ class EmptyStateViewModelTest {
         billingRepository,
         analyticsManager,
         barcodeManager,
-        preferenceManager
+        preferenceManager,
+        rewardedAdManager
     )
 
     @After
@@ -267,5 +269,20 @@ class EmptyStateViewModelTest {
         assertTrue(success)
         coVerify(exactly = 1) { calendarSync.upsertReturnDeadlineEvent(match { it.id == "3" }) }
         coVerify(exactly = 1) { updateReceiptItemUseCase.execute(match { it.calendarEventId == 888L }) }
+    }
+
+    @Test
+    fun `unlockTemporaryPriceTrackingForLatestItem calls preferenceManager unlock`() = runTest {
+        viewModel = createViewModel()
+        viewModel.unlockTemporaryPriceTrackingForLatestItem("Headphones", 2)
+
+        verify(exactly = 1) {
+            preferenceManager.unlockTemporaryPriceTracking(
+                itemId = any(),
+                itemName = "Headphones",
+                receiptId = any(),
+                durationDays = 2
+            )
+        }
     }
 }

@@ -56,6 +56,9 @@ fun TaskDetailViewCard(
     onViewWarranty: (ReceiptItem) -> Unit = {},
 //    onResetMatch: (ReceiptItem) -> Unit = {},
     barcodeManager: BarcodeManager,
+    onSaveTask: (ReceiptItem) -> Unit = {},
+    rewardedAdManager: com.davidkirsch.snapreturn.presentation.utils.RewardedAdManager? = null,
+    onUpgradeClick: () -> Unit = {},
     onSearchProducts: suspend (query: String, merchant: String, brand: String?) -> List<GeminiReceiptParser.ProductSearchResult> = { _, _, _ -> emptyList() },
     onCorrectAndEnrich: suspend (itemId: Long, productId: String, stockImageUrl: String?, productTitle: String?, productBrand: String?) -> Result<ReceiptItem> = { _, _, _, _, _ -> Result.failure(Exception("Not implemented")) }
 ) {
@@ -267,6 +270,7 @@ fun TaskDetailViewCard(
         var isSearching by remember { mutableStateOf(false) }
         var searchResults by remember { mutableStateOf<List<GeminiReceiptParser.ProductSearchResult>?>(null) }
         var selectedProductForDetail by remember { mutableStateOf<GeminiReceiptParser.ProductSearchResult?>(null) }
+        var pendingUnlockPriceTrackingAfterMatch by remember { mutableStateOf(false) }
 
         if (subscriptionTier == SubscriptionTier.PRO && !task.isCorrected) {
             Button(
@@ -431,6 +435,84 @@ fun TaskDetailViewCard(
                                 } else {
                                     Text("Search Products", fontWeight = FontWeight.Bold)
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Searching Product Candidates Loading Dialog Overlay
+        if (isSearching && searchResults == null && selectedProductForDetail == null) {
+            Dialog(
+                onDismissRequest = { },
+                properties = DialogProperties(
+                    dismissOnBackPress = false,
+                    dismissOnClickOutside = false,
+                    usePlatformDefaultWidth = false
+                )
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth(0.88f)
+                        .wrapContentHeight(),
+                    shape = RoundedCornerShape(28.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 8.dp,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                            modifier = Modifier.size(64.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(
+                                    color = MaterialTheme.colorScheme.primary,
+                                    strokeWidth = 4.dp,
+                                    modifier = Modifier.size(40.dp)
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = "Searching Product Candidates...",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center
+                        )
+
+                        Text(
+                            text = "Finding matching products on Google Shopping for '${task.itemName}'...",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            lineHeight = 18.sp
+                        )
+
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text("🔎", fontSize = 12.sp)
+                                Text(
+                                    text = "Google Shopping Search",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
                             }
                         }
                     }
@@ -637,13 +719,30 @@ fun TaskDetailViewCard(
                     coroutineScope.launch {
                         isSearching = true
                         val itemIdLong = task.id.toLongOrNull() ?: 0L
-                        onCorrectAndEnrich(
+                        val enrichResult = onCorrectAndEnrich(
                             itemIdLong,
                             selectedProduct.productId,
                             selectedProduct.imageUrl,
                             selectedProduct.title,
-                            editBrand.takeIf { it.isNotBlank() }
+                            editBrand.takeIf { it.isNotBlank() } ?: task.brand
                         )
+
+                        var currentTask = enrichResult.getOrNull() ?: task.copy(
+                            productId = selectedProduct.productId,
+                            stockImageUrl = selectedProduct.imageUrl ?: task.stockImageUrl,
+                            isCorrected = true
+                        )
+
+                        if (pendingUnlockPriceTrackingAfterMatch) {
+                            val expiryMs = System.currentTimeMillis() + (1 * 24 * 60 * 60 * 1000L)
+                            currentTask = currentTask.copy(
+                                priceTrackingActive = true,
+                                priceTrackingUntil = expiryMs
+                            )
+                            onSaveTask(currentTask)
+                            pendingUnlockPriceTrackingAfterMatch = false
+                        }
+
                         isSearching = false
                         selectedProductForDetail = null
                         searchResults = null
@@ -655,9 +754,138 @@ fun TaskDetailViewCard(
             )
         }
 
-        // PRICE DROP BANNER (If Active)
+        // PRICE DROP BANNER & CTA
         val isProTier = subscriptionTier == SubscriptionTier.PRO
-        val activePriceDrop = if (isProTier) {
+        val isTempTrackingActive = task.priceTrackingActive && task.priceTrackingUntil != null && task.priceTrackingUntil > System.currentTimeMillis()
+        val isPriceTrackingActive = isProTier || isTempTrackingActive
+        val isReturnWindowActive = !task.isReturned && !today.isAfter(task.returnDeadlineDate)
+
+        var showDetailRewardedAdDialog by remember { mutableStateOf(false) }
+
+        if (!isProTier) {
+            if (isTempTrackingActive) {
+                val remainingMs = (task.priceTrackingUntil ?: 0L) - System.currentTimeMillis()
+                val remainingHours = ((remainingMs + (1000 * 60 * 60 - 1)) / (1000 * 60 * 60)).coerceAtLeast(0)
+                val lowestMarketPrice = task.marketListings.map { it.price }.filter { it > 0 }.minOrNull() ?: task.lastAlertedPrice
+                val userPaidLowest = lowestMarketPrice != null && lowestMarketPrice >= task.unitPrice
+
+                Surface(
+                    color = PrimaryEmerald.copy(alpha = 0.1f),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, PrimaryEmerald.copy(alpha = 0.3f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text("🎉", fontSize = 22.sp)
+                            Column {
+                                Text(
+                                    text = "1-Day Price Drop Tracking Active",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "Automated price drop monitoring active for this item ($remainingHours hrs remaining).",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        if (userPaidLowest && lowestMarketPrice != null) {
+                            Surface(
+                                color = PrimaryEmerald.copy(alpha = 0.15f),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text("🏷️", fontSize = 14.sp)
+                                    Text(
+                                        text = "You paid the lowest price! Current market price is higher (${CurrencyFormatter.format(lowestMarketPrice, task.currency)}).",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = PrimaryEmerald
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                Card(
+                    onClick = { showDetailRewardedAdDialog = true },
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, Color(0xFFF59E0B).copy(alpha = 0.3f)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Surface(
+                                modifier = Modifier.size(40.dp),
+                                shape = CircleShape,
+                                color = Color(0xFFF59E0B).copy(alpha = 0.12f)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text("📉", fontSize = 20.sp)
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Enable Price Drop Alerts for 1 Day",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "Watch a short video ad to track automated price drops for '${task.itemName}' for 1 day.",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        Button(
+                            onClick = { showDetailRewardedAdDialog = true },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(44.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = if (isSystemInDarkTheme()) Color.Black else Color.White
+                            )
+                        ) {
+                            Text(
+                                text = "Watch Video to Track Prices (24h) 🎬",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        val activePriceDrop = if (isPriceTrackingActive) {
             priceDropInfo ?: if (task.lastAlertedPrice != null && task.lastAlertedPrice < task.unitPrice) {
                 PriceDropInfo(
                     receiptId = task.receiptId,
@@ -670,24 +898,66 @@ fun TaskDetailViewCard(
             } else null
         } else null
 
-        val isReturnWindowActive = !task.isReturned && !today.isAfter(task.returnDeadlineDate)
+        if (isReturnWindowActive) {
+            if (activePriceDrop != null) {
+                PriceDropBanner(
+                    priceDropInfo = activePriceDrop,
+                    currency = task.currency,
+                    marketListings = task.marketListings,
+                    onViewDeal = { url ->
+                        if (url.isNotEmpty()) {
+                            try {
+                                val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                                context.startActivity(intent)
+                            } catch (e: Exception) {
+                                android.util.Log.e("TaskDetailView", "Failed to open deal URL", e)
+                            }
+                        }
+                    }
+                )
+            }
+        }
 
-        if (activePriceDrop != null && isReturnWindowActive) {
-            PriceDropBanner(
-                priceDropInfo = activePriceDrop,
-                currency = task.currency,
-                marketListings = task.marketListings,
-                onViewDeal = { url ->
-                    if (url.isNotEmpty()) {
-                        try {
-                            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
-                            context.startActivity(intent)
-                        } catch (e: Exception) {
-                            android.util.Log.e("TaskDetailView", "Failed to open deal URL", e)
+        if (showDetailRewardedAdDialog) {
+            RewardedAdDialog(
+                itemName = task.itemName,
+                rewardedAdManager = rewardedAdManager,
+                onDismiss = { showDetailRewardedAdDialog = false },
+                onRewardEarned = {
+                    showDetailRewardedAdDialog = false
+                    if (!task.productId.isNullOrBlank()) {
+                        val expiryMs = System.currentTimeMillis() + (1 * 24 * 60 * 60 * 1000L)
+                        val updatedTask = task.copy(
+                            priceTrackingActive = true,
+                            priceTrackingUntil = expiryMs
+                        )
+                        onSaveTask(updatedTask)
+                    } else {
+                        // Product ID is missing: search products so user can select the exact match first
+                        pendingUnlockPriceTrackingAfterMatch = true
+                        isSearching = true
+                        coroutineScope.launch {
+                            val results = onSearchProducts(task.itemName, task.merchantName, task.brand)
+                            isSearching = false
+                            if (results.isNotEmpty()) {
+                                searchResults = results
+                            } else {
+                                // Fallback if no candidate search results found
+                                val expiryMs = System.currentTimeMillis() + (1 * 24 * 60 * 60 * 1000L)
+                                val updatedTask = task.copy(
+                                    priceTrackingActive = true,
+                                    priceTrackingUntil = expiryMs
+                                )
+                                onSaveTask(updatedTask)
+                                pendingUnlockPriceTrackingAfterMatch = false
+                            }
                         }
                     }
                 },
-//                onResetMatch = { onResetMatch(task) }
+                onUpgradeClick = {
+                    showDetailRewardedAdDialog = false
+                    onUpgradeClick()
+                }
             )
         }
 

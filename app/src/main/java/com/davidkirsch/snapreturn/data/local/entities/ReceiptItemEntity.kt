@@ -71,6 +71,7 @@ data class ReceiptItemEntity(
     val merchantFaviconUrl: String? = null,
     @ColumnInfo(defaultValue = "1")
     val priceTrackingActive: Boolean = true,
+    val priceTrackingUntil: Long? = null,
     @ColumnInfo(defaultValue = "''")
     val stockImageUrl: String = "",
     val lastAlertedPrice: Double? = null,

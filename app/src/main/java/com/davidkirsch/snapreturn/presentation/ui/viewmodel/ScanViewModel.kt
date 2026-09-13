@@ -47,7 +47,9 @@ class ScanViewModel @Inject constructor(
     private val receiptParser: GeminiReceiptParser,
     private val firestoreRepository: FirestoreRepository,
     private val storageRepository: StorageRepository,
-    private val analyticsManager: AnalyticsManager
+    private val analyticsManager: AnalyticsManager,
+    val preferenceManager: com.davidkirsch.snapreturn.data.local.PreferenceManager,
+    val rewardedAdManager: com.davidkirsch.snapreturn.presentation.utils.RewardedAdManager
 ) : ViewModel() {
 
     private val _scanState = MutableStateFlow<ScanState>(ScanState.Idle)
@@ -213,10 +215,30 @@ class ScanViewModel @Inject constructor(
                 if (result.isSuccess) {
                     val saved = result.getOrNull()!!
                     
+                    val firstItem = saved.items.firstOrNull()
+                    if (firstItem != null) {
+                        preferenceManager.temporaryPriceTrackingItemName = firstItem.itemName
+                        preferenceManager.temporaryPriceTrackingItemId = firstItem.id
+                        preferenceManager.temporaryPriceTrackingReceiptId = saved.id
+                    }
+
                     // Also sync to Cloud Firestore
                     viewModelScope.launch {
                         try {
                             firestoreRepository.saveReceipt(saved)
+                            val maxTempExpiry = saved.items.mapNotNull { it.priceTrackingUntil }.maxOrNull()
+                            if (maxTempExpiry != null) {
+                                firestoreRepository.updateUserTemporaryPriceTracking(maxTempExpiry)
+                            }
+
+                            // Trigger instant price drop check on initial save ONLY for PRO users or items with active temporary tracking
+                            val isProUser = preferenceManager.subscriptionTier == com.davidkirsch.snapreturn.domain.model.SubscriptionTier.PRO
+                            saved.items.forEach { item ->
+                                val hasTempTracking = item.priceTrackingActive && item.priceTrackingUntil != null && item.priceTrackingUntil > System.currentTimeMillis()
+                                if (isProUser || hasTempTracking) {
+                                    receiptParser.checkSingleProductPrice(saved.id, item.id)
+                                }
+                            }
                         } catch (e: Exception) {
                             android.util.Log.e("ScanViewModel", "Failed to sync to cloud: ${e.message}")
                         }

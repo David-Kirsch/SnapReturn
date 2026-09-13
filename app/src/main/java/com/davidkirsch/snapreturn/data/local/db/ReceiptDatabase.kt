@@ -23,7 +23,7 @@ import com.davidkirsch.snapreturn.data.local.entities.ReceiptItemEntity
  */
 @Database(
     entities = [ReceiptEntity::class, ReceiptItemEntity::class],
-    version = 17,
+    version = 18,
     exportSchema = true,
     // Add autoMigrations here whenever you increment the version.
     autoMigrations = [
@@ -34,7 +34,8 @@ import com.davidkirsch.snapreturn.data.local.entities.ReceiptItemEntity
         AutoMigration(from = 13, to = 14),
         AutoMigration(from = 14, to = 15),
         AutoMigration(from = 15, to = 16),
-        AutoMigration(from = 16, to = 17)
+        AutoMigration(from = 16, to = 17),
+        AutoMigration(from = 17, to = 18)
     ]
 )
 @androidx.room.TypeConverters(RoomConverters::class)

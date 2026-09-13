@@ -488,6 +488,13 @@ fun HomeScreen(
 //                                    viewModel.resetItemMatch(it)
 //                                },
                                 barcodeManager = viewModel.barcodeManager,
+                                onSaveTask = { updatedTask ->
+                                    if (viewModel.saveTaskEdits(updatedTask)) {
+                                        pendingAction = PendingCalendarAction.SaveEdit(updatedTask)
+                                    }
+                                },
+                                rewardedAdManager = viewModel.rewardedAdManager,
+                                onUpgradeClick = { showLimitPaywall = true },
                                 onSearchProducts = { query, merchant, brand ->
                                     viewModel.searchProducts(query, merchant, brand)
                                 },
@@ -591,6 +598,13 @@ fun HomeScreen(
                                     },
                                     onStorePoliciesClick = { navigateToStorePolicies(null) }
                                 )
+                                Spacer(modifier = Modifier.height(16.dp))
+                                PriceProtectionRadarCard(
+                                    activeValue = activeTasks.sumOf { it.totalPrice },
+                                    activeCount = activeTasks.size,
+                                    isProSubscriber = subscriptionTier == com.davidkirsch.snapreturn.domain.model.SubscriptionTier.PRO,
+                                    onUpgradeClick = { showLimitPaywall = true }
+                                )
                             }
 
                             // 4. Main State Section
@@ -661,15 +675,6 @@ fun HomeScreen(
                                 }
                             } else {
                                 // CASE 2: Scanned items exist, and ALL return windows are safe!
-                                item {
-                                    PriceProtectionRadarCard(
-                                        activeValue = activeTasks.sumOf { it.totalPrice },
-                                        activeCount = activeTasks.size,
-                                        isProSubscriber = subscriptionTier == com.davidkirsch.snapreturn.domain.model.SubscriptionTier.PRO,
-                                        onUpgradeClick = { showLimitPaywall = true }
-                                    )
-                                }
-
                                 item {
                                     RetailerPolicyQuickLookupCard(
                                         onExploreStorePolicies = { storeQuery ->
@@ -1293,10 +1298,18 @@ fun PriceProtectionRadarCard(
     onUpgradeClick: () -> Unit = {}
 ) {
     Card(
-        onClick = { if (!isProSubscriber) onUpgradeClick() },
+        onClick = {
+            if (!isProSubscriber) {
+                onUpgradeClick()
+            }
+        },
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, if (isProSubscriber) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f) else Color(0xFFF59E0B).copy(alpha = 0.3f)),
+        border = BorderStroke(
+            1.dp,
+            if (isProSubscriber) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
+            else Color(0xFFF59E0B).copy(alpha = 0.3f)
+        ),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = modifier.fillMaxWidth()
     ) {
@@ -1314,24 +1327,34 @@ fun PriceProtectionRadarCard(
                     color = if (isProSubscriber) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color(0xFFF59E0B).copy(alpha = 0.12f)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Text(if (isProSubscriber) "📉" else "⚡", fontSize = 22.sp)
+                        Text(
+                            text = if (isProSubscriber) "📉" else "⚡",
+                            fontSize = 22.sp
+                        )
                     }
                 }
 
                 Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         Text(
                             text = "Price Drop Protection",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                         Surface(
                             color = if (isProSubscriber) PrimaryEmerald.copy(alpha = 0.15f) else Color(0xFFF59E0B).copy(alpha = 0.15f),
                             shape = RoundedCornerShape(6.dp)
                         ) {
                             Text(
-                                text = if (isProSubscriber) "ACTIVE" else "PRO FEATURE",
+                                text = if (isProSubscriber) "PRO ACTIVE" else "PRO FEATURE",
+                                maxLines = 1,
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = if (isProSubscriber) PrimaryEmerald else Color(0xFFD97706),
@@ -1350,33 +1373,6 @@ fun PriceProtectionRadarCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         lineHeight = 16.sp
                     )
-                }
-            }
-
-            if (!isProSubscriber) {
-                Surface(
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth().clickable { onUpgradeClick() }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "Unlock Price Drop Radar",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(14.dp)
-                        )
-                    }
                 }
             }
         }

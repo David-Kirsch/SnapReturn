@@ -47,7 +47,7 @@ class FirestoreRepositoryImpl @Inject constructor(
     override suspend fun getReceiptsForUser(userId: String): List<Receipt> {
         val snapshot = firestore.collection("users").document(userId).collection("receipts").get().await()
         return snapshot.documents.mapNotNull { doc ->
-            doc.toObject(Receipt::class.java)?.copy(id = doc.id)
+            doc.toReceiptSafe()
         }
     }
 
@@ -62,7 +62,7 @@ class FirestoreRepositoryImpl @Inject constructor(
 
                 if (snapshot != null) {
                     val receipts = snapshot.documents.mapNotNull { doc ->
-                        doc.toObject(Receipt::class.java)?.copy(id = doc.id)
+                        doc.toReceiptSafe()
                     }
                     trySend(receipts)
                 }
@@ -187,10 +187,173 @@ class FirestoreRepositoryImpl @Inject constructor(
     override suspend fun getReceiptById(userId: String, receiptId: String): Receipt? {
         return try {
             val snapshot = firestore.collection("users").document(userId).collection("receipts").document(receiptId).get().await()
-            snapshot.toObject(Receipt::class.java)?.copy(id = snapshot.id)
+            snapshot.toReceiptSafe()
         } catch (e: Exception) {
             android.util.Log.e("FirestoreRepo", "Error fetching receipt $receiptId for user $userId", e)
             null
+        }
+    }
+
+    private fun com.google.firebase.firestore.DocumentSnapshot.toReceiptSafe(): Receipt? {
+        return try {
+            this.toObject(Receipt::class.java)?.copy(id = this.id)
+        } catch (e: Exception) {
+            android.util.Log.w("FirestoreRepo", "Standard deserialization failed for receipt $id, falling back to resilient manual parsing: ${e.message}")
+            try {
+                val data = this.data ?: return null
+                val merchantName = data["merchantName"] as? String ?: ""
+                val merchantAddress = data["merchantAddress"] as? String
+                val purchaseDateString = data["purchaseDateString"] as? String ?: java.time.LocalDate.now().toString()
+                val totalAmount = (data["totalAmount"] as? Number)?.toDouble() ?: 0.0
+                val imageUri = data["imageUri"] as? String
+                val barcodeValue = data["barcodeValue"] as? String
+                val barcodeFormat = data["barcodeFormat"] as? String
+                val rawOcrText = data["rawOcrText"] as? String
+                val isPurchaseDateFound = data["isPurchaseDateFound"] as? Boolean ?: true
+                val returnPolicy = data["returnPolicy"] as? String
+                val merchantFaviconUrl = data["merchantFaviconUrl"] as? String
+                val paymentMethod = data["paymentMethod"] as? String
+                val currency = data["currency"] as? String ?: "USD"
+                val createdAt = (data["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
+                val updatedAt = (data["updatedAt"] as? Number)?.toLong() ?: System.currentTimeMillis()
+
+                val rawItems = data["items"] as? List<*> ?: emptyList<Any>()
+                val parsedItems = rawItems.mapNotNull { itemObj ->
+                    (itemObj as? Map<*, *>)?.let { itemMap ->
+                        val id = itemMap["id"]?.toString() ?: ""
+                        val receiptId = itemMap["receiptId"]?.toString() ?: this.id
+                        val itemName = itemMap["itemName"]?.toString() ?: itemMap["name"]?.toString() ?: ""
+                        val description = itemMap["description"]?.toString()
+                        val quantity = (itemMap["quantity"] as? Number)?.toInt() ?: 1
+                        val unitPrice = (itemMap["unitPrice"] as? Number)?.toDouble() ?: (itemMap["price"] as? Number)?.toDouble() ?: 0.0
+                        val totalPrice = (itemMap["totalPrice"] as? Number)?.toDouble() ?: unitPrice
+                        val returnDeadlineDateString = itemMap["returnDeadlineDateString"]?.toString() ?: java.time.LocalDate.now().toString()
+                        val returnPolicyDays = (itemMap["returnPolicyDays"] as? Number)?.toInt() ?: 30
+                        val category = itemMap["category"]?.toString() ?: "Other"
+                        val originalCategory = itemMap["originalCategory"]?.toString()
+                        val notes = itemMap["notes"]?.toString()
+                        val imageUriItem = itemMap["imageUri"]?.toString()
+                        val barcodeValueItem = itemMap["barcodeValue"]?.toString()
+                        val barcodeFormatItem = itemMap["barcodeFormat"]?.toString()
+                        val confidence = itemMap["confidence"]?.toString()
+                        val isDeadlineManuallyEdited = itemMap["isDeadlineManuallyEdited"] as? Boolean ?: false
+                        val merchantNameItem = itemMap["merchantName"]?.toString() ?: merchantName
+                        val brand = itemMap["brand"]?.toString()
+                        val purchaseDateStringItem = itemMap["purchaseDateString"]?.toString() ?: purchaseDateString
+                        val calendarEventId = (itemMap["calendarEventId"] as? Number)?.toLong()
+                        val isReturned = itemMap["isReturned"] as? Boolean ?: false
+                        val returnedAt = (itemMap["returnedAt"] as? Number)?.toLong()
+                        val factualReturnDate = itemMap["factualReturnDate"] as? Boolean ?: false
+                        val isCorrected = itemMap["isCorrected"] as? Boolean ?: false
+                        val hasWarranty = itemMap["hasWarranty"] as? Boolean ?: false
+                        val warrantyMonths = (itemMap["warrantyMonths"] as? Number)?.toInt() ?: 0
+                        val warrantyExpiryDateString = itemMap["warrantyExpiryDateString"]?.toString()
+                        val warrantyType = itemMap["warrantyType"]?.toString()
+                        val warrantyProviderName = itemMap["warrantyProviderName"]?.toString()
+                        val claimPortalUrl = itemMap["claimPortalUrl"]?.toString()
+                        val supportPhone = itemMap["supportPhone"]?.toString()
+                        val serialNumber = itemMap["serialNumber"]?.toString()
+                        val paymentMethodItem = itemMap["paymentMethod"]?.toString()
+                        
+                        val priceTrackingActive = when (val activeVal = itemMap["priceTrackingActive"]) {
+                            is Boolean -> activeVal
+                            is String -> activeVal.lowercase() == "true" || activeVal == "1"
+                            is Number -> activeVal.toInt() != 0
+                            else -> true
+                        }
+
+                        // Resilient priceTrackingUntil conversion: handles Long, Number, or String ("1773532800000")
+                        val priceTrackingUntil = when (val untilVal = itemMap["priceTrackingUntil"]) {
+                            is Number -> untilVal.toLong()
+                            is String -> untilVal.toLongOrNull()
+                            else -> null
+                        }
+
+                        val merchantFaviconUrlItem = itemMap["merchantFaviconUrl"]?.toString()
+                        val stockImageUrl = itemMap["stockImageUrl"]?.toString() ?: ""
+                        val lastAlertedPrice = (itemMap["lastAlertedPrice"] as? Number)?.toDouble() ?: itemMap["lastAlertedPrice"]?.toString()?.toDoubleOrNull()
+                        val lastAlertedMerchant = itemMap["lastAlertedMerchant"]?.toString()
+                        val lastAlertedUrl = itemMap["lastAlertedUrl"]?.toString()
+                        val lastAlertedListingsJson = itemMap["lastAlertedListingsJson"]?.toString()
+                        val productId = itemMap["productId"]?.toString()
+                        val currencyItem = itemMap["currency"]?.toString() ?: currency
+                        val createdAtItem = (itemMap["createdAt"] as? Number)?.toLong() ?: createdAt
+                        val updatedAtItem = (itemMap["updatedAt"] as? Number)?.toLong() ?: updatedAt
+
+                        com.davidkirsch.snapreturn.domain.model.ReceiptItem(
+                            id = id,
+                            receiptId = receiptId,
+                            itemName = itemName,
+                            description = description,
+                            quantity = quantity,
+                            unitPrice = unitPrice,
+                            totalPrice = totalPrice,
+                            returnDeadlineDateString = returnDeadlineDateString,
+                            returnPolicyDays = returnPolicyDays,
+                            category = category,
+                            originalCategory = originalCategory,
+                            notes = notes,
+                            imageUri = imageUriItem,
+                            barcodeValue = barcodeValueItem,
+                            barcodeFormat = barcodeFormatItem,
+                            confidence = confidence,
+                            isDeadlineManuallyEdited = isDeadlineManuallyEdited,
+                            merchantName = merchantNameItem,
+                            brand = brand,
+                            purchaseDateString = purchaseDateStringItem,
+                            calendarEventId = calendarEventId,
+                            isReturned = isReturned,
+                            returnedAt = returnedAt,
+                            factualReturnDate = factualReturnDate,
+                            isCorrected = isCorrected,
+                            hasWarranty = hasWarranty,
+                            warrantyMonths = warrantyMonths,
+                            warrantyExpiryDateString = warrantyExpiryDateString,
+                            warrantyType = warrantyType,
+                            warrantyProviderName = warrantyProviderName,
+                            claimPortalUrl = claimPortalUrl,
+                            supportPhone = supportPhone,
+                            serialNumber = serialNumber,
+                            paymentMethod = paymentMethodItem,
+                            priceTrackingActive = priceTrackingActive,
+                            priceTrackingUntil = priceTrackingUntil,
+                            merchantFaviconUrl = merchantFaviconUrlItem,
+                            stockImageUrl = stockImageUrl,
+                            lastAlertedPrice = lastAlertedPrice,
+                            lastAlertedMerchant = lastAlertedMerchant,
+                            lastAlertedUrl = lastAlertedUrl,
+                            lastAlertedListingsJson = lastAlertedListingsJson,
+                            productId = productId,
+                            currency = currencyItem,
+                            createdAt = createdAtItem,
+                            updatedAt = updatedAtItem
+                        )
+                    }
+                }
+
+                Receipt(
+                    id = this.id,
+                    merchantName = merchantName,
+                    merchantAddress = merchantAddress,
+                    purchaseDateString = purchaseDateString,
+                    totalAmount = totalAmount,
+                    items = parsedItems,
+                    imageUri = imageUri,
+                    barcodeValue = barcodeValue,
+                    barcodeFormat = barcodeFormat,
+                    rawOcrText = rawOcrText,
+                    isPurchaseDateFound = isPurchaseDateFound,
+                    returnPolicy = returnPolicy,
+                    merchantFaviconUrl = merchantFaviconUrl,
+                    paymentMethod = paymentMethod,
+                    currency = currency,
+                    createdAt = createdAt,
+                    updatedAt = updatedAt
+                )
+            } catch (e2: Exception) {
+                android.util.Log.e("FirestoreRepo", "Failed to manually parse receipt $id: ${e2.message}", e2)
+                null
+            }
         }
     }
 
@@ -215,6 +378,44 @@ class FirestoreRepositoryImpl @Inject constructor(
             userDocRef.update(updates).await()
         } catch (_: Exception) {
             userDocRef.set(updates, com.google.firebase.firestore.SetOptions.merge()).await()
+        }
+    }
+
+    override suspend fun updateUserTemporaryPriceTracking(untilMs: Long) {
+        val uid = userId ?: return
+        val userDocRef = firestore.collection("users").document(uid)
+
+        val updates = mapOf(
+            "temporaryPriceTrackingUntil" to untilMs,
+            "temporaryPriceTrackingLastUpdated" to com.google.firebase.Timestamp.now()
+        )
+
+        try {
+            userDocRef.update(updates).await()
+        } catch (_: Exception) {
+            userDocRef.set(updates, com.google.firebase.firestore.SetOptions.merge()).await()
+        }
+    }
+
+    override fun getUserDocFlow(): Flow<Map<String, Any?>?> = callbackFlow {
+        val uid = userId
+        if (uid == null) {
+            trySend(null)
+            awaitClose { }
+            return@callbackFlow
+        }
+
+        val registration = firestore.collection("users").document(uid)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    android.util.Log.e("FirestoreRepo", "User doc listen failed", error)
+                    return@addSnapshotListener
+                }
+                trySend(snapshot?.data)
+            }
+
+        awaitClose {
+            registration.remove()
         }
     }
 }
