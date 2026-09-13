@@ -66,7 +66,9 @@ class StorePoliciesViewModelTest {
     @Test
     fun `initial categories includes All and maps distinct categories`() = runTest {
         viewModel.categories.test {
-            val categories = awaitItem()
+            awaitItem()
+            testScheduler.advanceUntilIdle()
+            val categories = expectMostRecentItem()
             assertEquals(listOf("All", "Department Store", "Electronics"), categories)
             cancelAndIgnoreRemainingEvents()
         }

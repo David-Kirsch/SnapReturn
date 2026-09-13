@@ -189,6 +189,24 @@ fun ScanScreen(
                             } else {
                                 showActiveLimitDialog = true
                             }
+                        } else if (!isSubscribed) {
+                            val activity = context as? Activity
+                            val saveAction = {
+                                viewModel.confirmItemSelection(selectedItems, merchantName, purchaseDate)
+                            }
+                            val cancelAction = {
+                                // User backed out of video ad before completing it: do NOT add items to list
+                                viewModel.cancelItemSelection()
+                            }
+                            if (activity != null && viewModel.rewardedAdManager.isAdLoaded()) {
+                                viewModel.rewardedAdManager.showRewardedAd(
+                                    activity = activity,
+                                    onRewardEarned = saveAction,
+                                    onAdDismissed = cancelAction
+                                )
+                            } else {
+                                saveAction()
+                            }
                         } else {
                             viewModel.confirmItemSelection(selectedItems, merchantName, purchaseDate)
                         }

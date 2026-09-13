@@ -131,6 +131,24 @@ class GeminiReceiptParser @Inject constructor(
         }
     }
 
+    suspend fun checkSingleProductPrice(receiptId: String, itemId: String): Boolean {
+        if (receiptId.isBlank() || itemId.isBlank()) return false
+        return try {
+            val data = hashMapOf(
+                "receiptId" to receiptId,
+                "itemId" to itemId,
+                "location_code" to (preferenceManager?.userLocationCode ?: 2840),
+                "language_code" to (preferenceManager?.userLanguageCode ?: "en")
+            )
+            functions.getHttpsCallable("checkSingleProductPrice").call(data).await()
+            Log.i("GeminiReceiptParser", "checkSingleProductPrice executed for receipt $receiptId item $itemId")
+            true
+        } catch (e: Exception) {
+            Log.e("GeminiReceiptParser", "Failed to check single product price for receipt $receiptId item $itemId", e)
+            false
+        }
+    }
+
     suspend fun searchProducts(query: String, merchant: String, brand: String?): List<ProductSearchResult> {
         return try {
             val data = hashMapOf(

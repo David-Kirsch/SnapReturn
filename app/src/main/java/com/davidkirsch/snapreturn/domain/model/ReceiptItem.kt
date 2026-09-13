@@ -96,6 +96,7 @@ data class ReceiptItem(
     val serialNumber: String? = null,
     val paymentMethod: String? = null,
     val priceTrackingActive: Boolean = true,
+    val priceTrackingUntil: Long? = null,
     val merchantFaviconUrl: String? = null,
     val stockImageUrl: String = "",
     val lastAlertedPrice: Double? = null,

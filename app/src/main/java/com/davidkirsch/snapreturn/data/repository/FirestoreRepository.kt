@@ -90,4 +90,16 @@ interface FirestoreRepository {
         countryIso: String,
         locationName: String
     )
+
+    /**
+     * Updates the user's temporary price tracking expiration timestamp in their root document.
+     * Path: users/{userId}
+     */
+    suspend fun updateUserTemporaryPriceTracking(untilMs: Long)
+
+    /**
+     * Real-time stream of the current user's root document.
+     * Path: users/{userId}
+     */
+    fun getUserDocFlow(): Flow<Map<String, Any?>?>
 }

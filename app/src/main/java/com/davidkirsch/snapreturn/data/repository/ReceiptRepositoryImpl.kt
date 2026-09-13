@@ -82,7 +82,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             val localById = existingLocalItems.associateBy { it.id }
             val localByName = existingLocalItems.associateBy { it.itemName.trim().lowercase() }
 
-            // 2. Perform atomic upsert of receipt and its items, preserving local calendarEventId
+            // 2. Perform atomic upsert of receipt and its items, preserving local calendarEventId and unexpired price tracking
             val itemEntities = receipt.items.map { item ->
                 val entity = item.toEntity(receiptEntity.id)
                 val localMatch = localById[entity.id] ?: localByName[entity.itemName.trim().lowercase()]
@@ -90,7 +90,23 @@ class ReceiptRepositoryImpl @Inject constructor(
                     ?: entity.calendarEventId 
                     ?: localMatch?.calendarEventId
 
-                entity.copy(calendarEventId = preservedCalendarEventId)
+                val preservedPriceTrackingUntil = item.priceTrackingUntil
+                    ?: entity.priceTrackingUntil
+                    ?: localMatch?.priceTrackingUntil?.takeIf { it > System.currentTimeMillis() }
+
+                val preservedPriceTrackingActive = if (item.priceTrackingUntil != null) {
+                    item.priceTrackingActive
+                } else if (localMatch?.priceTrackingUntil != null && localMatch.priceTrackingUntil > System.currentTimeMillis()) {
+                    true
+                } else {
+                    entity.priceTrackingActive
+                }
+
+                entity.copy(
+                    calendarEventId = preservedCalendarEventId,
+                    priceTrackingUntil = preservedPriceTrackingUntil,
+                    priceTrackingActive = preservedPriceTrackingActive
+                )
             }
             val receiptId = receiptDao.upsertReceiptWithItems(receiptEntity, itemEntities)
 
@@ -603,6 +619,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             paymentMethod = this.paymentMethod,
             merchantFaviconUrl = this.merchantFaviconUrl,
             priceTrackingActive = this.priceTrackingActive,
+            priceTrackingUntil = this.priceTrackingUntil,
             stockImageUrl = this.stockImageUrl,
             lastAlertedPrice = this.lastAlertedPrice,
             lastAlertedMerchant = this.lastAlertedMerchant,
@@ -667,6 +684,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             paymentMethod = this.paymentMethod,
             merchantFaviconUrl = this.merchantFaviconUrl,
             priceTrackingActive = this.priceTrackingActive,
+            priceTrackingUntil = this.priceTrackingUntil,
             stockImageUrl = this.stockImageUrl,
             lastAlertedPrice = this.lastAlertedPrice,
             lastAlertedMerchant = this.lastAlertedMerchant,

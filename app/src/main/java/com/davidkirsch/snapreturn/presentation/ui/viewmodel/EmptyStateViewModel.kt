@@ -43,7 +43,8 @@ class EmptyStateViewModel @Inject constructor(
     private val billingRepository: com.davidkirsch.snapreturn.data.repository.BillingRepository,
     val analyticsManager: AnalyticsManager,
     val barcodeManager: BarcodeManager,
-    val preferenceManager: com.davidkirsch.snapreturn.data.local.PreferenceManager
+    val preferenceManager: com.davidkirsch.snapreturn.data.local.PreferenceManager,
+    val rewardedAdManager: com.davidkirsch.snapreturn.presentation.utils.RewardedAdManager
 ) : ViewModel() {
 
     val isSubscribed = billingRepository.isSubscribed
@@ -109,6 +110,48 @@ class EmptyStateViewModel @Inject constructor(
 
     private val _priceDropInfo = MutableStateFlow<com.davidkirsch.snapreturn.domain.model.PriceDropInfo?>(null)
     val priceDropInfo: StateFlow<com.davidkirsch.snapreturn.domain.model.PriceDropInfo?> = _priceDropInfo.asStateFlow()
+
+    val isTemporaryPriceTrackingActive: StateFlow<Boolean> = preferenceManager.temporaryPriceTrackingActiveFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preferenceManager.isTemporaryPriceTrackingActive())
+
+    val temporaryPriceTrackingItemName: StateFlow<String?> = preferenceManager.temporaryPriceTrackingActiveFlow
+        .map { preferenceManager.temporaryPriceTrackingItemName ?: tasks.value.firstOrNull()?.itemName }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preferenceManager.temporaryPriceTrackingItemName)
+
+    fun getTemporaryPriceTrackingRemainingHours(): Int = preferenceManager.getTemporaryPriceTrackingRemainingHours()
+
+    fun unlockTemporaryPriceTrackingForLatestItem(itemName: String = "", durationDays: Int = 2) {
+        val latestItem = tasks.value.firstOrNull()
+        val effectiveName = itemName.ifBlank { latestItem?.itemName ?: preferenceManager.temporaryPriceTrackingItemName ?: "Latest Scanned Item" }
+        val effectiveItemId = latestItem?.id ?: ""
+        val effectiveReceiptId = latestItem?.receiptId ?: ""
+        val expiryMs = System.currentTimeMillis() + (durationDays.toLong() * 24 * 60 * 60 * 1000L)
+
+        preferenceManager.unlockTemporaryPriceTracking(
+            itemId = effectiveItemId,
+            itemName = effectiveName,
+            receiptId = effectiveReceiptId,
+            durationDays = durationDays
+        )
+
+        viewModelScope.launch {
+            try {
+                firestoreRepository.updateUserTemporaryPriceTracking(expiryMs)
+                if (latestItem != null) {
+                    val updatedItem = latestItem.copy(
+                        priceTrackingActive = true,
+                        priceTrackingUntil = expiryMs
+                    )
+                    updateReceiptItemUseCase.execute(updatedItem)
+
+                    // Instantly trigger price drop check Cloud Function for this specific item
+                    receiptParser.checkSingleProductPrice(latestItem.receiptId, updatedItem.id)
+                }
+            } catch (e: Exception) {
+                android.util.Log.e("EmptyStateViewModel", "Failed to sync temporary price tracking item to Firestore", e)
+            }
+        }
+    }
 
     private val refreshTrigger = MutableSharedFlow<Unit>(replay = 1).apply { tryEmit(Unit) }
 
@@ -343,7 +386,10 @@ class EmptyStateViewModel @Inject constructor(
                     it.type != com.davidkirsch.snapreturn.domain.model.CoverageType.RETAILER_RETURN 
                 }
 
-                val enhancedTask = task.copy(
+                // Re-fetch latest task state from tasks.value or Room repository to preserve concurrent edits (such as priceTrackingUntil or priceTrackingActive)
+                val latestTask = tasks.value.find { it.id == task.id } ?: repository.getItemById(task.id.toLongOrNull() ?: -1L) ?: task
+
+                val enhancedTask = latestTask.copy(
                     hasWarranty = true,
                     brand = finalBrand,
                     warrantyMonths = months,
@@ -632,6 +678,19 @@ class EmptyStateViewModel @Inject constructor(
                 val merged = if (eventId != null) task.copy(calendarEventId = eventId) else task
                 attemptedSyncIds.add(merged.id)
                 updateReceiptItemUseCase.execute(merged)
+            }
+
+            // Trigger instant price check Cloud Function if user is PRO or item has temporary price tracking enabled
+            val isProUser = subscriptionTier.value == com.davidkirsch.snapreturn.domain.model.SubscriptionTier.PRO
+            val hasTempTracking = task.priceTrackingActive && task.priceTrackingUntil != null && task.priceTrackingUntil > System.currentTimeMillis()
+            if (isProUser || hasTempTracking) {
+                launch {
+                    try {
+                        receiptParser.checkSingleProductPrice(task.receiptId, task.id)
+                    } catch (e: Exception) {
+                        android.util.Log.e("EmptyStateViewModel", "Failed to check single product price in saveTaskEdits", e)
+                    }
+                }
             }
             
             // 2. BACKGROUND ENHANCEMENT: If the name changed, fetch new AI info without blocking the UI

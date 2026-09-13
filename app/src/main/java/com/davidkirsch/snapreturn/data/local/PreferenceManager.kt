@@ -55,6 +55,10 @@ class PreferenceManager @Inject constructor(
         const val KEY_USER_LANGUAGE_CODE = "user_language_code"
         const val KEY_USER_COUNTRY_ISO = "user_country_iso"
         const val KEY_USER_LOCATION_NAME = "user_location_name"
+        const val KEY_TEMP_PRICE_TRACKING_EXPIRY_MS = "temp_price_tracking_expiry_ms"
+        const val KEY_TEMP_PRICE_TRACKING_ITEM_ID = "temp_price_tracking_item_id"
+        const val KEY_TEMP_PRICE_TRACKING_ITEM_NAME = "temp_price_tracking_item_name"
+        const val KEY_TEMP_PRICE_TRACKING_RECEIPT_ID = "temp_price_tracking_receipt_id"
     }
 
     val profilePhotoUriFlow: Flow<String?> = callbackFlow {
@@ -322,4 +326,58 @@ class PreferenceManager @Inject constructor(
         registerPreferenceListener(listener)
         awaitClose { unregisterPreferenceListener(listener) }
     }.onStart { emit(userLocationConfig) }
+
+    // --- Temporary 2-Day Price Drop Tracking for Free Tier ---
+
+    var temporaryPriceTrackingExpiryMs: Long
+        get() = sharedPreferences.getLong(KEY_TEMP_PRICE_TRACKING_EXPIRY_MS, 0L)
+        set(value) = sharedPreferences.edit().putLong(KEY_TEMP_PRICE_TRACKING_EXPIRY_MS, value).apply()
+
+    var temporaryPriceTrackingItemId: String?
+        get() = sharedPreferences.getString(KEY_TEMP_PRICE_TRACKING_ITEM_ID, null)
+        set(value) = sharedPreferences.edit().putString(KEY_TEMP_PRICE_TRACKING_ITEM_ID, value).apply()
+
+    var temporaryPriceTrackingItemName: String?
+        get() = sharedPreferences.getString(KEY_TEMP_PRICE_TRACKING_ITEM_NAME, null)
+        set(value) = sharedPreferences.edit().putString(KEY_TEMP_PRICE_TRACKING_ITEM_NAME, value).apply()
+
+    var temporaryPriceTrackingReceiptId: String?
+        get() = sharedPreferences.getString(KEY_TEMP_PRICE_TRACKING_RECEIPT_ID, null)
+        set(value) = sharedPreferences.edit().putString(KEY_TEMP_PRICE_TRACKING_RECEIPT_ID, value).apply()
+
+    fun unlockTemporaryPriceTracking(
+        itemId: String = "",
+        itemName: String = "",
+        receiptId: String = "",
+        durationDays: Int = 1
+    ) {
+        val expiryMs = System.currentTimeMillis() + (durationDays.toLong() * 24 * 60 * 60 * 1000L)
+        val editor = sharedPreferences.edit()
+            .putLong(KEY_TEMP_PRICE_TRACKING_EXPIRY_MS, expiryMs)
+        if (itemId.isNotBlank()) editor.putString(KEY_TEMP_PRICE_TRACKING_ITEM_ID, itemId)
+        if (itemName.isNotBlank()) editor.putString(KEY_TEMP_PRICE_TRACKING_ITEM_NAME, itemName)
+        if (receiptId.isNotBlank()) editor.putString(KEY_TEMP_PRICE_TRACKING_RECEIPT_ID, receiptId)
+        editor.apply()
+    }
+
+    fun isTemporaryPriceTrackingActive(): Boolean {
+        val expiry = temporaryPriceTrackingExpiryMs
+        return expiry > System.currentTimeMillis()
+    }
+
+    fun getTemporaryPriceTrackingRemainingHours(): Int {
+        val remainingMs = temporaryPriceTrackingExpiryMs - System.currentTimeMillis()
+        if (remainingMs <= 0) return 0
+        return ((remainingMs + (1000 * 60 * 60 - 1)) / (1000 * 60 * 60)).toInt()
+    }
+
+    val temporaryPriceTrackingActiveFlow: Flow<Boolean> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == KEY_TEMP_PRICE_TRACKING_EXPIRY_MS) {
+                trySend(isTemporaryPriceTrackingActive())
+            }
+        }
+        registerPreferenceListener(listener)
+        awaitClose { unregisterPreferenceListener(listener) }
+    }.onStart { emit(isTemporaryPriceTrackingActive()) }
 }

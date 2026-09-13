@@ -51,6 +51,15 @@ class SyncManager @Inject constructor(
                     // Sync user location and language to Firestore
                     syncUserLocationAndLanguage()
 
+                    // Real-time observer for user document (synchronizes temporary price tracking expiry)
+                    launch {
+                        firestoreRepository.getUserDocFlow().collect { userDoc ->
+                            val tempExpiry = (userDoc?.get("temporaryPriceTrackingUntil") as? Number)?.toLong() ?: 0L
+                            preferenceManager.temporaryPriceTrackingExpiryMs = tempExpiry
+                            Log.d("SyncManager", "Synced temporaryPriceTrackingUntil from cloud user doc: $tempExpiry")
+                        }
+                    }
+
                     var knownCloudIds: Set<String>? = null
 
                     // Collect the real-time flow from Firestore
@@ -89,7 +98,7 @@ class SyncManager @Inject constructor(
                                 Log.i("SyncManager", "Updating local receipt ${receipt.merchantName} from cloud (Cloud: ${receipt.updatedAt}, Local: ${localReceipt?.updatedAt ?: 0})")
                                 localRepository.scanReceipt(receipt)
                             } else {
-                                // Check if items specifically need updating (e.g. stockImageUrl or lastAlertedPrice changed)
+                                // Check if items specifically need updating (e.g. stockImageUrl or price tracking fields changed)
                                 val itemsNeedUpdate = receipt.items.any { cloudItem ->
                                     val localItem = localReceipt.items.find { it.id == cloudItem.id }
                                     localItem != null && (
@@ -100,7 +109,9 @@ class SyncManager @Inject constructor(
                                         cloudItem.lastAlertedListingsJson != localItem.lastAlertedListingsJson ||
                                         cloudItem.marketListings != localItem.marketListings ||
                                         cloudItem.productId != localItem.productId ||
-                                        cloudItem.blacklistedProductIds != localItem.blacklistedProductIds
+                                        cloudItem.blacklistedProductIds != localItem.blacklistedProductIds ||
+                                        cloudItem.priceTrackingActive != localItem.priceTrackingActive ||
+                                        cloudItem.priceTrackingUntil != localItem.priceTrackingUntil
                                     )
                                 }
 
