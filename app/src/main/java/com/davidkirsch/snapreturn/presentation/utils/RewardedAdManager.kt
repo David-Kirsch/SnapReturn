@@ -29,7 +29,9 @@ class RewardedAdManager @Inject constructor(
         private val REWARDED_AD_UNIT_ID = if (com.davidkirsch.snapreturn.BuildConfig.DEBUG) {
             TEST_REWARDED_AD_UNIT_ID
         } else {
-            PROD_REWARDED_AD_UNIT_ID
+//            PROD_REWARDED_AD_UNIT_ID
+            //remove test ad once production is ready
+            TEST_REWARDED_AD_UNIT_ID
         }
     }
 
