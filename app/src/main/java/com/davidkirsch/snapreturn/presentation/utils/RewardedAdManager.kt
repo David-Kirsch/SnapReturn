@@ -23,8 +23,14 @@ class RewardedAdManager @Inject constructor(
 ) {
     companion object {
         private const val TAG = "RewardedAdManager"
-        // Google AdMob Official Test Rewarded Ad Unit ID
-        private const val REWARDED_AD_UNIT_ID = "ca-app-pub-3940256099942544/5224354917"
+        private const val PROD_REWARDED_AD_UNIT_ID = "ca-app-pub-6772265011473177/2446174205"
+        private const val TEST_REWARDED_AD_UNIT_ID = "ca-app-pub-3940256099942544/5224354917"
+
+        private val REWARDED_AD_UNIT_ID = if (com.davidkirsch.snapreturn.BuildConfig.DEBUG) {
+            TEST_REWARDED_AD_UNIT_ID
+        } else {
+            PROD_REWARDED_AD_UNIT_ID
+        }
     }
 
     private var rewardedAd: RewardedAd? = null
