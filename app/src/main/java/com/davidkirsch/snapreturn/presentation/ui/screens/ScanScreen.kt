@@ -8,12 +8,20 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.davidkirsch.snapreturn.data.repository.BillingRepository
 import com.davidkirsch.snapreturn.domain.model.Receipt
@@ -50,6 +58,10 @@ fun ScanScreen(
     var showLimitReachedPaywall by remember { mutableStateOf(false) }
     var showActiveLimitDialog by remember { mutableStateOf(false) }
     var showLeaveDialog by remember { mutableStateOf(false) }
+    var showScanOptInDialog by remember { mutableStateOf(false) }
+    var pendingSelection by remember {
+        mutableStateOf<Triple<List<com.davidkirsch.snapreturn.domain.model.ReceiptItem>, String, java.time.LocalDate>?>(null)
+    }
 
     // Start billing connection on entry
     LaunchedEffect(Unit) {
@@ -190,23 +202,8 @@ fun ScanScreen(
                                 showActiveLimitDialog = true
                             }
                         } else if (!isSubscribed) {
-                            val activity = context as? Activity
-                            val saveAction = {
-                                viewModel.confirmItemSelection(selectedItems, merchantName, purchaseDate)
-                            }
-                            val cancelAction = {
-                                // User backed out of video ad before completing it: do NOT add items to list
-                                viewModel.cancelItemSelection()
-                            }
-                            if (activity != null && viewModel.rewardedAdManager.isAdLoaded()) {
-                                viewModel.rewardedAdManager.showRewardedAd(
-                                    activity = activity,
-                                    onRewardEarned = saveAction,
-                                    onAdDismissed = cancelAction
-                                )
-                            } else {
-                                saveAction()
-                            }
+                            pendingSelection = Triple(selectedItems, merchantName, purchaseDate)
+                            showScanOptInDialog = true
                         } else {
                             viewModel.confirmItemSelection(selectedItems, merchantName, purchaseDate)
                         }
@@ -270,6 +267,89 @@ fun ScanScreen(
                 },
                 onDismiss = {
                     showLeaveDialog = false
+                }
+            )
+        }
+
+        if (showScanOptInDialog && pendingSelection != null) {
+            val itemsCount = pendingSelection?.first?.size ?: 0
+            val firstItemName = pendingSelection?.first?.firstOrNull()?.itemName ?: "Selected Item"
+            val itemText = if (itemsCount == 1) "'$firstItemName'" else "$itemsCount items"
+
+            val cancelAction = {
+                showScanOptInDialog = false
+                viewModel.reset()
+                pendingSelection = null
+                onBack()
+            }
+
+            AlertDialog(
+                onDismissRequest = {
+                    cancelAction()
+                },
+                shape = RoundedCornerShape(24.dp),
+                containerColor = MaterialTheme.colorScheme.surface,
+                tonalElevation = 6.dp,
+                icon = { Text("🎬", fontSize = 32.sp) },
+                title = {
+                    Text(
+                        text = "Watch Video Ad to Save Items",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                },
+                text = {
+                    Text(
+                        text = "Free Tier users can watch a short video ad to save and track $itemText.",
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            showScanOptInDialog = false
+                            val activity = context as? Activity
+                            val saveAction = {
+                                pendingSelection?.let { (items, merchant, date) ->
+                                    viewModel.confirmItemSelection(items, merchant, date)
+                                }
+                                pendingSelection = null
+                            }
+
+                            if (activity != null && viewModel.rewardedAdManager.isAdLoaded()) {
+                                viewModel.rewardedAdManager.showRewardedAd(
+                                    activity = activity,
+                                    onRewardEarned = saveAction,
+                                    onAdDismissed = cancelAction
+                                )
+                            } else {
+                                saveAction()
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = if (isSystemInDarkTheme()) Color.Black else Color.White
+                        )
+                    ) {
+                        Icon(androidx.compose.material.icons.Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Watch Short Video Ad", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = {
+                            cancelAction()
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Cancel / Do Not Save", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                    }
                 }
             )
         }
