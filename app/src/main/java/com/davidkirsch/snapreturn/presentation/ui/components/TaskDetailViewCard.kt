@@ -35,7 +35,7 @@ import coil.compose.AsyncImage
 import com.davidkirsch.snapreturn.domain.model.*
 import com.davidkirsch.snapreturn.data.local.dao.GeminiReceiptParser
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.GridCells
 import com.davidkirsch.snapreturn.presentation.ui.utils.MerchantUtils
 import com.davidkirsch.snapreturn.presentation.utils.BarcodeManager
@@ -629,11 +629,37 @@ fun TaskDetailViewCard(
                                     .fillMaxWidth()
                                     .weight(1f)
                             ) {
-                                items(searchResults.orEmpty()) { product ->
+                                itemsIndexed(searchResults.orEmpty()) { index, product ->
+                                    val isFirstItemMerchantMatch = index == 0 && isMerchantMatch(product.seller, task.merchantName)
+
+                                    val cardBgColor = if (isFirstItemMerchantMatch) {
+                                        Color(0xFF8B5CF6).copy(alpha = 0.18f)
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                                    }
+
+                                    val cardBorder = if (isFirstItemMerchantMatch) {
+                                        BorderStroke(1.dp, Color(0xFF8B5CF6).copy(alpha = 0.4f))
+                                    } else {
+                                        BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f))
+                                    }
+
+                                    val sellerBadgeBg = if (isFirstItemMerchantMatch) {
+                                        Color(0xFF7C3AED).copy(alpha = 0.15f)
+                                    } else {
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+                                    }
+
+                                    val sellerBadgeTextColor = if (isFirstItemMerchantMatch) {
+                                        Color(0xFF7C3AED)
+                                    } else {
+                                        MaterialTheme.colorScheme.primary
+                                    }
+
                                     Card(
                                         shape = RoundedCornerShape(18.dp),
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)),
-                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)),
+                                        border = cardBorder,
+                                        colors = CardDefaults.cardColors(containerColor = cardBgColor),
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clickable {
@@ -687,13 +713,13 @@ fun TaskDetailViewCard(
                                                 }
                                                 Surface(
                                                     shape = RoundedCornerShape(6.dp),
-                                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+                                                    color = sellerBadgeBg
                                                 ) {
                                                     Text(
                                                         text = product.seller,
                                                         fontSize = 9.sp,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = MaterialTheme.colorScheme.primary,
+                                                        color = sellerBadgeTextColor,
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis,
                                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -904,6 +930,7 @@ fun TaskDetailViewCard(
                     priceDropInfo = activePriceDrop,
                     currency = task.currency,
                     marketListings = task.marketListings,
+                    itemMerchantName = task.merchantName,
                     onViewDeal = { url ->
                         if (url.isNotEmpty()) {
                             try {
@@ -1375,11 +1402,24 @@ private fun DetailItem(label: String, value: String, modifier: Modifier = Modifi
     }
 }
 
+private fun isMerchantMatch(seller: String?, merchantName: String?): Boolean {
+    if (seller.isNullOrBlank() || merchantName.isNullOrBlank()) return false
+    val s = seller.trim().lowercase()
+    val m = merchantName.trim().lowercase()
+    if (s == m) return true
+    if (s.contains(m) || m.contains(s)) return true
+    val sDomain = MerchantUtils.getMerchantDomain(seller)
+    val mDomain = MerchantUtils.getMerchantDomain(merchantName)
+    if (sDomain != null && mDomain != null && sDomain.equals(mDomain, ignoreCase = true)) return true
+    return false
+}
+
 @Composable
 fun PriceDropBanner(
     priceDropInfo: PriceDropInfo,
     currency: String = "USD",
     marketListings: List<PriceDropListing> = emptyList(),
+    itemMerchantName: String? = null,
     onViewDeal: (String) -> Unit,
     onResetMatch: (() -> Unit)? = null
 ) {
@@ -1449,13 +1489,30 @@ fun PriceDropBanner(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                listings.forEach { listing ->
+                listings.forEachIndexed { index, listing ->
                     val merchantLogo = remember(listing.seller) { MerchantUtils.getMerchantLogo(context, listing.seller) }
+
+                    val isFirstItemMerchantMatch = index == 0 && isMerchantMatch(listing.seller, itemMerchantName)
+                    val cardBgColor = if (isFirstItemMerchantMatch) {
+                        Color(0xFF8B5CF6).copy(alpha = 0.18f)
+                    } else {
+                        Color(0xFF0D9488).copy(alpha = 0.05f)
+                    }
+                    val cardBorderColor = if (isFirstItemMerchantMatch) {
+                        Color(0xFF8B5CF6).copy(alpha = 0.4f)
+                    } else {
+                        Color(0xFF0D9488).copy(alpha = 0.15f)
+                    }
+                    val accentColor = if (isFirstItemMerchantMatch) {
+                        Color(0xFF7C3AED)
+                    } else {
+                        Color(0xFF0D9488)
+                    }
 
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = Color(0xFF0D9488).copy(alpha = 0.05f),
-                        border = BorderStroke(1.dp, Color(0xFF0D9488).copy(alpha = 0.15f)),
+                        color = cardBgColor,
+                        border = BorderStroke(1.dp, cardBorderColor),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -1477,12 +1534,12 @@ fun PriceDropBanner(
                                     )
                                 } else {
                                     Surface(
-                                        color = Color(0xFF0D9488).copy(alpha = 0.12f),
+                                        color = accentColor.copy(alpha = 0.12f),
                                         shape = RoundedCornerShape(6.dp),
                                         modifier = Modifier.size(28.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
-                                            Icon(Icons.Default.Storefront, contentDescription = null, tint = Color(0xFF0D9488), modifier = Modifier.size(16.dp))
+                                            Icon(Icons.Default.Storefront, contentDescription = null, tint = accentColor, modifier = Modifier.size(16.dp))
                                         }
                                     }
                                 }
@@ -1500,7 +1557,7 @@ fun PriceDropBanner(
                                         text = CurrencyFormatter.format(listing.price, currency),
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = Color(0xFF0D9488)
+                                        color = accentColor
                                     )
                                 }
                             }
@@ -1509,7 +1566,7 @@ fun PriceDropBanner(
                                 onClick = { onViewDeal(listing.shopping_url) },
                                 shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFF0D9488),
+                                    containerColor = accentColor,
                                     contentColor = Color.White
                                 ),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
