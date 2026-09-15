@@ -1540,6 +1540,7 @@ fun PriceDropBanner(
     }.take(3)
 
     val firstListingMatchesMerchant = listings.firstOrNull()?.let { isMerchantMatch(it.seller, itemMerchantName) } == true
+    var isOtherDealsExpanded by remember { mutableStateOf(false) }
 
     Surface(
         shape = RoundedCornerShape(24.dp),
@@ -1595,10 +1596,11 @@ fun PriceDropBanner(
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                listings.forEachIndexed { index, listing ->
-                    val merchantLogo = remember(listing.seller) { MerchantUtils.getMerchantLogo(context, listing.seller) }
+                if (listings.isNotEmpty()) {
+                    val firstListing = listings.first()
+                    val merchantLogo = remember(firstListing.seller) { MerchantUtils.getMerchantLogo(context, firstListing.seller) }
+                    val isFirstItemMerchantMatch = firstListingMatchesMerchant
 
-                    val isFirstItemMerchantMatch = index == 0 && firstListingMatchesMerchant
                     val cardBgColor = if (isFirstItemMerchantMatch) {
                         Color(0xFF8B5CF6).copy(alpha = 0.18f)
                     } else {
@@ -1615,6 +1617,7 @@ fun PriceDropBanner(
                         Color(0xFF0D9488)
                     }
 
+                    // Render First Listing Card
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = cardBgColor,
@@ -1638,7 +1641,7 @@ fun PriceDropBanner(
                                     if (merchantLogo != null) {
                                         Image(
                                             painter = painterResource(id = merchantLogo),
-                                            contentDescription = listing.seller,
+                                            contentDescription = firstListing.seller,
                                             modifier = Modifier.height(22.dp).widthIn(max = 65.dp),
                                             contentScale = ContentScale.Fit
                                         )
@@ -1660,21 +1663,16 @@ fun PriceDropBanner(
                                     }
 
                                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Text(
-                                                text = listing.seller,
-                                                fontSize = 14.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
                                         Text(
-                                            text = CurrencyFormatter.format(listing.price, currency),
+                                            text = firstListing.seller,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = CurrencyFormatter.format(firstListing.price, currency),
                                             fontSize = 17.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = accentColor
@@ -1683,7 +1681,7 @@ fun PriceDropBanner(
                                 }
 
                                 Button(
-                                    onClick = { onViewDeal(listing.shopping_url) },
+                                    onClick = { onViewDeal(firstListing.shopping_url) },
                                     shape = RoundedCornerShape(12.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = accentColor,
@@ -1696,7 +1694,7 @@ fun PriceDropBanner(
                                 }
                             }
 
-                            if (isFirstItemMerchantMatch && (unitPrice <= 0.0 || listing.price < unitPrice)) {
+                            if (isFirstItemMerchantMatch && (unitPrice <= 0.0 || firstListing.price < unitPrice)) {
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
                                     color = Color(0xFF7C3AED).copy(alpha = 0.12f),
@@ -1709,7 +1707,7 @@ fun PriceDropBanner(
                                     ) {
                                         Text("🎉", fontSize = 14.sp)
                                         Text(
-                                            text = "The store where you bought this (${listing.seller}) is selling it for cheaper!",
+                                            text = "The store where you bought this (${firstListing.seller}) is selling it for cheaper!",
                                             fontSize = 11.5.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = Color(0xFF6D28D9),
@@ -1721,13 +1719,28 @@ fun PriceDropBanner(
                         }
                     }
 
-                    if (isFirstItemMerchantMatch) {
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
-                            modifier = Modifier.padding(vertical = 4.dp)
-                        )
+                    // Collapsible section for other deals if first listing matches merchant
+                    if (firstListingMatchesMerchant && listings.size > 1) {
+                        OutlinedButton(
+                            onClick = { isOtherDealsExpanded = !isOtherDealsExpanded },
+                            modifier = Modifier.fillMaxWidth().height(38.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary)
+                        ) {
+                            Text(
+                                text = if (isOtherDealsExpanded) "Hide other deals ∧" else "Show ${listings.size - 1} other deal${if (listings.size - 1 > 1) "s" else ""} ∨",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
 
-                        if (listings.size > 1) {
+                        if (isOtherDealsExpanded) {
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                                modifier = Modifier.padding(vertical = 2.dp)
+                            )
+
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
                                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.06f),
@@ -1756,6 +1769,157 @@ fun PriceDropBanner(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         lineHeight = 14.sp
                                     )
+                                }
+                            }
+
+                            listings.drop(1).forEach { listing ->
+                                val merchantLogo = remember(listing.seller) { MerchantUtils.getMerchantLogo(context, listing.seller) }
+                                val cardBgColor = Color(0xFF0D9488).copy(alpha = 0.05f)
+                                val cardBorderColor = Color(0xFF0D9488).copy(alpha = 0.15f)
+                                val accentColor = Color(0xFF0D9488)
+
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = cardBgColor,
+                                    border = BorderStroke(1.dp, cardBorderColor),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.weight(1f),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                        ) {
+                                            if (merchantLogo != null) {
+                                                Image(
+                                                    painter = painterResource(id = merchantLogo),
+                                                    contentDescription = listing.seller,
+                                                    modifier = Modifier.height(20.dp).widthIn(max = 60.dp),
+                                                    contentScale = ContentScale.Fit
+                                                )
+                                            } else {
+                                                Surface(
+                                                    color = accentColor.copy(alpha = 0.12f),
+                                                    shape = RoundedCornerShape(6.dp),
+                                                    modifier = Modifier.size(28.dp)
+                                                ) {
+                                                    Box(contentAlignment = Alignment.Center) {
+                                                        Icon(Icons.Default.Storefront, contentDescription = null, tint = accentColor, modifier = Modifier.size(16.dp))
+                                                    }
+                                                }
+                                            }
+
+                                            Column {
+                                                Text(
+                                                    text = listing.seller,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = CurrencyFormatter.format(listing.price, currency),
+                                                    fontSize = 16.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = accentColor
+                                                )
+                                            }
+                                        }
+
+                                        Button(
+                                            onClick = { onViewDeal(listing.shopping_url) },
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = accentColor,
+                                                contentColor = Color.White
+                                            ),
+                                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                            modifier = Modifier.height(36.dp)
+                                        ) {
+                                            Text("View Deal ↗", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else if (!firstListingMatchesMerchant) {
+                        // Standard non-matching listings rendering
+                        listings.drop(1).forEach { listing ->
+                            val merchantLogo = remember(listing.seller) { MerchantUtils.getMerchantLogo(context, listing.seller) }
+                            val cardBgColor = Color(0xFF0D9488).copy(alpha = 0.05f)
+                            val cardBorderColor = Color(0xFF0D9488).copy(alpha = 0.15f)
+                            val accentColor = Color(0xFF0D9488)
+
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = cardBgColor,
+                                border = BorderStroke(1.dp, cardBorderColor),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(
+                                        modifier = Modifier.weight(1f),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        if (merchantLogo != null) {
+                                            Image(
+                                                painter = painterResource(id = merchantLogo),
+                                                contentDescription = listing.seller,
+                                                modifier = Modifier.height(20.dp).widthIn(max = 60.dp),
+                                                contentScale = ContentScale.Fit
+                                            )
+                                        } else {
+                                            Surface(
+                                                color = accentColor.copy(alpha = 0.12f),
+                                                shape = RoundedCornerShape(6.dp),
+                                                modifier = Modifier.size(28.dp)
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Icon(Icons.Default.Storefront, contentDescription = null, tint = accentColor, modifier = Modifier.size(16.dp))
+                                                }
+                                            }
+                                        }
+
+                                        Column {
+                                            Text(
+                                                text = listing.seller,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = CurrencyFormatter.format(listing.price, currency),
+                                                fontSize = 16.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = accentColor
+                                            )
+                                        }
+                                    }
+
+                                    Button(
+                                        onClick = { onViewDeal(listing.shopping_url) },
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = accentColor,
+                                            contentColor = Color.White
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                        modifier = Modifier.height(36.dp)
+                                    ) {
+                                        Text("View Deal ↗", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    }
                                 }
                             }
                         }
