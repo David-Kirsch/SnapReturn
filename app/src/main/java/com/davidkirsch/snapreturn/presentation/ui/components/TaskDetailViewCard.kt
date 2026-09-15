@@ -35,8 +35,9 @@ import coil.compose.AsyncImage
 import com.davidkirsch.snapreturn.domain.model.*
 import com.davidkirsch.snapreturn.data.local.dao.GeminiReceiptParser
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import com.davidkirsch.snapreturn.presentation.ui.utils.MerchantUtils
 import com.davidkirsch.snapreturn.presentation.utils.BarcodeManager
 import com.davidkirsch.snapreturn.presentation.utils.CurrencyFormatter
@@ -549,33 +550,36 @@ fun TaskDetailViewCard(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.weight(1f)
                             ) {
                                 Surface(
                                     shape = CircleShape,
                                     color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                                    modifier = Modifier.size(44.dp)
+                                    modifier = Modifier.size(42.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
                                             imageVector = Icons.Default.Search,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(22.dp)
+                                            modifier = Modifier.size(20.dp)
                                         )
                                     }
                                 }
                                 Column {
                                     Text(
                                         text = "Select Correct Item",
-                                        fontSize = 18.sp,
+                                        fontSize = 17.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
                                         text = "Choose the exact match from Google Shopping",
-                                        fontSize = 12.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
@@ -629,75 +633,199 @@ fun TaskDetailViewCard(
                                     .fillMaxWidth()
                                     .weight(1f)
                             ) {
-                                items(searchResults.orEmpty()) { product ->
-                                    Card(
-                                        shape = RoundedCornerShape(18.dp),
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)),
-                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable {
-                                                selectedProductForDetail = product
-                                            }
-                                    ) {
-                                        Column(
+                                itemsIndexed(
+                                    items = searchResults.orEmpty(),
+                                    span = { index, product ->
+                                        val isFirstItemMerchantMatch = index == 0 && isMerchantMatch(product.seller, task.merchantName)
+                                        if (isFirstItemMerchantMatch) GridItemSpan(maxLineSpan) else GridItemSpan(1)
+                                    }
+                                ) { index, product ->
+                                    val isFirstItemMerchantMatch = index == 0 && isMerchantMatch(product.seller, task.merchantName)
+
+                                    if (isFirstItemMerchantMatch) {
+                                        // Sleek, horizontal Hero Card for the matching item
+                                        Card(
+                                            shape = RoundedCornerShape(18.dp),
+                                            border = BorderStroke(1.dp, Color(0xFF8B5CF6).copy(alpha = 0.35f)),
+                                            colors = CardDefaults.cardColors(containerColor = Color(0xFF8B5CF6).copy(alpha = 0.12f)),
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .padding(12.dp),
-                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                                .clickable {
+                                                    selectedProductForDetail = product
+                                                }
                                         ) {
-                                            Surface(
-                                                shape = RoundedCornerShape(14.dp),
-                                                color = Color.White,
+                                            Column(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .height(130.dp)
+                                                    .padding(14.dp),
+                                                verticalArrangement = Arrangement.spacedBy(10.dp)
                                             ) {
-                                                AsyncImage(
-                                                    model = product.imageUrl,
-                                                    contentDescription = product.title,
-                                                    modifier = Modifier
-                                                        .fillMaxSize()
-                                                        .padding(6.dp),
-                                                    contentScale = ContentScale.Fit
-                                                )
+                                                // Hero Badge Header Row
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Surface(
+                                                        shape = RoundedCornerShape(8.dp),
+                                                        color = Color(0xFF7C3AED)
+                                                    ) {
+                                                        Row(
+                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                        ) {
+                                                            Text("🎯", fontSize = 10.sp)
+                                                            Text(
+                                                                text = "LIKELY PURCHASED ITEM",
+                                                                fontSize = 9.sp,
+                                                                fontWeight = FontWeight.ExtraBold,
+                                                                color = Color.White,
+                                                                letterSpacing = 0.5.sp
+                                                            )
+                                                        }
+                                                    }
+
+                                                    Surface(
+                                                        shape = RoundedCornerShape(6.dp),
+                                                        color = Color(0xFF7C3AED).copy(alpha = 0.15f)
+                                                    ) {
+                                                        Text(
+                                                            text = product.seller,
+                                                            fontSize = 10.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = Color(0xFF7C3AED),
+                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                                        )
+                                                    }
+                                                }
+
+                                                // Content Row: Product Image + Product Details
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Surface(
+                                                        shape = RoundedCornerShape(12.dp),
+                                                        color = Color.White,
+                                                        modifier = Modifier.size(90.dp)
+                                                    ) {
+                                                        AsyncImage(
+                                                            model = product.imageUrl,
+                                                            contentDescription = product.title,
+                                                            modifier = Modifier
+                                                                .fillMaxSize()
+                                                                .padding(6.dp),
+                                                            contentScale = ContentScale.Fit
+                                                        )
+                                                    }
+
+                                                    Column(
+                                                        modifier = Modifier.weight(1f),
+                                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                    ) {
+                                                        Text(
+                                                            text = product.title,
+                                                            fontSize = 14.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = MaterialTheme.colorScheme.onSurface,
+                                                            maxLines = 2,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+
+                                                        if (product.price != null && product.price > 0) {
+                                                            Text(
+                                                                text = CurrencyFormatter.format(product.price, task.currency),
+                                                                fontSize = 16.sp,
+                                                                fontWeight = FontWeight.ExtraBold,
+                                                                color = Color(0xFF7C3AED)
+                                                            )
+                                                        }
+
+                                                        Text(
+                                                            text = "💡 Matches receipt merchant (${task.merchantName})",
+                                                            fontSize = 11.sp,
+                                                            fontWeight = FontWeight.Medium,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            maxLines = 2,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
+                                                }
                                             }
-
-                                            Text(
-                                                text = product.title,
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onSurface,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
+                                        }
+                                    } else {
+                                        // Standard grid card
+                                        Card(
+                                            shape = RoundedCornerShape(18.dp),
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)),
+                                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable {
+                                                    selectedProductForDetail = product
+                                                }
+                                        ) {
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(12.dp),
+                                                verticalArrangement = Arrangement.spacedBy(8.dp)
                                             ) {
-                                                if (product.price != null && product.price > 0) {
-                                                    Text(
-                                                        text = CurrencyFormatter.format(product.price, task.currency),
-                                                        fontSize = 14.sp,
-                                                        fontWeight = FontWeight.ExtraBold,
-                                                        color = MaterialTheme.colorScheme.primary
+                                                Surface(
+                                                    shape = RoundedCornerShape(14.dp),
+                                                    color = Color.White,
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .height(115.dp)
+                                                ) {
+                                                    AsyncImage(
+                                                        model = product.imageUrl,
+                                                        contentDescription = product.title,
+                                                        modifier = Modifier
+                                                            .fillMaxSize()
+                                                            .padding(6.dp),
+                                                        contentScale = ContentScale.Fit
                                                     )
                                                 }
-                                                Surface(
-                                                    shape = RoundedCornerShape(6.dp),
-                                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+
+                                                Text(
+                                                    text = product.title,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
                                                 ) {
-                                                    Text(
-                                                        text = product.seller,
-                                                        fontSize = 9.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = MaterialTheme.colorScheme.primary,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis,
-                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                                    )
+                                                    if (product.price != null && product.price > 0) {
+                                                        Text(
+                                                            text = CurrencyFormatter.format(product.price, task.currency),
+                                                            fontSize = 14.sp,
+                                                            fontWeight = FontWeight.ExtraBold,
+                                                            color = MaterialTheme.colorScheme.primary
+                                                        )
+                                                    }
+                                                    Surface(
+                                                        shape = RoundedCornerShape(6.dp),
+                                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+                                                    ) {
+                                                        Text(
+                                                            text = product.seller,
+                                                            fontSize = 9.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = MaterialTheme.colorScheme.primary,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
@@ -904,6 +1032,8 @@ fun TaskDetailViewCard(
                     priceDropInfo = activePriceDrop,
                     currency = task.currency,
                     marketListings = task.marketListings,
+                    itemMerchantName = task.merchantName,
+                    unitPrice = task.unitPrice,
                     onViewDeal = { url ->
                         if (url.isNotEmpty()) {
                             try {
@@ -1375,11 +1505,25 @@ private fun DetailItem(label: String, value: String, modifier: Modifier = Modifi
     }
 }
 
+private fun isMerchantMatch(seller: String?, merchantName: String?): Boolean {
+    if (seller.isNullOrBlank() || merchantName.isNullOrBlank()) return false
+    val s = seller.trim().lowercase()
+    val m = merchantName.trim().lowercase()
+    if (s == m) return true
+    if (s.contains(m) || m.contains(s)) return true
+    val sDomain = MerchantUtils.getMerchantDomain(seller)
+    val mDomain = MerchantUtils.getMerchantDomain(merchantName)
+    if (sDomain != null && mDomain != null && sDomain.equals(mDomain, ignoreCase = true)) return true
+    return false
+}
+
 @Composable
 fun PriceDropBanner(
     priceDropInfo: PriceDropInfo,
     currency: String = "USD",
     marketListings: List<PriceDropListing> = emptyList(),
+    itemMerchantName: String? = null,
+    unitPrice: Double = 0.0,
     onViewDeal: (String) -> Unit,
     onResetMatch: (() -> Unit)? = null
 ) {
@@ -1394,6 +1538,9 @@ fun PriceDropBanner(
             listOf(PriceDropListing(priceDropInfo.cheaperPrice, priceDropInfo.merchantName, priceDropInfo.shoppingUrl))
         }
     }.take(3)
+
+    val firstListingMatchesMerchant = listings.firstOrNull()?.let { isMerchantMatch(it.seller, itemMerchantName) } == true
+    var isOtherDealsExpanded by remember { mutableStateOf(false) }
 
     Surface(
         shape = RoundedCornerShape(24.dp),
@@ -1448,74 +1595,332 @@ fun PriceDropBanner(
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                listings.forEach { listing ->
-                    val merchantLogo = remember(listing.seller) { MerchantUtils.getMerchantLogo(context, listing.seller) }
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (listings.isNotEmpty()) {
+                    val firstListing = listings.first()
+                    val merchantLogo = remember(firstListing.seller) { MerchantUtils.getMerchantLogo(context, firstListing.seller) }
+                    val isFirstItemMerchantMatch = firstListingMatchesMerchant
 
+                    val cardBgColor = if (isFirstItemMerchantMatch) {
+                        Color(0xFF8B5CF6).copy(alpha = 0.18f)
+                    } else {
+                        Color(0xFF0D9488).copy(alpha = 0.05f)
+                    }
+                    val cardBorderColor = if (isFirstItemMerchantMatch) {
+                        Color(0xFF8B5CF6).copy(alpha = 0.4f)
+                    } else {
+                        Color(0xFF0D9488).copy(alpha = 0.15f)
+                    }
+                    val accentColor = if (isFirstItemMerchantMatch) {
+                        Color(0xFF7C3AED)
+                    } else {
+                        Color(0xFF0D9488)
+                    }
+
+                    // Render First Listing Card
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = Color(0xFF0D9488).copy(alpha = 0.05f),
-                        border = BorderStroke(1.dp, Color(0xFF0D9488).copy(alpha = 0.15f)),
+                        color = cardBgColor,
+                        border = BorderStroke(1.dp, cardBorderColor),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(
-                            modifier = Modifier.padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                        Column(
+                            modifier = Modifier.padding(if (isFirstItemMerchantMatch) 16.dp else 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(if (isFirstItemMerchantMatch) 10.dp else 8.dp)
                         ) {
                             Row(
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                if (merchantLogo != null) {
-                                    Image(
-                                        painter = painterResource(id = merchantLogo),
-                                        contentDescription = listing.seller,
-                                        modifier = Modifier.height(20.dp).widthIn(max = 60.dp),
-                                        contentScale = ContentScale.Fit
-                                    )
-                                } else {
-                                    Surface(
-                                        color = Color(0xFF0D9488).copy(alpha = 0.12f),
-                                        shape = RoundedCornerShape(6.dp),
-                                        modifier = Modifier.size(28.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(Icons.Default.Storefront, contentDescription = null, tint = Color(0xFF0D9488), modifier = Modifier.size(16.dp))
+                                Row(
+                                    modifier = Modifier.weight(1f),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    if (merchantLogo != null) {
+                                        Image(
+                                            painter = painterResource(id = merchantLogo),
+                                            contentDescription = firstListing.seller,
+                                            modifier = Modifier.height(22.dp).widthIn(max = 65.dp),
+                                            contentScale = ContentScale.Fit
+                                        )
+                                    } else {
+                                        Surface(
+                                            color = accentColor.copy(alpha = 0.12f),
+                                            shape = RoundedCornerShape(8.dp),
+                                            modifier = Modifier.size(32.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Storefront,
+                                                    contentDescription = null,
+                                                    tint = accentColor,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
                                         }
+                                    }
+
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            text = firstListing.seller,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = CurrencyFormatter.format(firstListing.price, currency),
+                                            fontSize = 17.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = accentColor
+                                        )
                                     }
                                 }
 
-                                Column {
+                                Button(
+                                    onClick = { onViewDeal(firstListing.shopping_url) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = accentColor,
+                                        contentColor = Color.White
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                    modifier = Modifier.height(38.dp)
+                                ) {
+                                    Text("View Deal ↗", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+
+                            if (isFirstItemMerchantMatch && (unitPrice <= 0.0 || firstListing.price < unitPrice)) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = Color(0xFF7C3AED).copy(alpha = 0.12f),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text("🎉", fontSize = 14.sp)
+                                        Text(
+                                            text = "The store where you bought this (${firstListing.seller}) is selling it for cheaper!",
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color(0xFF6D28D9),
+                                            lineHeight = 16.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Collapsible section for other deals if first listing matches merchant
+                    if (firstListingMatchesMerchant && listings.size > 1) {
+                        OutlinedButton(
+                            onClick = { isOtherDealsExpanded = !isOtherDealsExpanded },
+                            modifier = Modifier.fillMaxWidth().height(38.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary)
+                        ) {
+                            Text(
+                                text = if (isOtherDealsExpanded) "Hide other deals ∧" else "Show ${listings.size - 1} other deal${if (listings.size - 1 > 1) "s" else ""} ∨",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+
+                        if (isOtherDealsExpanded) {
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                                modifier = Modifier.padding(vertical = 2.dp)
+                            )
+
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.06f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text("💡", fontSize = 12.sp)
+                                        Text(
+                                            text = "Other Retailers Offering Lower Prices",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
                                     Text(
-                                        text = listing.seller,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = CurrencyFormatter.format(listing.price, currency),
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = Color(0xFF0D9488)
+                                        text = "Check with ${itemMerchantName ?: "where you bought it"} to see if they offer a price match guarantee to refund you the difference.",
+                                        fontSize = 10.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        lineHeight = 14.sp
                                     )
                                 }
                             }
 
-                            Button(
-                                onClick = { onViewDeal(listing.shopping_url) },
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFF0D9488),
-                                    contentColor = Color.White
-                                ),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                                modifier = Modifier.height(36.dp)
+                            listings.drop(1).forEach { listing ->
+                                val merchantLogo = remember(listing.seller) { MerchantUtils.getMerchantLogo(context, listing.seller) }
+                                val cardBgColor = Color(0xFF0D9488).copy(alpha = 0.05f)
+                                val cardBorderColor = Color(0xFF0D9488).copy(alpha = 0.15f)
+                                val accentColor = Color(0xFF0D9488)
+
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = cardBgColor,
+                                    border = BorderStroke(1.dp, cardBorderColor),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.weight(1f),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                        ) {
+                                            if (merchantLogo != null) {
+                                                Image(
+                                                    painter = painterResource(id = merchantLogo),
+                                                    contentDescription = listing.seller,
+                                                    modifier = Modifier.height(20.dp).widthIn(max = 60.dp),
+                                                    contentScale = ContentScale.Fit
+                                                )
+                                            } else {
+                                                Surface(
+                                                    color = accentColor.copy(alpha = 0.12f),
+                                                    shape = RoundedCornerShape(6.dp),
+                                                    modifier = Modifier.size(28.dp)
+                                                ) {
+                                                    Box(contentAlignment = Alignment.Center) {
+                                                        Icon(Icons.Default.Storefront, contentDescription = null, tint = accentColor, modifier = Modifier.size(16.dp))
+                                                    }
+                                                }
+                                            }
+
+                                            Column {
+                                                Text(
+                                                    text = listing.seller,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = CurrencyFormatter.format(listing.price, currency),
+                                                    fontSize = 16.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = accentColor
+                                                )
+                                            }
+                                        }
+
+                                        Button(
+                                            onClick = { onViewDeal(listing.shopping_url) },
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = accentColor,
+                                                contentColor = Color.White
+                                            ),
+                                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                            modifier = Modifier.height(36.dp)
+                                        ) {
+                                            Text("View Deal ↗", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else if (!firstListingMatchesMerchant) {
+                        // Standard non-matching listings rendering
+                        listings.drop(1).forEach { listing ->
+                            val merchantLogo = remember(listing.seller) { MerchantUtils.getMerchantLogo(context, listing.seller) }
+                            val cardBgColor = Color(0xFF0D9488).copy(alpha = 0.05f)
+                            val cardBorderColor = Color(0xFF0D9488).copy(alpha = 0.15f)
+                            val accentColor = Color(0xFF0D9488)
+
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = cardBgColor,
+                                border = BorderStroke(1.dp, cardBorderColor),
+                                modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("View Deal ↗", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Row(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(
+                                        modifier = Modifier.weight(1f),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        if (merchantLogo != null) {
+                                            Image(
+                                                painter = painterResource(id = merchantLogo),
+                                                contentDescription = listing.seller,
+                                                modifier = Modifier.height(20.dp).widthIn(max = 60.dp),
+                                                contentScale = ContentScale.Fit
+                                            )
+                                        } else {
+                                            Surface(
+                                                color = accentColor.copy(alpha = 0.12f),
+                                                shape = RoundedCornerShape(6.dp),
+                                                modifier = Modifier.size(28.dp)
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Icon(Icons.Default.Storefront, contentDescription = null, tint = accentColor, modifier = Modifier.size(16.dp))
+                                                }
+                                            }
+                                        }
+
+                                        Column {
+                                            Text(
+                                                text = listing.seller,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = CurrencyFormatter.format(listing.price, currency),
+                                                fontSize = 16.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = accentColor
+                                            )
+                                        }
+                                    }
+
+                                    Button(
+                                        onClick = { onViewDeal(listing.shopping_url) },
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = accentColor,
+                                            contentColor = Color.White
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                        modifier = Modifier.height(36.dp)
+                                    ) {
+                                        Text("View Deal ↗", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
                             }
                         }
                     }
