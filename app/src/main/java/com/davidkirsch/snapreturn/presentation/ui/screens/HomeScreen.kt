@@ -152,7 +152,8 @@ fun HomeScreen(
             val status = it.determineActiveCoverage(currentDate)
             status is com.davidkirsch.snapreturn.domain.model.CoverageStatus.PrimaryStorePlanActive ||
             status is com.davidkirsch.snapreturn.domain.model.CoverageStatus.ManufacturerWarrantyActive ||
-            status is com.davidkirsch.snapreturn.domain.model.CoverageStatus.CreditCardExtendedActive
+            status is com.davidkirsch.snapreturn.domain.model.CoverageStatus.CreditCardExtendedActive ||
+            status is com.davidkirsch.snapreturn.domain.model.CoverageStatus.CreditCardPurchaseProtectionActive
         }
     }
     val archiveCount = remember(tasks, currentDate) {
@@ -426,6 +427,9 @@ fun HomeScreen(
                             },
                             onSetCreditCardTier = { tierKey ->
                                 viewModel.toggleCreditCardCoverage(warrantyTask.id, tierKey)
+                            },
+                            onSetPrimaryCoverage = { type ->
+                                viewModel.setPreferredPrimaryCoverage(warrantyTask.id, type)
                             },
                             onLookupWarranty = {
                                 viewModel.lookupWarrantyForItem(warrantyTask.id)
@@ -710,7 +714,8 @@ fun HomeScreen(
                                         val status = it.determineActiveCoverage(currentDate)
                                         status is com.davidkirsch.snapreturn.domain.model.CoverageStatus.PrimaryStorePlanActive ||
                                         status is com.davidkirsch.snapreturn.domain.model.CoverageStatus.ManufacturerWarrantyActive ||
-                                        status is com.davidkirsch.snapreturn.domain.model.CoverageStatus.CreditCardExtendedActive
+                                        status is com.davidkirsch.snapreturn.domain.model.CoverageStatus.CreditCardExtendedActive ||
+                                        status is com.davidkirsch.snapreturn.domain.model.CoverageStatus.CreditCardPurchaseProtectionActive
                                     }
                                     "Archive" -> it.isReturned || (it.returnDeadlineDate != null && it.returnDeadlineDate!!.isBefore(currentDate))
                                     else -> true

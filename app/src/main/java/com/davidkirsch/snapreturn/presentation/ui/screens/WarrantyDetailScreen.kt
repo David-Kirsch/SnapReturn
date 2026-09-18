@@ -43,6 +43,7 @@ fun WarrantyDetailScreen(
     onCallPhone: (String) -> Unit,
     onUpdateSerialNumber: (String) -> Unit,
     onSetCreditCardTier: ((String?) -> Unit)? = null,
+    onSetPrimaryCoverage: ((CoverageType?) -> Unit)? = null,
     onLookupWarranty: (() -> Unit)? = null,
     isSearching: Boolean = false
 ) {
@@ -72,8 +73,15 @@ fun WarrantyDetailScreen(
         is CoverageStatus.PrimaryStorePlanActive -> calculatedLayers.find { it.type == CoverageType.STORE_PROTECTION_PLAN }
         is CoverageStatus.ManufacturerWarrantyActive -> calculatedLayers.find { it.type == CoverageType.MANUFACTURER_LIMITED }
         is CoverageStatus.CreditCardExtendedActive -> calculatedLayers.find { it.type == CoverageType.CREDIT_CARD_EXTENDED }
+        is CoverageStatus.CreditCardPurchaseProtectionActive -> calculatedLayers.find { it.type == CoverageType.CREDIT_CARD_PURCHASE_PROTECTION }
         else -> calculatedLayers.find { it.type == CoverageType.RETAILER_RETURN }
     }
+
+    // True when the user has manually picked which currently-overlapping
+    // layer to treat as primary (see CoverageLayerRow's "Use this to file
+    // instead" action below), rather than letting the default priority
+    // order decide.
+    val hasManualPrimaryOverride = item.preferredPrimaryCoverageType != null
 
     Box(
         modifier = Modifier
@@ -120,7 +128,22 @@ fun WarrantyDetailScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
-                    Text("🛡️ ACTIVE PRIMARY COVERAGE", fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("🛡️ ACTIVE PRIMARY COVERAGE", fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
+                        if (hasManualPrimaryOverride) {
+                            TextButton(
+                                onClick = { onSetPrimaryCoverage?.invoke(null) },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                modifier = Modifier.heightIn(min = 1.dp)
+                            ) {
+                                Text("Reset to Automatic", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
                     Spacer(modifier = Modifier.height(12.dp))
 
                     when (coverageStatus) {
@@ -185,6 +208,30 @@ fun WarrantyDetailScreen(
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                "Expires: ${coverageStatus.expiry.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        is CoverageStatus.CreditCardPurchaseProtectionActive -> {
+                            CoverageHeader(coverageStatus.provider, "Active", Color(0xFF047857))
+                            Text(
+                                "Your credit card's purchase protection is active on this item -- it covers theft or accidental damage on a recent purchase, separate from any manufacturer or store warranty.",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            val ccpCovered = primaryLayer?.coveredSummary?.trim().takeIf { !it.isNullOrEmpty() }
+                            val ccpExcluded = primaryLayer?.exclusionsSummary?.trim().takeIf { !it.isNullOrEmpty() }
+                            if (ccpCovered != null) {
+                                Text("✓ Covers: $ccpCovered", fontSize = 12.sp, color = Color(0xFF047857), fontWeight = FontWeight.Medium)
+                            }
+                            if (ccpExcluded != null) {
+                                Text("✕ Excludes: $ccpExcluded", fontSize = 12.sp, color = Color(0xFFB91C1C))
+                            }
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 "Expires: ${coverageStatus.expiry.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}",
@@ -271,6 +318,7 @@ fun WarrantyDetailScreen(
                                 is CoverageStatus.PrimaryStorePlanActive -> layer.type == CoverageType.STORE_PROTECTION_PLAN
                                 is CoverageStatus.ManufacturerWarrantyActive -> layer.type == CoverageType.MANUFACTURER_LIMITED
                                 is CoverageStatus.CreditCardExtendedActive -> layer.type == CoverageType.CREDIT_CARD_EXTENDED
+                                is CoverageStatus.CreditCardPurchaseProtectionActive -> layer.type == CoverageType.CREDIT_CARD_PURCHASE_PROTECTION
                                 is CoverageStatus.StoreReturnWindowActive -> layer.type == CoverageType.RETAILER_RETURN
                                 else -> false
                             }
@@ -283,6 +331,11 @@ fun WarrantyDetailScreen(
                                 today.isAfter(layer.expiryDate) -> "Expired" to MaterialTheme.colorScheme.onSurfaceVariant
                                 else -> "Also Active" to Color(0xFF047857)
                             }
+                            // Only a layer that's genuinely active right now, alongside
+                            // the current primary, is eligible to become the new primary --
+                            // filing through something Queued (hasn't started) or Expired
+                            // (no longer in effect) wouldn't make sense.
+                            val canSetPrimary = statusLabel == "Also Active"
 
                             val yearLabel = if (layer.durationMonths >= 12) "${layer.durationMonths / 12}-Yr " else ""
                             // Extended warranty and purchase protection from the same card
@@ -308,7 +361,9 @@ fun WarrantyDetailScreen(
                                 statusLabel = statusLabel,
                                 statusColor = statusColor,
                                 coveredSummary = layer.coveredSummary,
-                                exclusionsSummary = layer.exclusionsSummary
+                                exclusionsSummary = layer.exclusionsSummary,
+                                canSetPrimary = canSetPrimary,
+                                onSetPrimary = { onSetPrimaryCoverage?.invoke(layer.type) }
                             )
 
                             if (index < otherLayers.lastIndex) {
@@ -605,9 +660,16 @@ private fun CoverageLayerRow(
     statusLabel: String,
     statusColor: Color,
     coveredSummary: String?,
-    exclusionsSummary: String?
+    exclusionsSummary: String?,
+    canSetPrimary: Boolean = false,
+    onSetPrimary: (() -> Unit)? = null
 ) {
     val hasDetails = !coveredSummary.isNullOrBlank() || !exclusionsSummary.isNullOrBlank()
+    // The row is expandable if there's either covered/excluded info to show,
+    // or a "use this to file instead" action to offer -- a layer that's
+    // eligible to become primary but happens to have no covered/excluded
+    // text should still be reachable.
+    val canExpand = hasDetails || canSetPrimary
     var expanded by remember(title, subtitle) { mutableStateOf(false) }
 
     Column(
@@ -627,7 +689,7 @@ private fun CoverageLayerRow(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                if (subtitle.isNotEmpty() && hasDetails) {
+                if (subtitle.isNotEmpty() && canExpand) {
                     // The info icon is embedded as inline content at the literal
                     // end of the subtitle string (not just placed after a Text in
                     // a Row) so it lands at the true end of the text even when
@@ -664,7 +726,7 @@ private fun CoverageLayerRow(
                     )
                 } else if (subtitle.isNotEmpty()) {
                     Text(subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else if (hasDetails) {
+                } else if (canExpand) {
                     // No subtitle text to anchor to -- fall back to a standalone
                     // tappable icon so the expand affordance still exists.
                     IconButton(onClick = { expanded = !expanded }, modifier = Modifier.size(24.dp)) {
@@ -691,12 +753,12 @@ private fun CoverageLayerRow(
             }
         }
 
-        if (expanded && hasDetails) {
+        if (expanded && canExpand) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 4.dp, bottom = 2.dp, end = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 if (!coveredSummary.isNullOrBlank()) {
                     Row {
@@ -708,6 +770,18 @@ private fun CoverageLayerRow(
                     Row {
                         Text("✕ ", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB91C1C))
                         Text(exclusionsSummary, fontSize = 11.sp, color = Color(0xFFB91C1C), lineHeight = 15.sp)
+                    }
+                }
+                // Only offered for a layer that's genuinely active right now
+                // alongside the current primary -- see canSetPrimary at the
+                // call site, computed from the "Also Active" status.
+                if (canSetPrimary && onSetPrimary != null) {
+                    FilledTonalButton(
+                        onClick = onSetPrimary,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.heightIn(min = 1.dp)
+                    ) {
+                        Text("Use This to File Instead", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }

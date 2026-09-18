@@ -70,6 +70,10 @@ data class ReceiptItemEntity(
 
     // --- Overlapping Coverage Hierarchy ---
     val coverageLayers: List<CoverageLayer> = emptyList(),
+    // User's manual pick of which currently-active coverage layer to file
+    // through instead of the auto-selected one (a CoverageType name, or
+    // null for automatic). See ReceiptItem.determineActiveCoverage().
+    val preferredPrimaryCoverageType: String? = null,
 
     val calendarEventId: Long? = null,
     val paymentMethod: String? = null,

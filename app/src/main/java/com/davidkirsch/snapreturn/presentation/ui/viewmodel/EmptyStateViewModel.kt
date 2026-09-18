@@ -609,6 +609,21 @@ class EmptyStateViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Sets (or clears, with null) which currently-overlapping coverage
+     * layer the user wants treated as primary for filing a claim -- e.g.
+     * choosing to file through a credit card's purchase protection instead
+     * of an active store protection plan. See
+     * ReceiptItem.determineActiveCoverage() for how this is applied; it's
+     * ignored automatically once that layer is no longer actually active.
+     */
+    fun setPreferredPrimaryCoverage(taskId: String, type: com.davidkirsch.snapreturn.domain.model.CoverageType?) {
+        viewModelScope.launch {
+            val task = tasks.value.find { it.id == taskId } ?: return@launch
+            updateReceiptItemUseCase.execute(task.copy(preferredPrimaryCoverageType = type?.name))
+        }
+    }
+
     fun lookupWarrantyForItem(taskId: String) {
         viewModelScope.launch {
             val task = tasks.value.find { it.id == taskId } ?: return@launch

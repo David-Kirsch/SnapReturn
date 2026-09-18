@@ -1186,6 +1186,7 @@ fun TaskDetailViewCard(
                     coverageStatus is CoverageStatus.PrimaryStorePlanActive -> "Active Plan" to Color(0xFF00B259)
                     coverageStatus is CoverageStatus.ManufacturerWarrantyActive -> "Active Warranty" to Color(0xFF00B259)
                     coverageStatus is CoverageStatus.CreditCardExtendedActive -> "Card Extension" to Color(0xFF00B259)
+                    coverageStatus is CoverageStatus.CreditCardPurchaseProtectionActive -> "Purchase Protection" to Color(0xFF00B259)
                     else -> "Expired" to Color.Gray
                 }
 
@@ -1251,6 +1252,13 @@ fun TaskDetailViewCard(
                                 title = coverageStatus.provider,
                                 color = statusColor,
                                 subtitle = "Card extension active until ${coverageStatus.expiry.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}"
+                            )
+                        }
+                        is CoverageStatus.CreditCardPurchaseProtectionActive -> {
+                            CoverageRow(
+                                title = coverageStatus.provider,
+                                color = statusColor,
+                                subtitle = "Purchase protection active until ${coverageStatus.expiry.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}"
                             )
                         }
                         CoverageStatus.Expired -> {

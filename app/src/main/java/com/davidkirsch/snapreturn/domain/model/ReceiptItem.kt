@@ -40,6 +40,7 @@ sealed interface CoverageStatus {
     data class PrimaryStorePlanActive(val provider: String, val expiry: LocalDate, val coversAccidental: Boolean) : CoverageStatus
     data class ManufacturerWarrantyActive(val provider: String, val expiry: LocalDate, val coversAccidental: Boolean) : CoverageStatus
     data class CreditCardExtendedActive(val provider: String, val expiry: LocalDate, val requiresOemDenial: Boolean) : CoverageStatus
+    data class CreditCardPurchaseProtectionActive(val provider: String, val expiry: LocalDate, val coversAccidental: Boolean) : CoverageStatus
     data object Returned : CoverageStatus
     data object Expired : CoverageStatus
 }
@@ -96,6 +97,10 @@ data class ReceiptItem(
     val whatIsCovered: String? = "Covers hardware failure, mechanical defects, and parts & labor.",
     val whatIsExcluded: String? = "Excludes accidental drops, liquid submersion, and cosmetic wear.",
     val coverageLayers: List<CoverageLayer> = emptyList(),
+    // User's manual pick of which currently-active coverage layer to treat
+    // as primary, as a CoverageType name (e.g. "CREDIT_CARD_PURCHASE_PROTECTION").
+    // Null means auto-select by priority. See determineActiveCoverage().
+    val preferredPrimaryCoverageType: String? = null,
     @get:PropertyName("isWarrantyManuallyEdited")
     val isWarrantyManuallyEdited: Boolean = false,
     val serialNumber: String? = null,
@@ -262,52 +267,63 @@ data class ReceiptItem(
 
     /**
      * Determines which coverage is the primary active layer for [currentDate].
+     *
+     * When more than one layer is active at once (e.g. a store protection
+     * plan and a credit card's purchase protection both cover the item
+     * today), [preferredPrimaryCoverageType] -- set by the user picking
+     * "file through this instead" on an overlapping layer -- wins over the
+     * default priority order below. It only applies while that layer is
+     * still actually active; once its window closes, this silently falls
+     * back to auto-selecting by priority again rather than pointing at a
+     * layer that's no longer in effect.
      */
     fun determineActiveCoverage(currentDate: LocalDate = LocalDate.now()): CoverageStatus {
         if (isReturned) return CoverageStatus.Returned
-        
+
         val layers = getCalculatedCoverageLayers()
 
-        // Check explicit coverage layers in priority order
-        val sortedLayers = layers.sortedBy { 
-            when (it.type) {
-                CoverageType.RETAILER_RETURN -> 1
-                CoverageType.STORE_PROTECTION_PLAN -> 2
-                CoverageType.MANUFACTURER_LIMITED -> 3
-                CoverageType.CREDIT_CARD_EXTENDED -> 4
-                CoverageType.CREDIT_CARD_PURCHASE_PROTECTION -> 5
-            }
+        fun priority(type: CoverageType) = when (type) {
+            CoverageType.RETAILER_RETURN -> 1
+            CoverageType.STORE_PROTECTION_PLAN -> 2
+            CoverageType.MANUFACTURER_LIMITED -> 3
+            CoverageType.CREDIT_CARD_EXTENDED -> 4
+            CoverageType.CREDIT_CARD_PURCHASE_PROTECTION -> 5
         }
 
-        for (layer in sortedLayers) {
-            if (!currentDate.isBefore(layer.startDate) && !currentDate.isAfter(layer.expiryDate)) {
-                return when (layer.type) {
-                    CoverageType.RETAILER_RETURN -> CoverageStatus.StoreReturnWindowActive(layer.expiryDate)
-                    CoverageType.STORE_PROTECTION_PLAN -> CoverageStatus.PrimaryStorePlanActive(
-                        provider = layer.providerName,
-                        expiry = layer.expiryDate,
-                        coversAccidental = layer.coversAccidental
-                    )
-                    CoverageType.MANUFACTURER_LIMITED -> CoverageStatus.ManufacturerWarrantyActive(
-                        provider = layer.providerName,
-                        expiry = layer.expiryDate,
-                        coversAccidental = layer.coversAccidental
-                    )
-                    CoverageType.CREDIT_CARD_EXTENDED -> CoverageStatus.CreditCardExtendedActive(
-                        provider = layer.providerName,
-                        expiry = layer.expiryDate,
-                        requiresOemDenial = true
-                    )
-                    CoverageType.CREDIT_CARD_PURCHASE_PROTECTION -> CoverageStatus.PrimaryStorePlanActive(
-                        provider = layer.providerName,
-                        expiry = layer.expiryDate,
-                        coversAccidental = true // Usually covers damage/theft
-                    )
-                }
-            }
-        }
+        val activeLayers = layers
+            .filter { !currentDate.isBefore(it.startDate) && !currentDate.isAfter(it.expiryDate) }
+            .sortedBy { priority(it.type) }
 
-        return CoverageStatus.Expired
+        if (activeLayers.isEmpty()) return CoverageStatus.Expired
+
+        val preferredType = preferredPrimaryCoverageType?.let { name ->
+            try { CoverageType.valueOf(name) } catch (e: IllegalArgumentException) { null }
+        }
+        val chosen = activeLayers.find { it.type == preferredType } ?: activeLayers.first()
+
+        return when (chosen.type) {
+            CoverageType.RETAILER_RETURN -> CoverageStatus.StoreReturnWindowActive(chosen.expiryDate)
+            CoverageType.STORE_PROTECTION_PLAN -> CoverageStatus.PrimaryStorePlanActive(
+                provider = chosen.providerName,
+                expiry = chosen.expiryDate,
+                coversAccidental = chosen.coversAccidental
+            )
+            CoverageType.MANUFACTURER_LIMITED -> CoverageStatus.ManufacturerWarrantyActive(
+                provider = chosen.providerName,
+                expiry = chosen.expiryDate,
+                coversAccidental = chosen.coversAccidental
+            )
+            CoverageType.CREDIT_CARD_EXTENDED -> CoverageStatus.CreditCardExtendedActive(
+                provider = chosen.providerName,
+                expiry = chosen.expiryDate,
+                requiresOemDenial = true
+            )
+            CoverageType.CREDIT_CARD_PURCHASE_PROTECTION -> CoverageStatus.CreditCardPurchaseProtectionActive(
+                provider = chosen.providerName,
+                expiry = chosen.expiryDate,
+                coversAccidental = true // Usually covers damage/theft
+            )
+        }
     }
 }
 
