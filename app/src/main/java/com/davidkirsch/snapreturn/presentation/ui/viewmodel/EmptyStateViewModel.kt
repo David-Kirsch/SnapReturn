@@ -41,6 +41,7 @@ class EmptyStateViewModel @Inject constructor(
     private val firestoreRepository: FirestoreRepository,
     private val receiptParser: com.davidkirsch.snapreturn.data.local.dao.GeminiReceiptParser,
     private val billingRepository: com.davidkirsch.snapreturn.data.repository.BillingRepository,
+    private val storePolicyRepository: com.davidkirsch.snapreturn.data.repository.StorePolicyRepository,
     val analyticsManager: AnalyticsManager,
     val barcodeManager: BarcodeManager,
     val preferenceManager: com.davidkirsch.snapreturn.data.local.PreferenceManager,
@@ -180,7 +181,7 @@ class EmptyStateViewModel @Inject constructor(
     val activeReturnItemsCount: StateFlow<Int> = tasks.map { items ->
         val currentDate = java.time.LocalDate.now()
         items.count { item ->
-            !item.isReturned && !item.returnDeadlineDate.isBefore(currentDate)
+            !item.isReturned && (item.returnDeadlineDate == null || !item.returnDeadlineDate!!.isBefore(currentDate))
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
@@ -209,21 +210,21 @@ class EmptyStateViewModel @Inject constructor(
         val existingItem = tasks.value.find { it.id == targetItem.id }
         val isCurrentlyActive = existingItem != null &&
                 !existingItem.isReturned &&
-                !existingItem.returnDeadlineDate.isBefore(currentDate)
+                (existingItem.returnDeadlineDate == null || !existingItem.returnDeadlineDate!!.isBefore(currentDate))
 
         // If it's ALREADY active, keeping or editing it does not require a new active slot
         if (isCurrentlyActive) return true
 
         // Check if target item WILL BE active in the returnable section
         val targetWillBeActive = !targetItem.isReturned &&
-                !targetItem.returnDeadlineDate.isBefore(currentDate)
+                (targetItem.returnDeadlineDate == null || !targetItem.returnDeadlineDate!!.isBefore(currentDate))
 
         // If target will NOT be active, it won't consume an active return slot
         if (!targetWillBeActive) return true
 
         // Count how many items in tasks are currently active in the returnable section
         val currentActiveCount = tasks.value.count { item ->
-            !item.isReturned && !item.returnDeadlineDate.isBefore(currentDate)
+            !item.isReturned && (item.returnDeadlineDate == null || !item.returnDeadlineDate!!.isBefore(currentDate))
         }
 
         // Otherwise, it needs a new active slot. Ensure current active count is below limit.
@@ -251,7 +252,7 @@ class EmptyStateViewModel @Inject constructor(
                     // ONLY sync if the item has a valid return policy (>= 0) and is unreturned
                     val needsSync = items.any { 
                         it.calendarEventId == null && 
-                        it.returnPolicyDays >= 0 && 
+                        (it.returnPolicyDays ?: -1) >= 0 && 
                         !it.isReturned &&
                         !attemptedSyncIds.contains(it.id) 
                     }
@@ -348,7 +349,8 @@ class EmptyStateViewModel @Inject constructor(
                 val finalBrand = if (task.brand.isNullOrBlank()) warranty.brand else task.brand
                 val finalBrandOrMerchant = if (!finalBrand.isNullOrBlank()) finalBrand else task.merchantName
 
-                val months = if (warranty.warranty_months > 0) warranty.warranty_months else 12
+                val mfrMonths = warranty.warranty_months ?: 0
+                val months = if (mfrMonths > 0) mfrMonths else 12
                 val mfrExpiry = task.purchaseDate.plusMonths(months.toLong())
                 
                 val primaryLayer = com.davidkirsch.snapreturn.domain.model.CoverageLayer(
@@ -366,7 +368,7 @@ class EmptyStateViewModel @Inject constructor(
                     exclusionsSummary = warranty.exclusions_summary ?: "Accidental drops, liquid damage, misuse."
                 )
 
-                val returnLayer = if (task.returnPolicyDays >= 0) {
+                val returnLayer = if ((task.returnPolicyDays ?: -1) >= 0 && task.returnDeadlineDateString != null) {
                     com.davidkirsch.snapreturn.domain.model.CoverageLayer(
                         type = com.davidkirsch.snapreturn.domain.model.CoverageType.RETAILER_RETURN,
                         providerName = task.merchantName,
@@ -551,7 +553,7 @@ class EmptyStateViewModel @Inject constructor(
         }
         viewModelScope.launch {
             var updatedTask = task
-            if (calendarSync.hasCalendarPermissions() && task.returnPolicyDays >= 0 && !task.isReturned) {
+            if (calendarSync.hasCalendarPermissions() && (task.returnPolicyDays ?: -1) >= 0 && !task.isReturned) {
                 val eventId = calendarSync.upsertReturnDeadlineEvent(task)
                 if (eventId != null) {
                     updatedTask = task.copy(calendarEventId = eventId)
@@ -619,14 +621,15 @@ class EmptyStateViewModel @Inject constructor(
                     task.category
                 )
                 
-                if (warranty.warranty_months > 0) {
+                val mfrMonths = warranty.warranty_months ?: 0
+                if (mfrMonths > 0) {
                     val latestItem = repository.getItemById(task.id.toLongOrNull() ?: -1L) ?: task
-                    val mfrExpiry = latestItem.purchaseDate.plusMonths(warranty.warranty_months.toLong())
+                    val mfrExpiry = latestItem.purchaseDate.plusMonths(mfrMonths.toLong())
                     
                     val primaryLayer = com.davidkirsch.snapreturn.domain.model.CoverageLayer(
                         type = com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED,
                         providerName = warranty.provider_name ?: latestItem.merchantName,
-                        durationMonths = warranty.warranty_months,
+                        durationMonths = mfrMonths,
                         startDateString = latestItem.purchaseDateString,
                         expiryDateString = mfrExpiry.toString(),
                         claimPortalUrl = warranty.claim_url,
@@ -640,7 +643,7 @@ class EmptyStateViewModel @Inject constructor(
                     
                     val updatedTask = latestItem.copy(
                         hasWarranty = true,
-                        warrantyMonths = warranty.warranty_months,
+                        warrantyMonths = mfrMonths,
                         warrantyProviderName = warranty.provider_name,
                         claimPortalUrl = warranty.claim_url,
                         supportPhone = warranty.support_phone,
@@ -706,13 +709,14 @@ class EmptyStateViewModel @Inject constructor(
                             task.category
                         )
                         
-                        if (warranty.warranty_months > 0) {
-                            val mfrExpiry = task.purchaseDate.plusMonths(warranty.warranty_months.toLong())
+                        val mfrMonths = warranty.warranty_months ?: 0
+                        if (mfrMonths > 0) {
+                            val mfrExpiry = task.purchaseDate.plusMonths(mfrMonths.toLong())
                             
                             val primaryLayer = com.davidkirsch.snapreturn.domain.model.CoverageLayer(
                                 type = com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED,
                                 providerName = warranty.provider_name ?: task.merchantName,
-                                durationMonths = warranty.warranty_months,
+                                durationMonths = mfrMonths,
                                 startDateString = task.purchaseDateString,
                                 expiryDateString = mfrExpiry.toString(),
                                 claimPortalUrl = warranty.claim_url,
@@ -724,7 +728,7 @@ class EmptyStateViewModel @Inject constructor(
                                 exclusionsSummary = warranty.exclusions_summary
                             )
 
-                            val returnLayer = if (task.returnPolicyDays >= 0) {
+                            val returnLayer = if (task.returnPolicyDays != null && task.returnPolicyDays >= 0 && task.returnDeadlineDateString != null) {
                                 com.davidkirsch.snapreturn.domain.model.CoverageLayer(
                                     type = com.davidkirsch.snapreturn.domain.model.CoverageType.RETAILER_RETURN,
                                     providerName = task.merchantName,
@@ -741,7 +745,7 @@ class EmptyStateViewModel @Inject constructor(
 
                             enhancedTask = enhancedTask.copy(
                                 hasWarranty = true,
-                                warrantyMonths = warranty.warranty_months,
+                                warrantyMonths = mfrMonths,
                                 warrantyType = warranty.warranty_type,
                                 warrantyProviderName = warranty.provider_name,
                                 claimPortalUrl = warranty.claim_url,
@@ -767,13 +771,23 @@ class EmptyStateViewModel @Inject constructor(
                         // Also re-verify return policy if it wasn't already factual (e.g. found on receipt or manually edited)
                         if (!enhancedTask.factualReturnDate) {
                             val policyResult = receiptParser.findReturnPolicy(task.itemName, task.merchantName)
-                            if (policyResult.returnDays > 0) {
-                                enhancedTask = enhancedTask.copy(
-                                    returnPolicyDays = policyResult.returnDays,
-                                    returnDeadlineDateString = task.purchaseDate.plusDays(policyResult.returnDays.toLong()).toString(),
-                                    confidence = policyResult.confidence
-                                )
-                            }
+                            // Same reasoning as the initial scan: the AI lookup returns no days
+                            // rather than an unverifiable guess, so fall back to the curated,
+                            // offline store policy list before leaving the item with no date.
+                            val localFallback = if (policyResult.returnDays == null) {
+                                storePolicyRepository.findPolicyForMerchant(task.merchantName)
+                            } else null
+                            val returnDays = policyResult.returnDays ?: localFallback?.returnWindowDays
+                            val usedLocalFallback = policyResult.returnDays == null && localFallback != null
+                            enhancedTask = enhancedTask.copy(
+                                returnPolicyDays = returnDays,
+                                returnDeadlineDateString = returnDays?.let { task.purchaseDate.plusDays(it.toLong()).toString() },
+                                returnPolicySource = if (usedLocalFallback) "local_estimate" else policyResult.policySource,
+                                returnPolicySourceUrl = if (policyResult.returnDays != null) policyResult.sourceUrl else null,
+                                statutoryRightsSummary = policyResult.statutoryRightsSummary,
+                                returnPolicyVerified = policyResult.verified,
+                                confidence = if (usedLocalFallback) "estimated" else policyResult.confidence
+                            )
                         }
                         
                         // CRITICAL: Re-fetch the latest item state from local repository before saving,
@@ -781,23 +795,28 @@ class EmptyStateViewModel @Inject constructor(
                         // asynchronously by Firestore sync or Cloud Functions while AI calls were running.
                         val latestItem = repository.getItemById(task.id.toLongOrNull() ?: -1L) ?: task
 
+                        val hasMfrWarranty = mfrMonths > 0
                         val finalTask = latestItem.copy(
                             itemName = task.itemName,
-                            hasWarranty = if (warranty.warranty_months > 0) true else latestItem.hasWarranty,
-                            warrantyMonths = if (warranty.warranty_months > 0) warranty.warranty_months else latestItem.warrantyMonths,
-                            warrantyType = if (warranty.warranty_months > 0) warranty.warranty_type else latestItem.warrantyType,
-                            warrantyProviderName = if (warranty.warranty_months > 0) warranty.provider_name else latestItem.warrantyProviderName,
-                            claimPortalUrl = if (warranty.warranty_months > 0) warranty.claim_url else latestItem.claimPortalUrl,
-                            supportPhone = if (warranty.warranty_months > 0) warranty.support_phone else latestItem.supportPhone,
-                            requiredForClaim = if (warranty.warranty_months > 0) warranty.requirements else latestItem.requiredForClaim,
-                            claimSteps = if (warranty.warranty_months > 0) warranty.claim_steps else latestItem.claimSteps,
-                            whatIsCovered = if (warranty.warranty_months > 0) warranty.covered_summary else latestItem.whatIsCovered,
-                            whatIsExcluded = if (warranty.warranty_months > 0) warranty.exclusions_summary else latestItem.whatIsExcluded,
-                            warrantyExpiryDateString = if (warranty.warranty_months > 0) task.purchaseDate.plusMonths(warranty.warranty_months.toLong()).toString() else latestItem.warrantyExpiryDateString,
+                            hasWarranty = if (hasMfrWarranty) true else latestItem.hasWarranty,
+                            warrantyMonths = if (hasMfrWarranty) mfrMonths else latestItem.warrantyMonths,
+                            warrantyType = if (hasMfrWarranty) warranty.warranty_type else latestItem.warrantyType,
+                            warrantyProviderName = if (hasMfrWarranty) warranty.provider_name else latestItem.warrantyProviderName,
+                            claimPortalUrl = if (hasMfrWarranty) warranty.claim_url else latestItem.claimPortalUrl,
+                            supportPhone = if (hasMfrWarranty) warranty.support_phone else latestItem.supportPhone,
+                            requiredForClaim = if (hasMfrWarranty) warranty.requirements else latestItem.requiredForClaim,
+                            claimSteps = if (hasMfrWarranty) warranty.claim_steps else latestItem.claimSteps,
+                            whatIsCovered = if (hasMfrWarranty) warranty.covered_summary else latestItem.whatIsCovered,
+                            whatIsExcluded = if (hasMfrWarranty) warranty.exclusions_summary else latestItem.whatIsExcluded,
+                            warrantyExpiryDateString = if (hasMfrWarranty) task.purchaseDate.plusMonths(mfrMonths.toLong()).toString() else latestItem.warrantyExpiryDateString,
                             coverageLayers = if (enhancedTask.coverageLayers.isNotEmpty()) enhancedTask.coverageLayers else latestItem.coverageLayers,
                             merchantFaviconUrl = enhancedTask.merchantFaviconUrl ?: latestItem.merchantFaviconUrl,
-                            returnPolicyDays = if (!latestItem.factualReturnDate && enhancedTask.returnPolicyDays >= 0) enhancedTask.returnPolicyDays else latestItem.returnPolicyDays,
-                            returnDeadlineDateString = if (!latestItem.factualReturnDate && enhancedTask.returnPolicyDays >= 0) enhancedTask.returnDeadlineDateString else latestItem.returnDeadlineDateString,
+                            returnPolicyDays = if (!latestItem.factualReturnDate) enhancedTask.returnPolicyDays else latestItem.returnPolicyDays,
+                            returnDeadlineDateString = if (!latestItem.factualReturnDate) enhancedTask.returnDeadlineDateString else latestItem.returnDeadlineDateString,
+                            returnPolicySource = if (!latestItem.factualReturnDate) enhancedTask.returnPolicySource else (latestItem.returnPolicySource ?: "receipt"),
+                            returnPolicySourceUrl = if (!latestItem.factualReturnDate) enhancedTask.returnPolicySourceUrl else latestItem.returnPolicySourceUrl,
+                            statutoryRightsSummary = enhancedTask.statutoryRightsSummary ?: warranty.statutory_rights_summary ?: latestItem.statutoryRightsSummary,
+                            returnPolicyVerified = if (!latestItem.factualReturnDate) enhancedTask.returnPolicyVerified else latestItem.returnPolicyVerified,
                             confidence = if (!latestItem.factualReturnDate) enhancedTask.confidence else latestItem.confidence
                         )
 
@@ -827,7 +846,7 @@ class EmptyStateViewModel @Inject constructor(
                     val currentItems = repository.getAllUnreturnedItems().first()
                     val toSync = currentItems.filter { 
                         val isMissing = it.calendarEventId == null
-                        it.returnPolicyDays >= 0 && // Only sync real items
+                        (it.returnPolicyDays ?: -1) >= 0 && // Only sync real items
                         (isMissing || force) && // Sync if missing OR if force is requested (repair mode)
                         (force || !attemptedSyncIds.contains(it.id)) 
                     }
@@ -935,7 +954,7 @@ class EmptyStateViewModel @Inject constructor(
             repository.unmarkItemAsReturned(itemId)
             
             // Immediately sync calendar event for the reverted item
-            if (calendarSync.hasCalendarPermissions() && targetItem.returnPolicyDays >= 0) {
+            if (calendarSync.hasCalendarPermissions() && (targetItem.returnPolicyDays ?: -1) >= 0) {
                 val eventId = calendarSync.upsertReturnDeadlineEvent(targetItem)
                 if (eventId != null) {
                     val updated = targetItem.copy(calendarEventId = eventId)
@@ -1009,7 +1028,7 @@ class EmptyStateViewModel @Inject constructor(
             if (result.isSuccess) {
                 val savedReceipt = result.getOrNull()
                 savedReceipt?.items?.firstOrNull()?.let { savedItem ->
-                    if (calendarSync.hasCalendarPermissions() && savedItem.returnPolicyDays >= 0) {
+                    if (calendarSync.hasCalendarPermissions() && (savedItem.returnPolicyDays ?: -1) >= 0) {
                         val eventId = calendarSync.upsertReturnDeadlineEvent(savedItem)
                         if (eventId != null) {
                             val updated = savedItem.copy(calendarEventId = eventId)

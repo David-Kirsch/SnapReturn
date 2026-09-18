@@ -38,7 +38,7 @@ class SaveReceiptWithSelectedItemsUseCase @Inject constructor(
             // Upsert calendar events immediately for saved items with valid return policies
             if (calendarSync.hasCalendarPermissions()) {
                 val syncedItems = savedReceipt.items.map { item ->
-                    if (item.returnPolicyDays >= 0 && !item.isReturned && item.calendarEventId == null) {
+                    if ((item.returnPolicyDays ?: -1) >= 0 && item.returnDeadlineDateString != null && !item.isReturned && item.calendarEventId == null) {
                         val eventId = calendarSync.upsertReturnDeadlineEvent(item)
                         if (eventId != null) item.copy(calendarEventId = eventId) else item
                     } else item

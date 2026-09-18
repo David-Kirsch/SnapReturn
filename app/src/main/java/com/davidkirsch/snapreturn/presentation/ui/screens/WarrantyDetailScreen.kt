@@ -218,6 +218,36 @@ fun WarrantyDetailScreen(
                         }
                     }
 
+                    if (!displayItem.statutoryRightsSummary.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "⚖️ Statutory Legal Rights",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = displayItem.statutoryRightsSummary,
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            lineHeight = 16.sp
+                        )
+                    }
+
+                    if (!displayItem.returnPolicySourceUrl.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        TextButton(
+                            onClick = { onOpenSupportUrl(displayItem.returnPolicySourceUrl) },
+                            contentPadding = PaddingValues(0.dp)
+                        ) {
+                            Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("View Official Merchant Policy Source", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+
                     // On-demand AI Warranty Lookup
                     if (!item.hasWarranty || item.coverageLayers.none { it.type == CoverageType.MANUFACTURER_LIMITED }) {
                         Spacer(modifier = Modifier.height(16.dp))

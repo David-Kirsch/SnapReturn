@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.automirrored.filled.Label
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -155,13 +156,27 @@ fun TaskDetailViewCard(
 
                         Spacer(modifier = Modifier.width(12.dp))
 
-                        val daysUntil = ChronoUnit.DAYS.between(today, task.returnDeadlineDate)
+                        val daysUntil = task.returnDeadlineDate?.let { ChronoUnit.DAYS.between(today, it) }
                         val (badgeBg, badgeBorder, badgeTextColor, badgeText) = when {
                             task.isReturned -> Quadruple(
                                 Color(0xFF00B259).copy(alpha = 0.25f),
                                 Color(0xFF00B259),
                                 Color.White,
                                 "✓ Returned"
+                            )
+                            // A verified 0-day policy means the item was confirmed
+                            // non-returnable, distinct from an unknown or expired window.
+                            task.returnPolicyDays == 0 -> Quadruple(
+                                Color.White.copy(alpha = 0.12f),
+                                Color.White.copy(alpha = 0.25f),
+                                Color.White.copy(alpha = 0.8f),
+                                "No Returns Accepted"
+                            )
+                            daysUntil == null -> Quadruple(
+                                Color.White.copy(alpha = 0.12f),
+                                Color.White.copy(alpha = 0.25f),
+                                Color.White.copy(alpha = 0.8f),
+                                "Window Unknown"
                             )
                             daysUntil < 0 -> Quadruple(
                                 Color.White.copy(alpha = 0.12f),
@@ -886,7 +901,7 @@ fun TaskDetailViewCard(
         val isProTier = subscriptionTier == SubscriptionTier.PRO
         val isTempTrackingActive = task.priceTrackingActive && task.priceTrackingUntil != null && task.priceTrackingUntil > System.currentTimeMillis()
         val isPriceTrackingActive = isProTier || isTempTrackingActive
-        val isReturnWindowActive = !task.isReturned && !today.isAfter(task.returnDeadlineDate)
+        val isReturnWindowActive = !task.isReturned && (task.returnDeadlineDate != null && !today.isAfter(task.returnDeadlineDate!!))
 
         var showDetailRewardedAdDialog by remember { mutableStateOf(false) }
 
@@ -1270,6 +1285,116 @@ fun TaskDetailViewCard(
                         Icon(Icons.Default.Security, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Open Warranty Passport", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+
+                val isVerifiedSource = task.returnPolicyVerified ||
+                        task.returnPolicySource == "receipt" ||
+                        task.returnPolicySource == "override" ||
+                        task.isDeadlineManuallyEdited
+                // Merchant Policy, Verification/Estimate Status, Source URL & Statutory Rights
+                val isEstimate = !isVerifiedSource
+                val sourceUrl = task.returnPolicySourceUrl
+                    ?: MerchantUtils.getMerchantDomain(task.merchantName)?.let { "https://$it" }
+                val context = LocalContext.current
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (task.returnDeadlineDate == null) {
+                                    "Return window unknown"
+                                } else if (isEstimate) {
+                                    "Return Policy (Estimated)"
+                                } else {
+                                    "Merchant Return Policy"
+                                },
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+
+                            if (isEstimate && task.returnDeadlineDate != null) {
+                                Surface(
+                                    shape = RoundedCornerShape(4.dp),
+                                    color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.15f)
+                                ) {
+                                    Text(
+                                        text = "ESTIMATE",
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.tertiary,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        if (task.returnDeadlineDate == null) {
+                            Text(
+                                text = "Specific return deadline not verified by merchant.",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        if (!sourceUrl.isNullOrBlank()) {
+                            val formattedUrl = if (sourceUrl.startsWith("http://") || sourceUrl.startsWith("https://")) sourceUrl else "https://$sourceUrl"
+                            TextButton(
+                                onClick = {
+                                    try {
+                                        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(formattedUrl))
+                                        context.startActivity(intent)
+                                    } catch (_: Exception) {}
+                                },
+                                contentPadding = PaddingValues(0.dp),
+                                modifier = Modifier.height(28.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(13.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = if (task.returnPolicySourceUrl != null) "View Merchant Policy Page" else "Visit ${task.merchantName} Website",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+
+                        if (!task.statutoryRightsSummary.isNullOrBlank()) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(vertical = 4.dp),
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                            )
+                            Text(
+                                text = "⚖️ Statutory Legal Rights:",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = task.statutoryRightsSummary,
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                lineHeight = 16.sp
+                            )
+                        }
                     }
                 }
             }

@@ -40,13 +40,14 @@ class ScanReceiptUseCase @Inject constructor(
                             )
                         } else null
 
+                        val mfrMonths = warranty?.warranty_months ?: 0
                         // 1. Manufacturer Warranty Layer
-                        val mfrLayer = if (warranty != null && warranty.warranty_months > 0) {
-                            val mfrExpiry = purchaseDate.plusMonths(warranty.warranty_months.toLong())
+                        val mfrLayer = if (warranty != null && mfrMonths > 0) {
+                            val mfrExpiry = purchaseDate.plusMonths(mfrMonths.toLong())
                             com.davidkirsch.snapreturn.domain.model.CoverageLayer(
                                 type = com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED,
                                 providerName = warranty.provider_name ?: brandOrMerchant,
-                                durationMonths = warranty.warranty_months,
+                                durationMonths = mfrMonths,
                                 startDateString = purchaseDate.toString(),
                                 expiryDateString = mfrExpiry.toString(),
                                 claimPortalUrl = warranty.claim_url,
@@ -80,7 +81,7 @@ class ScanReceiptUseCase @Inject constructor(
                         } else null
 
                         // 3. Retailer Return Window Layer
-                        val returnLayer = if (item.returnPolicyDays >= 0) {
+                        val returnLayer = if ((item.returnPolicyDays ?: -1) >= 0 && item.returnDeadlineDate != null) {
                             com.davidkirsch.snapreturn.domain.model.CoverageLayer(
                                 type = com.davidkirsch.snapreturn.domain.model.CoverageType.RETAILER_RETURN,
                                 providerName = merchantName,

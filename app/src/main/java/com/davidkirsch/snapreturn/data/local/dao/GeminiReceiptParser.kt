@@ -10,6 +10,9 @@ import com.squareup.moshi.JsonClass
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.tasks.await
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import java.io.ByteArrayOutputStream
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -25,6 +28,27 @@ class GeminiReceiptParser @Inject constructor(
         .add(KotlinJsonAdapterFactory())
         .build()
     private val functions = FirebaseFunctions.getInstance()
+    private val json = Json { ignoreUnknownKeys = true }
+
+    /**
+     * Retries a suspending network call a couple of times before giving up, so a single
+     * transient failure (timeout, flaky connection) doesn't silently leave a receipt item
+     * without a return date or warranty info.
+     */
+    private suspend fun <T> retryIO(times: Int = 2, initialDelayMs: Long = 600, block: suspend () -> T): T {
+        var lastError: Exception? = null
+        repeat(times) { attempt ->
+            try {
+                return block()
+            } catch (e: Exception) {
+                lastError = e
+                if (attempt < times - 1) {
+                    kotlinx.coroutines.delay(initialDelayMs * (attempt + 1))
+                }
+            }
+        }
+        throw lastError ?: IllegalStateException("retryIO failed with no captured error")
+    }
 
     private fun bitmapToBase64(bitmap: Bitmap, maxDimension: Int = 1280): String {
         val width = bitmap.width
@@ -73,27 +97,46 @@ class GeminiReceiptParser @Inject constructor(
         val warranty_type: String? = null
     )
 
+    @Serializable
     data class PolicyResult(
-        val returnDays: Int,
-        val notes: String?,
-        val confidence: String?,
-        val domain: String? = null
+        @SerialName("return_days") val returnDays: Int? = null,
+        val confidence: String? = null,
+        val notes: String? = null,
+        val domain: String? = null,
+        @SerialName("source_url") val sourceUrl: String? = null,
+        @SerialName("statutory_rights_summary") val statutoryRightsSummary: String? = null,
+        val verified: Boolean = false,
+        @SerialName("policy_source") val policySource: String? = null,
+        @SerialName("fetched_at") val fetchedAt: Long? = null,
+        @SerialName("from_cache") val fromCache: Boolean = false
     )
 
-    @JsonClass(generateAdapter = true)
+    @Serializable
     data class DetailedWarrantyResult(
-        val warranty_months: Int,
-        val warranty_type: String,
+        @SerialName("warranty_months") val warranty_months: Int? = null,
+        @SerialName("warranty_type") val warranty_type: String? = null,
         val brand: String? = null,
-        val provider_name: String?,
-        val claim_url: String?,
-        val support_phone: String?,
-        val requirements: List<String>,
-        val claim_steps: List<String>,
-        val covered_summary: String?,
-        val exclusions_summary: String?,
-        val confidence: String,
-        val additional_layers: List<CoverageLayerResult> = emptyList()
+        @SerialName("provider_name") val provider_name: String? = null,
+        @SerialName("claim_url") val claim_url: String? = null,
+        @SerialName("support_phone") val support_phone: String? = null,
+        val requirements: List<String> = emptyList(),
+        @SerialName("claim_steps") val claim_steps: List<String> = emptyList(),
+        @SerialName("covered_summary") val covered_summary: String? = null,
+        @SerialName("exclusions_summary") val exclusions_summary: String? = null,
+        @SerialName("statutory_rights_summary") val statutory_rights_summary: String? = null,
+        val confidence: String? = null,
+        val verified: Boolean = false,
+        @SerialName("source_url") val source_url: String? = null,
+        @SerialName("fetched_at") val fetchedAt: Long? = null,
+        @SerialName("from_cache") val fromCache: Boolean = false
+    )
+
+    @Serializable
+    data class MerchantDomainResult(
+        val domain: String? = null,
+        @SerialName("source_url") val sourceUrl: String? = null,
+        @SerialName("fetched_at") val fetchedAt: Long? = null,
+        @SerialName("from_cache") val fromCache: Boolean = false
     )
 
     @JsonClass(generateAdapter = true)
@@ -235,14 +278,16 @@ class GeminiReceiptParser @Inject constructor(
         if (localDomain != null) return localDomain
 
         return try {
-            val data = hashMapOf("merchantName" to merchantName)
+            val data = hashMapOf(
+                "merchantName" to merchantName,
+                "countryIso" to (preferenceManager?.userCountryIso ?: "US")
+            )
             val result = functions.getHttpsCallable("findMerchantDomainWithGemini").call(data).await()
             val resultMap = result.data as? Map<*, *>
             val responseText = resultMap?.get("text") as? String ?: return null
             val jsonString = extractJsonFromResponse(responseText)
-            val adapter = moshi.adapter(Map::class.java)
-            val resMap = adapter.fromJson(jsonString) as? Map<*, *>
-            (resMap?.get("domain") as? String)?.trim()?.lowercase()
+            val domainResult = json.decodeFromString<MerchantDomainResult>(jsonString)
+            domainResult.domain?.trim()?.lowercase()
                 ?.removePrefix("http://")?.removePrefix("https://")?.removePrefix("www.")?.removeSuffix("/")
                 ?.takeIf { it.isNotBlank() && it.contains(".") && !it.contains(" ") }
         } catch (e: Exception) {
@@ -253,30 +298,21 @@ class GeminiReceiptParser @Inject constructor(
 
     suspend fun findReturnPolicy(itemName: String, merchantName: String): PolicyResult {
         return try {
-            val data = hashMapOf("itemName" to itemName, "merchantName" to merchantName)
-            val result = functions.getHttpsCallable("findReturnPolicyWithGemini").call(data).await()
-            val resultMap = result.data as? Map<*, *>
-            val responseText = resultMap?.get("text") as? String ?: throw Exception("Empty response")
-            val jsonString = extractJsonFromResponse(responseText)
-            val adapter = moshi.adapter(Map::class.java)
-            val resMap = adapter.fromJson(jsonString) as? Map<*, *>
-
-            val daysValue = resMap?.get("return_days")
-            val days = when (daysValue) {
-                is Double -> daysValue.toInt()
-                is Int -> daysValue
-                is Long -> daysValue.toInt()
-                is String -> daysValue.toIntOrNull() ?: 30
-                else -> 30
+            retryIO(times = 2) {
+                val data = hashMapOf(
+                    "itemName" to itemName,
+                    "merchantName" to merchantName,
+                    "countryIso" to (preferenceManager?.userCountryIso ?: "US")
+                )
+                val result = functions.getHttpsCallable("findReturnPolicyWithGemini").call(data).await()
+                val resultMap = result.data as? Map<*, *>
+                val responseText = resultMap?.get("text") as? String ?: throw Exception("Empty response")
+                val jsonString = extractJsonFromResponse(responseText)
+                json.decodeFromString<PolicyResult>(jsonString)
             }
-            val domain = (resMap?.get("domain") as? String)?.trim()?.lowercase()?.removePrefix("http://")?.removePrefix("https://")?.removePrefix("www.")?.removeSuffix("/")
-            val notes = resMap?.get("notes") as? String
-            val confidence = resMap?.get("confidence") as? String
-            
-            PolicyResult(days, notes, confidence, domain)
         } catch (e: Exception) {
-            Log.w("GeminiReceiptParser", "Failed to fetch return policy for $itemName, defaulting to 30", e)
-            PolicyResult(30, null, "low", null)
+            Log.w("GeminiReceiptParser", "Failed to fetch return policy for $itemName after retries", e)
+            PolicyResult(returnDays = null, notes = null, confidence = "none", domain = null, verified = false)
         }
     }
 
@@ -297,40 +333,41 @@ class GeminiReceiptParser @Inject constructor(
                 claim_steps = emptyList(),
                 covered_summary = null,
                 exclusions_summary = null,
-                confidence = "high"
+                statutory_rights_summary = null,
+                confidence = "high",
+                verified = true
             )
         }
 
         return try {
-            val data = hashMapOf(
-                "itemName" to itemName,
-                "brandOrMerchant" to brandOrMerchant,
-                "category" to category
-            )
-            val result = functions.getHttpsCallable("findDetailedWarrantyInfoWithGemini").call(data).await()
-            val resultMap = result.data as? Map<*, *>
-            val responseText = resultMap?.get("text") as? String ?: throw Exception("Empty response")
-            val jsonString = extractJsonFromResponse(responseText)
-
-            val adapter = moshi.adapter(DetailedWarrantyResult::class.java)
-            adapter.fromJson(jsonString) ?: throw Exception("Failed to deserialize warranty data")
+            retryIO(times = 2) {
+                val data = hashMapOf(
+                    "itemName" to itemName,
+                    "brandOrMerchant" to brandOrMerchant,
+                    "category" to category,
+                    "countryIso" to (preferenceManager?.userCountryIso ?: "US")
+                )
+                val result = functions.getHttpsCallable("findDetailedWarrantyInfoWithGemini").call(data).await()
+                val resultMap = result.data as? Map<*, *>
+                val responseText = resultMap?.get("text") as? String ?: throw Exception("Empty response")
+                val jsonString = extractJsonFromResponse(responseText)
+                json.decodeFromString<DetailedWarrantyResult>(jsonString)
+            }
         } catch (e: Exception) {
-            Log.e("GeminiReceiptParser", "Error fetching detailed warranty for $itemName", e)
+            Log.e("GeminiReceiptParser", "Error fetching detailed warranty for $itemName after retries", e)
             DetailedWarrantyResult(
-                warranty_months = 12,
-                warranty_type = "MANUFACTURER",
-                provider_name = brandOrMerchant,
+                warranty_months = null,
+                warranty_type = null,
+                provider_name = null,
                 claim_url = null,
                 support_phone = null,
-                requirements = listOf("Serial Number", "Proof of Purchase Receipt"),
-                claim_steps = listOf(
-                    "Locate your item serial number",
-                    "Export your proof-of-purchase receipt from SnapReturn",
-                    "Contact $brandOrMerchant support to initiate repair/replacement"
-                ),
-                covered_summary = "Hardware defects, manufacturing flaws, parts & labor.",
-                exclusions_summary = "Accidental drops, physical damage, and liquid spills.",
-                confidence = "low"
+                requirements = emptyList(),
+                claim_steps = emptyList(),
+                covered_summary = null,
+                exclusions_summary = null,
+                statutory_rights_summary = null,
+                confidence = "none",
+                verified = false
             )
         }
     }
@@ -407,7 +444,9 @@ class GeminiReceiptParser @Inject constructor(
         }
 
         val domainItems = productItems.mapIndexed { index, item ->
-            val itemReturnDays = item.return_days ?: return_policy_days ?: -1
+            val itemReturnDays = item.return_days ?: return_policy_days
+            val isPrintedOnReceipt = item.return_days != null || return_policy_days != null
+            val returnDeadlineString = itemReturnDays?.let { purchaseDate.plusDays(it.toLong()).toString() }
             val itemNameLower = item.name.lowercase().trim()
 
             // 1. Check for specific product plan match (e.g. AppleCare for iPhone, Geek Squad for TV)
@@ -476,9 +515,11 @@ class GeminiReceiptParser @Inject constructor(
                 quantity = 1,
                 unitPrice = item.price,
                 totalPrice = item.price,
-                returnDeadlineDateString = (if (itemReturnDays >= 0) purchaseDate.plusDays(itemReturnDays.toLong()) else purchaseDate).toString(),
+                returnDeadlineDateString = returnDeadlineString,
                 returnPolicyDays = itemReturnDays,
-                factualReturnDate = item.return_days != null || return_policy_days != null,
+                returnPolicySource = if (isPrintedOnReceipt) "receipt" else null,
+                returnPolicySourceUrl = null,
+                factualReturnDate = isPrintedOnReceipt,
                 category = item.category,
                 notes = if (matchingPlan != null) "Covered by $planName" else null,
                 merchantName = merchantNameValue,
@@ -509,7 +550,9 @@ class GeminiReceiptParser @Inject constructor(
             items = domainItems.ifEmpty { 
                 if (items.isNotEmpty()) {
                     items.map { item ->
-                        val itemReturnDays = item.return_days ?: return_policy_days ?: -1
+                        val itemReturnDays = item.return_days ?: return_policy_days
+                        val isPrintedOnReceipt = item.return_days != null || return_policy_days != null
+                        val returnDeadlineString = itemReturnDays?.let { purchaseDate.plusDays(it.toLong()).toString() }
                         ReceiptItem(
                             id = "${System.nanoTime()}",
                             receiptId = "${System.currentTimeMillis()}",
@@ -518,9 +561,11 @@ class GeminiReceiptParser @Inject constructor(
                             quantity = 1,
                             unitPrice = item.price,
                             totalPrice = item.price,
-                            returnDeadlineDateString = (if (itemReturnDays >= 0) purchaseDate.plusDays(itemReturnDays.toLong()) else purchaseDate).toString(),
+                            returnDeadlineDateString = returnDeadlineString,
                             returnPolicyDays = itemReturnDays,
-                            factualReturnDate = item.return_days != null || return_policy_days != null,
+                            returnPolicySource = if (isPrintedOnReceipt) "receipt" else null,
+                            returnPolicySourceUrl = null,
+                            factualReturnDate = isPrintedOnReceipt,
                             category = item.category,
                             notes = null,
                             merchantName = merchantNameValue,

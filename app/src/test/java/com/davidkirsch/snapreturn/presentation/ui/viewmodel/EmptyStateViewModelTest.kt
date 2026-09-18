@@ -233,6 +233,7 @@ class EmptyStateViewModelTest {
             itemName = "Returned Item",
             category = "Returned Items",
             originalCategory = "Electronics",
+            returnPolicyDays = 30,
             returnDeadlineDateString = today.plusDays(5).toString(),
             isReturned = true
         )
@@ -257,7 +258,7 @@ class EmptyStateViewModelTest {
     @Test
     fun `updateTask upserts calendar event when permissions granted`() = runTest {
         val today = java.time.LocalDate.now()
-        val activeItem = ReceiptItem(id = "3", itemName = "Item To Update", returnDeadlineDateString = today.plusDays(10).toString(), isReturned = false)
+        val activeItem = ReceiptItem(id = "3", itemName = "Item To Update", returnPolicyDays = 30, returnDeadlineDateString = today.plusDays(10).toString(), isReturned = false)
 
         every { calendarSync.hasCalendarPermissions() } returns true
         coEvery { calendarSync.upsertReturnDeadlineEvent(any()) } returns 888L

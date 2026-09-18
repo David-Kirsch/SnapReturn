@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.davidkirsch.snapreturn.data.local.dao.GeminiReceiptParser
 import com.davidkirsch.snapreturn.data.repository.FirestoreRepository
 import com.davidkirsch.snapreturn.data.repository.StorageRepository
+import com.davidkirsch.snapreturn.data.repository.StorePolicyRepository
 import com.davidkirsch.snapreturn.domain.model.Receipt
 import com.davidkirsch.snapreturn.domain.model.ReceiptItem
 import com.davidkirsch.snapreturn.domain.usecase.ScanReceiptUseCase
@@ -47,6 +48,7 @@ class ScanViewModel @Inject constructor(
     private val receiptParser: GeminiReceiptParser,
     private val firestoreRepository: FirestoreRepository,
     private val storageRepository: StorageRepository,
+    private val storePolicyRepository: StorePolicyRepository,
     private val analyticsManager: AnalyticsManager,
     val preferenceManager: com.davidkirsch.snapreturn.data.local.PreferenceManager,
     val rewardedAdManager: com.davidkirsch.snapreturn.presentation.utils.RewardedAdManager
@@ -179,18 +181,34 @@ class ScanViewModel @Inject constructor(
                         if (item.factualReturnDate) {
                             // Return policy was already explicitly printed on the receipt and extracted
                             baseItem.copy(
-                                returnDeadlineDateString = purchaseDate.plusDays(item.returnPolicyDays.toLong()).toString(),
+                                returnPolicySource = "receipt",
+                                returnPolicySourceUrl = null,
+                                returnDeadlineDateString = item.returnPolicyDays?.let { purchaseDate.plusDays(it.toLong()).toString() },
                                 // Ensure warranty expiry is also relative to purchase date if manually adjusted duration
                                 warrantyExpiryDateString = if (item.hasWarranty) purchaseDate.plusMonths(item.warrantyMonths.toLong()).toString() else null
                             )
                         } else {
                             // No policy found on receipt, perform follow-up AI search
-                            val returnDays = policyResult?.returnDays ?: 30
+                            val aiReturnDays = policyResult?.returnDays
+                            // The AI lookup deliberately returns no days when it can't verify a
+                            // source page (better blank than wrong). Fall back to our curated,
+                            // offline store policy list so a well-known retailer still gets a
+                            // return date, clearly marked as an estimate rather than verified.
+                            val localFallback = if (aiReturnDays == null) {
+                                storePolicyRepository.findPolicyForMerchant(merchantName)
+                            } else null
+                            val returnDays = aiReturnDays ?: localFallback?.returnWindowDays
+                            val deadlineString = returnDays?.let { purchaseDate.plusDays(it.toLong()).toString() }
+                            val usedLocalFallback = aiReturnDays == null && localFallback != null
                             baseItem.copy(
                                 returnPolicyDays = returnDays,
-                                returnDeadlineDateString = purchaseDate.plusDays(returnDays.toLong()).toString(),
-                                notes = policyResult?.notes,
-                                confidence = policyResult?.confidence,
+                                returnDeadlineDateString = deadlineString,
+                                returnPolicySource = if (usedLocalFallback) "local_estimate" else policyResult?.policySource,
+                                returnPolicySourceUrl = if (aiReturnDays != null) policyResult?.sourceUrl else null,
+                                statutoryRightsSummary = policyResult?.statutoryRightsSummary,
+                                returnPolicyVerified = policyResult?.verified ?: false,
+                                notes = policyResult?.notes ?: baseItem.notes,
+                                confidence = if (usedLocalFallback) "estimated" else policyResult?.confidence,
                                 // Ensure warranty expiry is also relative to purchase date
                                 warrantyExpiryDateString = if (item.hasWarranty) purchaseDate.plusMonths(item.warrantyMonths.toLong()).toString() else null
                             )

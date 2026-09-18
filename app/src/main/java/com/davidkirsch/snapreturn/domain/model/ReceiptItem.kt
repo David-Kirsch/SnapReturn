@@ -55,8 +55,13 @@ data class ReceiptItem(
     val quantity: Int = 1,
     val unitPrice: Double = 0.0,
     val totalPrice: Double = 0.0,
-    val returnDeadlineDateString: String = LocalDate.now().toString(),
-    val returnPolicyDays: Int = 30,
+    val returnDeadlineDateString: String? = null,
+    val returnPolicyDays: Int? = null,
+    val returnPolicySource: String? = null,
+    val returnPolicySourceUrl: String? = null,
+    val statutoryRightsSummary: String? = null,
+    @get:PropertyName("returnPolicyVerified")
+    val returnPolicyVerified: Boolean = false,
     val category: String = "Other",
     val originalCategory: String? = null,
     val notes: String? = null,
@@ -113,8 +118,8 @@ data class ReceiptItem(
     val updatedAt: Long = System.currentTimeMillis()
 ) {
     @get:Exclude
-    val returnDeadlineDate: LocalDate
-        get() = try { LocalDate.parse(returnDeadlineDateString) } catch (e: Exception) { LocalDate.now() }
+    val returnDeadlineDate: LocalDate?
+        get() = returnDeadlineDateString?.let { try { LocalDate.parse(it) } catch (e: Exception) { null } }
 
     @get:Exclude
     val purchaseDate: LocalDate
@@ -132,7 +137,7 @@ data class ReceiptItem(
         val resultLayers = mutableListOf<CoverageLayer>()
 
         // 1. Retailer Return Window Layer
-        if (returnPolicyDays >= 0) {
+        if (returnPolicyDays != null && returnPolicyDays >= 0 && returnDeadlineDateString != null) {
             val existingReturn = coverageLayers.find { it.type == CoverageType.RETAILER_RETURN }
             val returnLayer = (existingReturn ?: CoverageLayer(
                 type = CoverageType.RETAILER_RETURN,

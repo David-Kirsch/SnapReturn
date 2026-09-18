@@ -145,7 +145,7 @@ fun HomeScreen(
     var permissionsAsked by rememberSaveable { mutableStateOf(false) }
 
     val returnsCount = remember(tasks, currentDate) {
-        tasks.count { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) }
+        tasks.count { !it.isReturned && (it.returnDeadlineDate == null || !it.returnDeadlineDate!!.isBefore(currentDate)) }
     }
     val warrantiesCount = remember(tasks, currentDate) {
         tasks.count {
@@ -156,7 +156,7 @@ fun HomeScreen(
         }
     }
     val archiveCount = remember(tasks, currentDate) {
-        tasks.count { it.isReturned || it.returnDeadlineDate.isBefore(currentDate) }
+        tasks.count { it.isReturned || (it.returnDeadlineDate != null && it.returnDeadlineDate!!.isBefore(currentDate)) }
     }
 
     val authState by settingsViewModel.authState.collectAsState()
@@ -517,7 +517,7 @@ fun HomeScreen(
                         )
                     }
                     tab == "home" -> {
-                        val activeTasks = remember(tasks, currentDate) { tasks.filter { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) } }
+                        val activeTasks = remember(tasks, currentDate) { tasks.filter { !it.isReturned && (it.returnDeadlineDate == null || !it.returnDeadlineDate!!.isBefore(currentDate)) } }
                         val returnedTasks = remember(tasks) { tasks.filter { it.isReturned } }
 
                         val lifetimeRecovered = remember(returnedTasks) { returnedTasks.sumOf { it.totalPrice } }
@@ -540,16 +540,16 @@ fun HomeScreen(
 
                         val lastChanceWindow = maxOf(3, remindersDaysBefore)
                         val lastChance = remember(activeTasks, currentDate, lastChanceWindow) {
-                            activeTasks.filter { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate) <= lastChanceWindow }
-                                .sortedBy { it.returnDeadlineDate }
+                            activeTasks.filter { it.returnDeadlineDate != null && ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate!!) <= lastChanceWindow }
+                                .sortedWith(compareBy(nullsLast()) { it.returnDeadlineDate })
                         }
                         val safeActiveTasks = remember(activeTasks, lastChance) {
                             activeTasks.filterNot { item -> lastChance.any { it.id == item.id } }
-                                .sortedBy { it.returnDeadlineDate }
+                                .sortedWith(compareBy(nullsLast()) { it.returnDeadlineDate })
                         }
 
                         val daysUntilNext = remember(activeTasks, currentDate) {
-                            activeTasks.minOfOrNull { ChronoUnit.DAYS.between(currentDate, it.returnDeadlineDate).toInt() }
+                            activeTasks.mapNotNull { it.returnDeadlineDate }.minOfOrNull { ChronoUnit.DAYS.between(currentDate, it).toInt() }
                         }
 
                         LazyColumn(
@@ -697,21 +697,21 @@ fun HomeScreen(
                         val selectedTypeFilter by viewModel.selectedTaskTypeFilter.collectAsState()
 
                         val activeTasksTotalValue = remember(tasks, currentDate) {
-                            tasks.filter { !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate) }
+                            tasks.filter { !it.isReturned && (it.returnDeadlineDate == null || !it.returnDeadlineDate!!.isBefore(currentDate)) }
                                 .sumOf { it.totalPrice }
                         }
                         
                         val filteredByTypeTasks = remember(tasks, selectedTypeFilter, currentDate) {
                             tasks.filter {
                                 when (selectedTypeFilter) {
-                                    "Returns" -> !it.isReturned && !it.returnDeadlineDate.isBefore(currentDate)
+                                    "Returns" -> !it.isReturned && (it.returnDeadlineDate == null || !it.returnDeadlineDate!!.isBefore(currentDate))
                                     "Warranties" -> {
                                         val status = it.determineActiveCoverage(currentDate)
                                         status is com.davidkirsch.snapreturn.domain.model.CoverageStatus.PrimaryStorePlanActive ||
                                         status is com.davidkirsch.snapreturn.domain.model.CoverageStatus.ManufacturerWarrantyActive ||
                                         status is com.davidkirsch.snapreturn.domain.model.CoverageStatus.CreditCardExtendedActive
                                     }
-                                    "Archive" -> it.isReturned || it.returnDeadlineDate.isBefore(currentDate)
+                                    "Archive" -> it.isReturned || (it.returnDeadlineDate != null && it.returnDeadlineDate!!.isBefore(currentDate))
                                     else -> true
                                 }
                             }
@@ -1627,9 +1627,9 @@ fun SpotlightUrgentCard(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val daysUntil = ChronoUnit.DAYS.between(currentDate, task.returnDeadlineDate).toInt()
+    val daysUntil = task.returnDeadlineDate?.let { ChronoUnit.DAYS.between(currentDate, it).toInt() }
     val formatter = java.time.format.DateTimeFormatter.ofPattern("MMM dd, yyyy")
-    val deadlineStr = task.returnDeadlineDate.format(formatter)
+    val deadlineStr = task.returnDeadlineDate?.format(formatter) ?: "Unknown"
 
     val imageUrlToLoad = remember(task.stockImageUrl, task.merchantFaviconUrl) {
         if (!task.stockImageUrl.isNullOrBlank()) task.stockImageUrl

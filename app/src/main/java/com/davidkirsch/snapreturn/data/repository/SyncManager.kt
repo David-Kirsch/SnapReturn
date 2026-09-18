@@ -127,7 +127,7 @@ class SyncManager @Inject constructor(
                         // 3. Post-sync Calendar Check: Ensure missing calendar events are created
                         if (calendarSync.hasCalendarPermissions()) {
                             val unreturnedItems = localRepository.getAllUnreturnedItems().first()
-                            val unSyncedItems = unreturnedItems.filter { it.calendarEventId == null && it.returnPolicyDays >= 0 }
+                            val unSyncedItems = unreturnedItems.filter { it.calendarEventId == null && (it.returnPolicyDays ?: -1) >= 0 && it.returnDeadlineDate != null }
                             if (unSyncedItems.isNotEmpty()) {
                                 val syncedItems = mutableListOf<com.davidkirsch.snapreturn.domain.model.ReceiptItem>()
                                 for (item in unSyncedItems) {

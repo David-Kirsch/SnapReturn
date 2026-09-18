@@ -43,7 +43,7 @@ fun TaskDetailEditCard(
     var brand by remember(task) { mutableStateOf(task.brand ?: "") }
     var priceText by remember(task) { mutableStateOf(String.format(java.util.Locale.US, "%.2f", task.totalPrice)) }
     var notesText by remember(task) { mutableStateOf(task.notes ?: "") }
-    var selectedDate by remember(task) { mutableStateOf(task.returnDeadlineDate) }
+    var selectedDate by remember(task) { mutableStateOf(task.returnDeadlineDate ?: task.purchaseDate.plusDays(30)) }
     var isDeadlineEdited by remember(task) { mutableStateOf(task.isDeadlineManuallyEdited) }
     var factualReturnDate by remember(task) { mutableStateOf(task.factualReturnDate) }
     
