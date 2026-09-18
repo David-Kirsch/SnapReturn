@@ -237,10 +237,11 @@ data class ReceiptItem(
                         expiryDateString = effectiveStart.plusMonths(layer.durationMonths.toLong()).toString()
                     )
                 }
-                CoverageType.CREDIT_CARD_PURCHASE_PROTECTION -> layer.copy(
-                    startDateString = purchaseDateString,
-                    expiryDateString = purchaseDate.plusDays(90).toString()
-                )
+                // Purchase protection's window is a fixed number of days from
+                // the purchase date (varies per card network/tier), already
+                // computed correctly by CardBenefitRepository.buildCoverageLayers
+                // -- unlike CREDIT_CARD_EXTENDED, it doesn't depend on mfrMonths,
+                // so it's left as stored rather than recomputed with a hardcoded window.
                 else -> layer
             }
         }

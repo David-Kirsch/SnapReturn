@@ -391,6 +391,7 @@ fun HomeScreen(
                     warrantyTask != null -> {
                         WarrantyDetailScreen(
                             item = warrantyTask,
+                            cardBenefitRepository = viewModel.cardBenefitRepository,
                             onExportReceipt = {
                                 com.davidkirsch.snapreturn.presentation.utils.ShareHelper.shareProofOfPurchase(context, warrantyTask)
                             },
@@ -423,8 +424,8 @@ fun HomeScreen(
                             onUpdateSerialNumber = { sn ->
                                 viewModel.updateSerialNumber(warrantyTask.id, sn)
                             },
-                            onToggleCreditCardCoverage = { hasCoverage ->
-                                viewModel.toggleCreditCardCoverage(warrantyTask.id, hasCoverage)
+                            onSetCreditCardTier = { tierKey ->
+                                viewModel.toggleCreditCardCoverage(warrantyTask.id, tierKey)
                             },
                             onLookupWarranty = {
                                 viewModel.lookupWarrantyForItem(warrantyTask.id)

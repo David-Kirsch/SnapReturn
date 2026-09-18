@@ -1,22 +1,31 @@
 package com.davidkirsch.snapreturn.presentation.ui.screens
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -28,62 +37,32 @@ import java.time.temporal.ChronoUnit
 @Composable
 fun WarrantyDetailScreen(
     item: ReceiptItem,
+    cardBenefitRepository: com.davidkirsch.snapreturn.data.repository.CardBenefitRepository,
     onExportReceipt: () -> Unit,
     onOpenSupportUrl: (String) -> Unit,
     onCallPhone: (String) -> Unit,
     onUpdateSerialNumber: (String) -> Unit,
-    onToggleCreditCardCoverage: ((Boolean) -> Unit)? = null,
+    onSetCreditCardTier: ((String?) -> Unit)? = null,
     onLookupWarranty: (() -> Unit)? = null,
     isSearching: Boolean = false
 ) {
     val today = LocalDate.now()
     
-    val isCreditCardPayment = remember(item.paymentMethod) {
-        val method = item.paymentMethod?.uppercase() ?: ""
-        method.contains("VISA") || 
-        method.contains("MASTERCARD") || 
-        method.contains("MASTER CARD") ||
-        method.contains("AMEX") || 
-        method.contains("AMERICAN EXPRESS") ||
-        method.contains("DISCOVER") ||
-        method.contains("CREDIT")
+    val detectedNetwork = remember(item.paymentMethod) {
+        cardBenefitRepository.detectNetwork(item.paymentMethod)
     }
 
     val isEligibleCategory = remember(item.category) {
         item.category.lowercase() in listOf("electronics", "home", "jewelry", "accessories")
     }
-    
-    val showCreditCardOptIn = isCreditCardPayment && isEligibleCategory
 
-    val hasCardCoverage = remember(item) {
-        item.coverageLayers.any { it.type == CoverageType.CREDIT_CARD_EXTENDED }
-    }
+    val showCreditCardOptIn = detectedNetwork != null && isEligibleCategory
 
-    val displayItem = remember(item, hasCardCoverage) {
-        if (!hasCardCoverage) {
-            item.copy(coverageLayers = item.coverageLayers.filter { it.type != CoverageType.CREDIT_CARD_EXTENDED && it.type != CoverageType.CREDIT_CARD_PURCHASE_PROTECTION })
-        } else if (item.coverageLayers.none { it.type == CoverageType.CREDIT_CARD_EXTENDED }) {
-            val primaryMonths = maxOf(item.warrantyMonths, 12)
-            val cardStart = item.purchaseDate.plusMonths(primaryMonths.toLong())
-            val cardLayer = CoverageLayer(
-                type = CoverageType.CREDIT_CARD_EXTENDED,
-                providerName = "Credit Card Extended Protection",
-                durationMonths = 12,
-                startDateString = cardStart.toString(),
-                expiryDateString = cardStart.plusMonths(12).toString(),
-                claimPortalUrl = null,
-                supportPhone = null,
-                coversAccidental = false,
-                requirements = listOf("Itemized Store Receipt", "Monthly Credit Card Statement", "Original Manufacturer Warranty Terms"),
-                claimSteps = listOf("Obtain manufacturer repair/denial estimate", "Export proof of purchase from SnapReturn", "Submit claim via your card issuer portal"),
-                coveredSummary = "Extends original OEM warranty by +1 Year",
-                exclusionsSummary = "Excludes accidental drops, liquid damage, and loss"
-            )
-            item.copy(coverageLayers = item.coverageLayers + cardLayer)
-        } else {
-            item
-        }
-    }
+    // Coverage layers are now built from real, curated per-network/tier terms
+    // (CardBenefitRepository) at the point the user opts in, not fabricated
+    // here -- so displayItem is just item, kept as a name for the rest of
+    // this file's existing references.
+    val displayItem = item
 
     val calculatedLayers = remember(displayItem) { displayItem.getCalculatedCoverageLayers() }
     val coverageStatus = remember(displayItem, today) { displayItem.determineActiveCoverage(today) }
@@ -170,7 +149,13 @@ fun WarrantyDetailScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(modifier = Modifier.height(12.dp))
-                            Text("✓ Covers: Drops, spills, battery, and hardware failure", fontSize = 12.sp, color = Color(0xFF047857), fontWeight = FontWeight.Medium)
+                            val storeCovered = (layer?.coveredSummary?.trim().takeIf { !it.isNullOrEmpty() } ?: "Drops, spills, battery, and hardware failure")
+                            val storeExcluded = layer?.exclusionsSummary?.trim().orEmpty()
+                            Text("✓ Covers: $storeCovered", fontSize = 12.sp, color = Color(0xFF047857), fontWeight = FontWeight.Medium)
+                            if (storeExcluded.isNotEmpty()) {
+                                Text("✕ Excludes: $storeExcluded", fontSize = 12.sp, color = Color(0xFFB91C1C))
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
                             Text("📍 Claim At: ${item.merchantName} Service Desk or online portal", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
                         }
                         is CoverageStatus.ManufacturerWarrantyActive -> {
@@ -277,7 +262,11 @@ fun WarrantyDetailScreen(
                         Text("OTHER COVERAGE LAYERS", fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        calculatedLayers.forEach { layer ->
+                        // Only the non-primary layers actually render as rows here, so
+                        // the divider needs to go strictly between rendered rows -- not
+                        // before the first or after the last -- which means filtering down
+                        // to that list up front rather than deciding inside a plain forEach.
+                        val otherLayers = calculatedLayers.filter { layer ->
                             val isPrimary = when (coverageStatus) {
                                 is CoverageStatus.PrimaryStorePlanActive -> layer.type == CoverageType.STORE_PROTECTION_PLAN
                                 is CoverageStatus.ManufacturerWarrantyActive -> layer.type == CoverageType.MANUFACTURER_LIMITED
@@ -285,70 +274,80 @@ fun WarrantyDetailScreen(
                                 is CoverageStatus.StoreReturnWindowActive -> layer.type == CoverageType.RETAILER_RETURN
                                 else -> false
                             }
+                            !isPrimary
+                        }
 
-                            if (!isPrimary) {
-                                val status = when {
-                                    today.isBefore(layer.startDate) -> "[ Queued ]"
-                                    today.isAfter(layer.expiryDate) -> "[ Expired ]"
-                                    else -> "[ Overlapped ]"
-                                }
+                        otherLayers.forEachIndexed { index, layer ->
+                            val (statusLabel, statusColor) = when {
+                                today.isBefore(layer.startDate) -> "Starts Later" to MaterialTheme.colorScheme.primary
+                                today.isAfter(layer.expiryDate) -> "Expired" to MaterialTheme.colorScheme.onSurfaceVariant
+                                else -> "Also Active" to Color(0xFF047857)
+                            }
 
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        val yearLabel = if (layer.durationMonths >= 12) "${layer.durationMonths / 12}-Yr " else ""
-                                        Text(
-                                            "$yearLabel${layer.providerName}",
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        val subtitle = when (layer.type) {
-                                            CoverageType.CREDIT_CARD_EXTENDED -> "Activates ${layer.startDate.format(DateTimeFormatter.ofPattern("MMM yyyy"))}"
-                                            CoverageType.MANUFACTURER_LIMITED -> "Active until ${layer.expiryDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}"
-                                            CoverageType.STORE_PROTECTION_PLAN -> "Active until ${layer.expiryDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}"
-                                            CoverageType.CREDIT_CARD_PURCHASE_PROTECTION -> "Covers early damage & theft"
-                                            CoverageType.RETAILER_RETURN -> if (today.isAfter(layer.expiryDate)) "Return window ended" else "Store return active"
-                                        }
-                                        if (subtitle.isNotEmpty()) {
-                                            Text(subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        }
-                                    }
-                                    Text(
-                                        text = status,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (status == "[ Queued ]") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(10.dp))
+                            val yearLabel = if (layer.durationMonths >= 12) "${layer.durationMonths / 12}-Yr " else ""
+                            // Extended warranty and purchase protection from the same card
+                            // share one providerName (e.g. "Visa Signature") since they're
+                            // the same underlying program -- add a suffix so the two don't
+                            // render as identical-looking rows when both show up here at once.
+                            val typeSuffix = when (layer.type) {
+                                CoverageType.CREDIT_CARD_EXTENDED -> " Extended Warranty"
+                                CoverageType.CREDIT_CARD_PURCHASE_PROTECTION -> " Purchase Protection"
+                                else -> ""
+                            }
+                            val subtitle = when (layer.type) {
+                                CoverageType.CREDIT_CARD_EXTENDED -> "Activates ${layer.startDate.format(DateTimeFormatter.ofPattern("MMM yyyy"))}"
+                                CoverageType.MANUFACTURER_LIMITED -> "Active until ${layer.expiryDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}"
+                                CoverageType.STORE_PROTECTION_PLAN -> "Active until ${layer.expiryDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}"
+                                CoverageType.CREDIT_CARD_PURCHASE_PROTECTION -> "Covers early damage & theft · Active until ${layer.expiryDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}"
+                                CoverageType.RETAILER_RETURN -> if (today.isAfter(layer.expiryDate)) "Return window ended" else "Store return active"
+                            }
+
+                            CoverageLayerRow(
+                                title = "$yearLabel${layer.providerName}$typeSuffix",
+                                subtitle = subtitle,
+                                statusLabel = statusLabel,
+                                statusColor = statusColor,
+                                coveredSummary = layer.coveredSummary,
+                                exclusionsSummary = layer.exclusionsSummary
+                            )
+
+                            if (index < otherLayers.lastIndex) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(bottom = 10.dp),
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
+                                )
                             }
                         }
                     }
                 }
             }
 
-            // 2. Optional Credit Card Extension Opt-In Card
-            if (showCreditCardOptIn) {
+            // 2. Credit Card Coverage: real, curated per-network/tier terms
+            if (showCreditCardOptIn && detectedNetwork != null) {
+                val networkInfo = remember(detectedNetwork) { cardBenefitRepository.getNetwork(detectedNetwork) }
+                // Includes both the network's generic tiers (Visa Signature, ...)
+                // and any bank-specific programs that ride this network and
+                // publish their own terms (e.g. Chase Sapphire's extended
+                // warranty, which differs from plain Visa Signature).
+                val programs = remember(detectedNetwork) { cardBenefitRepository.getSelectablePrograms(detectedNetwork) }
+                val networkTiers = remember(detectedNetwork) { cardBenefitRepository.getTiers(detectedNetwork) }
+                val currentLayerProviderName = remember(item) {
+                    item.coverageLayers.firstOrNull {
+                        it.type == CoverageType.CREDIT_CARD_EXTENDED || it.type == CoverageType.CREDIT_CARD_PURCHASE_PROTECTION
+                    }?.providerName
+                }
+                val selectedProgram = remember(currentLayerProviderName, programs) {
+                    programs.firstOrNull { it.displayName == currentLayerProviderName }
+                }
+
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = MaterialTheme.colorScheme.surface,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Surface(
                                 shape = CircleShape,
                                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
@@ -359,30 +358,77 @@ fun WarrantyDetailScreen(
                                 }
                             }
                             Column {
-                                val cardBrand = remember(item.paymentMethod) {
-                                    val method = item.paymentMethod?.uppercase() ?: ""
-                                    when {
-                                        method.contains("VISA") -> "Visa"
-                                        method.contains("MASTERCARD") -> "Mastercard"
-                                        method.contains("AMEX") -> "Amex"
-                                        method.contains("DISCOVER") -> "Discover"
-                                        else -> "Rewards"
-                                    }
-                                }
-                                Text("Paid with $cardBrand Credit Card?", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                                Text("Add +1 Year Extended Warranty", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Paid with ${networkInfo?.displayName ?: detectedNetwork}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                                Text("Real terms from the card network, not a guess", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
-                        Switch(
-                            checked = hasCardCoverage,
-                            onCheckedChange = { checked ->
-                                onToggleCreditCardCoverage?.invoke(checked)
-                            },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = MaterialTheme.colorScheme.primary
+
+                        if (programs.isEmpty()) {
+                            Text(
+                                text = networkTiers.firstOrNull()?.notes
+                                    ?: "${networkInfo?.displayName ?: detectedNetwork} doesn't offer extended warranty or purchase protection on any current card.",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                        )
+                        } else if (programs.size == 1) {
+                            val onlyProgram = programs.first()
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("I have a card with these benefits", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                                Switch(
+                                    checked = selectedProgram != null,
+                                    onCheckedChange = { checked ->
+                                        onSetCreditCardTier?.invoke(if (checked) onlyProgram.key else null)
+                                    },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = Color.White,
+                                        checkedTrackColor = MaterialTheme.colorScheme.primary
+                                    )
+                                )
+                            }
+                        } else {
+                            // Issuer-specific programs (e.g. "Chase Sapphire Preferred /
+                            // Sapphire Reserve") are listed ahead of the generic network
+                            // tiers -- pick whichever actually matches your card.
+                            Text("Which card is this?", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                programs.forEach { p ->
+                                    FilterChip(
+                                        selected = selectedProgram?.key == p.key,
+                                        onClick = {
+                                            onSetCreditCardTier?.invoke(if (selectedProgram?.key == p.key) null else p.key)
+                                        },
+                                        label = { Text(p.displayName, fontSize = 12.sp) }
+                                    )
+                                }
+                            }
+                            Text(
+                                "Not sure? Pick the option closest to your card's name, or check its Guide to Benefits.",
+                                fontSize = 10.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        if (selectedProgram != null) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.1f)
+                            ) {
+                                Text(
+                                    text = "As of ${cardBenefitRepository.asOf ?: "recently"}. " +
+                                        (selectedProgram.benefits.notes ?: "Verify exact terms with the number on your card."),
+                                    fontSize = 10.sp,
+                                    color = MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -542,4 +588,131 @@ private fun CoverageHeader(title: String, status: String, statusColor: Color) {
         }
     }
     Spacer(modifier = Modifier.height(4.dp))
+}
+
+/**
+ * One row in "Other Coverage Layers": a title/subtitle/status pill, with
+ * what the layer actually covers and excludes collapsed behind a tap on
+ * the info icon (rather than always shown) -- there so a user comparing
+ * two simultaneously-active layers (e.g. a store plan vs. a card benefit)
+ * can see which one actually applies to their situation, without turning
+ * every row into a wall of green/red text by default.
+ */
+@Composable
+private fun CoverageLayerRow(
+    title: String,
+    subtitle: String,
+    statusLabel: String,
+    statusColor: Color,
+    coveredSummary: String?,
+    exclusionsSummary: String?
+) {
+    val hasDetails = !coveredSummary.isNullOrBlank() || !exclusionsSummary.isNullOrBlank()
+    var expanded by remember(title, subtitle) { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .animateContentSize()
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    title,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (subtitle.isNotEmpty() && hasDetails) {
+                    // The info icon is embedded as inline content at the literal
+                    // end of the subtitle string (not just placed after a Text in
+                    // a Row) so it lands at the true end of the text even when
+                    // the subtitle wraps onto a second line.
+                    val infoIconId = "infoIcon"
+                    val annotatedSubtitle = buildAnnotatedString {
+                        append(subtitle)
+                        append("  ")
+                        appendInlineContent(infoIconId, "[info]")
+                    }
+                    Text(
+                        text = annotatedSubtitle,
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        inlineContent = mapOf(
+                            infoIconId to InlineTextContent(
+                                Placeholder(
+                                    width = 13.sp,
+                                    height = 13.sp,
+                                    placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Info,
+                                    contentDescription = if (expanded) "Hide what this covers" else "Show what this covers",
+                                    tint = MaterialTheme.colorScheme.primary.copy(alpha = if (expanded) 0.9f else 0.55f),
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                        ),
+                        modifier = Modifier.clickable(
+                            onClickLabel = if (expanded) "Hide what this covers" else "Show what this covers"
+                        ) { expanded = !expanded }
+                    )
+                } else if (subtitle.isNotEmpty()) {
+                    Text(subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else if (hasDetails) {
+                    // No subtitle text to anchor to -- fall back to a standalone
+                    // tappable icon so the expand affordance still exists.
+                    IconButton(onClick = { expanded = !expanded }, modifier = Modifier.size(24.dp)) {
+                        Icon(
+                            imageVector = Icons.Outlined.Info,
+                            contentDescription = if (expanded) "Hide what this covers" else "Show what this covers",
+                            tint = MaterialTheme.colorScheme.primary.copy(alpha = if (expanded) 0.9f else 0.55f),
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
+            }
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = statusColor.copy(alpha = 0.12f)
+            ) {
+                Text(
+                    text = statusLabel,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = statusColor
+                )
+            }
+        }
+
+        if (expanded && hasDetails) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp, bottom = 2.dp, end = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (!coveredSummary.isNullOrBlank()) {
+                    Row {
+                        Text("✓ ", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF047857))
+                        Text(coveredSummary, fontSize = 11.sp, color = Color(0xFF047857), lineHeight = 15.sp)
+                    }
+                }
+                if (!exclusionsSummary.isNullOrBlank()) {
+                    Row {
+                        Text("✕ ", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB91C1C))
+                        Text(exclusionsSummary, fontSize = 11.sp, color = Color(0xFFB91C1C), lineHeight = 15.sp)
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+    }
 }

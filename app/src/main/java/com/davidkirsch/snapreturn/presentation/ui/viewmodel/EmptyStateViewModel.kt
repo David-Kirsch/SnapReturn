@@ -42,6 +42,7 @@ class EmptyStateViewModel @Inject constructor(
     private val receiptParser: com.davidkirsch.snapreturn.data.local.dao.GeminiReceiptParser,
     private val billingRepository: com.davidkirsch.snapreturn.data.repository.BillingRepository,
     private val storePolicyRepository: com.davidkirsch.snapreturn.data.repository.StorePolicyRepository,
+    val cardBenefitRepository: com.davidkirsch.snapreturn.data.repository.CardBenefitRepository,
     val analyticsManager: AnalyticsManager,
     val barcodeManager: BarcodeManager,
     val preferenceManager: com.davidkirsch.snapreturn.data.local.PreferenceManager,
@@ -575,38 +576,36 @@ class EmptyStateViewModel @Inject constructor(
         }
     }
 
-    fun toggleCreditCardCoverage(taskId: String, hasCoverage: Boolean) {
+    /**
+     * Sets (or clears) the credit-card-based coverage layers for [taskId]
+     * using real, curated per-network/tier terms instead of a fabricated
+     * generic assumption.
+     * @param tierKey "NETWORK:TIER" (e.g. "VISA:SIGNATURE"), or null to
+     * remove any existing credit-card coverage layers.
+     */
+    fun toggleCreditCardCoverage(taskId: String, tierKey: String?) {
         viewModelScope.launch {
             val task = tasks.value.find { it.id == taskId } ?: return@launch
-            
-            val updatedLayers = if (hasCoverage) {
-                if (task.coverageLayers.any { it.type == com.davidkirsch.snapreturn.domain.model.CoverageType.CREDIT_CARD_EXTENDED }) {
-                    task.coverageLayers
-                } else {
-                    val primaryMonths = maxOf(task.warrantyMonths, 12)
-                    val cardStart = task.purchaseDate.plusMonths(primaryMonths.toLong())
-                    val cardLayer = com.davidkirsch.snapreturn.domain.model.CoverageLayer(
-                        type = com.davidkirsch.snapreturn.domain.model.CoverageType.CREDIT_CARD_EXTENDED,
-                        providerName = "Credit Card Extended Protection",
-                        durationMonths = 12,
-                        startDateString = cardStart.toString(),
-                        expiryDateString = cardStart.plusMonths(12).toString(),
-                        coversAccidental = false,
-                        requirements = listOf("Itemized Store Receipt", "Monthly Credit Card Statement", "Original Manufacturer Warranty Terms"),
-                        claimSteps = listOf("Obtain manufacturer repair/denial estimate", "Export proof of purchase from SnapReturn", "Submit claim via your card issuer portal"),
-                        coveredSummary = "Extends original OEM warranty by +1 Year",
-                        exclusionsSummary = "Excludes accidental drops, liquid damage, and loss"
-                    )
-                    task.coverageLayers + cardLayer
-                }
-            } else {
-                task.coverageLayers.filter { 
-                    it.type != com.davidkirsch.snapreturn.domain.model.CoverageType.CREDIT_CARD_EXTENDED &&
-                    it.type != com.davidkirsch.snapreturn.domain.model.CoverageType.CREDIT_CARD_PURCHASE_PROTECTION
-                }
+
+            val withoutCardLayers = task.coverageLayers.filter {
+                it.type != com.davidkirsch.snapreturn.domain.model.CoverageType.CREDIT_CARD_EXTENDED &&
+                it.type != com.davidkirsch.snapreturn.domain.model.CoverageType.CREDIT_CARD_PURCHASE_PROTECTION
             }
-            
-            updateReceiptItemUseCase.execute(task.copy(coverageLayers = updatedLayers))
+
+            // tierKey is a CardBenefitRepository.CardProgramOption.key, e.g.
+            // "ISSUER|CHASE|SAPPHIRE" or "NET|VISA|SIGNATURE" (also accepts
+            // the legacy "NETWORK:TIER" shape from older app versions).
+            val tierBenefits = tierKey?.let { cardBenefitRepository.getBenefitsForKey(it) }
+
+            val newCardLayers = tierBenefits?.let {
+                cardBenefitRepository.buildCoverageLayers(
+                    it,
+                    task.purchaseDate,
+                    task.warrantyMonths.takeIf { m -> m > 0 }
+                )
+            } ?: emptyList()
+
+            updateReceiptItemUseCase.execute(task.copy(coverageLayers = withoutCardLayers + newCardLayers))
         }
     }
 
