@@ -83,10 +83,6 @@ class WishlistViewModel @Inject constructor(
         }
     }
 
-    fun addItem(name: String, brand: String) {
-        searchWishlistProducts(name, brand)
-    }
-
     fun deleteItem(id: String) {
         viewModelScope.launch {
             try {

@@ -46,9 +46,6 @@ interface ReceiptDao {
     // ===== Receipt Item Operations =====
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertReceiptItem(item: ReceiptItemEntity): Long
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertReceiptItems(items: List<ReceiptItemEntity>): List<Long>
 
     @Query("SELECT * FROM receipt_items WHERE receiptId = :receiptId ORDER BY createdAt DESC")
@@ -83,9 +80,6 @@ interface ReceiptDao {
 
     @Query("SELECT * FROM receipt_items ORDER BY returnDeadlineDate ASC")
     fun getAllItems(): Flow<List<ReceiptItemEntity>>
-
-    @Query("SELECT * FROM receipt_items WHERE receiptId = :receiptId AND isReturned = 0 ORDER BY returnDeadlineDate ASC")
-    fun getUnreturnedItemsByReceipt(receiptId: Long): Flow<List<ReceiptItemEntity>>
 
     @Query("SELECT COUNT(*) FROM receipt_items WHERE imageUri = :imageUri")
     suspend fun countItemsWithImageUri(imageUri: String): Int

@@ -64,15 +64,6 @@ class NotificationHelper @Inject constructor(
         }
     }
 
-    fun showDeadlineReminder(itemsCount: Int, firstItemName: String?) {
-        val message = if (itemsCount == 1) {
-            "Your return window for $firstItemName expires tomorrow!"
-        } else {
-            "You have $itemsCount items with return windows expiring tomorrow!"
-        }
-        showDeadlineReminderWithMessage(message)
-    }
-
     fun showDeadlineReminderWithMessage(
         message: String,
         title: String = "Return Deadline Approaching",

@@ -98,17 +98,11 @@ class HomeViewModel @Inject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    private val _sessionCategories = MutableStateFlow<Set<String>>(emptySet())
-    val sessionCategories: StateFlow<Set<String>> = _sessionCategories.asStateFlow()
-
     private val _autoOpenGallery = MutableStateFlow(false)
     val autoOpenGallery: StateFlow<Boolean> = _autoOpenGallery.asStateFlow()
 
     private val _isSearchingWarranty = MutableStateFlow(false)
     val isSearchingWarranty: StateFlow<Boolean> = _isSearchingWarranty.asStateFlow()
-
-    private val _showPastItems = MutableStateFlow(false)
-    val showPastItems: StateFlow<Boolean> = _showPastItems.asStateFlow()
 
     private val _priceDropInfo = MutableStateFlow<com.davidkirsch.snapreturn.domain.model.PriceDropInfo?>(null)
     val priceDropInfo: StateFlow<com.davidkirsch.snapreturn.domain.model.PriceDropInfo?> = _priceDropInfo.asStateFlow()
@@ -291,10 +285,6 @@ class HomeViewModel @Inject constructor(
         _searchQuery.value = query
     }
 
-    fun toggleShowPastItems() {
-        _showPastItems.value = !_showPastItems.value
-    }
-
     fun triggerAutoOpenGallery() {
         _autoOpenGallery.value = true
     }
@@ -305,10 +295,6 @@ class HomeViewModel @Inject constructor(
 
     fun refreshData() {
         refreshTrigger.tryEmit(Unit)
-    }
-
-    fun addSessionCategory(category: String) {
-        _sessionCategories.value = _sessionCategories.value + category.trim()
     }
 
     fun selectTaskForEdit(task: ReceiptItem?) {
@@ -1148,16 +1134,4 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    fun onScanActionClicked() {
-        // Future implementation: navigate to camera/scan screen
-    }
-
-    fun handleNavigationClick(navigationItemId: String) {
-        when (navigationItemId) {
-            "home" -> {}
-            "scan" -> onScanActionClicked()
-            "stores" -> {}
-            "settings" -> {}
-        }
-    }
 }

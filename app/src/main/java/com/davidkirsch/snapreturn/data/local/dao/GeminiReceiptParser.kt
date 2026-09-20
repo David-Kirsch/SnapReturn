@@ -214,36 +214,6 @@ class GeminiReceiptParser @Inject constructor(
         }
     }
 
-    suspend fun enrichProduct(productId: String, item: ReceiptItem): ReceiptItem {
-        return try {
-            val data = hashMapOf(
-                "productId" to productId,
-                "itemName" to item.itemName,
-                "merchantName" to item.merchantName,
-                "location_code" to (preferenceManager?.userLocationCode ?: 2840),
-                "language_code" to (preferenceManager?.userLanguageCode ?: "en")
-            )
-            val result = functions.getHttpsCallable("enrichProductWithDataForSeo").call(data).await()
-            val resultMap = result.data as? Map<*, *>
-            val responseText = resultMap?.get("text") as? String ?: throw Exception("Empty response")
-            val jsonString = extractJsonFromResponse(responseText)
-            val adapter = moshi.adapter(ParsedItem::class.java)
-            val enriched = adapter.fromJson(jsonString) ?: return item.copy(productId = productId, isCorrected = true)
-
-            item.copy(
-                productId = productId,
-                itemName = enriched.name,
-                unitPrice = if (enriched.price > 0) enriched.price else item.unitPrice,
-                totalPrice = if (enriched.price > 0) enriched.price else item.totalPrice,
-                brand = enriched.brand ?: item.brand,
-                isCorrected = true
-            )
-        } catch (e: Exception) {
-            Log.e("GeminiReceiptParser", "Failed to enrich product with productId $productId", e)
-            item.copy(productId = productId, isCorrected = true)
-        }
-    }
-
     suspend fun parseReceiptImage(bitmaps: List<Bitmap>): Receipt {
         return try {
             val base64Images = bitmaps.map { bitmapToBase64(it) }

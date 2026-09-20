@@ -109,11 +109,6 @@ class CardBenefitRepository @Inject constructor(
      * programs as options alongside the network baseline so the user can
      * pick the right one even when nothing was auto-detected.
      */
-    fun detectIssuer(paymentMethod: String?): String? {
-        val method = paymentMethod?.uppercase() ?: return null
-        return getIssuers().find { issuer -> issuer.aliases.any { method.contains(it) } }?.issuer
-    }
-
     /**
      * One selectable "which card do I have" option on the warranty screen:
      * either an issuer-specific program (e.g. Chase Sapphire) or a

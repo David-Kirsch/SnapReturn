@@ -123,27 +123,6 @@ class StorePolicyRepository @Inject constructor(
     }
 
     /**
-     * Search for policies by name and/or category.
-     */
-    fun searchPolicies(query: String, category: String?): List<StorePolicy> {
-        return _policies.value.filter { policy ->
-            val matchesQuery = query.isBlank() || 
-                policy.storeName.contains(query, ignoreCase = true)
-            val matchesCategory = category == null || category == "All" || 
-                policy.category.equals(category, ignoreCase = true)
-            
-            matchesQuery && matchesCategory
-        }
-    }
-
-    /**
-     * Get a single policy by ID.
-     */
-    fun getPolicyById(id: String): StorePolicy? {
-        return _policies.value.find { it.id == id }
-    }
-
-    /**
      * Best-effort match of a merchant name (as extracted from a receipt, e.g. "Target"
      * or "BEST BUY #1234") against this curated, offline-available policy dataset.
      *

@@ -312,13 +312,6 @@ class ScanViewModel @Inject constructor(
     }
 
     /**
-     * Cancel item selection and go back to camera
-     */
-    fun cancelItemSelection() {
-        _scanState.value = ScanState.Idle
-    }
-
-    /**
      * Reset scanner to idle state for another scan
      */
     fun reset() {
@@ -331,15 +324,6 @@ class ScanViewModel @Inject constructor(
      */
     fun setError(message: String) {
         _scanState.value = ScanState.ScanError(message)
-    }
-
-    /**
-     * Dismiss error and return to idle
-     */
-    fun dismissError() {
-        if (_scanState.value is ScanState.ScanError) {
-            _scanState.value = ScanState.Idle
-        }
     }
 
     /**

@@ -394,22 +394,6 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    /**
-     * Synchronizes all receipts from Cloud Firestore to local storage.
-     */
-    fun syncWithCloud() {
-        viewModelScope.launch {
-            _isAuthenticating.value = true
-            try {
-                syncCloudReceiptsUseCase.execute()
-            } catch (e: Exception) {
-                android.util.Log.e("SettingsViewModel", "Cloud sync failed", e)
-            } finally {
-                _isAuthenticating.value = false
-            }
-        }
-    }
-
     // --- Delete Account State ---
     private val _showDeleteConfirmation = MutableStateFlow(false)
     val showDeleteConfirmation: StateFlow<Boolean> = _showDeleteConfirmation.asStateFlow()
