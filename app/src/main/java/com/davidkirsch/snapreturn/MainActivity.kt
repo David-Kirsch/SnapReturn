@@ -73,6 +73,21 @@ class MainActivity : ComponentActivity() {
         if (intent == null) return
         
         android.util.Log.d("MainActivity", "Handling intent: ${intent.action}")
+
+        // App Link from a calendar event ("Open in SnapReturn: https://snapreturn-2026.web.app/item/<id>?receiptId=<id>")
+        if (intent.action == Intent.ACTION_VIEW && intent.data != null) {
+            val uri = intent.data!!
+            val segments = uri.pathSegments
+            val index = segments.indexOf("item")
+            val itemId = if (index != -1) segments.getOrNull(index + 1) else null
+            if (!itemId.isNullOrBlank()) {
+                val receiptId = uri.getQueryParameter("receiptId")
+                android.util.Log.i("MainActivity", "Deep link opened for item: $itemId (receiptId: $receiptId)")
+                homeViewModel?.openItemFromDeepLink(itemId, receiptId)
+                return
+            }
+        }
+
         val extras = intent.extras
         if (extras != null) {
             for (key in extras.keySet()) {

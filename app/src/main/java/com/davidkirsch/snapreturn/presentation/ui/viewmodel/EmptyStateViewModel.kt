@@ -516,6 +516,58 @@ class EmptyStateViewModel @Inject constructor(
         _priceDropInfo.value = null
     }
 
+    /**
+     * Opens the item referenced by an "Open in SnapReturn" App Link (e.g. tapped
+     * from a calendar event). Mirrors [handlePriceDropNotification]'s lookup: try
+     * locally first, then fall back to fetching the receipt from Firestore if the
+     * item isn't found (e.g. the app's local data was cleared/reinstalled).
+     */
+    fun openItemFromDeepLink(itemId: String, receiptId: String?) {
+        viewModelScope.launch {
+            withTimeoutOrNull(2000) {
+                tasks.filter { it.isNotEmpty() }.first()
+            }
+
+            var task = tasks.value.find { it.id == itemId }
+
+            if (task == null && !receiptId.isNullOrBlank()) {
+                android.util.Log.d("EmptyStateViewModel", "Deep-linked item $itemId not found locally. Fetching receipt $receiptId from Firestore...")
+
+                var currentUid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+                if (currentUid == null) {
+                    withTimeoutOrNull(5000) {
+                        while (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid == null) {
+                            kotlinx.coroutines.delay(500)
+                        }
+                    }
+                    currentUid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+                }
+
+                if (currentUid != null) {
+                    val cloudReceipt = firestoreRepository.getReceiptById(currentUid, receiptId)
+                    if (cloudReceipt != null) {
+                        repository.scanReceipt(cloudReceipt)
+                        withTimeoutOrNull(4000) {
+                            tasks.filter { list -> list.any { it.receiptId == receiptId } }.first()
+                        }
+                        task = tasks.value.find { it.id == itemId || it.receiptId == receiptId }
+                    } else {
+                        android.util.Log.w("EmptyStateViewModel", "Receipt $receiptId not found in Firestore for user $currentUid")
+                    }
+                } else {
+                    android.util.Log.w("EmptyStateViewModel", "No authenticated user; cannot fetch deep-linked receipt from cloud.")
+                }
+            }
+
+            if (task != null) {
+                android.util.Log.i("EmptyStateViewModel", "Deep link resolved to item: ${task!!.itemName}")
+                selectTaskForView(task)
+            } else {
+                android.util.Log.e("EmptyStateViewModel", "Deep link could not resolve item $itemId (receiptId: $receiptId)")
+            }
+        }
+    }
+
     fun resetItemMatch(task: ReceiptItem) {
         viewModelScope.launch {
             val currentProductId = task.productId
