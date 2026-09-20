@@ -28,7 +28,7 @@ import com.davidkirsch.snapreturn.presentation.ui.screens.SplashScreen
 import com.davidkirsch.snapreturn.presentation.ui.screens.auth.EmailAuthScreen
 import com.davidkirsch.snapreturn.presentation.ui.screens.onboarding.*
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.EmailAuthViewModel
-import com.davidkirsch.snapreturn.presentation.ui.viewmodel.EmptyStateViewModel
+import com.davidkirsch.snapreturn.presentation.ui.viewmodel.HomeViewModel
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.SettingsViewModel
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.SplashViewModel
 import com.davidkirsch.snapreturn.ui.theme.SnapReturnTheme
@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var syncManager: com.davidkirsch.snapreturn.data.repository.SyncManager
 
-    private var homeViewModel: EmptyStateViewModel? = null
+    private var homeViewModel: HomeViewModel? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -134,10 +134,10 @@ fun AppNavigation(
     preferenceManager: PreferenceManager,
     analyticsManager: AnalyticsManager,
     syncManager: com.davidkirsch.snapreturn.data.repository.SyncManager,
-    onViewModelInit: (EmptyStateViewModel) -> Unit = {}
+    onViewModelInit: (HomeViewModel) -> Unit = {}
 ) {
     val navController = rememberNavController()
-    val homeViewModel: EmptyStateViewModel = hiltViewModel()
+    val homeViewModel: HomeViewModel = hiltViewModel()
     val splashViewModel: SplashViewModel = hiltViewModel()
     val settingsViewModel: SettingsViewModel = hiltViewModel()
     

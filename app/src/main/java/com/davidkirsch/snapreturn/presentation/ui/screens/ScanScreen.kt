@@ -43,7 +43,7 @@ fun ScanScreen(
     autoOpenGallery: Boolean = false,
     onGalleryOpened: () -> Unit = {},
     billingRepository: BillingRepository = androidx.hilt.navigation.compose.hiltViewModel<com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel>().billingRepository,
-    emptyStateViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.EmptyStateViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+    emptyStateViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.HomeViewModel = androidx.hilt.navigation.compose.hiltViewModel()
 ) {
     val context = LocalContext.current
     val viewModel: ScanViewModel = hiltViewModel()

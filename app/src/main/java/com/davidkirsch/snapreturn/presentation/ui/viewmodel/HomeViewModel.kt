@@ -27,10 +27,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
 /**
- * EmptyStateViewModel - ViewModel for managing the empty state screen's state.
+ * HomeViewModel - ViewModel for managing the empty state screen's state.
  */
 @HiltViewModel
-class EmptyStateViewModel @Inject constructor(
+class HomeViewModel @Inject constructor(
     private val getUpcomingDeadlinesUseCase: GetUpcomingDeadlinesUseCase,
     private val updateReceiptItemUseCase: UpdateReceiptItemUseCase,
     private val updateReceiptItemsUseCase: UpdateReceiptItemsUseCase,
@@ -150,7 +150,7 @@ class EmptyStateViewModel @Inject constructor(
                     receiptParser.checkSingleProductPrice(latestItem.receiptId, updatedItem.id)
                 }
             } catch (e: Exception) {
-                android.util.Log.e("EmptyStateViewModel", "Failed to sync temporary price tracking item to Firestore", e)
+                android.util.Log.e("HomeViewModel", "Failed to sync temporary price tracking item to Firestore", e)
             }
         }
     }
@@ -258,7 +258,7 @@ class EmptyStateViewModel @Inject constructor(
                         !attemptedSyncIds.contains(it.id) 
                     }
                     if (needsSync) {
-                        android.util.Log.d("EmptyStateViewModel", "Auto-sync triggered by task emission")
+                        android.util.Log.d("HomeViewModel", "Auto-sync triggered by task emission")
                         syncMissingCalendarEvents(showToast = true)
                     }
                 }
@@ -266,7 +266,7 @@ class EmptyStateViewModel @Inject constructor(
     }
 
     fun updateSelectedNavItem(item: NavigationItem, resetOverlays: Boolean = true) {
-        android.util.Log.d("EmptyStateViewModel", "Updating selected nav item to: ${item.id}, resetOverlays: $resetOverlays")
+        android.util.Log.d("HomeViewModel", "Updating selected nav item to: ${item.id}, resetOverlays: $resetOverlays")
         _selectedNavigationItem.value = item
         // Clear search when switching tabs
         _searchQuery.value = ""
@@ -411,7 +411,7 @@ class EmptyStateViewModel @Inject constructor(
                 updateReceiptItemUseCase.execute(enhancedTask)
                 selectTaskForView(enhancedTask)
             } catch (e: Exception) {
-                android.util.Log.e("EmptyStateViewModel", "Failed to refresh warranty for re-matched item ${task.itemName}", e)
+                android.util.Log.e("HomeViewModel", "Failed to refresh warranty for re-matched item ${task.itemName}", e)
             }
         }
     }
@@ -441,12 +441,12 @@ class EmptyStateViewModel @Inject constructor(
             
             // 2. If not found locally, fetch from Firestore
             if (task == null && receiptId.isNotEmpty()) {
-                android.util.Log.d("EmptyStateViewModel", "Item $itemId not found locally. Fetching receipt $receiptId from Firestore...")
+                android.util.Log.d("HomeViewModel", "Item $itemId not found locally. Fetching receipt $receiptId from Firestore...")
                 
                 // Ensure we have a valid user ID. FCM might trigger before Auth is fully initialized.
                 var currentUid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
                 if (currentUid == null) {
-                    android.util.Log.d("EmptyStateViewModel", "Auth not ready, waiting...")
+                    android.util.Log.d("HomeViewModel", "Auth not ready, waiting...")
                     // Wait up to 5 seconds for auth
                     withTimeoutOrNull(5000) {
                         while (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid == null) {
@@ -457,13 +457,13 @@ class EmptyStateViewModel @Inject constructor(
                 }
 
                 if (currentUid == null) {
-                    android.util.Log.w("EmptyStateViewModel", "Still no authenticated user. Cannot fetch receipt from cloud.")
+                    android.util.Log.w("HomeViewModel", "Still no authenticated user. Cannot fetch receipt from cloud.")
                     return@launch
                 }
 
                 val cloudReceipt = firestoreRepository.getReceiptById(currentUid, receiptId)
                 if (cloudReceipt != null) {
-                    android.util.Log.d("EmptyStateViewModel", "Cloud receipt found with ${cloudReceipt.items.size} items. Saving locally...")
+                    android.util.Log.d("HomeViewModel", "Cloud receipt found with ${cloudReceipt.items.size} items. Saving locally...")
                     // Save to local database (this will trigger a tasks emission)
                     repository.scanReceipt(cloudReceipt)
                     
@@ -477,12 +477,12 @@ class EmptyStateViewModel @Inject constructor(
                         it.id == itemId || it.receiptId == receiptId 
                     }
                 } else {
-                    android.util.Log.w("EmptyStateViewModel", "Receipt $receiptId not found in Firestore for user $currentUid")
+                    android.util.Log.w("HomeViewModel", "Receipt $receiptId not found in Firestore for user $currentUid")
                 }
             }
             
             if (task != null) {
-                android.util.Log.i("EmptyStateViewModel", "Price drop item found: ${task.itemName}. Updating state and persistence.")
+                android.util.Log.i("HomeViewModel", "Price drop item found: ${task.itemName}. Updating state and persistence.")
                 
                 // Parse listings from JSON string if available using custom adapter for flexible field names
                 val parsedListings = com.davidkirsch.snapreturn.domain.model.PriceDropListing.parseListingsJson(listingsJson)
@@ -507,7 +507,7 @@ class EmptyStateViewModel @Inject constructor(
                 )
                 selectTaskForView(updatedTask)
             } else {
-                android.util.Log.e("EmptyStateViewModel", "Could not find item $itemId (receipt $receiptId) even after cloud fetch.")
+                android.util.Log.e("HomeViewModel", "Could not find item $itemId (receipt $receiptId) even after cloud fetch.")
             }
         }
     }
@@ -531,7 +531,7 @@ class EmptyStateViewModel @Inject constructor(
             var task = tasks.value.find { it.id == itemId }
 
             if (task == null && !receiptId.isNullOrBlank()) {
-                android.util.Log.d("EmptyStateViewModel", "Deep-linked item $itemId not found locally. Fetching receipt $receiptId from Firestore...")
+                android.util.Log.d("HomeViewModel", "Deep-linked item $itemId not found locally. Fetching receipt $receiptId from Firestore...")
 
                 var currentUid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
                 if (currentUid == null) {
@@ -552,18 +552,18 @@ class EmptyStateViewModel @Inject constructor(
                         }
                         task = tasks.value.find { it.id == itemId || it.receiptId == receiptId }
                     } else {
-                        android.util.Log.w("EmptyStateViewModel", "Receipt $receiptId not found in Firestore for user $currentUid")
+                        android.util.Log.w("HomeViewModel", "Receipt $receiptId not found in Firestore for user $currentUid")
                     }
                 } else {
-                    android.util.Log.w("EmptyStateViewModel", "No authenticated user; cannot fetch deep-linked receipt from cloud.")
+                    android.util.Log.w("HomeViewModel", "No authenticated user; cannot fetch deep-linked receipt from cloud.")
                 }
             }
 
             if (task != null) {
-                android.util.Log.i("EmptyStateViewModel", "Deep link resolved to item: ${task!!.itemName}")
+                android.util.Log.i("HomeViewModel", "Deep link resolved to item: ${task!!.itemName}")
                 selectTaskForView(task)
             } else {
-                android.util.Log.e("EmptyStateViewModel", "Deep link could not resolve item $itemId (receiptId: $receiptId)")
+                android.util.Log.e("HomeViewModel", "Deep link could not resolve item $itemId (receiptId: $receiptId)")
             }
         }
     }
@@ -588,13 +588,6 @@ class EmptyStateViewModel @Inject constructor(
             updateReceiptItemUseCase.execute(updatedTask)
             _priceDropInfo.value = null
             selectTaskForView(updatedTask)
-        }
-    }
-
-    fun moveTaskToCategory(task: ReceiptItem, newCategory: String) {
-        viewModelScope.launch {
-            val updatedTask = task.copy(category = newCategory)
-            updateReceiptItemUseCase.execute(updatedTask)
         }
     }
 
@@ -723,7 +716,7 @@ class EmptyStateViewModel @Inject constructor(
                     updateReceiptItemUseCase.execute(updatedTask)
                 }
             } catch (e: Exception) {
-                android.util.Log.e("EmptyStateViewModel", "Failed to lookup warranty for ${task.itemName}", e)
+                android.util.Log.e("HomeViewModel", "Failed to lookup warranty for ${task.itemName}", e)
             } finally {
                 _isSearchingWarranty.value = false
             }
@@ -757,7 +750,7 @@ class EmptyStateViewModel @Inject constructor(
                     try {
                         receiptParser.checkSingleProductPrice(task.receiptId, task.id)
                     } catch (e: Exception) {
-                        android.util.Log.e("EmptyStateViewModel", "Failed to check single product price in saveTaskEdits", e)
+                        android.util.Log.e("HomeViewModel", "Failed to check single product price in saveTaskEdits", e)
                     }
                 }
             }
@@ -889,7 +882,7 @@ class EmptyStateViewModel @Inject constructor(
                         updateReceiptItemUseCase.execute(finalTask)
                         
                     } catch (e: Exception) {
-                        android.util.Log.e("EmptyStateViewModel", "Error background-fetching info for ${task.itemName}", e)
+                        android.util.Log.e("HomeViewModel", "Error background-fetching info for ${task.itemName}", e)
                     }
                 }
             }
@@ -900,7 +893,7 @@ class EmptyStateViewModel @Inject constructor(
     /** Backfills events for tasks created by the scan flow. Safe to call on every emission. */
     fun syncMissingCalendarEvents(force: Boolean = false, showToast: Boolean = true) {
         val hasPerms = calendarSync.hasCalendarPermissions()
-        android.util.Log.d("EmptyStateViewModel", "Sync triggered. Permissions: $hasPerms, isSyncing: ${calendarSync.isSyncInProgress()}")
+        android.util.Log.d("HomeViewModel", "Sync triggered. Permissions: $hasPerms, isSyncing: ${calendarSync.isSyncInProgress()}")
         
         if (!hasPerms) return
 
@@ -917,7 +910,7 @@ class EmptyStateViewModel @Inject constructor(
                         (force || !attemptedSyncIds.contains(it.id)) 
                     }
                     
-                    android.util.Log.d("EmptyStateViewModel", "Found ${toSync.size} items to sync out of ${currentItems.size} total unreturned items (force=$force).")
+                    android.util.Log.d("HomeViewModel", "Found ${toSync.size} items to sync out of ${currentItems.size} total unreturned items (force=$force).")
                     
                     if (toSync.isEmpty()) return@withSyncLock
 
@@ -933,7 +926,7 @@ class EmptyStateViewModel @Inject constructor(
                             continue
                         }
 
-                        android.util.Log.d("EmptyStateViewModel", "Attempting to sync task: ${task.itemName}")
+                        android.util.Log.d("HomeViewModel", "Attempting to sync task: ${task.itemName}")
                         val eventId = calendarSync.upsertReturnDeadlineEvent(task)
                         if (eventId != null) {
                             syncedItems.add(task.copy(calendarEventId = eventId))
@@ -943,21 +936,21 @@ class EmptyStateViewModel @Inject constructor(
                     }
                     
                     if (syncedItems.isNotEmpty()) {
-                        android.util.Log.d("EmptyStateViewModel", "Sync complete. Batch updating ${syncedItems.size} items in DB.")
+                        android.util.Log.d("HomeViewModel", "Sync complete. Batch updating ${syncedItems.size} items in DB.")
                         updateReceiptItemsUseCase.execute(syncedItems)
                         
                         kotlinx.coroutines.delay(300)
                         calendarSync.notifyCalendarChanged(showToast = showToast)
                     } else if (toSync.isNotEmpty() && force) {
                         // Only show error toast if manually forced and nothing happened
-                        android.util.Log.e("EmptyStateViewModel", "Sync attempted but 0 events were created.")
+                        android.util.Log.e("HomeViewModel", "Sync attempted but 0 events were created.")
                         calendarSync.notifyCalendarChanged(
                             errorMessage = "Could not create calendar events. Please ensure a calendar account is signed in.",
                             showToast = showToast
                         )
                     }
                 } catch (e: Exception) {
-                    android.util.Log.e("EmptyStateViewModel", "Error during calendar sync", e)
+                    android.util.Log.e("HomeViewModel", "Error during calendar sync", e)
                 }
             }
         }

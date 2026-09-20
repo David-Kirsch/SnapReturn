@@ -45,7 +45,7 @@ import com.davidkirsch.snapreturn.R
 import com.davidkirsch.snapreturn.domain.model.SubscriptionTier
 import com.davidkirsch.snapreturn.presentation.ui.components.PaywallBottomSheet
 import com.davidkirsch.snapreturn.presentation.ui.components.RegwallBottomSheet
-import com.davidkirsch.snapreturn.presentation.ui.viewmodel.EmptyStateViewModel
+import com.davidkirsch.snapreturn.presentation.ui.viewmodel.HomeViewModel
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.SettingsViewModel
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.UserAuthState
 import com.davidkirsch.snapreturn.presentation.utils.DeadlineReminderWorker
@@ -57,7 +57,7 @@ import java.util.Locale
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
-    emptyStateViewModel: EmptyStateViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
+    emptyStateViewModel: HomeViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
     billingViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
     onNavigateToEmailAuth: () -> Unit = {},
     onNavigateToReportIssue: () -> Unit = {},

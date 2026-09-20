@@ -60,7 +60,7 @@ import coil.compose.AsyncImage
 import com.davidkirsch.snapreturn.domain.model.ReceiptItem
 import com.davidkirsch.snapreturn.presentation.ui.components.*
 import com.davidkirsch.snapreturn.presentation.ui.utils.MerchantUtils
-import com.davidkirsch.snapreturn.presentation.ui.viewmodel.EmptyStateViewModel
+import com.davidkirsch.snapreturn.presentation.ui.viewmodel.HomeViewModel
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.SettingsViewModel
 import com.davidkirsch.snapreturn.presentation.utils.BarcodeManager
 import com.davidkirsch.snapreturn.presentation.utils.horizontalFadingEdges
@@ -86,7 +86,7 @@ data class StateContainer(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
-    viewModel: EmptyStateViewModel,
+    viewModel: HomeViewModel,
     settingsViewModel: SettingsViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
     wishlistViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.WishlistViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
     storePoliciesViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.StorePoliciesViewModel = androidx.hilt.navigation.compose.hiltViewModel(),

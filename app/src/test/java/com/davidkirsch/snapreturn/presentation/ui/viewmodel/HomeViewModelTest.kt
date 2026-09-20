@@ -24,7 +24,7 @@ import org.junit.Before
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class EmptyStateViewModelTest {
+class HomeViewModelTest {
 
     private val testDispatcher = StandardTestDispatcher()
     
@@ -45,7 +45,7 @@ class EmptyStateViewModelTest {
     private val preferenceManager = mockk<com.davidkirsch.snapreturn.data.local.PreferenceManager>(relaxed = true)
     private val rewardedAdManager = mockk<com.davidkirsch.snapreturn.presentation.utils.RewardedAdManager>(relaxed = true)
 
-    private lateinit var viewModel: EmptyStateViewModel
+    private lateinit var viewModel: HomeViewModel
 
     @Before
     fun setup() {
@@ -67,7 +67,7 @@ class EmptyStateViewModelTest {
         viewModel = createViewModel()
     }
 
-    private fun createViewModel() = EmptyStateViewModel(
+    private fun createViewModel() = HomeViewModel(
         getUpcomingDeadlinesUseCase,
         updateReceiptItemUseCase,
         updateReceiptItemsUseCase,
