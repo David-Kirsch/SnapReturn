@@ -70,6 +70,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.launch
 
 sealed interface PendingCalendarAction {
     data class SaveEdit(val task: ReceiptItem) : PendingCalendarAction
@@ -118,6 +119,7 @@ fun HomeScreen(
 
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
 
     var currentDate by remember { mutableStateOf(LocalDate.now()) }
 
@@ -394,7 +396,9 @@ fun HomeScreen(
                             item = warrantyTask,
                             cardBenefitRepository = viewModel.cardBenefitRepository,
                             onExportReceipt = {
-                                com.davidkirsch.snapreturn.presentation.utils.ShareHelper.shareProofOfPurchase(context, warrantyTask)
+                                coroutineScope.launch {
+                                    com.davidkirsch.snapreturn.presentation.utils.ShareHelper.shareProofOfPurchase(context, warrantyTask)
+                                }
                             },
                             onOpenSupportUrl = { url ->
                                 try {

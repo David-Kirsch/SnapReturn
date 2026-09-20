@@ -1159,7 +1159,7 @@ fun TaskDetailViewCard(
                     title = "Share Proof",
                     subtitle = "Export PDF",
                     enabled = true,
-                    onClick = { ShareHelper.shareProofOfPurchase(context, task) },
+                    onClick = { coroutineScope.launch { ShareHelper.shareProofOfPurchase(context, task) } },
                     modifier = Modifier.weight(1f)
                 )
             }
