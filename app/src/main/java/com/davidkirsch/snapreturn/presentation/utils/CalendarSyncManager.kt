@@ -125,12 +125,21 @@ class CalendarSyncManager(private val context: Context) {
         val merchant = task.merchantName
         val cleanName = task.itemName.trim().lowercase()
 
+        val deepLinkUri = android.net.Uri.Builder()
+            .scheme("https")
+            .authority("snapreturn-2026.web.app")
+            .appendPath("item")
+            .appendPath(task.id)
+            .appendQueryParameter("receiptId", task.receiptId)
+            .build()
+
         return ContentValues().apply {
             put(CalendarContract.Events.TITLE, "LAST DAY: Return ${task.itemName} to $merchant")
             put(
                 CalendarContract.Events.DESCRIPTION,
                 "Today is the final day to return ${task.itemName} ($$price) to $merchant " +
-                        "for a full refund (subject to store return policy). Check SnapReturn for the scanned receipt image."
+                        "for a full refund (subject to store return policy). Check SnapReturn for the scanned receipt image.\n\n" +
+                        "<a href=\"$deepLinkUri\"><b>[Open in SnapReturn]</b></a>"
 
             )
             put(CalendarContract.Events.EVENT_LOCATION, merchant)

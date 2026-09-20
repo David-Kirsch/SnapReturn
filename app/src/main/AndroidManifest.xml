@@ -58,11 +58,26 @@
             android:name=".MainActivity"
             android:exported="true"
             android:label="@string/app_name"
+            android:launchMode="singleTask"
             android:theme="@style/Theme.SnapReturn.Splash"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- App Link: tapping an "Open in SnapReturn" link (e.g. from a calendar
+                 event) opens the item straight in the app instead of a browser.
+                 Requires https://snapreturn-2026.web.app/.well-known/assetlinks.json
+                 to list this app's signing certificate SHA-256 fingerprint(s). -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="snapreturn-2026.web.app"
+                    android:pathPrefix="/item" />
             </intent-filter>
         </activity>
 
