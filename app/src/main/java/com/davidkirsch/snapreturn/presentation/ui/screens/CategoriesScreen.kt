@@ -97,7 +97,7 @@ fun CategoriesScreen(
         val groups = tasks.groupBy { item ->
             when {
                 item.isReturned || item.category == "Returned Items" -> "Returned Items"
-                item.returnDeadlineDate.isBefore(currentDate) -> "Expired Items"
+                item.returnDeadlineDate != null && item.returnDeadlineDate!!.isBefore(currentDate) -> "Expired Items"
                 else -> item.category.lowercase().replaceFirstChar { it.uppercase() }
             }
         }.toMutableMap()
@@ -370,9 +370,14 @@ private fun ReceiptItem.toUiModel(
     remindersDaysBefore: Int = 3,
     subscriptionTier: SubscriptionTier = SubscriptionTier.FREE
 ): com.davidkirsch.snapreturn.presentation.ui.components.TaskListItemData {
-    val daysUntil = ChronoUnit.DAYS.between(currentDate, this.returnDeadlineDate)
+    val deadline = this.returnDeadlineDate
+    val daysUntil = deadline?.let { ChronoUnit.DAYS.between(currentDate, it) }
     val status = when {
         this.isReturned -> "Returned"
+        // A verified 0-day policy means the item was confirmed non-returnable,
+        // distinct from an unknown or expired window.
+        this.returnPolicyDays == 0 -> "No Returns Accepted"
+        daysUntil == null -> "Return window unknown"
         daysUntil < 0 -> "Overdue"
         daysUntil == 0L -> "Return by Today"
         daysUntil == 1L -> "Return by Tomorrow"
@@ -427,8 +432,8 @@ private fun ReceiptItem.toUiModel(
         title = this.itemName,
         status = status,
         amount = formattedPrice,
-        notificationCount = if (daysUntil <= 1 && !this.isReturned) 1 else 0,
-        isOverdue = daysUntil <= remindersDaysBefore && !this.isReturned,
+        notificationCount = if ((daysUntil ?: Long.MAX_VALUE) <= 1 && !this.isReturned) 1 else 0,
+        isOverdue = (daysUntil ?: Long.MAX_VALUE) <= remindersDaysBefore && !this.isReturned,
         merchantName = this.merchantName,
         deadlineDate = if (this.isReturned && this.returnedAt != null) {
             Instant.ofEpochMilli(this.returnedAt)
@@ -436,7 +441,7 @@ private fun ReceiptItem.toUiModel(
                 .toLocalDate()
                 .format(DateTimeFormatter.ofPattern("MMM dd"))
         } else {
-            this.returnDeadlineDate.format(DateTimeFormatter.ofPattern("MMM dd"))
+            deadline?.format(DateTimeFormatter.ofPattern("MMM dd")) ?: "Unknown"
         },
         hasWarranty = this.hasWarranty,
         warrantyStatus = warrantyStatus,
@@ -444,7 +449,7 @@ private fun ReceiptItem.toUiModel(
         lastAlertedPrice = this.lastAlertedPrice,
         lastAlertedMerchant = this.lastAlertedMerchant,
         unitPrice = this.unitPrice,
-        isReturnWindowActive = !this.isReturned && !currentDate.isAfter(this.returnDeadlineDate),
+        isReturnWindowActive = !this.isReturned && (deadline != null && !currentDate.isAfter(deadline)),
         isProTier = subscriptionTier == SubscriptionTier.PRO,
         merchantFaviconUrl = this.merchantFaviconUrl
     )

@@ -24,8 +24,9 @@ object CalendarEventHelper {
         task: ReceiptItem,
         merchantName: String
     ) {
+        val deadline = task.returnDeadlineDate ?: return
         // Set event for 9:00 AM on the deadline day
-        val startMillis = task.returnDeadlineDate
+        val startMillis = deadline
             .atTime(9, 0)
             .atZone(ZoneId.systemDefault())
             .toInstant()

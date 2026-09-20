@@ -1,0 +1,219 @@
+{
+  "asOf": "2026-09",
+  "notes": "Curated from each network's/issuer's own published benefit guides and terms pages. Real card benefits are underwritten per-product and can differ from the network-level baseline below (e.g. Amex Centurion gets 3 years instead of 1; some issuers opt out of a benefit entirely). Bank-specific programs in 'issuers' (Chase, Citi) override the generic network baseline for their cards where they publish their own terms -- most other banks (Capital One, USAA, Bank of America, etc.) don't run a separate program and just pass through their card's network baseline. Treat this as a well-sourced estimate, not a guarantee -- always confirm with the number on the back of the card before relying on a claim.",
+  "networks": [
+    {
+      "network": "VISA",
+      "displayName": "Visa",
+      "tiers": [
+        {
+          "tier": "TRADITIONAL",
+          "displayName": "Visa Traditional / Classic",
+          "extendedWarranty": { "offered": false },
+          "purchaseProtection": { "offered": false },
+          "notes": "Visa's extended warranty and purchase protection benefits are generally limited to Visa Signature and Visa Infinite tier cards. Base/traditional Visa cards typically don't include them.",
+          "confidence": "low",
+          "sourceUrl": null
+        },
+        {
+          "tier": "SIGNATURE",
+          "displayName": "Visa Signature",
+          "extendedWarranty": {
+            "offered": true,
+            "doublesWarrantiesUnderMonths": 12,
+            "extensionMonthsForLongerWarranties": 12,
+            "maxOriginalWarrantyMonths": 36,
+            "perClaimCapUsd": 10000,
+            "perYearCapUsd": 50000,
+            "claimWindowDaysAfterFailure": 60
+          },
+          "purchaseProtection": {
+            "offered": true,
+            "windowDaysFromPurchase": 90,
+            "perClaimCapUsd": 10000,
+            "perYearCapUsd": 50000,
+            "coversTheft": true,
+            "coversAccidentalDamage": true
+          },
+          "claimPhone": "1-800-397-9010",
+          "exclusions": ["Motorized vehicles", "Computer software", "Medical equipment", "Used/pre-owned items", "Real estate fixtures", "Cyber incidents", "Animals", "Collectibles", "Perishables"],
+          "confidence": "high",
+          "sourceUrl": "https://usa.visa.com/content/dam/VCOM/regional/na/us/support-legal/documents/signature-business-purchase-security-and-extended-protection-accessible.pdf"
+        },
+        {
+          "tier": "INFINITE",
+          "displayName": "Visa Infinite",
+          "extendedWarranty": {
+            "offered": true,
+            "doublesWarrantiesUnderMonths": 12,
+            "extensionMonthsForLongerWarranties": 12,
+            "maxOriginalWarrantyMonths": 36,
+            "perClaimCapUsd": 10000,
+            "perYearCapUsd": 50000,
+            "claimWindowDaysAfterFailure": 60
+          },
+          "purchaseProtection": {
+            "offered": true,
+            "windowDaysFromPurchase": 90,
+            "perClaimCapUsd": 10000,
+            "perYearCapUsd": 50000,
+            "coversTheft": true,
+            "coversAccidentalDamage": true
+          },
+          "claimPhone": "1-800-397-9010",
+          "exclusions": ["Motorized vehicles", "Computer software", "Medical equipment", "Used/pre-owned items", "Real estate fixtures", "Cyber incidents", "Animals", "Collectibles", "Perishables"],
+          "confidence": "high",
+          "sourceUrl": "https://usa.visa.com/content/dam/VCOM/regional/na/us/pay-with-visa/documents/extended-warranty-infinite.pdf"
+        }
+      ]
+    },
+    {
+      "network": "MASTERCARD",
+      "displayName": "Mastercard",
+      "tiers": [
+        {
+          "tier": "ALL",
+          "displayName": "Mastercard (Standard, World & World Elite)",
+          "extendedWarranty": {
+            "offered": true,
+            "doublesWarrantiesUnderMonths": 12,
+            "maxOriginalWarrantyMonths": 12,
+            "perClaimCapUsd": 10000,
+            "claimWindowDaysAfterFailure": 60
+          },
+          "purchaseProtection": { "offered": false },
+          "priceProtection": {
+            "offered": true,
+            "windowDaysFromPurchase": 60,
+            "perClaimCapUsd": 250,
+            "maxClaimsPerYear": 4
+          },
+          "exclusions": ["Media with stored data (software, games, media)", "Used/pre-owned items", "Items with a manufacturer warranty over 12 months"],
+          "notes": "Mastercard only doubles warranties of 12 months or less -- it does not extend longer manufacturer warranties at all, unlike Visa or Amex. Mastercard's purchase-related benefit is Price Protection (refund if the price drops within 60 days), not protection against theft or accidental damage. World and World Elite tiers get the same terms as standard cards network-wide; exact terms can still vary by issuing bank.",
+          "confidence": "medium",
+          "sourceUrl": "https://www.doctorofcredit.com/a-guide-mastercard-benefits-world-elite-world-basic/"
+        }
+      ]
+    },
+    {
+      "network": "AMEX",
+      "displayName": "American Express",
+      "tiers": [
+        {
+          "tier": "STANDARD",
+          "displayName": "Most American Express cards",
+          "extendedWarranty": {
+            "offered": true,
+            "extensionMonthsForLongerWarranties": 12,
+            "maxOriginalWarrantyMonths": 60,
+            "perClaimCapUsd": 10000,
+            "perYearCapUsd": 50000,
+            "claimWindowDaysAfterFailure": 60
+          },
+          "purchaseProtection": {
+            "offered": true,
+            "windowDaysFromPurchase": 90,
+            "perClaimCapUsd": 10000,
+            "perYearCapUsd": 50000,
+            "coversTheft": true,
+            "coversAccidentalDamage": true
+          },
+          "exclusions": ["Motorized vehicles", "Computer software", "Consumables/perishables", "Used items", "Normal wear and tear"],
+          "notes": "Exact terms vary by specific Amex card product -- e.g. the Centurion (Black) card gets 3 years of extended warranty instead of 1, and some no-annual-fee cards have dropped this benefit entirely. Underwritten by AMEX Assurance Company. Verify with the benefit guide for your specific card, or the number on the back.",
+          "confidence": "medium",
+          "sourceUrl": "https://www.americanexpress.com/us/credit-cards/features-benefits/policies/extended-warranty-terms.html"
+        }
+      ]
+    },
+    {
+      "network": "DISCOVER",
+      "displayName": "Discover",
+      "tiers": [
+        {
+          "tier": "ALL",
+          "displayName": "All Discover cards",
+          "extendedWarranty": { "offered": false },
+          "purchaseProtection": { "offered": false },
+          "notes": "Discover discontinued extended warranty, purchase protection, return protection, travel accident insurance, and rental car insurance on Feb 28, 2018. No purchase-related coverage benefits remain on any current Discover card.",
+          "confidence": "high",
+          "sourceUrl": "https://wallethub.com/answers/cc/discover-extended-warranty-1000413-2140682958/"
+        }
+      ]
+    }
+  ],
+  "issuers": [
+    {
+      "issuer": "CHASE",
+      "displayName": "Chase",
+      "aliases": ["CHASE", "JPMORGAN CHASE", "JP MORGAN CHASE", "CHASE BANK"],
+      "networks": ["VISA", "MASTERCARD"],
+      "tiers": [
+        {
+          "tier": "ALL",
+          "displayName": "Chase (most cards — Freedom, Ink, Slate, etc.)",
+          "extendedWarranty": { "offered": false },
+          "purchaseProtection": {
+            "offered": true,
+            "windowDaysFromPurchase": 120,
+            "coversTheft": true,
+            "coversAccidentalDamage": true
+          },
+          "claimPhone": null,
+          "exclusions": ["Used/pre-owned items", "Antiques and collectibles", "Motor vehicles (boats, jet skis, cars, motorcycles, aircraft)", "Items for commercial use, resale, or professional practice", "Computer software"],
+          "notes": "Chase's Purchase Protection applies to all Chase credit cards, including Sapphire, Freedom and Ink families. New York residents get a 90-day window instead of 120. Chase doesn't publish one universal per-claim/per-year dollar cap -- it varies by card, so check the Guide to Benefits for your specific card at ChaseCardBenefits.com. Notify Chase within 90 days of the loss and submit documentation within 120 days.",
+          "confidence": "high",
+          "sourceUrl": "https://www.chase.com/personal/credit-cards/education/basics/chase-purchase-protection-what-to-know"
+        },
+        {
+          "tier": "SAPPHIRE",
+          "displayName": "Chase Sapphire Preferred / Sapphire Reserve",
+          "extendedWarranty": {
+            "offered": true,
+            "extensionMonthsForLongerWarranties": 12,
+            "maxOriginalWarrantyMonths": 36,
+            "perClaimCapUsd": 10000,
+            "perYearCapUsd": 50000,
+            "claimWindowDaysAfterFailure": 90
+          },
+          "purchaseProtection": {
+            "offered": true,
+            "windowDaysFromPurchase": 120,
+            "coversTheft": true,
+            "coversAccidentalDamage": true
+          },
+          "claimPhone": null,
+          "exclusions": ["Used/pre-owned items", "Antiques and collectibles", "Motor vehicles (boats, jet skis, cars, motorcycles, aircraft)", "Items for commercial use, resale, or professional practice", "Computer software"],
+          "notes": "Adds one year to a manufacturer/store warranty of 3 years or less, for total coverage of up to 4 years from purchase. Contact the benefit administrator within 90 days of product failure; submit documentation within 120 days. Only Sapphire Preferred and Sapphire Reserve carry this extended warranty benefit -- other Chase cards (Freedom, Ink, Slate, etc.) get Purchase Protection only, not extended warranty.",
+          "confidence": "high",
+          "sourceUrl": "https://www.chase.com/personal/credit-cards/education/basics/extended-warranty-protection-with-chase-sapphire"
+        }
+      ]
+    },
+    {
+      "issuer": "CITI",
+      "displayName": "Citi",
+      "aliases": ["CITI", "CITIBANK", "CITICARD"],
+      "networks": ["VISA", "MASTERCARD"],
+      "tiers": [
+        {
+          "tier": "PREMIUM",
+          "displayName": "Citi premium cards (e.g. Strata Elite)",
+          "extendedWarranty": { "offered": false },
+          "purchaseProtection": {
+            "offered": true,
+            "windowDaysFromPurchase": 90,
+            "perClaimCapUsd": 10000,
+            "perYearCapUsd": 50000,
+            "coversTheft": true,
+            "coversAccidentalDamage": true
+          },
+          "claimPhone": null,
+          "exclusions": ["Vehicles", "Perishables", "Currency", "Tickets", "Jewelry", "Firearms", "Items for commercial use"],
+          "notes": "Citi discontinued purchase protection/extended warranty for years and has only re-added them on select cards since, so terms are set per card rather than issuer-wide -- the numbers here are verified for the Strata Elite card specifically and used as a stand-in for Citi's other premium cards. Other Citi cards (Premier, Costco Anywhere, Double Cash) may have different terms or none at all; Citi's extended warranty terms weren't verified precisely enough to include here, so it's marked as not offered rather than guessed. Confirm with the Guide to Benefits for your specific card.",
+          "confidence": "low",
+          "sourceUrl": "https://www.citi.com/credit-cards/understanding-credit-cards/citi-strata-elite-purchase-protection"
+        }
+      ]
+    }
+  ]
+}

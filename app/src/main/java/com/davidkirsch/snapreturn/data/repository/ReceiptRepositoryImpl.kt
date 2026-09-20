@@ -585,8 +585,12 @@ class ReceiptRepositoryImpl @Inject constructor(
             quantity = this.quantity,
             unitPrice = this.unitPrice,
             totalPrice = this.totalPrice,
-            returnDeadlineDate = this.returnDeadlineDate.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(),
+            returnDeadlineDate = this.returnDeadlineDate?.atStartOfDay(java.time.ZoneId.systemDefault())?.toInstant()?.toEpochMilli(),
             returnPolicyDays = this.returnPolicyDays,
+            returnPolicySource = this.returnPolicySource,
+            returnPolicySourceUrl = this.returnPolicySourceUrl,
+            statutoryRightsSummary = this.statutoryRightsSummary,
+            returnPolicyVerified = this.returnPolicyVerified,
             category = this.category,
             originalCategory = this.originalCategory,
             notes = this.notes,
@@ -615,6 +619,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             whatIsExcluded = this.whatIsExcluded,
             serialNumber = this.serialNumber,
             coverageLayers = this.coverageLayers,
+            preferredPrimaryCoverageType = this.preferredPrimaryCoverageType,
             calendarEventId = this.calendarEventId,
             paymentMethod = this.paymentMethod,
             merchantFaviconUrl = this.merchantFaviconUrl,
@@ -642,8 +647,14 @@ class ReceiptRepositoryImpl @Inject constructor(
             quantity = this.quantity,
             unitPrice = this.unitPrice,
             totalPrice = this.totalPrice,
-            returnDeadlineDateString = java.time.Instant.ofEpochMilli(this.returnDeadlineDate).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString(),
+            returnDeadlineDateString = this.returnDeadlineDate?.let {
+                java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
+            },
             returnPolicyDays = this.returnPolicyDays,
+            returnPolicySource = this.returnPolicySource,
+            returnPolicySourceUrl = this.returnPolicySourceUrl,
+            statutoryRightsSummary = this.statutoryRightsSummary,
+            returnPolicyVerified = this.returnPolicyVerified,
             category = if (!this.isReturned && this.category == "Returned Items") {
                 if (!this.originalCategory.isNullOrBlank() && this.originalCategory != "Returned Items") {
                     this.originalCategory
@@ -680,6 +691,7 @@ class ReceiptRepositoryImpl @Inject constructor(
             whatIsExcluded = this.whatIsExcluded,
             serialNumber = this.serialNumber,
             coverageLayers = this.coverageLayers,
+            preferredPrimaryCoverageType = this.preferredPrimaryCoverageType,
             calendarEventId = this.calendarEventId,
             paymentMethod = this.paymentMethod,
             merchantFaviconUrl = this.merchantFaviconUrl,

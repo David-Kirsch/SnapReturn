@@ -142,4 +142,33 @@ class StorePolicyRepository @Inject constructor(
     fun getPolicyById(id: String): StorePolicy? {
         return _policies.value.find { it.id == id }
     }
+
+    /**
+     * Best-effort match of a merchant name (as extracted from a receipt, e.g. "Target"
+     * or "BEST BUY #1234") against this curated, offline-available policy dataset.
+     *
+     * This is used as a fallback when the live Gemini return-policy lookup fails or
+     * can't verify a source page for the merchant, so the app can still show a return
+     * date for well-known retailers instead of leaving it blank.
+     */
+    fun findPolicyForMerchant(merchantName: String): StorePolicy? {
+        val normalizedMerchant = normalizeStoreName(merchantName)
+        if (normalizedMerchant.isBlank()) return null
+
+        val current = _policies.value
+
+        // Exact normalized match first, e.g. "Target" -> "target".
+        current.firstOrNull { normalizeStoreName(it.storeName) == normalizedMerchant }?.let { return it }
+
+        // Then containment in either direction, e.g. "Target Corp #1234" contains "target",
+        // or "Bed Bath & Beyond" is contained in "Bed Bath & Beyond (Overstock)".
+        return current.firstOrNull { policy ->
+            val normalizedStore = normalizeStoreName(policy.storeName)
+            normalizedStore.isNotBlank() &&
+                (normalizedMerchant.contains(normalizedStore) || normalizedStore.contains(normalizedMerchant))
+        }
+    }
+
+    private fun normalizeStoreName(name: String): String =
+        name.lowercase().replace(Regex("[^a-z0-9]"), "")
 }

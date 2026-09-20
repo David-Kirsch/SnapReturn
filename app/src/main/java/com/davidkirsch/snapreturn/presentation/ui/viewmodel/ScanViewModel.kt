@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.davidkirsch.snapreturn.data.local.dao.GeminiReceiptParser
 import com.davidkirsch.snapreturn.data.repository.FirestoreRepository
 import com.davidkirsch.snapreturn.data.repository.StorageRepository
+import com.davidkirsch.snapreturn.data.repository.StorePolicyRepository
 import com.davidkirsch.snapreturn.domain.model.Receipt
 import com.davidkirsch.snapreturn.domain.model.ReceiptItem
 import com.davidkirsch.snapreturn.domain.usecase.ScanReceiptUseCase
@@ -47,6 +48,7 @@ class ScanViewModel @Inject constructor(
     private val receiptParser: GeminiReceiptParser,
     private val firestoreRepository: FirestoreRepository,
     private val storageRepository: StorageRepository,
+    private val storePolicyRepository: StorePolicyRepository,
     private val analyticsManager: AnalyticsManager,
     val preferenceManager: com.davidkirsch.snapreturn.data.local.PreferenceManager,
     val rewardedAdManager: com.davidkirsch.snapreturn.presentation.utils.RewardedAdManager
@@ -158,6 +160,23 @@ class ScanViewModel @Inject constructor(
 
                 _scanState.value = ScanState.SavingItems("Fetching return policies...")
 
+                // Return-policy lookups are cached server-side per (merchant, category)
+                // -- item name doesn't affect that cache key. When a receipt has multiple
+                // items from the same merchant in the same category (e.g. two color
+                // variants of the same product), firing one independent live call per item
+                // wastes API calls, and two near-simultaneous calls for the identical
+                // underlying question aren't perfectly deterministic -- they can come back
+                // with different answers. Share one in-flight lookup per distinct category
+                // so every item in that group gets the same answer.
+                val policyDeferredByCategory = selectedItems
+                    .filter { !it.factualReturnDate }
+                    .groupBy { it.category }
+                    .mapValues { (category, itemsInCategory) ->
+                        async {
+                            receiptParser.findReturnPolicy(itemsInCategory.first().itemName, merchantName, category)
+                        }
+                    }
+
                 // 2. Call Google Search for each item's return policy in parallel ONLY if not already found in initial scan
                 val itemsWithSearchPolicies = selectedItems.map { item ->
                     async {
@@ -173,24 +192,40 @@ class ScanViewModel @Inject constructor(
                         )
 
                         val policyResult = if (!item.factualReturnDate) {
-                            receiptParser.findReturnPolicy(item.itemName, merchantName)
+                            policyDeferredByCategory.getValue(item.category).await()
                         } else null
 
                         if (item.factualReturnDate) {
                             // Return policy was already explicitly printed on the receipt and extracted
                             baseItem.copy(
-                                returnDeadlineDateString = purchaseDate.plusDays(item.returnPolicyDays.toLong()).toString(),
+                                returnPolicySource = "receipt",
+                                returnPolicySourceUrl = null,
+                                returnDeadlineDateString = item.returnPolicyDays?.let { purchaseDate.plusDays(it.toLong()).toString() },
                                 // Ensure warranty expiry is also relative to purchase date if manually adjusted duration
                                 warrantyExpiryDateString = if (item.hasWarranty) purchaseDate.plusMonths(item.warrantyMonths.toLong()).toString() else null
                             )
                         } else {
                             // No policy found on receipt, perform follow-up AI search
-                            val returnDays = policyResult?.returnDays ?: 30
+                            val aiReturnDays = policyResult?.returnDays
+                            // The AI lookup deliberately returns no days when it can't verify a
+                            // source page (better blank than wrong). Fall back to our curated,
+                            // offline store policy list so a well-known retailer still gets a
+                            // return date, clearly marked as an estimate rather than verified.
+                            val localFallback = if (aiReturnDays == null) {
+                                storePolicyRepository.findPolicyForMerchant(merchantName)
+                            } else null
+                            val returnDays = aiReturnDays ?: localFallback?.returnWindowDays
+                            val deadlineString = returnDays?.let { purchaseDate.plusDays(it.toLong()).toString() }
+                            val usedLocalFallback = aiReturnDays == null && localFallback != null
                             baseItem.copy(
                                 returnPolicyDays = returnDays,
-                                returnDeadlineDateString = purchaseDate.plusDays(returnDays.toLong()).toString(),
-                                notes = policyResult?.notes,
-                                confidence = policyResult?.confidence,
+                                returnDeadlineDateString = deadlineString,
+                                returnPolicySource = if (usedLocalFallback) "local_estimate" else policyResult?.policySource,
+                                returnPolicySourceUrl = if (aiReturnDays != null) policyResult?.sourceUrl else null,
+                                statutoryRightsSummary = policyResult?.statutoryRightsSummary,
+                                returnPolicyVerified = policyResult?.verified ?: false,
+                                notes = policyResult?.notes ?: baseItem.notes,
+                                confidence = if (usedLocalFallback) "estimated" else policyResult?.confidence,
                                 // Ensure warranty expiry is also relative to purchase date
                                 warrantyExpiryDateString = if (item.hasWarranty) purchaseDate.plusMonths(item.warrantyMonths.toLong()).toString() else null
                             )

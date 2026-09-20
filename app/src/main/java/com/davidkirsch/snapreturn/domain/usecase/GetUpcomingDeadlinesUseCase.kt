@@ -28,12 +28,12 @@ class GetUpcomingDeadlinesUseCase @Inject constructor(
     ): Flow<List<ReceiptItem>> {
         if (includeReturned) {
             return repository.getAllItems().map { items ->
-                items.sortedBy { it.returnDeadlineDate }
+                items.sortedWith(compareBy(nullsLast()) { it.returnDeadlineDate })
             }
         }
         if (includeExpired) {
             return repository.getAllUnreturnedItems().map { items ->
-                items.sortedBy { it.returnDeadlineDate }
+                items.sortedWith(compareBy(nullsLast()) { it.returnDeadlineDate })
             }
         }
 
@@ -53,9 +53,10 @@ class GetUpcomingDeadlinesUseCase @Inject constructor(
             
             // Filter by deadline: only items due within the window
             val filtered = items.filter { item ->
-                val deadlineMs = item.returnDeadlineDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                val deadline = item.returnDeadlineDate ?: return@filter false
+                val deadlineMs = deadline.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
                 deadlineMs <= targetMillis
-            }.sortedBy { it.returnDeadlineDate }
+            }.sortedWith(compareBy(nullsLast()) { it.returnDeadlineDate })
             
             android.util.Log.d("GetUpcomingDeadlines", "After filtering: ${filtered.size} items within window")
             filtered
@@ -69,7 +70,7 @@ class GetUpcomingDeadlinesUseCase @Inject constructor(
     fun getExpiredItems(): Flow<List<ReceiptItem>> {
         return repository.getExpiredItems().map { items ->
             items.sortedBy { item ->
-                item.returnDeadlineDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                item.returnDeadlineDate?.atStartOfDay(ZoneId.systemDefault())?.toInstant()?.toEpochMilli() ?: Long.MAX_VALUE
             }
         }
     }

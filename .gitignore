@@ -15,3 +15,6 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Firebase service account key (used locally for one-off admin scripts) — never commit this
+serviceAccountKey.json

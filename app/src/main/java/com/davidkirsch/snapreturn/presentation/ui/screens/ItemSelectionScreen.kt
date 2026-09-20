@@ -533,10 +533,10 @@ fun ItemSelectionScreen(
                         dateAdjusted = true
 
                         itemsState = itemsState.map { item ->
-                            val newReturnDeadline = if (item.returnPolicyDays >= 0) {
-                                newDate.plusDays(item.returnPolicyDays.toLong())
+                            val newReturnDeadline = if ((item.returnPolicyDays ?: -1) >= 0) {
+                                newDate.plusDays(item.returnPolicyDays!!.toLong())
                             } else {
-                                newDate.minusDays(1)
+                                null
                             }
 
                             val updatedLayers = item.coverageLayers.map { layer ->
@@ -664,16 +664,16 @@ private fun ItemSelectionRow(
                             )
                         }
 
-                        val deadlineText = if (item.returnPolicyDays >= 0) {
-                            "⏱️ Return by ${item.returnDeadlineDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}"
+                        val deadlineText = if ((item.returnPolicyDays ?: -1) >= 0 && item.returnDeadlineDate != null) {
+                            "⏱️ Return by ${item.returnDeadlineDate!!.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}"
                         } else {
-                            "Policy fetched after selection"
+                            "Return window unknown"
                         }
 
                         Text(
                             text = deadlineText,
                             fontSize = 11.sp,
-                            color = if (item.returnPolicyDays >= 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                            color = if ((item.returnPolicyDays ?: -1) >= 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Medium
                         )
                     }

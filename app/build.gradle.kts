@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt.android)
+    id("org.jetbrains.kotlin.plugin.serialization")
     id("com.google.gms.google-services")
     id("com.google.firebase.crashlytics")
 }
@@ -130,9 +131,10 @@ dependencies {
     // WorkManager - Background Tasks & Notifications
     implementation(libs.androidx.work.runtime.ktx)
 
-    // Kotlin Coroutines
+    // Kotlin Coroutines & Serialization
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.core)
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
 
     // Glance Widgets
     implementation(libs.androidx.glance)

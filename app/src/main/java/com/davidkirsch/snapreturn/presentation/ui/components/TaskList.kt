@@ -130,9 +130,15 @@ fun ReceiptItem.toUiModel(
     subscriptionTier: SubscriptionTier = SubscriptionTier.FREE,
     hideExpiredReturnStatus: Boolean = false
 ): TaskListItemData {
-    val daysUntil = ChronoUnit.DAYS.between(currentDate, this.returnDeadlineDate)
+    val deadline = this.returnDeadlineDate
+    val daysUntil = deadline?.let { ChronoUnit.DAYS.between(currentDate, it) }
     val status = when {
         this.isReturned -> "Returned"
+        // A verified 0-day policy means the item was confirmed non-returnable
+        // (opened software, recorded media, final sale, etc.) -- distinct
+        // from an unknown or expired window.
+        this.returnPolicyDays == 0 -> "No Returns Accepted"
+        daysUntil == null -> "Return window unknown"
         daysUntil < 0 -> "Return window expired"
         daysUntil == 0L -> "Return by Today"
         daysUntil == 1L -> "Return by Tomorrow"
@@ -146,7 +152,7 @@ fun ReceiptItem.toUiModel(
             .toLocalDate()
             .format(deadlineFormatter)
     } else {
-        this.returnDeadlineDate.format(deadlineFormatter)
+        deadline?.format(deadlineFormatter) ?: "Unknown"
     }
 
     val priceText = CurrencyFormatter.format(this.totalPrice, this.currency)
@@ -193,7 +199,7 @@ fun ReceiptItem.toUiModel(
         }
     }
 
-    val hideReturnStatus = hideExpiredReturnStatus && daysUntil < 0
+    val hideReturnStatus = hideExpiredReturnStatus && (daysUntil ?: 0) < 0
 
     return TaskListItemData(
         id = this.id,
@@ -201,8 +207,8 @@ fun ReceiptItem.toUiModel(
         title = this.itemName,
         status = status,
         amount = priceText,
-        notificationCount = if (daysUntil <= 1 && !this.isReturned) 1 else 0,
-        isOverdue = daysUntil <= remindersDaysBefore && !this.isReturned,
+        notificationCount = if ((daysUntil ?: Long.MAX_VALUE) <= 1 && !this.isReturned) 1 else 0,
+        isOverdue = (daysUntil ?: Long.MAX_VALUE) <= remindersDaysBefore && !this.isReturned,
         merchantName = this.merchantName,
         deadlineDate = dateStr,
         hasWarranty = this.hasWarranty,
@@ -213,7 +219,7 @@ fun ReceiptItem.toUiModel(
         lastAlertedPrice = this.lastAlertedPrice,
         lastAlertedMerchant = this.lastAlertedMerchant,
         unitPrice = this.unitPrice,
-        isReturnWindowActive = !this.isReturned && !currentDate.isAfter(this.returnDeadlineDate),
+        isReturnWindowActive = !this.isReturned && (deadline != null && !currentDate.isAfter(deadline)),
         isProTier = subscriptionTier == SubscriptionTier.PRO || (this.priceTrackingActive && this.priceTrackingUntil != null && this.priceTrackingUntil > System.currentTimeMillis()),
         merchantFaviconUrl = this.merchantFaviconUrl,
         hideReturnStatus = hideReturnStatus

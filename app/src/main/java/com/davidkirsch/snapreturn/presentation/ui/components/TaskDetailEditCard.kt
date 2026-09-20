@@ -41,9 +41,10 @@ fun TaskDetailEditCard(
 ) {
     var title by remember(task) { mutableStateOf(task.itemName) }
     var brand by remember(task) { mutableStateOf(task.brand ?: "") }
+    var category by remember(task) { mutableStateOf(task.category) }
     var priceText by remember(task) { mutableStateOf(String.format(java.util.Locale.US, "%.2f", task.totalPrice)) }
     var notesText by remember(task) { mutableStateOf(task.notes ?: "") }
-    var selectedDate by remember(task) { mutableStateOf(task.returnDeadlineDate) }
+    var selectedDate by remember(task) { mutableStateOf(task.returnDeadlineDate ?: task.purchaseDate.plusDays(30)) }
     var isDeadlineEdited by remember(task) { mutableStateOf(task.isDeadlineManuallyEdited) }
     var factualReturnDate by remember(task) { mutableStateOf(task.factualReturnDate) }
     
@@ -153,6 +154,47 @@ fun TaskDetailEditCard(
                         unfocusedTextColor = MaterialTheme.colorScheme.onSurface
                     )
                 )
+
+                // Category Selector
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("CATEGORY", fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary, fontSize = 11.sp)
+                    val categoryOptions = listOf("Clothing", "Electronics", "Jewelry", "Accessories", "Home", "Groceries", "Other")
+                    var categoryExpanded by remember { mutableStateOf(false) }
+
+                    ExposedDropdownMenuBox(
+                        expanded = categoryExpanded,
+                        onExpandedChange = { categoryExpanded = !categoryExpanded }
+                    ) {
+                        OutlinedTextField(
+                            value = category,
+                            onValueChange = {},
+                            readOnly = true,
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
+                            modifier = Modifier.menuAnchor().fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                focusedLabelColor = MaterialTheme.colorScheme.primary,
+                                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                unfocusedTextColor = MaterialTheme.colorScheme.onSurface
+                            )
+                        )
+                        ExposedDropdownMenu(
+                            expanded = categoryExpanded,
+                            onDismissRequest = { categoryExpanded = false }
+                        ) {
+                            categoryOptions.forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option) },
+                                    onClick = {
+                                        category = option
+                                        categoryExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
 
                 // Payment Method Selector
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -404,6 +446,7 @@ fun TaskDetailEditCard(
                 val updatedTask = task.copy(
                     itemName = title,
                     brand = brand.ifBlank { null },
+                    category = category,
                     totalPrice = parsedPrice,
                     notes = notesText.ifBlank { null },
                     returnDeadlineDateString = selectedDate.toString(),

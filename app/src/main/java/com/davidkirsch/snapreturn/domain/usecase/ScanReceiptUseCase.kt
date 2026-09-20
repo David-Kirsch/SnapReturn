@@ -22,31 +22,74 @@ class ScanReceiptUseCase @Inject constructor(
             val cleanItems = filterPurchasedItemsOnly(parsedReceipt.items)
             
             val durableCategories = listOf("Electronics", "Home", "Jewelry", "Accessories")
-            
+
+            // Warranty lookups are cached server-side per (brand, category, item
+            // name). When a receipt has multiple items that reduce to the same
+            // brand/category/item-name combination (e.g. two color variants whose
+            // printed names both came through identically), firing one
+            // independent live call per item wastes API calls, and two
+            // near-simultaneous calls for the identical question aren't perfectly
+            // deterministic -- they can come back with different answers. Share
+            // one in-flight lookup per distinct combination instead of firing one
+            // per item.
+            data class WarrantyLookupKey(
+                val brandOrMerchant: String,
+                val category: String,
+                val itemName: String
+            )
+
+            // A manufacturer's warranty essentially never varies by color or
+            // size, so two variants of the same product (e.g. "Breliio Storm
+            // (Steel Gray)" and "Breliio Storm (Eclipse Black)") should share
+            // one lookup rather than each firing (and paying for) its own
+            // live call and risking two differently-worded answers for what
+            // is really the same policy. Strip a trailing "(...)" qualifier
+            // before grouping/keying so those variants collapse together.
+            fun baseItemName(name: String) = name.replace(Regex("\\s*\\([^)]*\\)\\s*$"), "").trim().ifBlank { name }
+
+            val receiptMerchantName = parsedReceipt.merchantName ?: "Unknown"
+            val itemsWithLookupInfo = cleanItems.map { item ->
+                val brandOrMerchant = if (!item.brand.isNullOrBlank()) item.brand else receiptMerchantName
+                val isDurable = item.category in durableCategories || item.hasWarranty || item.warrantyType != null
+                Triple(item, brandOrMerchant, isDurable)
+            }
+
             val itemsWithWarranty = coroutineScope {
-                cleanItems.map { item ->
+                val warrantyDeferredByKey = itemsWithLookupInfo
+                    .filter { (_, _, isDurable) -> isDurable }
+                    .associate { (item, brandOrMerchant, _) ->
+                        WarrantyLookupKey(brandOrMerchant, item.category, baseItemName(item.itemName)) to item
+                    }
+                    .mapValues { (key, item) ->
+                        async {
+                            geminiReceiptParser.findDetailedWarrantyInfo(
+                                key.itemName,
+                                key.brandOrMerchant,
+                                key.category
+                            )
+                        }
+                    }
+
+                itemsWithLookupInfo.map { (item, brandOrMerchant, isDurable) ->
                     async {
                         val purchaseDate = parsedReceipt.purchaseDate
-                        val merchantName = parsedReceipt.merchantName ?: "Unknown"
-                        val brandOrMerchant = if (!item.brand.isNullOrBlank()) item.brand else merchantName
-                        val isDurable = item.category in durableCategories || item.hasWarranty || item.warrantyType != null
+                        val merchantName = receiptMerchantName
 
                         // Always query Gemini for manufacturer warranty details based on item name and brand
                         val warranty = if (isDurable) {
-                            geminiReceiptParser.findDetailedWarrantyInfo(
-                                item.itemName,
-                                brandOrMerchant,
-                                item.category
-                            )
+                            warrantyDeferredByKey.getValue(
+                                WarrantyLookupKey(brandOrMerchant, item.category, baseItemName(item.itemName))
+                            ).await()
                         } else null
 
+                        val mfrMonths = warranty?.warranty_months ?: 0
                         // 1. Manufacturer Warranty Layer
-                        val mfrLayer = if (warranty != null && warranty.warranty_months > 0) {
-                            val mfrExpiry = purchaseDate.plusMonths(warranty.warranty_months.toLong())
+                        val mfrLayer = if (warranty != null && mfrMonths > 0) {
+                            val mfrExpiry = purchaseDate.plusMonths(mfrMonths.toLong())
                             com.davidkirsch.snapreturn.domain.model.CoverageLayer(
                                 type = com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED,
                                 providerName = warranty.provider_name ?: brandOrMerchant,
-                                durationMonths = warranty.warranty_months,
+                                durationMonths = mfrMonths,
                                 startDateString = purchaseDate.toString(),
                                 expiryDateString = mfrExpiry.toString(),
                                 claimPortalUrl = warranty.claim_url,
@@ -80,7 +123,7 @@ class ScanReceiptUseCase @Inject constructor(
                         } else null
 
                         // 3. Retailer Return Window Layer
-                        val returnLayer = if (item.returnPolicyDays >= 0) {
+                        val returnLayer = if ((item.returnPolicyDays ?: -1) >= 0 && item.returnDeadlineDate != null) {
                             com.davidkirsch.snapreturn.domain.model.CoverageLayer(
                                 type = com.davidkirsch.snapreturn.domain.model.CoverageType.RETAILER_RETURN,
                                 providerName = merchantName,

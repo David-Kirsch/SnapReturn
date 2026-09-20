@@ -30,8 +30,13 @@ data class ReceiptItemEntity(
     val quantity: Int,
     val unitPrice: Double,
     val totalPrice: Double = 0.0,
-    val returnDeadlineDate: Long,
-    val returnPolicyDays: Int = 0,
+    val returnDeadlineDate: Long? = null,
+    val returnPolicyDays: Int? = null,
+    val returnPolicySource: String? = null,
+    val returnPolicySourceUrl: String? = null,
+    val statutoryRightsSummary: String? = null,
+    @ColumnInfo(defaultValue = "0")
+    val returnPolicyVerified: Boolean = false,
     val category: String = "Other",
     val originalCategory: String? = null,
     val notes: String? = null,
@@ -65,6 +70,10 @@ data class ReceiptItemEntity(
 
     // --- Overlapping Coverage Hierarchy ---
     val coverageLayers: List<CoverageLayer> = emptyList(),
+    // User's manual pick of which currently-active coverage layer to file
+    // through instead of the auto-selected one (a CoverageType name, or
+    // null for automatic). See ReceiptItem.determineActiveCoverage().
+    val preferredPrimaryCoverageType: String? = null,
 
     val calendarEventId: Long? = null,
     val paymentMethod: String? = null,

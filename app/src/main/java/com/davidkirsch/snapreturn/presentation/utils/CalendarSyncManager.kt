@@ -118,7 +118,8 @@ class CalendarSyncManager(private val context: Context) {
 
     private fun eventValues(task: ReceiptItem): ContentValues {
         val zone = ZoneId.systemDefault()
-        val start = task.returnDeadlineDate.atTime(9, 0).atZone(zone).toInstant().toEpochMilli()
+        val deadline = task.returnDeadlineDate ?: java.time.LocalDate.now()
+        val start = deadline.atTime(9, 0).atZone(zone).toInstant().toEpochMilli()
         val end = start + 60 * 60 * 1000
         val price = String.format(Locale.US, "%.2f", task.totalPrice)
         val merchant = task.merchantName

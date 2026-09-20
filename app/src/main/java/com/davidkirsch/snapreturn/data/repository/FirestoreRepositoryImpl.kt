@@ -227,8 +227,12 @@ class FirestoreRepositoryImpl @Inject constructor(
                         val quantity = (itemMap["quantity"] as? Number)?.toInt() ?: 1
                         val unitPrice = (itemMap["unitPrice"] as? Number)?.toDouble() ?: (itemMap["price"] as? Number)?.toDouble() ?: 0.0
                         val totalPrice = (itemMap["totalPrice"] as? Number)?.toDouble() ?: unitPrice
-                        val returnDeadlineDateString = itemMap["returnDeadlineDateString"]?.toString() ?: java.time.LocalDate.now().toString()
-                        val returnPolicyDays = (itemMap["returnPolicyDays"] as? Number)?.toInt() ?: 30
+                        val returnDeadlineDateString = itemMap["returnDeadlineDateString"]?.toString()
+                        val returnPolicyDays = (itemMap["returnPolicyDays"] as? Number)?.toInt()
+                        val returnPolicySource = itemMap["returnPolicySource"]?.toString()
+                        val returnPolicySourceUrl = itemMap["returnPolicySourceUrl"]?.toString()
+                        val statutoryRightsSummary = itemMap["statutoryRightsSummary"]?.toString()
+                        val returnPolicyVerified = itemMap["returnPolicyVerified"] as? Boolean ?: false
                         val category = itemMap["category"]?.toString() ?: "Other"
                         val originalCategory = itemMap["originalCategory"]?.toString()
                         val notes = itemMap["notes"]?.toString()
@@ -290,6 +294,10 @@ class FirestoreRepositoryImpl @Inject constructor(
                             totalPrice = totalPrice,
                             returnDeadlineDateString = returnDeadlineDateString,
                             returnPolicyDays = returnPolicyDays,
+                            returnPolicySource = returnPolicySource,
+                            returnPolicySourceUrl = returnPolicySourceUrl,
+                            statutoryRightsSummary = statutoryRightsSummary,
+                            returnPolicyVerified = returnPolicyVerified,
                             category = category,
                             originalCategory = originalCategory,
                             notes = notes,
