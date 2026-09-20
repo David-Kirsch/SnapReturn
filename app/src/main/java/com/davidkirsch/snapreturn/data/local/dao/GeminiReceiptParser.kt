@@ -296,7 +296,7 @@ class GeminiReceiptParser @Inject constructor(
         }
     }
 
-    suspend fun findReturnPolicy(itemName: String, merchantName: String): PolicyResult {
+    suspend fun findReturnPolicy(itemName: String, merchantName: String, category: String? = null): PolicyResult {
         return try {
             retryIO(times = 2) {
                 val data = hashMapOf(
@@ -304,6 +304,9 @@ class GeminiReceiptParser @Inject constructor(
                     "merchantName" to merchantName,
                     "countryIso" to (preferenceManager?.userCountryIso ?: "US")
                 )
+                if (!category.isNullOrBlank()) {
+                    data["category"] = category
+                }
                 val result = functions.getHttpsCallable("findReturnPolicyWithGemini").call(data).await()
                 val resultMap = result.data as? Map<*, *>
                 val responseText = resultMap?.get("text") as? String ?: throw Exception("Empty response")

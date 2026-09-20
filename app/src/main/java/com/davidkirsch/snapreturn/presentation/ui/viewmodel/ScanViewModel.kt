@@ -160,6 +160,23 @@ class ScanViewModel @Inject constructor(
 
                 _scanState.value = ScanState.SavingItems("Fetching return policies...")
 
+                // Return-policy lookups are cached server-side per (merchant, category)
+                // -- item name doesn't affect that cache key. When a receipt has multiple
+                // items from the same merchant in the same category (e.g. two color
+                // variants of the same product), firing one independent live call per item
+                // wastes API calls, and two near-simultaneous calls for the identical
+                // underlying question aren't perfectly deterministic -- they can come back
+                // with different answers. Share one in-flight lookup per distinct category
+                // so every item in that group gets the same answer.
+                val policyDeferredByCategory = selectedItems
+                    .filter { !it.factualReturnDate }
+                    .groupBy { it.category }
+                    .mapValues { (category, itemsInCategory) ->
+                        async {
+                            receiptParser.findReturnPolicy(itemsInCategory.first().itemName, merchantName, category)
+                        }
+                    }
+
                 // 2. Call Google Search for each item's return policy in parallel ONLY if not already found in initial scan
                 val itemsWithSearchPolicies = selectedItems.map { item ->
                     async {
@@ -175,7 +192,7 @@ class ScanViewModel @Inject constructor(
                         )
 
                         val policyResult = if (!item.factualReturnDate) {
-                            receiptParser.findReturnPolicy(item.itemName, merchantName)
+                            policyDeferredByCategory.getValue(item.category).await()
                         } else null
 
                         if (item.factualReturnDate) {

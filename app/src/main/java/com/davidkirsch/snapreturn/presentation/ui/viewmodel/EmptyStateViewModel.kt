@@ -784,7 +784,7 @@ class EmptyStateViewModel @Inject constructor(
 
                         // Also re-verify return policy if it wasn't already factual (e.g. found on receipt or manually edited)
                         if (!enhancedTask.factualReturnDate) {
-                            val policyResult = receiptParser.findReturnPolicy(task.itemName, task.merchantName)
+                            val policyResult = receiptParser.findReturnPolicy(task.itemName, task.merchantName, task.category)
                             // Same reasoning as the initial scan: the AI lookup returns no days
                             // rather than an unverifiable guess, so fall back to the curated,
                             // offline store policy list before leaving the item with no date.
