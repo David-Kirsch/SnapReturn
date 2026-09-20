@@ -39,7 +39,6 @@ class HomeViewModelTest {
     private val receiptParser = mockk<GeminiReceiptParser>()
     private val billingRepository = mockk<BillingRepository>(relaxed = true)
     private val storePolicyRepository = mockk<com.davidkirsch.snapreturn.data.repository.StorePolicyRepository>(relaxed = true)
-    private val cardBenefitRepository = mockk<com.davidkirsch.snapreturn.data.repository.CardBenefitRepository>(relaxed = true)
     private val analyticsManager = mockk<AnalyticsManager>(relaxed = true)
     private val barcodeManager = mockk<BarcodeManager>()
     private val preferenceManager = mockk<com.davidkirsch.snapreturn.data.local.PreferenceManager>(relaxed = true)
@@ -79,7 +78,6 @@ class HomeViewModelTest {
         receiptParser,
         billingRepository,
         storePolicyRepository,
-        cardBenefitRepository,
         analyticsManager,
         barcodeManager,
         preferenceManager,

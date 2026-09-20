@@ -90,6 +90,7 @@ fun HomeScreen(
     settingsViewModel: SettingsViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
     wishlistViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.WishlistViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
     storePoliciesViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.StorePoliciesViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
+    warrantyViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.WarrantyViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
     onNavigateToEmailAuth: () -> Unit = {},
     onNavigateToReportIssue: () -> Unit = {},
     onNavigateToHelpFAQ: () -> Unit = {},
@@ -108,7 +109,7 @@ fun HomeScreen(
     val isSubscribed by viewModel.isSubscribed.collectAsState()
     val subscriptionTier by viewModel.subscriptionTier.collectAsState()
     val swipeHintShown by settingsViewModel.swipeHintShown.collectAsState()
-    val isSearchingWarranty by viewModel.isSearchingWarranty.collectAsState()
+    val isSearchingWarranty by warrantyViewModel.isSearchingWarranty.collectAsState()
     val priceDropInfo by viewModel.priceDropInfo.collectAsState()
 
     val scanViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.ScanViewModel = androidx.hilt.navigation.compose.hiltViewModel()
@@ -392,7 +393,7 @@ fun HomeScreen(
                     warrantyTask != null -> {
                         WarrantyDetailScreen(
                             item = warrantyTask,
-                            cardBenefitRepository = viewModel.cardBenefitRepository,
+                            cardBenefitRepository = warrantyViewModel.cardBenefitRepository,
                             onExportReceipt = {
                                 com.davidkirsch.snapreturn.presentation.utils.ShareHelper.shareProofOfPurchase(context, warrantyTask)
                             },
@@ -423,16 +424,16 @@ fun HomeScreen(
                                 }
                             },
                             onUpdateSerialNumber = { sn ->
-                                viewModel.updateSerialNumber(warrantyTask.id, sn)
+                                warrantyViewModel.updateSerialNumber(warrantyTask, sn)
                             },
                             onSetCreditCardTier = { tierKey ->
-                                viewModel.toggleCreditCardCoverage(warrantyTask.id, tierKey)
+                                warrantyViewModel.toggleCreditCardCoverage(warrantyTask, tierKey)
                             },
                             onSetPrimaryCoverage = { type ->
-                                viewModel.setPreferredPrimaryCoverage(warrantyTask.id, type)
+                                warrantyViewModel.setPreferredPrimaryCoverage(warrantyTask, type)
                             },
                             onLookupWarranty = {
-                                viewModel.lookupWarrantyForItem(warrantyTask.id)
+                                warrantyViewModel.lookupWarrantyForItem(warrantyTask)
                             },
                             isSearching = isSearchingWarranty
                         )

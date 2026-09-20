@@ -42,7 +42,6 @@ class HomeViewModel @Inject constructor(
     private val receiptParser: com.davidkirsch.snapreturn.data.local.dao.GeminiReceiptParser,
     private val billingRepository: com.davidkirsch.snapreturn.data.repository.BillingRepository,
     private val storePolicyRepository: com.davidkirsch.snapreturn.data.repository.StorePolicyRepository,
-    val cardBenefitRepository: com.davidkirsch.snapreturn.data.repository.CardBenefitRepository,
     val analyticsManager: AnalyticsManager,
     val barcodeManager: BarcodeManager,
     val preferenceManager: com.davidkirsch.snapreturn.data.local.PreferenceManager,
@@ -100,9 +99,6 @@ class HomeViewModel @Inject constructor(
 
     private val _autoOpenGallery = MutableStateFlow(false)
     val autoOpenGallery: StateFlow<Boolean> = _autoOpenGallery.asStateFlow()
-
-    private val _isSearchingWarranty = MutableStateFlow(false)
-    val isSearchingWarranty: StateFlow<Boolean> = _isSearchingWarranty.asStateFlow()
 
     private val _priceDropInfo = MutableStateFlow<com.davidkirsch.snapreturn.domain.model.PriceDropInfo?>(null)
     val priceDropInfo: StateFlow<com.davidkirsch.snapreturn.domain.model.PriceDropInfo?> = _priceDropInfo.asStateFlow()
@@ -596,117 +592,6 @@ class HomeViewModel @Inject constructor(
             updateReceiptItemUseCase.execute(updatedTask)
         }
         return true
-    }
-
-    fun updateSerialNumber(taskId: String, serialNumber: String) {
-        viewModelScope.launch {
-            val task = tasks.value.find { it.id == taskId }
-            if (task != null) {
-                updateReceiptItemUseCase.execute(task.copy(serialNumber = serialNumber))
-            }
-        }
-    }
-
-    /**
-     * Sets (or clears) the credit-card-based coverage layers for [taskId]
-     * using real, curated per-network/tier terms instead of a fabricated
-     * generic assumption.
-     * @param tierKey "NETWORK:TIER" (e.g. "VISA:SIGNATURE"), or null to
-     * remove any existing credit-card coverage layers.
-     */
-    fun toggleCreditCardCoverage(taskId: String, tierKey: String?) {
-        viewModelScope.launch {
-            val task = tasks.value.find { it.id == taskId } ?: return@launch
-
-            val withoutCardLayers = task.coverageLayers.filter {
-                it.type != com.davidkirsch.snapreturn.domain.model.CoverageType.CREDIT_CARD_EXTENDED &&
-                it.type != com.davidkirsch.snapreturn.domain.model.CoverageType.CREDIT_CARD_PURCHASE_PROTECTION
-            }
-
-            // tierKey is a CardBenefitRepository.CardProgramOption.key, e.g.
-            // "ISSUER|CHASE|SAPPHIRE" or "NET|VISA|SIGNATURE" (also accepts
-            // the legacy "NETWORK:TIER" shape from older app versions).
-            val tierBenefits = tierKey?.let { cardBenefitRepository.getBenefitsForKey(it) }
-
-            val newCardLayers = tierBenefits?.let {
-                cardBenefitRepository.buildCoverageLayers(
-                    it,
-                    task.purchaseDate,
-                    task.warrantyMonths.takeIf { m -> m > 0 }
-                )
-            } ?: emptyList()
-
-            updateReceiptItemUseCase.execute(task.copy(coverageLayers = withoutCardLayers + newCardLayers))
-        }
-    }
-
-    /**
-     * Sets (or clears, with null) which currently-overlapping coverage
-     * layer the user wants treated as primary for filing a claim -- e.g.
-     * choosing to file through a credit card's purchase protection instead
-     * of an active store protection plan. See
-     * ReceiptItem.determineActiveCoverage() for how this is applied; it's
-     * ignored automatically once that layer is no longer actually active.
-     */
-    fun setPreferredPrimaryCoverage(taskId: String, type: com.davidkirsch.snapreturn.domain.model.CoverageType?) {
-        viewModelScope.launch {
-            val task = tasks.value.find { it.id == taskId } ?: return@launch
-            updateReceiptItemUseCase.execute(task.copy(preferredPrimaryCoverageType = type?.name))
-        }
-    }
-
-    fun lookupWarrantyForItem(taskId: String) {
-        viewModelScope.launch {
-            val task = tasks.value.find { it.id == taskId } ?: return@launch
-            _isSearchingWarranty.value = true
-            try {
-                val warranty = receiptParser.findDetailedWarrantyInfo(
-                    task.itemName,
-                    task.brand ?: task.merchantName,
-                    task.category
-                )
-                
-                val mfrMonths = warranty.warranty_months ?: 0
-                if (mfrMonths > 0) {
-                    val latestItem = repository.getItemById(task.id.toLongOrNull() ?: -1L) ?: task
-                    val mfrExpiry = latestItem.purchaseDate.plusMonths(mfrMonths.toLong())
-                    
-                    val primaryLayer = com.davidkirsch.snapreturn.domain.model.CoverageLayer(
-                        type = com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED,
-                        providerName = warranty.provider_name ?: latestItem.merchantName,
-                        durationMonths = mfrMonths,
-                        startDateString = latestItem.purchaseDateString,
-                        expiryDateString = mfrExpiry.toString(),
-                        claimPortalUrl = warranty.claim_url,
-                        supportPhone = warranty.support_phone,
-                        coversAccidental = false,
-                        requirements = warranty.requirements,
-                        claimSteps = warranty.claim_steps,
-                        coveredSummary = warranty.covered_summary,
-                        exclusionsSummary = warranty.exclusions_summary
-                    )
-                    
-                    val updatedTask = latestItem.copy(
-                        hasWarranty = true,
-                        warrantyMonths = mfrMonths,
-                        warrantyProviderName = warranty.provider_name,
-                        claimPortalUrl = warranty.claim_url,
-                        supportPhone = warranty.support_phone,
-                        requiredForClaim = warranty.requirements,
-                        claimSteps = warranty.claim_steps,
-                        whatIsCovered = warranty.covered_summary,
-                        whatIsExcluded = warranty.exclusions_summary,
-                        warrantyExpiryDateString = mfrExpiry.toString(),
-                        coverageLayers = (latestItem.coverageLayers.filter { it.type != com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED }) + primaryLayer
-                    )
-                    updateReceiptItemUseCase.execute(updatedTask)
-                }
-            } catch (e: Exception) {
-                android.util.Log.e("HomeViewModel", "Failed to lookup warranty for ${task.itemName}", e)
-            } finally {
-                _isSearchingWarranty.value = false
-            }
-        }
     }
 
     /** Called from TaskDetailEditCard's save button. */
