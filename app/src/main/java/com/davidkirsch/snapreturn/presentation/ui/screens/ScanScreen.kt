@@ -43,7 +43,7 @@ fun ScanScreen(
     autoOpenGallery: Boolean = false,
     onGalleryOpened: () -> Unit = {},
     billingRepository: BillingRepository = androidx.hilt.navigation.compose.hiltViewModel<com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel>().billingRepository,
-    emptyStateViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.HomeViewModel = androidx.hilt.navigation.compose.hiltViewModel()
+    homeViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.HomeViewModel = androidx.hilt.navigation.compose.hiltViewModel()
 ) {
     val context = LocalContext.current
     val viewModel: ScanViewModel = hiltViewModel()
@@ -51,8 +51,8 @@ fun ScanScreen(
 
     val isSubscribed by billingRepository.isSubscribed.collectAsState()
     val subscriptionTier by billingRepository.subscriptionTier.collectAsState()
-    val activeReturnItemsCount by emptyStateViewModel.activeReturnItemsCount.collectAsState()
-    val maxActiveLimit by emptyStateViewModel.maxActiveItemsLimit.collectAsState()
+    val activeReturnItemsCount by homeViewModel.activeReturnItemsCount.collectAsState()
+    val maxActiveLimit by homeViewModel.maxActiveItemsLimit.collectAsState()
 
     var showPaywall by remember { mutableStateOf(false) }
     var showLimitReachedPaywall by remember { mutableStateOf(false) }

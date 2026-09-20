@@ -57,7 +57,7 @@ import java.util.Locale
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
-    emptyStateViewModel: HomeViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
+    homeViewModel: HomeViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
     billingViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
     onNavigateToEmailAuth: () -> Unit = {},
     onNavigateToReportIssue: () -> Unit = {},
@@ -143,7 +143,7 @@ fun SettingsScreen(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { results ->
         if (results.values.all { it }) {
-            emptyStateViewModel.syncMissingCalendarEvents(force = true)
+            homeViewModel.syncMissingCalendarEvents(force = true)
         }
     }
 
@@ -400,8 +400,8 @@ fun SettingsScreen(
                 )
                 Button(
                     onClick = {
-                        if (emptyStateViewModel.hasCalendarPermissions()) {
-                            emptyStateViewModel.syncMissingCalendarEvents(force = true)
+                        if (homeViewModel.hasCalendarPermissions()) {
+                            homeViewModel.syncMissingCalendarEvents(force = true)
                         } else {
                             permissionLauncher.launch(
                                 arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
@@ -672,7 +672,7 @@ fun SettingsScreen(
             SettingsCard(title = "Debug Tools") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(
-                        onClick = { emptyStateViewModel.createTestWarrantyItem() },
+                        onClick = { homeViewModel.createTestWarrantyItem() },
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = DarkTeal),
                         shape = RoundedCornerShape(12.dp)

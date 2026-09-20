@@ -103,48 +103,6 @@ class HomeViewModel @Inject constructor(
     private val _priceDropInfo = MutableStateFlow<com.davidkirsch.snapreturn.domain.model.PriceDropInfo?>(null)
     val priceDropInfo: StateFlow<com.davidkirsch.snapreturn.domain.model.PriceDropInfo?> = _priceDropInfo.asStateFlow()
 
-    val isTemporaryPriceTrackingActive: StateFlow<Boolean> = preferenceManager.temporaryPriceTrackingActiveFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preferenceManager.isTemporaryPriceTrackingActive())
-
-    val temporaryPriceTrackingItemName: StateFlow<String?> = preferenceManager.temporaryPriceTrackingActiveFlow
-        .map { preferenceManager.temporaryPriceTrackingItemName ?: tasks.value.firstOrNull()?.itemName }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preferenceManager.temporaryPriceTrackingItemName)
-
-    fun getTemporaryPriceTrackingRemainingHours(): Int = preferenceManager.getTemporaryPriceTrackingRemainingHours()
-
-    fun unlockTemporaryPriceTrackingForLatestItem(itemName: String = "", durationDays: Int = 2) {
-        val latestItem = tasks.value.firstOrNull()
-        val effectiveName = itemName.ifBlank { latestItem?.itemName ?: preferenceManager.temporaryPriceTrackingItemName ?: "Latest Scanned Item" }
-        val effectiveItemId = latestItem?.id ?: ""
-        val effectiveReceiptId = latestItem?.receiptId ?: ""
-        val expiryMs = System.currentTimeMillis() + (durationDays.toLong() * 24 * 60 * 60 * 1000L)
-
-        preferenceManager.unlockTemporaryPriceTracking(
-            itemId = effectiveItemId,
-            itemName = effectiveName,
-            receiptId = effectiveReceiptId,
-            durationDays = durationDays
-        )
-
-        viewModelScope.launch {
-            try {
-                firestoreRepository.updateUserTemporaryPriceTracking(expiryMs)
-                if (latestItem != null) {
-                    val updatedItem = latestItem.copy(
-                        priceTrackingActive = true,
-                        priceTrackingUntil = expiryMs
-                    )
-                    updateReceiptItemUseCase.execute(updatedItem)
-
-                    // Instantly trigger price drop check Cloud Function for this specific item
-                    receiptParser.checkSingleProductPrice(latestItem.receiptId, updatedItem.id)
-                }
-            } catch (e: Exception) {
-                android.util.Log.e("HomeViewModel", "Failed to sync temporary price tracking item to Firestore", e)
-            }
-        }
-    }
-
     private val refreshTrigger = MutableSharedFlow<Unit>(replay = 1).apply { tryEmit(Unit) }
 
     // Observe tasks from the database (including expired items)
@@ -279,10 +237,6 @@ class HomeViewModel @Inject constructor(
 
     fun updateSearchQuery(query: String) {
         _searchQuery.value = query
-    }
-
-    fun triggerAutoOpenGallery() {
-        _autoOpenGallery.value = true
     }
 
     fun resetAutoOpenGallery() {
@@ -450,29 +404,6 @@ class HomeViewModel @Inject constructor(
             } else {
                 android.util.Log.e("HomeViewModel", "Deep link could not resolve item $itemId (receiptId: $receiptId)")
             }
-        }
-    }
-
-    fun resetItemMatch(task: ReceiptItem) {
-        viewModelScope.launch {
-            val currentProductId = task.productId
-            val updatedBlacklist = if (!currentProductId.isNullOrBlank() && !task.blacklistedProductIds.contains(currentProductId)) {
-                task.blacklistedProductIds + currentProductId
-            } else {
-                task.blacklistedProductIds
-            }
-            val updatedTask = task.copy(
-                productId = null,
-                blacklistedProductIds = updatedBlacklist,
-                lastAlertedPrice = null,
-                lastAlertedMerchant = null,
-                lastAlertedUrl = null,
-                lastAlertedListingsJson = null,
-                marketListings = emptyList()
-            )
-            updateReceiptItemUseCase.execute(updatedTask)
-            _priceDropInfo.value = null
-            selectTaskForView(updatedTask)
         }
     }
 

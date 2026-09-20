@@ -135,14 +135,6 @@ class AnalyticsManager @Inject constructor(
     }
 
     /**
-     * Log non-fatal exceptions to Crashlytics.
-     */
-    fun logError(throwable: Throwable, message: String? = null) {
-        message?.let { crashlytics.log(it) }
-        crashlytics.recordException(throwable)
-    }
-
-    /**
      * Set custom user ID for both Analytics and Crashlytics.
      * Passing null resets the ID (important for anonymous/guest sessions).
      */

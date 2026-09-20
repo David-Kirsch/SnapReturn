@@ -325,13 +325,4 @@ class ScanViewModel @Inject constructor(
     fun setError(message: String) {
         _scanState.value = ScanState.ScanError(message)
     }
-
-    /**
-     * Mark camera as ready for capture
-     */
-    fun onCameraReady() {
-        if (_scanState.value == ScanState.Idle) {
-            _scanState.value = ScanState.CameraReady
-        }
-    }
 }

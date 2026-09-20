@@ -36,16 +36,16 @@ fun PaywallBottomSheet(
     activity: Activity,
     analyticsManager: AnalyticsManager = hiltViewModel<com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel>().analyticsManager,
     currentTier: SubscriptionTier = SubscriptionTier.FREE,
-    emptyStateViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.HomeViewModel = hiltViewModel()
+    homeViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.HomeViewModel = hiltViewModel()
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val products by billingRepository.products.collectAsState()
     val subscriptionProducts = remember(products) {
         products.filter { it.productType == BillingClient.ProductType.SUBS }
     }
-    val maxActiveItemsLimit by emptyStateViewModel.maxActiveItemsLimit.collectAsState()
+    val maxActiveItemsLimit by homeViewModel.maxActiveItemsLimit.collectAsState()
     val maxSubscribedItems = remember(maxActiveItemsLimit) {
-        emptyStateViewModel.preferenceManager.getMaxActiveItems(isSubscribed = true)
+        homeViewModel.preferenceManager.getMaxActiveItems(isSubscribed = true)
     }
     
     // Track Paywall Impression & ensure billing connection is active

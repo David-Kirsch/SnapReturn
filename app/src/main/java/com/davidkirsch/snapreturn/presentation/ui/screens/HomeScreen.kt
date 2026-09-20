@@ -491,9 +491,6 @@ fun HomeScreen(
                                 onViewWarranty = {
                                     viewModel.selectTaskForWarranty(it)
                                 },
-//                                onResetMatch = {
-//                                    viewModel.resetItemMatch(it)
-//                                },
                                 barcodeManager = viewModel.barcodeManager,
                                 onSaveTask = { updatedTask ->
                                     if (viewModel.saveTaskEdits(updatedTask)) {
@@ -865,13 +862,13 @@ fun HomeScreen(
                                 viewModel.updateSelectedNavItem(tasksNavItem) 
                             },
                             onBack = { viewModel.updateSelectedNavItem(homeNavItem) },
-                            emptyStateViewModel = viewModel
+                            homeViewModel = viewModel
                         )
                     }
                     tab == "settings" -> {
                         SettingsScreen(
                             viewModel = settingsViewModel,
-                            emptyStateViewModel = viewModel,
+                            homeViewModel = viewModel,
                             onNavigateToEmailAuth = onNavigateToEmailAuth,
                             onNavigateToReportIssue = onNavigateToReportIssue,
                             onNavigateToHelpFAQ = onNavigateToHelpFAQ,

@@ -273,19 +273,4 @@ class HomeViewModelTest {
         coVerify(exactly = 1) { calendarSync.upsertReturnDeadlineEvent(match { it.id == "3" }) }
         coVerify(exactly = 1) { updateReceiptItemUseCase.execute(match { it.calendarEventId == 888L }) }
     }
-
-    @Test
-    fun `unlockTemporaryPriceTrackingForLatestItem calls preferenceManager unlock`() = runTest {
-        viewModel = createViewModel()
-        viewModel.unlockTemporaryPriceTrackingForLatestItem("Headphones", 2)
-
-        verify(exactly = 1) {
-            preferenceManager.unlockTemporaryPriceTracking(
-                itemId = any(),
-                itemName = "Headphones",
-                receiptId = any(),
-                durationDays = 2
-            )
-        }
-    }
 }
