@@ -191,6 +191,9 @@ fun PaywallContent(
                 FeatureItem("Automated price drop alerts 💰", isHighlight = true)
                 FeatureItem("Wishlist price tracking 📉", isHighlight = true)
                 FeatureItem("Priority concierge support 🚀", isHighlight = true)
+                FeatureItem("All ads removed", isHighlight = true)
+            } else {
+                FeatureItem("Ads removed (except for Pro tier features)")
             }
         }
 

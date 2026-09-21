@@ -58,9 +58,9 @@ class WishlistRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun searchProducts(query: String, brand: String?): Result<List<GeminiReceiptParser.ProductSearchResult>> = withContext(Dispatchers.IO) {
+    override suspend fun searchProducts(query: String, brand: String?, source: String): Result<List<GeminiReceiptParser.ProductSearchResult>> = withContext(Dispatchers.IO) {
         try {
-            val results = geminiParser.searchProducts(query, "", brand)
+            val results = geminiParser.searchProducts(query, "", brand, source)
             Result.success(results)
         } catch (e: Exception) {
             Result.failure(e)
@@ -71,13 +71,12 @@ class WishlistRepositoryImpl @Inject constructor(
         val collection = getWishlistCollection()
             ?: throw IllegalStateException("User not authenticated")
 
-        val isAmazon = source.equals("amazon", ignoreCase = true)
         val item = WishlistItem(
             itemName = name,
             brand = brand,
             imageUrl = imageUrl,
-            googleProductId = if (isAmazon) null else productId,
-            amazonAsin = if (isAmazon) productId else null,
+            productId = productId,
+            source = if (source.equals("amazon", ignoreCase = true)) "amazon" else "google",
             createdAt = System.currentTimeMillis()
         )
 
@@ -105,22 +104,17 @@ class WishlistRepositoryImpl @Inject constructor(
         collection.document(itemId).delete().await()
     }
 
-    override suspend fun resetWishlistItemMatch(itemId: String, currentGoogleProductId: String?, currentAmazonAsin: String?) {
+    override suspend fun resetWishlistItemMatch(itemId: String, currentProductId: String?) {
         val collection = getWishlistCollection()
             ?: throw IllegalStateException("User not authenticated")
 
         val docRef = collection.document(itemId)
         val updates = mutableMapOf<String, Any?>(
-            "googleProductId" to null,
-            "amazonAsin" to null,
+            "productId" to null,
             "topPrices" to emptyList<com.davidkirsch.snapreturn.domain.model.WishlistPriceListing>()
         )
-        val idsToBlacklist = listOfNotNull(
-            currentGoogleProductId?.takeIf { it.isNotBlank() },
-            currentAmazonAsin?.takeIf { it.isNotBlank() }
-        )
-        if (idsToBlacklist.isNotEmpty()) {
-            updates["blacklistedProductIds"] = FieldValue.arrayUnion(*idsToBlacklist.toTypedArray())
+        if (!currentProductId.isNullOrBlank()) {
+            updates["blacklistedProductIds"] = FieldValue.arrayUnion(currentProductId)
         }
         docRef.update(updates).await()
     }

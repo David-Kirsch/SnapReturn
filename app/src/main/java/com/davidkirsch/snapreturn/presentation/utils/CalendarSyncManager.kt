@@ -138,7 +138,7 @@ class CalendarSyncManager(private val context: Context) {
             put(
                 CalendarContract.Events.DESCRIPTION,
                 "Today is the final day to return ${task.itemName} ($$price) to $merchant " +
-                        "for a full refund (subject to store return policy). Check SnapReturn for the scanned receipt image.\n\n" +
+                        "for a refund (subject to store return policy). Check SnapReturn for the scanned receipt image.\n\n" +
                         "<a href=\"$deepLinkUri\"><b>[Open in SnapReturn]</b></a>"
 
             )

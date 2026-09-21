@@ -15,15 +15,17 @@ interface WishlistRepository {
     fun getWishlistFlow(): Flow<List<WishlistItem>>
 
     /**
-     * Search products for wishlist item selection (Phase 1 search).
+     * Search products for wishlist item selection (Phase 1 search),
+     * restricted to a single retailer the user picked in the add-item UI.
+     * @param source "google" or "amazon".
      */
-    suspend fun searchProducts(query: String, brand: String?): Result<List<GeminiReceiptParser.ProductSearchResult>>
+    suspend fun searchProducts(query: String, brand: String?, source: String): Result<List<GeminiReceiptParser.ProductSearchResult>>
 
     /**
      * Adds a new item with a selected product ID, image URL, and source
-     * ("google" or "amazon", from ProductSearchResult.source) to the
-     * user's wishlist -- the source decides whether productId is written
-     * as googleProductId or amazonAsin.
+     * ("google" or "amazon", from ProductSearchResult.source, which
+     * always matches the source searchProducts was called with) to the
+     * user's wishlist.
      */
     suspend fun addWishlistItemWithProduct(name: String, brand: String, productId: String, source: String, imageUrl: String)
 
@@ -38,9 +40,9 @@ interface WishlistRepository {
     suspend fun deleteWishlistItem(itemId: String)
 
     /**
-     * Resets product match for a wishlist item by clearing googleProductId
-     * and amazonAsin, and appending whichever were set to
-     * blacklistedProductIds array in Firestore.
+     * Resets product match for a wishlist item by clearing productId
+     * (keeping its fixed source) and appending the previous productId,
+     * if any, to the blacklistedProductIds array in Firestore.
      */
-    suspend fun resetWishlistItemMatch(itemId: String, currentGoogleProductId: String?, currentAmazonAsin: String?)
+    suspend fun resetWishlistItemMatch(itemId: String, currentProductId: String?)
 }

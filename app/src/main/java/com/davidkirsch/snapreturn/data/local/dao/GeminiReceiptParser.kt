@@ -210,24 +210,27 @@ class GeminiReceiptParser @Inject constructor(
         }
     }
 
-    suspend fun searchProducts(query: String, merchant: String, brand: String?): List<ProductSearchResult> {
+    suspend fun searchProducts(query: String, merchant: String, brand: String?, source: String? = null): List<ProductSearchResult> {
         return try {
             val data = hashMapOf(
                 "query" to query,
                 "merchant" to merchant,
                 "brand" to (brand ?: ""),
+                "source" to (source ?: "google"),
                 "location_code" to (preferenceManager?.userLocationCode ?: 2840),
                 "language_code" to (preferenceManager?.userLanguageCode ?: "en")
             )
-            // A blank merchant means a wishlist search, which always searches
-            // Amazon alongside Google Shopping (there's no purchase merchant
-            // to anchor to, so it looks broadly); a non-blank merchant means
-            // a receipt re-match, which searches Amazon whenever that's the
-            // purchase merchant (server-side decision, since we don't want to
-            // duplicate its merchant-matching logic here). Either way we can't
-            // know client-side whether Amazon's slower Live lookup will run,
-            // so always match the Cloud Function's own 150s timeoutSeconds
-            // rather than guess -- it costs nothing to allow more time.
+            // A blank merchant means a wishlist search, restricted server-side
+            // to whichever single retailer "source" names ("google" or
+            // "amazon" -- the user's choice in the add-item retailer picker);
+            // a non-blank merchant means a receipt re-match, which searches
+            // Amazon whenever that's the purchase merchant (server-side
+            // decision, since we don't want to duplicate its merchant-matching
+            // logic here, and "source" is ignored in that case). Either way we
+            // can't know client-side whether Amazon's slower Live lookup will
+            // run, so always match the Cloud Function's own 150s
+            // timeoutSeconds rather than guess -- it costs nothing to allow
+            // more time.
             val callable = functions.getHttpsCallable("searchProductsWithDataForSeo")
             callable.setTimeout(150, TimeUnit.SECONDS)
             val result = callable.call(data).await()
