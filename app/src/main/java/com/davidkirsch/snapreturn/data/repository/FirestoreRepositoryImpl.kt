@@ -389,6 +389,25 @@ class FirestoreRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun updateUserSearchSourcePreferences(
+        includeGoogleShopping: Boolean,
+        includeAmazon: Boolean
+    ) {
+        val uid = userId ?: return
+        val userDocRef = firestore.collection("users").document(uid)
+
+        val updates = mapOf(
+            "searchIncludeGoogleShopping" to includeGoogleShopping,
+            "searchIncludeAmazon" to includeAmazon
+        )
+
+        try {
+            userDocRef.update(updates).await()
+        } catch (_: Exception) {
+            userDocRef.set(updates, com.google.firebase.firestore.SetOptions.merge()).await()
+        }
+    }
+
     override suspend fun updateUserTemporaryPriceTracking(untilMs: Long) {
         val uid = userId ?: return
         val userDocRef = firestore.collection("users").document(uid)

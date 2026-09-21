@@ -125,6 +125,12 @@ class SettingsViewModel @Inject constructor(
     val remindersEnabled: StateFlow<Boolean> = preferenceManager.remindersEnabledFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preferenceManager.remindersEnabled)
 
+    val searchIncludeGoogleShopping: StateFlow<Boolean> = preferenceManager.searchIncludeGoogleShoppingFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preferenceManager.searchIncludeGoogleShopping)
+
+    val searchIncludeAmazon: StateFlow<Boolean> = preferenceManager.searchIncludeAmazonFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preferenceManager.searchIncludeAmazon)
+
     val swipeHintShown: StateFlow<Boolean> = preferenceManager.swipeHintShownFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preferenceManager.swipeHintShown)
 
@@ -225,6 +231,45 @@ class SettingsViewModel @Inject constructor(
             scheduleReminder()
         } else {
             // Optional: cancel work if disabled
+        }
+    }
+
+    /**
+     * Toggles Google Shopping as a product search source. Guarded against
+     * leaving both sources off (the UI shouldn't let this happen, but a
+     * user can't be left with a search that queries nothing). Synced to
+     * Firestore so the background price-check jobs, which have no live
+     * client session to ask, respect the same choice.
+     */
+    fun setSearchIncludeGoogleShopping(enabled: Boolean) {
+        if (!enabled && !preferenceManager.searchIncludeAmazon) return
+        preferenceManager.searchIncludeGoogleShopping = enabled
+        syncSearchSourcePreferences()
+    }
+
+    /**
+     * Toggles Amazon as a product search source. The UI is expected to
+     * confirm the "results take up to a minute" disclaimer before calling
+     * this with enabled=true; turning it off never needs confirmation.
+     * Also guarded against leaving both sources off, and synced to
+     * Firestore for the same reason as setSearchIncludeGoogleShopping.
+     */
+    fun setSearchIncludeAmazon(enabled: Boolean) {
+        if (!enabled && !preferenceManager.searchIncludeGoogleShopping) return
+        preferenceManager.searchIncludeAmazon = enabled
+        syncSearchSourcePreferences()
+    }
+
+    private fun syncSearchSourcePreferences() {
+        viewModelScope.launch {
+            try {
+                firestoreRepository.updateUserSearchSourcePreferences(
+                    includeGoogleShopping = preferenceManager.searchIncludeGoogleShopping,
+                    includeAmazon = preferenceManager.searchIncludeAmazon
+                )
+            } catch (e: Exception) {
+                android.util.Log.e("SettingsViewModel", "Failed to sync search source preferences to Firestore", e)
+            }
         }
     }
 

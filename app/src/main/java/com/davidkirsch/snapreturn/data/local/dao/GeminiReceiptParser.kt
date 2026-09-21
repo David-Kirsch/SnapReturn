@@ -17,6 +17,7 @@ import java.io.ByteArrayOutputStream
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Base64
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -183,7 +184,15 @@ class GeminiReceiptParser @Inject constructor(
                 "location_code" to (preferenceManager?.userLocationCode ?: 2840),
                 "language_code" to (preferenceManager?.userLanguageCode ?: "en")
             )
-            functions.getHttpsCallable("checkSingleProductPrice").call(data).await()
+            // This call is fire-and-forget in the background (no UI spinner
+            // waits on it), and the server decides whether to include Amazon
+            // from the synced Firestore preference -- so the client can't
+            // know in advance whether the longer Amazon path will run. Match
+            // the server's 150s timeoutSeconds unconditionally rather than
+            // guess; it costs nothing to allow more time on a background call.
+            val callable = functions.getHttpsCallable("checkSingleProductPrice")
+            callable.setTimeout(150, TimeUnit.SECONDS)
+            callable.call(data).await()
             Log.i("GeminiReceiptParser", "checkSingleProductPrice executed for receipt $receiptId item $itemId")
             true
         } catch (e: Exception) {
@@ -194,14 +203,29 @@ class GeminiReceiptParser @Inject constructor(
 
     suspend fun searchProducts(query: String, merchant: String, brand: String?): List<ProductSearchResult> {
         return try {
+            val includeAmazon = preferenceManager?.searchIncludeAmazon ?: false
             val data = hashMapOf(
                 "query" to query,
                 "merchant" to merchant,
                 "brand" to (brand ?: ""),
                 "location_code" to (preferenceManager?.userLocationCode ?: 2840),
-                "language_code" to (preferenceManager?.userLanguageCode ?: "en")
+                "language_code" to (preferenceManager?.userLanguageCode ?: "en"),
+                "includeGoogleShopping" to (preferenceManager?.searchIncludeGoogleShopping ?: true),
+                "includeAmazon" to includeAmazon
             )
-            val result = functions.getHttpsCallable("searchProductsWithDataForSeo").call(data).await()
+            // Amazon (when the user has opted in via the Settings disclaimer) can take
+            // up to ~60s on the server since DataForSEO's Amazon Live lookup is a genuine
+            // live crawl, not a bug -- the default callable timeout is too tight for that,
+            // so extend it to match the Cloud Function's own 90s timeoutSeconds when Amazon
+            // is in play. Leave the default alone for the fast, Google-only path.
+            val callable = functions.getHttpsCallable("searchProductsWithDataForSeo")
+            if (includeAmazon) {
+                // Match the Cloud Function's own 150s timeoutSeconds (120s
+                // Amazon budget + headroom) so the client doesn't give up
+                // before the server would.
+                callable.setTimeout(150, TimeUnit.SECONDS)
+            }
+            val result = callable.call(data).await()
             val resultMap = result.data as? Map<*, *>
             val responseText = resultMap?.get("text") as? String ?: throw Exception("Empty response")
             val jsonString = extractJsonArrayFromResponse(responseText)

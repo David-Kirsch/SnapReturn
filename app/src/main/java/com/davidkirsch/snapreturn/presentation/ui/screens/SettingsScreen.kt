@@ -109,6 +109,10 @@ fun SettingsScreen(
     val userLocationConfig by viewModel.userLocationConfig.collectAsState()
     var showCountryPicker by remember { mutableStateOf(false) }
 
+    val searchIncludeGoogleShopping by viewModel.searchIncludeGoogleShopping.collectAsState()
+    val searchIncludeAmazon by viewModel.searchIncludeAmazon.collectAsState()
+    var showAmazonSearchDisclaimer by remember { mutableStateOf(false) }
+
     val remindersEnabled by viewModel.remindersEnabled.collectAsState()
     val remindersDaysBefore by viewModel.remindersDaysBefore.collectAsState()
     val reminderHour by viewModel.reminderHour.collectAsState()
@@ -433,6 +437,57 @@ fun SettingsScreen(
                     Text("${userLocationConfig.locationName} (${userLocationConfig.countryIsoCode}) • Currency: ${userLocationConfig.currencyCode} (${CurrencyFormatter.getCurrencySymbol(userLocationConfig.currencyCode)})", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Text("Change", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+
+        // 4b. Product Search Sources
+        SettingsCard(title = "Product Search Sources") {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Google Shopping", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                        Text("Included when searching or re-matching an item", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(
+                        checked = searchIncludeGoogleShopping,
+                        onCheckedChange = { viewModel.setSearchIncludeGoogleShopping(it) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = MaterialTheme.colorScheme.primary
+                        )
+                    )
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Amazon", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                        Text("Slower to load (up to ~2 minutes) but adds Amazon listings to results", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(
+                        checked = searchIncludeAmazon,
+                        onCheckedChange = { enabled ->
+                            if (enabled) {
+                                showAmazonSearchDisclaimer = true
+                            } else {
+                                viewModel.setSearchIncludeAmazon(false)
+                            }
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = MaterialTheme.colorScheme.primary
+                        )
+                    )
+                }
             }
         }
 
@@ -831,6 +886,40 @@ fun SettingsScreen(
                 showRegwall = false
                 showPaywall = true
             }
+        )
+    }
+
+    if (showAmazonSearchDisclaimer) {
+        AlertDialog(
+            shape = RoundedCornerShape(24.dp),
+            onDismissRequest = { showAmazonSearchDisclaimer = false },
+            title = { Text("Include Amazon in Search?", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "Amazon results take noticeably longer to load than Google " +
+                    "Shopping — usually under a minute, but occasionally up to " +
+                    "2 minutes. Product searches and re-matches will wait for " +
+                    "Amazon before showing results."
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showAmazonSearchDisclaimer = false
+                        viewModel.setSearchIncludeAmazon(true)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Enable Anyway", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAmazonSearchDisclaimer = false }) {
+                    Text("Cancel")
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.surface
         )
     }
 
