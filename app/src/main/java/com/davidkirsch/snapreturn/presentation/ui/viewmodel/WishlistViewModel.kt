@@ -69,11 +69,11 @@ class WishlistViewModel @Inject constructor(
         }
     }
 
-    fun addWishlistItemWithProduct(name: String, brand: String, productId: String, imageUrl: String) {
+    fun addWishlistItemWithProduct(name: String, brand: String, productId: String, source: String, imageUrl: String) {
         viewModelScope.launch {
             _isAddingItem.value = true
             try {
-                repository.addWishlistItemWithProduct(name, brand, productId, imageUrl)
+                repository.addWishlistItemWithProduct(name, brand, productId, source, imageUrl)
                 _searchResults.value = null
             } catch (e: Exception) {
                 Log.e("WishlistViewModel", "Error adding item with product", e)
@@ -100,7 +100,7 @@ class WishlistViewModel @Inject constructor(
     fun resetItemMatch(item: WishlistItem) {
         viewModelScope.launch {
             try {
-                repository.resetWishlistItemMatch(item.id, item.productId)
+                repository.resetWishlistItemMatch(item.id, item.googleProductId, item.amazonAsin)
             } catch (e: Exception) {
                 Log.e("WishlistViewModel", "Error resetting wishlist item match", e)
             }

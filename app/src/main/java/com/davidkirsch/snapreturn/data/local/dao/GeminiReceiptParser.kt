@@ -162,7 +162,15 @@ class GeminiReceiptParser @Inject constructor(
         val price: Double? = null,
         val merchant: String,
         val seller: String,
-        val description: String? = null
+        val description: String? = null,
+        // "google" or "amazon" -- which marketplace this result came from.
+        // Used by wishlist item selection to decide whether productId is a
+        // Google product_id or an Amazon ASIN (a receipt re-match doesn't
+        // need this: the server already restricts results to a single
+        // source based on the receipt's merchant, see
+        // searchProductsWithDataForSeo). Defaults to "google" so older
+        // cached/serialized results without this field still parse.
+        val source: String = "google"
     )
 
     private fun extractJsonArrayFromResponse(response: String): String {
@@ -185,11 +193,12 @@ class GeminiReceiptParser @Inject constructor(
                 "language_code" to (preferenceManager?.userLanguageCode ?: "en")
             )
             // This call is fire-and-forget in the background (no UI spinner
-            // waits on it), and the server decides whether to include Amazon
-            // from the synced Firestore preference -- so the client can't
-            // know in advance whether the longer Amazon path will run. Match
-            // the server's 150s timeoutSeconds unconditionally rather than
-            // guess; it costs nothing to allow more time on a background call.
+            // waits on it), and the server decides whether this item tracks
+            // Amazon or Google Shopping based on the receipt's merchant --
+            // so the client can't know in advance which (possibly slower,
+            // Amazon Live) path will run. Match the server's 150s
+            // timeoutSeconds unconditionally rather than guess; it costs
+            // nothing to allow more time on a background call.
             val callable = functions.getHttpsCallable("checkSingleProductPrice")
             callable.setTimeout(150, TimeUnit.SECONDS)
             callable.call(data).await()
@@ -203,28 +212,24 @@ class GeminiReceiptParser @Inject constructor(
 
     suspend fun searchProducts(query: String, merchant: String, brand: String?): List<ProductSearchResult> {
         return try {
-            val includeAmazon = preferenceManager?.searchIncludeAmazon ?: false
             val data = hashMapOf(
                 "query" to query,
                 "merchant" to merchant,
                 "brand" to (brand ?: ""),
                 "location_code" to (preferenceManager?.userLocationCode ?: 2840),
-                "language_code" to (preferenceManager?.userLanguageCode ?: "en"),
-                "includeGoogleShopping" to (preferenceManager?.searchIncludeGoogleShopping ?: true),
-                "includeAmazon" to includeAmazon
+                "language_code" to (preferenceManager?.userLanguageCode ?: "en")
             )
-            // Amazon (when the user has opted in via the Settings disclaimer) can take
-            // up to ~60s on the server since DataForSEO's Amazon Live lookup is a genuine
-            // live crawl, not a bug -- the default callable timeout is too tight for that,
-            // so extend it to match the Cloud Function's own 90s timeoutSeconds when Amazon
-            // is in play. Leave the default alone for the fast, Google-only path.
+            // A blank merchant means a wishlist search, which always searches
+            // Amazon alongside Google Shopping (there's no purchase merchant
+            // to anchor to, so it looks broadly); a non-blank merchant means
+            // a receipt re-match, which searches Amazon whenever that's the
+            // purchase merchant (server-side decision, since we don't want to
+            // duplicate its merchant-matching logic here). Either way we can't
+            // know client-side whether Amazon's slower Live lookup will run,
+            // so always match the Cloud Function's own 150s timeoutSeconds
+            // rather than guess -- it costs nothing to allow more time.
             val callable = functions.getHttpsCallable("searchProductsWithDataForSeo")
-            if (includeAmazon) {
-                // Match the Cloud Function's own 150s timeoutSeconds (120s
-                // Amazon budget + headroom) so the client doesn't give up
-                // before the server would.
-                callable.setTimeout(150, TimeUnit.SECONDS)
-            }
+            callable.setTimeout(150, TimeUnit.SECONDS)
             val result = callable.call(data).await()
             val resultMap = result.data as? Map<*, *>
             val responseText = resultMap?.get("text") as? String ?: throw Exception("Empty response")

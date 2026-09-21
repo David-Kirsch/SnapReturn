@@ -59,8 +59,6 @@ class PreferenceManager @Inject constructor(
         const val KEY_TEMP_PRICE_TRACKING_ITEM_ID = "temp_price_tracking_item_id"
         const val KEY_TEMP_PRICE_TRACKING_ITEM_NAME = "temp_price_tracking_item_name"
         const val KEY_TEMP_PRICE_TRACKING_RECEIPT_ID = "temp_price_tracking_receipt_id"
-        const val KEY_SEARCH_INCLUDE_GOOGLE_SHOPPING = "search_include_google_shopping"
-        const val KEY_SEARCH_INCLUDE_AMAZON = "search_include_amazon"
     }
 
     val profilePhotoUriFlow: Flow<String?> = callbackFlow {
@@ -382,40 +380,4 @@ class PreferenceManager @Inject constructor(
         registerPreferenceListener(listener)
         awaitClose { unregisterPreferenceListener(listener) }
     }.onStart { emit(isTemporaryPriceTrackingActive()) }
-
-    // --- Product Search Sources ---
-    // Which marketplaces searchProducts/searchProductsWithDataForSeo should
-    // query. Google Shopping defaults on (fast, existing behavior). Amazon
-    // defaults OFF: DataForSEO's Amazon Live lookup routinely takes 25-40+
-    // seconds (a real floor on this account, not a bug -- confirmed via
-    // direct Postman testing), so it's opt-in and gated behind a disclaimer
-    // shown in Settings before the user turns it on.
-
-    var searchIncludeGoogleShopping: Boolean
-        get() = sharedPreferences.getBoolean(KEY_SEARCH_INCLUDE_GOOGLE_SHOPPING, true)
-        set(value) = sharedPreferences.edit().putBoolean(KEY_SEARCH_INCLUDE_GOOGLE_SHOPPING, value).apply()
-
-    var searchIncludeAmazon: Boolean
-        get() = sharedPreferences.getBoolean(KEY_SEARCH_INCLUDE_AMAZON, false)
-        set(value) = sharedPreferences.edit().putBoolean(KEY_SEARCH_INCLUDE_AMAZON, value).apply()
-
-    val searchIncludeGoogleShoppingFlow: Flow<Boolean> = callbackFlow {
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
-            if (key == KEY_SEARCH_INCLUDE_GOOGLE_SHOPPING) {
-                trySend(prefs.getBoolean(KEY_SEARCH_INCLUDE_GOOGLE_SHOPPING, true))
-            }
-        }
-        registerPreferenceListener(listener)
-        awaitClose { unregisterPreferenceListener(listener) }
-    }.onStart { emit(searchIncludeGoogleShopping) }
-
-    val searchIncludeAmazonFlow: Flow<Boolean> = callbackFlow {
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
-            if (key == KEY_SEARCH_INCLUDE_AMAZON) {
-                trySend(prefs.getBoolean(KEY_SEARCH_INCLUDE_AMAZON, false))
-            }
-        }
-        registerPreferenceListener(listener)
-        awaitClose { unregisterPreferenceListener(listener) }
-    }.onStart { emit(searchIncludeAmazon) }
 }

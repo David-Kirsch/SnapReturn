@@ -67,15 +67,17 @@ class WishlistRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun addWishlistItemWithProduct(name: String, brand: String, productId: String, imageUrl: String) {
+    override suspend fun addWishlistItemWithProduct(name: String, brand: String, productId: String, source: String, imageUrl: String) {
         val collection = getWishlistCollection()
             ?: throw IllegalStateException("User not authenticated")
 
+        val isAmazon = source.equals("amazon", ignoreCase = true)
         val item = WishlistItem(
             itemName = name,
             brand = brand,
             imageUrl = imageUrl,
-            productId = productId,
+            googleProductId = if (isAmazon) null else productId,
+            amazonAsin = if (isAmazon) productId else null,
             createdAt = System.currentTimeMillis()
         )
 
@@ -103,17 +105,22 @@ class WishlistRepositoryImpl @Inject constructor(
         collection.document(itemId).delete().await()
     }
 
-    override suspend fun resetWishlistItemMatch(itemId: String, currentProductId: String?) {
+    override suspend fun resetWishlistItemMatch(itemId: String, currentGoogleProductId: String?, currentAmazonAsin: String?) {
         val collection = getWishlistCollection()
             ?: throw IllegalStateException("User not authenticated")
 
         val docRef = collection.document(itemId)
         val updates = mutableMapOf<String, Any?>(
-            "productId" to null,
+            "googleProductId" to null,
+            "amazonAsin" to null,
             "topPrices" to emptyList<com.davidkirsch.snapreturn.domain.model.WishlistPriceListing>()
         )
-        if (!currentProductId.isNullOrBlank()) {
-            updates["blacklistedProductIds"] = FieldValue.arrayUnion(currentProductId)
+        val idsToBlacklist = listOfNotNull(
+            currentGoogleProductId?.takeIf { it.isNotBlank() },
+            currentAmazonAsin?.takeIf { it.isNotBlank() }
+        )
+        if (idsToBlacklist.isNotEmpty()) {
+            updates["blacklistedProductIds"] = FieldValue.arrayUnion(*idsToBlacklist.toTypedArray())
         }
         docRef.update(updates).await()
     }

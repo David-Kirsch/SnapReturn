@@ -20,7 +20,14 @@ data class WishlistItem(
     val brand: String = "",
     val imageUrl: String = "",
     val topPrices: List<WishlistPriceListing> = emptyList(),
-    val productId: String? = null,
+    // Wishlist items search both Google Shopping and Amazon (there's no
+    // purchase merchant to anchor a single-source search to, unlike a
+    // receipt item -- see ReceiptItem's own productId field), so either
+    // or both of these may resolve independently. Kept as two fields
+    // rather than one shared productId so a Google product_id and an
+    // Amazon ASIN can never be confused for each other server-side.
+    val googleProductId: String? = null,
+    val amazonAsin: String? = null,
     val blacklistedProductIds: List<String> = emptyList(),
     val createdAt: Long = System.currentTimeMillis()
 )

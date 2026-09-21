@@ -92,17 +92,6 @@ interface FirestoreRepository {
     )
 
     /**
-     * Syncs the user's product-search source preferences (Google Shopping / Amazon) to their
-     * root document, so server-side background jobs (processUserPrices, processUserWishlistPrices)
-     * that have no live client session to ask can still respect the same opt-in choice.
-     * Path: users/{userId}
-     */
-    suspend fun updateUserSearchSourcePreferences(
-        includeGoogleShopping: Boolean,
-        includeAmazon: Boolean
-    )
-
-    /**
      * Updates the user's temporary price tracking expiration timestamp in their root document.
      * Path: users/{userId}
      */

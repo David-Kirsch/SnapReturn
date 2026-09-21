@@ -331,6 +331,7 @@ fun WishlistScreen(
                     name = pendingItemName.ifBlank { selectedProduct.title },
                     brand = pendingItemBrand,
                     productId = selectedProduct.productId,
+                    source = selectedProduct.source,
                     imageUrl = selectedProduct.imageUrl
                 )
                 selectedProductForDetail = null
@@ -783,7 +784,7 @@ fun WishlistDetailSheet(
                     }
                 }
 
-//                if (item.topPrices.isNotEmpty() || !item.productId.isNullOrBlank()) {
+//                if (item.topPrices.isNotEmpty() || !item.googleProductId.isNullOrBlank() || !item.amazonAsin.isNullOrBlank()) {
 //                    Spacer(modifier = Modifier.height(16.dp))
 //                    TextButton(
 //                        onClick = onResetMatch,

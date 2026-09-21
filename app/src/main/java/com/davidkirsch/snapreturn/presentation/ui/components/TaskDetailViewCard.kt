@@ -1028,39 +1028,63 @@ fun TaskDetailViewCard(
             }
         }
 
-        val activePriceDrop = if (isPriceTrackingActive) {
-            priceDropInfo ?: if (task.lastAlertedPrice != null && task.lastAlertedPrice < task.unitPrice) {
-                PriceDropInfo(
-                    receiptId = task.receiptId,
-                    itemId = task.id,
-                    cheaperPrice = task.lastAlertedPrice,
-                    merchantName = task.lastAlertedMerchant ?: "Another Retailer",
-                    shoppingUrl = task.lastAlertedUrl ?: "",
-                    listingsJson = task.lastAlertedListingsJson
-                )
-            } else null
-        } else null
+        // Prefer the item's own marketListings -- kept in sync with the
+        // current price at the tracked retailer on every automatic check,
+        // drop or not (see checkSingleProductPrice/processUserPrices) --
+        // over the transient priceDropInfo prop (only set right after a
+        // price-drop push notification tap) or the legacy lastAlertedPrice
+        // fallback (only ever set when a drop was seen, so it can go stale
+        // once the price recovers). null here means no check has resolved
+        // a listing yet, which the banner renders as "still monitoring".
+        val currentListing = task.marketListings.firstOrNull { it.price > 0 }
+        val derivedPriceDrop = if (!isPriceTrackingActive) {
+            null
+        } else {
+            priceDropInfo
+                ?: currentListing?.let {
+                    PriceDropInfo(
+                        receiptId = task.receiptId,
+                        itemId = task.id,
+                        cheaperPrice = it.price,
+                        merchantName = it.seller,
+                        shoppingUrl = it.shopping_url,
+                        listingsJson = null
+                    )
+                }
+                ?: if (task.lastAlertedPrice != null && task.lastAlertedPrice < task.unitPrice) {
+                    PriceDropInfo(
+                        receiptId = task.receiptId,
+                        itemId = task.id,
+                        cheaperPrice = task.lastAlertedPrice,
+                        merchantName = task.lastAlertedMerchant ?: "Another Retailer",
+                        shoppingUrl = task.lastAlertedUrl ?: "",
+                        listingsJson = task.lastAlertedListingsJson
+                    )
+                } else null
+        }
 
-        if (isReturnWindowActive) {
-            if (activePriceDrop != null) {
-                PriceDropBanner(
-                    priceDropInfo = activePriceDrop,
-                    currency = task.currency,
-                    marketListings = task.marketListings,
-                    itemMerchantName = task.merchantName,
-                    unitPrice = task.unitPrice,
-                    onViewDeal = { url ->
-                        if (url.isNotEmpty()) {
-                            try {
-                                val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
-                                context.startActivity(intent)
-                            } catch (e: Exception) {
-                                android.util.Log.e("TaskDetailView", "Failed to open deal URL", e)
-                            }
+        // Always show the radar while tracking is active and the return
+        // window is open, even with no drop yet, so the user always knows
+        // monitoring is happening -- not just when there's a deal to show.
+        if (isReturnWindowActive && isPriceTrackingActive) {
+            PriceDropBanner(
+                priceDropInfo = derivedPriceDrop,
+                monitoringMerchantName = task.merchantName,
+                currency = task.currency,
+                marketListings = task.marketListings,
+                itemMerchantName = task.merchantName,
+                unitPrice = task.unitPrice,
+                onViewDeal = { url ->
+                    if (url.isNotEmpty()) {
+                        try {
+                            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                            context.startActivity(intent)
+                        } catch (e: Exception) {
+                            android.util.Log.e("TaskDetailView", "Failed to open deal URL", e)
                         }
                     }
-                )
-            }
+                }
+            )
         }
 
         if (showDetailRewardedAdDialog) {
@@ -1652,7 +1676,8 @@ private fun isMerchantMatch(seller: String?, merchantName: String?): Boolean {
 
 @Composable
 fun PriceDropBanner(
-    priceDropInfo: PriceDropInfo,
+    priceDropInfo: PriceDropInfo?,
+    monitoringMerchantName: String = "",
     currency: String = "USD",
     marketListings: List<PriceDropListing> = emptyList(),
     itemMerchantName: String? = null,
@@ -1660,6 +1685,56 @@ fun PriceDropBanner(
     onViewDeal: (String) -> Unit,
     onResetMatch: (() -> Unit)? = null
 ) {
+    if (priceDropInfo == null) {
+        // Tracking is active but no price check has resolved a listing yet
+        // (e.g. tracking was just enabled) -- reassure the user monitoring
+        // is happening rather than showing nothing until the first result.
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, Color(0xFF0D9488).copy(alpha = 0.3f)),
+            shadowElevation = 2.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = Color(0xFF0D9488).copy(alpha = 0.15f),
+                    modifier = Modifier.size(32.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text("📡", fontSize = 15.sp)
+                    }
+                }
+                Column {
+                    Text(
+                        text = "PRICE PROTECTION RADAR",
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color(0xFF0D9488),
+                        fontSize = 11.sp,
+                        letterSpacing = 0.8.sp
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = if (monitoringMerchantName.isNotBlank()) {
+                            "We're actively monitoring this item for price changes at $monitoringMerchantName."
+                        } else {
+                            "We're actively monitoring this item for price changes."
+                        },
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        lineHeight = 16.sp
+                    )
+                }
+            }
+        }
+        return
+    }
+
     val context = LocalContext.current
     val listings = remember(priceDropInfo.listingsJson, marketListings) {
         val parsedFromInfo = PriceDropListing.parseListingsJson(priceDropInfo.listingsJson)
@@ -1673,12 +1748,17 @@ fun PriceDropBanner(
     }.take(3)
 
     val firstListingMatchesMerchant = listings.firstOrNull()?.let { isMerchantMatch(it.seller, itemMerchantName) } == true
+    // Single-retailer tracking (see fetchBestMarketPrice server-side) means
+    // listings.first() is the current price at the tracked retailer -- this
+    // is what decides whether this render is a genuine drop or a "still
+    // watching, no change yet" state.
+    val hasPriceDrop = listings.firstOrNull()?.let { it.price > 0 && (unitPrice <= 0.0 || it.price < unitPrice) } ?: false
     var isOtherDealsExpanded by remember { mutableStateOf(false) }
 
     Surface(
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, Color(0xFFFFC107).copy(alpha = 0.55f)),
+        border = BorderStroke(1.dp, (if (hasPriceDrop) Color(0xFFFFC107) else Color(0xFF0D9488)).copy(alpha = if (hasPriceDrop) 0.55f else 0.3f)),
         shadowElevation = 2.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -1715,11 +1795,11 @@ fun PriceDropBanner(
 
                 Surface(
                     shape = RoundedCornerShape(6.dp),
-                    color = Color(0xFFFFC107).copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, Color(0xFFFFC107).copy(alpha = 0.25f))
+                    color = (if (hasPriceDrop) Color(0xFFFFC107) else Color(0xFF0D9488)).copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, (if (hasPriceDrop) Color(0xFFFFC107) else Color(0xFF0D9488)).copy(alpha = 0.25f))
                 ) {
                     Text(
-                        text = if (listings.size > 1) "DEALS FOUND" else "PRICE DROP",
+                        text = if (!hasPriceDrop) "MONITORING" else if (listings.size > 1) "DEALS FOUND" else "PRICE DROP",
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                         fontSize = 9.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -1827,25 +1907,48 @@ fun PriceDropBanner(
                                 }
                             }
 
-                            if (isFirstItemMerchantMatch && (unitPrice <= 0.0 || firstListing.price < unitPrice)) {
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = Color(0xFF7C3AED).copy(alpha = 0.12f),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            if (isFirstItemMerchantMatch) {
+                                if (hasPriceDrop) {
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = Color(0xFF7C3AED).copy(alpha = 0.12f),
+                                        modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        Text("🎉", fontSize = 14.sp)
-                                        Text(
-                                            text = "The store where you bought this (${firstListing.seller}) is selling it for cheaper!",
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = Color(0xFF6D28D9),
-                                            lineHeight = 16.sp
-                                        )
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text("🎉", fontSize = 14.sp)
+                                            Text(
+                                                text = "The store where you bought this (${firstListing.seller}) is selling it for cheaper!",
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = Color(0xFF6D28D9),
+                                                lineHeight = 16.sp
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = Color(0xFF0D9488).copy(alpha = 0.10f),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text("📡", fontSize = 14.sp)
+                                            Text(
+                                                text = "We're actively monitoring this item for price changes at ${firstListing.seller}.",
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = Color(0xFF0D9488),
+                                                lineHeight = 16.sp
+                                            )
+                                        }
                                     }
                                 }
                             }
