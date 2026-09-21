@@ -199,6 +199,13 @@ class ReceiptRepositoryImpl @Inject constructor(
                 isCorrected = true
             )
             updateReceiptItem(updatedItem)
+
+            // Sync to Firestore synchronously (rather than relying on the non-blocking
+            // sync inside updateReceiptItem) so that a follow-up price check - which reads
+            // productId directly from Firestore - is guaranteed to see the NEW product id.
+            val receiptIdLong = updatedItem.receiptId.toLongOrNull() ?: 0L
+            syncReceiptToCloud(receiptIdLong)
+
             Result.success(updatedItem)
         } catch (e: Exception) {
             Result.failure(e)

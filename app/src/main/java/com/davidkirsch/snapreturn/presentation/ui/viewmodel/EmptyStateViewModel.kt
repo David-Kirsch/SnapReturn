@@ -331,6 +331,20 @@ class EmptyStateViewModel @Inject constructor(
                 // Force warranty lookup and refresh for the newly selected product
                 refreshItemWarranty(updated)
                 selectTaskForView(updated)
+
+                // Trigger an instant price check for the newly matched product if user is PRO
+                // or the item has temporary price tracking enabled (same gating as saveTaskEdits).
+                val isProUser = subscriptionTier.value == com.davidkirsch.snapreturn.domain.model.SubscriptionTier.PRO
+                val hasTempTracking = updated.priceTrackingActive && updated.priceTrackingUntil != null && updated.priceTrackingUntil > System.currentTimeMillis()
+                if (isProUser || hasTempTracking) {
+                    viewModelScope.launch {
+                        try {
+                            receiptParser.checkSingleProductPrice(updated.receiptId, updated.id)
+                        } catch (e: Exception) {
+                            android.util.Log.e("EmptyStateViewModel", "Failed to check single product price after re-match", e)
+                        }
+                    }
+                }
             }
         }
         return result
