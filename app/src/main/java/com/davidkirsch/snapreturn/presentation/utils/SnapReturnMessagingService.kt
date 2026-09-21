@@ -51,6 +51,32 @@ class SnapReturnMessagingService : FirebaseMessagingService() {
                     customIntent = intent,
                     channelId = NotificationHelper.CHANNEL_ID_PRICE_ALERTS
                 )
+            } else if (action == "price_drop") {
+                // Single-item drop (e.g. from checkSingleProductPrice after a
+                // re-match or instant PRO check). Deep-links straight to the
+                // item via MainActivity's existing "price_drop" handler ->
+                // homeViewModel.handlePriceDropNotification(...).
+                val title = data["title"] ?: "Price Drop Alert! 📉"
+                val body = data["body"] ?: "One of your tracked items dropped in price!"
+
+                val intent = Intent(this, MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    putExtra("action", "price_drop")
+                    putExtra("receiptId", data["receiptId"])
+                    putExtra("itemId", data["itemId"])
+                    putExtra("cheaperPrice", data["cheaperPrice"])
+                    putExtra("merchantName", data["merchantName"])
+                    putExtra("shoppingUrl", data["shoppingUrl"])
+                    putExtra("listingsJson", data["listingsJson"])
+                }
+
+                notificationHelper.showDeadlineReminderWithMessage(
+                    message = body,
+                    title = title,
+                    notificationId = 300002, // Unique ID for single-item price drops
+                    customIntent = intent,
+                    channelId = NotificationHelper.CHANNEL_ID_PRICE_ALERTS
+                )
             }
         }
     }
