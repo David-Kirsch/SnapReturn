@@ -307,6 +307,21 @@ class EmptyStateViewModel @Inject constructor(
         refreshTrigger.tryEmit(Unit)
     }
 
+    /**
+     * Re-queries Google Play Billing for the current purchase state. Play only pushes live
+     * updates for purchases completed in this process's active billing flow -- it does NOT
+     * notify the app of changes that happen elsewhere (a cancellation or plan change made in
+     * the Play Store app, a subscription lapsing, a refund). Without re-querying, the app's
+     * cached tier can go stale for as long as the process stays alive in the background.
+     * Call this whenever the app returns to the foreground so subscription-gated UI reflects
+     * reality without the user having to visit Settings (which already does a fuller
+     * billingRepository.refreshSubscription() including a Firestore reconciliation) or force-
+     * quitting and relaunching.
+     */
+    fun refreshSubscriptionStatus() {
+        billingRepository.startConnection()
+    }
+
     fun addSessionCategory(category: String) {
         _sessionCategories.value = _sessionCategories.value + category.trim()
     }
