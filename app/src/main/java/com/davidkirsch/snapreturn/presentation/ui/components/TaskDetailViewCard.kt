@@ -905,7 +905,13 @@ fun TaskDetailViewCard(
 
         var showDetailRewardedAdDialog by remember { mutableStateOf(false) }
 
-        if (!isProTier) {
+        // Price-drop tracking (the free/premium ad CTA, and the "tracking active"
+        // banner for anyone who already watched one) only makes sense while the
+        // item can still be returned -- once it's past the return window (e.g. now
+        // only in a warranty state), there's no return decision left for a price
+        // drop to inform, so don't show either state. Matches the gate already used
+        // below for the PriceDropBanner, and TaskList.kt's compact showDeal flag.
+        if (!isProTier && isReturnWindowActive) {
             if (isTempTrackingActive) {
                 val remainingMs = (task.priceTrackingUntil ?: 0L) - System.currentTimeMillis()
                 val remainingHours = ((remainingMs + (1000 * 60 * 60 - 1)) / (1000 * 60 * 60)).coerceAtLeast(0)
