@@ -419,8 +419,8 @@ fun SettingsScreen(
             }
         }
 
-        // 4. Shopping Region & Language Settings
-        SettingsCard(title = "Shopping Region & Language") {
+        // 4. Shopping Region & Currency Settings
+        SettingsCard(title = "Shopping Region & Currency") {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1132,42 +1132,57 @@ fun SettingsHeaderBanner(
 
                     Spacer(modifier = Modifier.width(12.dp))
 
-                    Surface(
-                        color = Color.White.copy(alpha = 0.15f),
-                        shape = CircleShape,
-                        border = BorderStroke(1.dp, MintAccent.copy(alpha = 0.4f)),
-                        modifier = Modifier
-                            .size(100.dp)
-                            .clickable { onPhotoClick() }
+                    Box(
+                        modifier = Modifier.size(100.dp)
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
+                        Surface(
+                            color = Color.White.copy(alpha = 0.15f),
+                            shape = CircleShape,
+                            border = BorderStroke(1.dp, MintAccent.copy(alpha = 0.4f)),
+                            modifier = Modifier
+                                .matchParentSize()
+                                .clickable { onPhotoClick() }
+                        ) {
                             if (!profilePhotoUri.isNullOrEmpty()) {
                                 AsyncImage(
                                     model = profilePhotoUri,
-                                    contentDescription = "Profile Photo",
+                                    contentDescription = "Profile photo",
                                     modifier = Modifier.fillMaxSize(),
                                     contentScale = ContentScale.Crop
                                 )
                             } else {
-                                Text(
-                                    text = if (isSubscribed) "👑" else if (isSignedIn) "👤" else "🪪",
-                                    fontSize = 32.sp
-                                )
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.AccountCircle,
+                                        contentDescription = "Default profile avatar",
+                                        tint = Color.White.copy(alpha = 0.85f),
+                                        modifier = Modifier.size(72.dp)
+                                    )
+                                }
                             }
+                        }
 
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .fillMaxHeight(0.25f)
-                                    .align(Alignment.BottomCenter)
-                                    .background(Color.White.copy(alpha = 0.20f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "Edit",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
+                        // Small camera badge overlapping the avatar's bottom-right
+                        // edge, signaling the avatar itself is tappable to change
+                        // the photo -- replaces the old bottom "Edit" strip.
+                        Surface(
+                            color = MintAccent,
+                            shape = CircleShape,
+                            border = BorderStroke(2.dp, DarkTeal),
+                            modifier = Modifier
+                                .size(32.dp)
+                                .align(Alignment.BottomEnd)
+                                .clickable { onPhotoClick() }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.PhotoCamera,
+                                    contentDescription = "Change profile photo",
+                                    tint = DarkTeal,
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }

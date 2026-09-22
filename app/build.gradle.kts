@@ -147,6 +147,8 @@ dependencies {
 
     // Coil - Image Loading
     implementation(libs.coil.compose)
+    implementation(libs.haze)
+    implementation(libs.haze.materials)
 
     // Browser - Custom Tabs
     implementation("androidx.browser:browser:1.8.0")

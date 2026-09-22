@@ -30,6 +30,9 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material3.*
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -252,6 +255,11 @@ fun HomeScreen(
         }
     }
 
+    // Shared between the scrollable content below (the haze "source") and
+    // BottomNavigationBar (which reads it to blur that content as it shows
+    // through the translucent cradle bar) -- see BottomNavigationBar.kt.
+    val hazeState = rememberHazeState()
+
     BackHandler(enabled = isNotOnHome || hasOverlayActive) {
         when {
             selectedTaskForWarranty != null -> viewModel.selectTaskForWarranty(null)
@@ -314,6 +322,7 @@ fun HomeScreen(
         },
         bottomBar = {
             BottomNavigationBar(
+                hazeState = hazeState,
                 selectedItem = selectedNavItem,
                 onNavigationItemClick = { item ->
                     if (currentTab == "scan" && scanState is com.davidkirsch.snapreturn.presentation.ui.viewmodel.ScanState.SelectItems) {
@@ -365,6 +374,7 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(top = innerPadding.calculateTopPadding())
+                .hazeSource(state = hazeState)
         ) {
             AnimatedContent(
                 targetState = StateContainer(selectedTaskForEdit, selectedTaskForView, selectedTaskForWarranty, currentTab),

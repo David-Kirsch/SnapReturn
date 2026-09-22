@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
@@ -35,6 +36,10 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.davidkirsch.snapreturn.presentation.ui.screens.NavigationItem
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
+import dev.chrisbanes.haze.materials.HazeMaterials
 
 class HalfMoonCradleShape(
     private val fabRadiusDp: Dp = 35.dp,
@@ -92,8 +97,10 @@ class HalfMoonCradleShape(
     }
 }
 
+@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun BottomNavigationBar(
+    hazeState: HazeState,
     selectedItem: NavigationItem? = null,
     onNavigationItemClick: (NavigationItem) -> Unit = {}
 ) {
@@ -138,7 +145,11 @@ fun BottomNavigationBar(
                         canvas.nativeCanvas.restore()
                     }
                 }
-                .background(MaterialTheme.colorScheme.surface, shape = cradleShape)
+                .clip(cradleShape)
+                .hazeEffect(
+                    state = hazeState,
+                    style = HazeMaterials.ultraThin(containerColor = MaterialTheme.colorScheme.surface)
+                )
                 .border(
                     width = 0.75.dp,
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f),
