@@ -782,10 +782,14 @@ class EmptyStateViewModel @Inject constructor(
                     try {
                         var enhancedTask = task
                         
-                        // Fetch detailed warranty lookup for the new name
+                        // Fetch detailed warranty lookup for the new name. Prefer the
+                        // item's own brand over the purchase merchant, same as
+                        // refreshItemWarranty/correctAndEnrichItem above -- otherwise a
+                        // rename alone flips the lookup (and its cache key) from being
+                        // anchored to the manufacturer to being anchored to the retailer.
                         val warranty = receiptParser.findDetailedWarrantyInfo(
                             task.itemName,
-                            task.merchantName,
+                            task.brand ?: task.merchantName,
                             task.category
                         )
                         

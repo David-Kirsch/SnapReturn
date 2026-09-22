@@ -158,7 +158,7 @@ class ScanViewModel @Inject constructor(
                     "https://www.google.com/s2/favicons?domain=$domain&sz=128"
                 }
 
-                _scanState.value = ScanState.SavingItems("Fetching return policies...")
+                _scanState.value = ScanState.SavingItems("Fetching return policies & warranty info...")
 
                 // Return-policy lookups are cached server-side per (merchant, category)
                 // -- item name doesn't affect that cache key. When a receipt has multiple
@@ -177,12 +177,133 @@ class ScanViewModel @Inject constructor(
                         }
                     }
 
+                // Manufacturer warranty lookups -- moved here from ScanReceiptUseCase so
+                // they only fire for items the user actually selected, mirroring the
+                // return-policy lookups above (which already worked this way). Previously
+                // this ran for every parsed item immediately after scanning, before the
+                // user had even seen the item-selection screen -- wasting a live
+                // Gemini/DataForSEO call (and adding latency to the "processing" spinner)
+                // for anything they didn't end up keeping.
+                val durableCategories = listOf("Electronics", "Home", "Jewelry", "Accessories")
+
+                data class WarrantyLookupKey(
+                    val brandOrMerchant: String,
+                    val category: String,
+                    val itemName: String
+                )
+
+                // A manufacturer's warranty essentially never varies by color or size,
+                // so two variants of the same product (e.g. "Breliio Storm - Steel Gray"
+                // and "Breliio Storm - Eclipse Black") should share one lookup rather
+                // than each firing (and paying for) its own live call. Mirrors the
+                // backend's stripVariantSuffix (see index.js) -- handles both a trailing
+                // parenthetical ("Product (Eclipse Black)") and a trailing " - Qualifier"
+                // / " \u2013 Qualifier" / " \u2014 Qualifier" (real item names use the
+                // dash format). A qualifier naming the item's condition (refurbished,
+                // open box, ...) is left alone rather than collapsed, since that changes
+                // what warranty applies, not just the color/size.
+                val conditionQualifiers = listOf(
+                    "refurbished", "open box", "open-box", "renewed",
+                    "certified refurbished", "used", "pre-owned"
+                )
+                fun baseItemName(name: String): String {
+                    val trimmed = name.replace(Regex("[\\s.,]+$"), "").trim()
+                    val match = Regex("^(.+?)\\s*\\([^)]*\\)$").find(trimmed)
+                        ?: Regex("^(.+?)\\s+[-\\u2013\\u2014]\\s+([^-\\u2013\\u2014()]{1,40})$").find(trimmed)
+                        ?: return trimmed.ifBlank { name }
+                    val base = match.groupValues[1].trim()
+                    val qualifier = trimmed.substring(base.length).lowercase()
+                    if (base.isBlank() || conditionQualifiers.any { qualifier.contains(it) }) {
+                        return trimmed.ifBlank { name }
+                    }
+                    return base.ifBlank { name }
+                }
+
+                // Prefer the item's own brand over the (possibly just-edited) purchase
+                // merchant, same as the receipt-item rename/re-match warranty lookups do.
+                val warrantyDeferredByKey = selectedItems
+                    .filter { item ->
+                        item.category in durableCategories || item.hasWarranty || item.warrantyType != null
+                    }
+                    .associate { item ->
+                        val brandOrMerchant = if (!item.brand.isNullOrBlank()) item.brand else merchantName
+                        WarrantyLookupKey(brandOrMerchant, item.category, baseItemName(item.itemName)) to item
+                    }
+                    .mapValues { (key, _) ->
+                        async {
+                            receiptParser.findDetailedWarrantyInfo(
+                                key.itemName,
+                                key.brandOrMerchant,
+                                key.category
+                            )
+                        }
+                    }
+
                 // 2. Call Google Search for each item's return policy in parallel ONLY if not already found in initial scan
                 val itemsWithSearchPolicies = selectedItems.map { item ->
                     async {
-                        val baseItemFavicon = merchantFaviconUrl ?: item.merchantFaviconUrl
+                        // Merge in the manufacturer warranty result, if one was looked up
+                        // for this item. A store protection plan (e.g. AppleCare+, set
+                        // during the initial scan from data the receipt itself printed --
+                        // see ScanReceiptUseCase) always stays the primary displayed
+                        // warranty; a manufacturer warranty is added as a secondary
+                        // coverage layer in that case rather than overriding it.
+                        val brandOrMerchant = if (!item.brand.isNullOrBlank()) item.brand else merchantName
+                        val isDurable = item.category in durableCategories || item.hasWarranty || item.warrantyType != null
+                        val warranty = if (isDurable) {
+                            warrantyDeferredByKey.getValue(
+                                WarrantyLookupKey(brandOrMerchant, item.category, baseItemName(item.itemName))
+                            ).await()
+                        } else null
+
+                        val hasStorePlan = item.warrantyType == "STORE_PLAN" && item.hasWarranty
+                        val mfrMonths = warranty?.warranty_months ?: 0
+                        val mfrLayer = if (warranty != null && mfrMonths > 0) {
+                            val mfrExpiry = purchaseDate.plusMonths(mfrMonths.toLong())
+                            com.davidkirsch.snapreturn.domain.model.CoverageLayer(
+                                type = com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED,
+                                providerName = warranty.provider_name ?: brandOrMerchant,
+                                durationMonths = mfrMonths,
+                                startDateString = purchaseDate.toString(),
+                                expiryDateString = mfrExpiry.toString(),
+                                claimPortalUrl = warranty.claim_url,
+                                supportPhone = warranty.support_phone,
+                                coversAccidental = false,
+                                requirements = warranty.requirements,
+                                claimSteps = warranty.claim_steps,
+                                coveredSummary = warranty.covered_summary,
+                                exclusionsSummary = warranty.exclusions_summary
+                            )
+                        } else null
+
+                        val itemWithWarranty = if (mfrLayer != null && !hasStorePlan) {
+                            val mfrExpiry = purchaseDate.plusMonths(mfrMonths.toLong())
+                            item.copy(
+                                hasWarranty = true,
+                                warrantyMonths = mfrMonths,
+                                warrantyType = "MANUFACTURER",
+                                warrantyProviderName = mfrLayer.providerName,
+                                claimPortalUrl = warranty?.claim_url,
+                                supportPhone = warranty?.support_phone,
+                                requiredForClaim = warranty?.requirements ?: item.requiredForClaim,
+                                claimSteps = warranty?.claim_steps ?: item.claimSteps,
+                                whatIsCovered = warranty?.covered_summary ?: item.whatIsCovered,
+                                whatIsExcluded = warranty?.exclusions_summary ?: item.whatIsExcluded,
+                                warrantyExpiryDateString = mfrExpiry.toString(),
+                                coverageLayers = item.coverageLayers + mfrLayer,
+                                notes = if (warranty?.covered_summary != null) {
+                                    if (item.notes.isNullOrBlank()) warranty.covered_summary else "${item.notes}\nWarranty: ${warranty.covered_summary}"
+                                } else item.notes
+                            )
+                        } else if (mfrLayer != null) {
+                            item.copy(coverageLayers = item.coverageLayers + mfrLayer)
+                        } else {
+                            item
+                        }
+
+                        val baseItemFavicon = merchantFaviconUrl ?: itemWithWarranty.merchantFaviconUrl
                         // Ensure all items inherit the receipt's global metadata (image, barcode, merchant favicon)
-                        val baseItem = item.copy(
+                        val baseItem = itemWithWarranty.copy(
                             merchantName = merchantName,
                             purchaseDateString = purchaseDate.toString(),
                             imageUri = cloudImageUrl,
@@ -191,18 +312,18 @@ class ScanViewModel @Inject constructor(
                             merchantFaviconUrl = baseItemFavicon
                         )
 
-                        val policyResult = if (!item.factualReturnDate) {
-                            policyDeferredByCategory.getValue(item.category).await()
+                        val policyResult = if (!itemWithWarranty.factualReturnDate) {
+                            policyDeferredByCategory.getValue(itemWithWarranty.category).await()
                         } else null
 
-                        if (item.factualReturnDate) {
+                        if (itemWithWarranty.factualReturnDate) {
                             // Return policy was already explicitly printed on the receipt and extracted
                             baseItem.copy(
                                 returnPolicySource = "receipt",
                                 returnPolicySourceUrl = null,
-                                returnDeadlineDateString = item.returnPolicyDays?.let { purchaseDate.plusDays(it.toLong()).toString() },
+                                returnDeadlineDateString = itemWithWarranty.returnPolicyDays?.let { purchaseDate.plusDays(it.toLong()).toString() },
                                 // Ensure warranty expiry is also relative to purchase date if manually adjusted duration
-                                warrantyExpiryDateString = if (item.hasWarranty) purchaseDate.plusMonths(item.warrantyMonths.toLong()).toString() else null
+                                warrantyExpiryDateString = if (baseItem.hasWarranty) purchaseDate.plusMonths(baseItem.warrantyMonths.toLong()).toString() else null
                             )
                         } else {
                             // No policy found on receipt, perform follow-up AI search
@@ -227,7 +348,7 @@ class ScanViewModel @Inject constructor(
                                 notes = policyResult?.notes ?: baseItem.notes,
                                 confidence = if (usedLocalFallback) "estimated" else policyResult?.confidence,
                                 // Ensure warranty expiry is also relative to purchase date
-                                warrantyExpiryDateString = if (item.hasWarranty) purchaseDate.plusMonths(item.warrantyMonths.toLong()).toString() else null
+                                warrantyExpiryDateString = if (baseItem.hasWarranty) purchaseDate.plusMonths(baseItem.warrantyMonths.toLong()).toString() else null
                             )
                         }
                     }

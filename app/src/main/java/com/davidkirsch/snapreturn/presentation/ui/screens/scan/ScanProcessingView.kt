@@ -23,7 +23,15 @@ fun ScanProcessingView(scanState: ScanState) {
         "Identifying merchant...",
         "Finding purchase date...",
         "Analyzing prices...",
-        "Polishing up item details..."
+        "Polishing up item details...",
+        "Scanning SKU barcodes...",
+        "Detecting store location...",
+        "Categorizing purchases...",
+        "Validating receipt structure...",
+        "Matching tax details...",
+        "Cross-referencing item names...",
+        "Organizing line items...",
+        "Clearing scan artifacts..."
     )
 
     val saveMessages = listOf(
@@ -33,7 +41,14 @@ fun ScanProcessingView(scanState: ScanState) {
         "Securing your data...",
         "Locking in return countdowns...",
         "Activating warranty passport...",
-        "Finalizing tasks..."
+        "Finalizing tasks...",
+        "Syncing with your account...",
+        "Writing to secure storage...",
+        "Setting up return reminders...",
+        "Encrypting local backups...",
+        "Verifying cloud sync...",
+        "Preparing your dashboard...",
+        "Checking expiration alerts..."
     )
 
     val messages = when (scanState) {

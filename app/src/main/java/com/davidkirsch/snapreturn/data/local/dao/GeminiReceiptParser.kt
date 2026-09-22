@@ -356,7 +356,15 @@ class GeminiReceiptParser @Inject constructor(
         brandOrMerchant: String,
         category: String
     ): DetailedWarrantyResult {
-        val nonDurable = listOf("Groceries", "Clothing", "Accessories")
+        // Keep this in sync with the durableCategories list in
+        // ScanViewModel.confirmItemSelection -- that list treats
+        // "Accessories" as warranty-eligible (small
+        // personal-carry items like watch bands, cases, and sunglasses can
+        // very much carry a manufacturer warranty), so this early-exit list
+        // must NOT also contain "Accessories", or every Accessories item
+        // gets queued for a lookup there only to be silently short-circuited
+        // to "no warranty" here without ever reaching the server/Gemini.
+        val nonDurable = listOf("Groceries", "Clothing")
         if (category in nonDurable) {
             return DetailedWarrantyResult(
                 warranty_months = 0,
