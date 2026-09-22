@@ -1385,9 +1385,9 @@ fun PriceProtectionRadarCard(
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = if (isProSubscriber) {
-                            "Monitoring " + CurrencyFormatter.format(activeValue) + " across $activeCount ${if (activeCount == 1) "item" else "items"} for price drops."
+                            if (activeCount == 0) "Add an item to start monitoring for price drops." else "Monitoring " + CurrencyFormatter.format(activeValue) + " across $activeCount ${if (activeCount == 1) "item" else "items"} for price drops."
                         } else {
-                            "Monitors " + CurrencyFormatter.format(activeValue) + " in purchases for price drops during return windows. Upgrade to Pro to activate."
+                            "Monitors " + if (CurrencyFormatter.format(activeValue) != "$0.00") "${CurrencyFormatter.format(activeValue)} in purchases for price drops during return windows. Upgrade to Pro to activate." else "purchases for price drops during return windows. Upgrade to Pro to activate."
                         },
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
