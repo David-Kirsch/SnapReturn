@@ -9,6 +9,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -656,6 +658,11 @@ fun WishlistDetailSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                // ModalBottomSheet caps its content to roughly the visible screen
+                // height but doesn't make it scrollable on its own -- with up to 10
+                // listing rows now (see topPrices), content can overflow that cap and
+                // get clipped at the bottom instead of just being reachable by scroll.
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 48.dp)
         ) {

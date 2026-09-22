@@ -138,6 +138,10 @@ fun HomeScreen(
             if (event == Lifecycle.Event.ON_RESUME) {
                 currentDate = LocalDate.now()
                 viewModel.refreshData()
+                // Play Billing doesn't push updates for changes made outside this process
+                // (cancel/downgrade in the Play Store app, natural expiration) -- re-query on
+                // every resume so tier-gated UI doesn't go stale until Settings or a relaunch.
+                viewModel.refreshSubscriptionStatus()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)

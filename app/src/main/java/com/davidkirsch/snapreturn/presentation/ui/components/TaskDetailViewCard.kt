@@ -19,8 +19,11 @@ import androidx.compose.ui.Modifier
 
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.browser.customtabs.CustomTabColorSchemeParams
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -905,7 +908,13 @@ fun TaskDetailViewCard(
 
         var showDetailRewardedAdDialog by remember { mutableStateOf(false) }
 
-        if (!isProTier) {
+        // Price-drop tracking (the free/premium ad CTA, and the "tracking active"
+        // banner for anyone who already watched one) only makes sense while the
+        // item can still be returned -- once it's past the return window (e.g. now
+        // only in a warranty state), there's no return decision left for a price
+        // drop to inform, so don't show either state. Matches the gate already used
+        // below for the PriceDropBanner, and TaskList.kt's compact showDeal flag.
+        if (!isProTier && isReturnWindowActive) {
             if (isTempTrackingActive) {
                 val remainingMs = (task.priceTrackingUntil ?: 0L) - System.currentTimeMillis()
                 val remainingHours = ((remainingMs + (1000 * 60 * 60 - 1)) / (1000 * 60 * 60)).coerceAtLeast(0)
@@ -1067,6 +1076,10 @@ fun TaskDetailViewCard(
         // window is open, even with no drop yet, so the user always knows
         // monitoring is happening -- not just when there's a deal to show.
         if (isReturnWindowActive && isPriceTrackingActive) {
+            // Chrome Custom Tabs -- same in-app feel as the wishlist ListingRow's
+            // "View Deal" button, instead of a plain ACTION_VIEW intent that hands
+            // the user off to their default browser app entirely.
+            val priceDropPrimaryColor = MaterialTheme.colorScheme.primary.toArgb()
             PriceDropBanner(
                 priceDropInfo = derivedPriceDrop,
                 monitoringMerchantName = task.merchantName,
@@ -1077,8 +1090,15 @@ fun TaskDetailViewCard(
                 onViewDeal = { url ->
                     if (url.isNotEmpty()) {
                         try {
-                            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
-                            context.startActivity(intent)
+                            val customTabsIntent = CustomTabsIntent.Builder()
+                                .setDefaultColorSchemeParams(
+                                    CustomTabColorSchemeParams.Builder()
+                                        .setToolbarColor(priceDropPrimaryColor)
+                                        .build()
+                                )
+                                .setShowTitle(true)
+                                .build()
+                            customTabsIntent.launchUrl(context, android.net.Uri.parse(url))
                         } catch (e: Exception) {
                             android.util.Log.e("TaskDetailView", "Failed to open deal URL", e)
                         }
