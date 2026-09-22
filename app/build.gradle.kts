@@ -22,8 +22,8 @@ android {
         applicationId = "com.davidkirsch.snapreturn"
         minSdk = 26
         targetSdk = 36
-        versionCode = 50
-        versionName = "1.0.50"
+        versionCode = 51
+        versionName = "1.0.51"
 
         testInstrumentationRunner = "com.davidkirsch.snapreturn.HiltTestRunner"
         vectorDrawables {
