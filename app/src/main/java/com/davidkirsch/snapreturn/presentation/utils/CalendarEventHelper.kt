@@ -51,7 +51,7 @@ object CalendarEventHelper {
             // Detailed Event Description
             putExtra(
                 CalendarContract.Events.DESCRIPTION,
-                "Today is the final day to return ${task.itemName} ($$$formattedPrice) to $merchantName for a full refund. Check SnapReturn for the scanned receipt image."
+                "Today is the final day to return ${task.itemName} ($$$formattedPrice) to $merchantName for a refund. Check SnapReturn for the scanned receipt image."
             )
 
             putExtra(CalendarContract.Events.EVENT_LOCATION, merchantName)

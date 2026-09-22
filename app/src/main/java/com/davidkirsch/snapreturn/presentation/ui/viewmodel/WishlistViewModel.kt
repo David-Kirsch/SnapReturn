@@ -50,7 +50,7 @@ class WishlistViewModel @Inject constructor(
             initialValue = emptyList()
         )
 
-    fun searchWishlistProducts(name: String, brand: String) {
+    fun searchWishlistProducts(name: String, brand: String, source: String) {
         if (wishlist.value.size >= 6) {
             Log.w("WishlistViewModel", "Wishlist limit reached (6 items)")
             return
@@ -58,7 +58,7 @@ class WishlistViewModel @Inject constructor(
         viewModelScope.launch {
             _isAddingItem.value = true
             try {
-                val results = repository.searchProducts(name, brand.takeIf { it.isNotBlank() }).getOrDefault(emptyList())
+                val results = repository.searchProducts(name, brand.takeIf { it.isNotBlank() }, source).getOrDefault(emptyList())
                 _searchResults.value = results
             } catch (e: Exception) {
                 Log.e("WishlistViewModel", "Error searching products", e)
@@ -69,11 +69,11 @@ class WishlistViewModel @Inject constructor(
         }
     }
 
-    fun addWishlistItemWithProduct(name: String, brand: String, productId: String, imageUrl: String) {
+    fun addWishlistItemWithProduct(name: String, brand: String, productId: String, source: String, imageUrl: String) {
         viewModelScope.launch {
             _isAddingItem.value = true
             try {
-                repository.addWishlistItemWithProduct(name, brand, productId, imageUrl)
+                repository.addWishlistItemWithProduct(name, brand, productId, source, imageUrl)
                 _searchResults.value = null
             } catch (e: Exception) {
                 Log.e("WishlistViewModel", "Error adding item with product", e)
@@ -83,8 +83,8 @@ class WishlistViewModel @Inject constructor(
         }
     }
 
-    fun addItem(name: String, brand: String) {
-        searchWishlistProducts(name, brand)
+    fun addItem(name: String, brand: String, source: String) {
+        searchWishlistProducts(name, brand, source)
     }
 
     fun deleteItem(id: String) {

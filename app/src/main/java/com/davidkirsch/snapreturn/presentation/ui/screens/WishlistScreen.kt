@@ -125,10 +125,10 @@ fun WishlistScreen(
     if (showAddDialog) {
         AddItemDialog(
             onDismiss = { showAddDialog = false },
-            onConfirm = { name, brand ->
+            onConfirm = { name, brand, source ->
                 pendingItemName = name
                 pendingItemBrand = brand
-                viewModel.searchWishlistProducts(name, brand)
+                viewModel.searchWishlistProducts(name, brand, source)
                 showAddDialog = false
             }
         )
@@ -331,6 +331,7 @@ fun WishlistScreen(
                     name = pendingItemName.ifBlank { selectedProduct.title },
                     brand = pendingItemBrand,
                     productId = selectedProduct.productId,
+                    source = selectedProduct.source,
                     imageUrl = selectedProduct.imageUrl
                 )
                 selectedProductForDetail = null
@@ -920,10 +921,13 @@ fun ListingRow(
 @Composable
 fun AddItemDialog(
     onDismiss: () -> Unit,
-    onConfirm: (String, String) -> Unit
+    onConfirm: (String, String, String) -> Unit
 ) {
     var name by remember { mutableStateOf("") }
     var brand by remember { mutableStateOf("") }
+    // "google" or "amazon" -- which single retailer to search. Defaults to
+    // Google Shopping since it covers many more retailers than Amazon alone.
+    var selectedSource by remember { mutableStateOf("google") }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -1092,7 +1096,7 @@ fun AddItemDialog(
                     keyboardActions = KeyboardActions(
                         onDone = {
                             if (name.isNotBlank()) {
-                                onConfirm(name, brand)
+                                onConfirm(name, brand, selectedSource)
                             }
                         }
                     ),
@@ -1105,6 +1109,63 @@ fun AddItemDialog(
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Retailer Selector -- single choice, can't select both.
+                Text(
+                    text = "Search Retailer",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    val sources = listOf("google" to "Google Shopping", "amazon" to "Amazon")
+                    sources.forEach { (value, label) ->
+                        val isSelected = selectedSource == value
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent,
+                            border = BorderStroke(
+                                1.dp,
+                                if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { selectedSource = value }
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 10.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(
+                                    selected = isSelected,
+                                    onClick = { selectedSource = value },
+                                    modifier = Modifier.size(18.dp),
+                                    colors = RadioButtonDefaults.colors(
+                                        selectedColor = MaterialTheme.colorScheme.primary
+                                    )
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = label,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(16.dp))
 
@@ -1157,7 +1218,7 @@ fun AddItemDialog(
                     Button(
                         onClick = {
                             if (name.isNotBlank()) {
-                                onConfirm(name, brand)
+                                onConfirm(name, brand, selectedSource)
                             }
                         },
                         enabled = name.isNotBlank(),
@@ -1197,7 +1258,7 @@ fun AddItemDialogPreview() {
     MaterialTheme {
         AddItemDialog(
             onDismiss = {},
-            onConfirm = { _, _ -> }
+            onConfirm = { _, _, _ -> }
         )
     }
 }

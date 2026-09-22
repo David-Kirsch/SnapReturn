@@ -436,7 +436,7 @@ fun SettingsScreen(
             }
         }
 
-        // 5. Notification & Reminders Settings
+        // 4b. Notification & Reminders Settings
         SettingsCard(title = "Reminders & Alerts") {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(

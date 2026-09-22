@@ -232,9 +232,8 @@ fun RewardedAdDialog(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        FeatureRow("✨", "24-hour automated market price checking")
+                        FeatureRow("✨", "24-hour automated retailer price checking")
                         FeatureRow("🔔", "Instant notification if price drops lower")
-                        FeatureRow("💰", "Easily claim retailer price match refunds")
                     }
                 }
 

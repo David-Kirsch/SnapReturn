@@ -58,16 +58,16 @@ class WishlistRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun searchProducts(query: String, brand: String?): Result<List<GeminiReceiptParser.ProductSearchResult>> = withContext(Dispatchers.IO) {
+    override suspend fun searchProducts(query: String, brand: String?, source: String): Result<List<GeminiReceiptParser.ProductSearchResult>> = withContext(Dispatchers.IO) {
         try {
-            val results = geminiParser.searchProducts(query, "", brand)
+            val results = geminiParser.searchProducts(query, "", brand, source)
             Result.success(results)
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
-    override suspend fun addWishlistItemWithProduct(name: String, brand: String, productId: String, imageUrl: String) {
+    override suspend fun addWishlistItemWithProduct(name: String, brand: String, productId: String, source: String, imageUrl: String) {
         val collection = getWishlistCollection()
             ?: throw IllegalStateException("User not authenticated")
 
@@ -76,6 +76,7 @@ class WishlistRepositoryImpl @Inject constructor(
             brand = brand,
             imageUrl = imageUrl,
             productId = productId,
+            source = if (source.equals("amazon", ignoreCase = true)) "amazon" else "google",
             createdAt = System.currentTimeMillis()
         )
 

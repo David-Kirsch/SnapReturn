@@ -17,6 +17,7 @@ import java.io.ByteArrayOutputStream
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Base64
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -161,7 +162,15 @@ class GeminiReceiptParser @Inject constructor(
         val price: Double? = null,
         val merchant: String,
         val seller: String,
-        val description: String? = null
+        val description: String? = null,
+        // "google" or "amazon" -- which marketplace this result came from.
+        // Used by wishlist item selection to decide whether productId is a
+        // Google product_id or an Amazon ASIN (a receipt re-match doesn't
+        // need this: the server already restricts results to a single
+        // source based on the receipt's merchant, see
+        // searchProductsWithDataForSeo). Defaults to "google" so older
+        // cached/serialized results without this field still parse.
+        val source: String = "google"
     )
 
     private fun extractJsonArrayFromResponse(response: String): String {
@@ -183,7 +192,16 @@ class GeminiReceiptParser @Inject constructor(
                 "location_code" to (preferenceManager?.userLocationCode ?: 2840),
                 "language_code" to (preferenceManager?.userLanguageCode ?: "en")
             )
-            functions.getHttpsCallable("checkSingleProductPrice").call(data).await()
+            // This call is fire-and-forget in the background (no UI spinner
+            // waits on it), and the server decides whether this item tracks
+            // Amazon or Google Shopping based on the receipt's merchant --
+            // so the client can't know in advance which (possibly slower,
+            // Amazon Live) path will run. Match the server's 150s
+            // timeoutSeconds unconditionally rather than guess; it costs
+            // nothing to allow more time on a background call.
+            val callable = functions.getHttpsCallable("checkSingleProductPrice")
+            callable.setTimeout(150, TimeUnit.SECONDS)
+            callable.call(data).await()
             Log.i("GeminiReceiptParser", "checkSingleProductPrice executed for receipt $receiptId item $itemId")
             true
         } catch (e: Exception) {
@@ -192,16 +210,30 @@ class GeminiReceiptParser @Inject constructor(
         }
     }
 
-    suspend fun searchProducts(query: String, merchant: String, brand: String?): List<ProductSearchResult> {
+    suspend fun searchProducts(query: String, merchant: String, brand: String?, source: String? = null): List<ProductSearchResult> {
         return try {
             val data = hashMapOf(
                 "query" to query,
                 "merchant" to merchant,
                 "brand" to (brand ?: ""),
+                "source" to (source ?: "google"),
                 "location_code" to (preferenceManager?.userLocationCode ?: 2840),
                 "language_code" to (preferenceManager?.userLanguageCode ?: "en")
             )
-            val result = functions.getHttpsCallable("searchProductsWithDataForSeo").call(data).await()
+            // A blank merchant means a wishlist search, restricted server-side
+            // to whichever single retailer "source" names ("google" or
+            // "amazon" -- the user's choice in the add-item retailer picker);
+            // a non-blank merchant means a receipt re-match, which searches
+            // Amazon whenever that's the purchase merchant (server-side
+            // decision, since we don't want to duplicate its merchant-matching
+            // logic here, and "source" is ignored in that case). Either way we
+            // can't know client-side whether Amazon's slower Live lookup will
+            // run, so always match the Cloud Function's own 150s
+            // timeoutSeconds rather than guess -- it costs nothing to allow
+            // more time.
+            val callable = functions.getHttpsCallable("searchProductsWithDataForSeo")
+            callable.setTimeout(150, TimeUnit.SECONDS)
+            val result = callable.call(data).await()
             val resultMap = result.data as? Map<*, *>
             val responseText = resultMap?.get("text") as? String ?: throw Exception("Empty response")
             val jsonString = extractJsonArrayFromResponse(responseText)
@@ -324,7 +356,15 @@ class GeminiReceiptParser @Inject constructor(
         brandOrMerchant: String,
         category: String
     ): DetailedWarrantyResult {
-        val nonDurable = listOf("Groceries", "Clothing", "Accessories")
+        // Keep this in sync with the durableCategories list in
+        // ScanViewModel.confirmItemSelection -- that list treats
+        // "Accessories" as warranty-eligible (small
+        // personal-carry items like watch bands, cases, and sunglasses can
+        // very much carry a manufacturer warranty), so this early-exit list
+        // must NOT also contain "Accessories", or every Accessories item
+        // gets queued for a lookup there only to be silently short-circuited
+        // to "no warranty" here without ever reaching the server/Gemini.
+        val nonDurable = listOf("Groceries", "Clothing")
         if (category in nonDurable) {
             return DetailedWarrantyResult(
                 warranty_months = 0,
