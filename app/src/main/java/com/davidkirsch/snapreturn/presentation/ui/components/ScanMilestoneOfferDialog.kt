@@ -62,9 +62,12 @@ private const val COUNTDOWN_SECONDS = 5 * 60
  * Deliberately more dramatic than the rest of the app's UI -- full-bleed gradient, oversized
  * discount and countdown, pulsing glow -- since this is a rare, high-stakes moment meant to
  * convert, not an everyday screen. Colors are still SnapReturn's own (DarkTeal/TealPrimary/
- * MintAccent) rather than a copy of any third-party reference. The countdown timer is purely
- * cosmetic -- per product decision, the discount does not actually expire when it hits zero, so
- * this dialog never disables its own CTA and simply loops the display back to the full time.
+ * MintAccent) rather than a copy of any third-party reference. The countdown is a real deadline
+ * for the dialog itself -- once it reaches zero this dialog dismisses itself (see the
+ * COUNTDOWN_SECONDS LaunchedEffect) -- but not for the discount on Play's side: the promo offer
+ * doesn't actually expire in Play Console when the countdown hits zero, so a user who reopens
+ * this dialog later (next scan-count milestone check) still sees the same offer with a fresh
+ * countdown.
  */
 @Composable
 fun ScanMilestoneOfferDialog(
@@ -129,10 +132,13 @@ fun ScanMilestoneOfferDialog(
 
     var remainingSeconds by remember { mutableStateOf(COUNTDOWN_SECONDS) }
     LaunchedEffect(Unit) {
-        while (true) {
+        while (remainingSeconds > 0) {
             delay(1000L)
-            remainingSeconds = if (remainingSeconds <= 0) COUNTDOWN_SECONDS else remainingSeconds - 1
+            remainingSeconds -= 1
         }
+        // Timer hit zero -- close the offer instead of looping back to the full time.
+        analyticsManager.logEvent("scan_milestone_offer_expired")
+        onDismiss()
     }
     val countdownLabel = remember(remainingSeconds) {
         val minutes = remainingSeconds / 60
@@ -299,8 +305,8 @@ fun ScanMilestoneOfferDialog(
 
                 Spacer(modifier = Modifier.height(28.dp))
 
-                // Big, hard-to-miss countdown -- purely cosmetic urgency (see class doc), but
-                // sized and styled so the user actually notices it ticking down.
+                // Big, hard-to-miss countdown -- a real deadline for this dialog (see class
+                // doc), sized and styled so the user actually notices it ticking down.
                 Surface(
                     shape = RoundedCornerShape(20.dp),
                     color = Color.Black.copy(alpha = 0.28f),

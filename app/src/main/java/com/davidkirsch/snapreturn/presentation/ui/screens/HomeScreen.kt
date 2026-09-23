@@ -87,6 +87,12 @@ data class StateContainer(
     val tab: String
 )
 
+// How many calendar days, starting from the day the scan-milestone offer is first shown to a
+// user, it's allowed to keep appearing (still gated to at most once per day within that window
+// -- see checkScanMilestoneOffer). After this many days from that first appearance, the offer
+// stops showing to that user permanently, even if they still otherwise qualify.
+private const val SCAN_MILESTONE_OFFER_WINDOW_DAYS = 3
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
@@ -135,12 +141,24 @@ fun HomeScreen(
     // to greet the user on their next visit, not interrupt the scan they're already mid-flow
     // on. Stops re-triggering on its own once the user subscribes, since subscriptionTier will
     // no longer be FREE.
+    //
+    // Also bounded to a fixed window from the very first time it's shown: once
+    // SCAN_MILESTONE_OFFER_WINDOW_DAYS calendar days have passed since
+    // scanMilestoneOfferFirstShownEpochDay, this offer stops showing to this user for good --
+    // a user who didn't convert in the first few chances isn't nagged forever.
     val checkScanMilestoneOffer = {
         val todayEpochDay = LocalDate.now().toEpochDay()
-        if (subscriptionTier == com.davidkirsch.snapreturn.domain.model.SubscriptionTier.FREE &&
-            viewModel.preferenceManager.scanCount >= 0 &&
+        val firstShownEpochDay = viewModel.preferenceManager.scanMilestoneOfferFirstShownEpochDay
+        val windowExpired = firstShownEpochDay != 0L &&
+            todayEpochDay - firstShownEpochDay >= SCAN_MILESTONE_OFFER_WINDOW_DAYS
+        if (!windowExpired &&
+            subscriptionTier == com.davidkirsch.snapreturn.domain.model.SubscriptionTier.FREE &&
+            viewModel.preferenceManager.scanCount >= 3 &&
             viewModel.preferenceManager.scanMilestoneOfferLastShownEpochDay != todayEpochDay
         ) {
+            if (firstShownEpochDay == 0L) {
+                viewModel.preferenceManager.scanMilestoneOfferFirstShownEpochDay = todayEpochDay
+            }
             viewModel.preferenceManager.scanMilestoneOfferLastShownEpochDay = todayEpochDay
             showScanMilestoneOffer = true
         }
