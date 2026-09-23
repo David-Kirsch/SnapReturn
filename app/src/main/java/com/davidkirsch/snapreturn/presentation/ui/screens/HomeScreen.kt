@@ -115,6 +115,7 @@ fun HomeScreen(
     storePoliciesViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.StorePoliciesViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
     onNavigateToEmailAuth: () -> Unit = {},
     onNavigateToReportIssue: () -> Unit = {},
+    onNavigateToSupportChat: () -> Unit = {},
     onNavigateToHelpFAQ: () -> Unit = {},
     onNavigateToMeetTheCreator: () -> Unit = {},
     onNavigateToOnboarding: () -> Unit = {},
@@ -369,6 +370,12 @@ fun HomeScreen(
             } else {
                 showLimitPaywall = true
             }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.openSupportChatEvent.collect {
+            onNavigateToSupportChat()
         }
     }
 
@@ -1023,6 +1030,7 @@ fun HomeScreen(
                             emptyStateViewModel = viewModel,
                             onNavigateToEmailAuth = onNavigateToEmailAuth,
                             onNavigateToReportIssue = onNavigateToReportIssue,
+                            onNavigateToSupportChat = onNavigateToSupportChat,
                             onNavigateToHelpFAQ = onNavigateToHelpFAQ,
                             onNavigateToMeetTheCreator = onNavigateToMeetTheCreator,
                             onReplayOnboarding = onNavigateToOnboarding,

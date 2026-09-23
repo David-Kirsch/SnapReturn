@@ -23,6 +23,7 @@ class NotificationHelper @Inject constructor(
     companion object {
         const val CHANNEL_ID_RETURN_REMINDERS = "snapreturn_return_reminders_v1"
         const val CHANNEL_ID_PRICE_ALERTS = "snapreturn_price_alerts_v1"
+        const val CHANNEL_ID_SUPPORT = "snapreturn_support_v1"
         const val NOTIFICATION_ID = 1001
     }
 
@@ -61,6 +62,17 @@ class NotificationHelper @Inject constructor(
                 group = groupId // 👈 Assign to group
             }
             notificationManager.createNotificationChannel(priceChannel)
+
+            // 4. Create Support Chat Channel and assign it to the group
+            val supportChannel = NotificationChannel(
+                CHANNEL_ID_SUPPORT,
+                "Support Replies",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Notifications when David replies to your support message"
+                group = groupId // 👈 Assign to group
+            }
+            notificationManager.createNotificationChannel(supportChannel)
         }
     }
 

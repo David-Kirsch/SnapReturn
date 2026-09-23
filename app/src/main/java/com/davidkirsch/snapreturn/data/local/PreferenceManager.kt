@@ -66,6 +66,7 @@ class PreferenceManager @Inject constructor(
         const val KEY_TEMP_PRICE_TRACKING_ITEM_ID = "temp_price_tracking_item_id"
         const val KEY_TEMP_PRICE_TRACKING_ITEM_NAME = "temp_price_tracking_item_name"
         const val KEY_TEMP_PRICE_TRACKING_RECEIPT_ID = "temp_price_tracking_receipt_id"
+        const val KEY_LAST_SEEN_SUPPORT_MESSAGE_EPOCH_MILLIS = "last_seen_support_message_epoch_millis"
     }
 
     val profilePhotoUriFlow: Flow<String?> = callbackFlow {
@@ -428,4 +429,23 @@ class PreferenceManager @Inject constructor(
         registerPreferenceListener(listener)
         awaitClose { unregisterPreferenceListener(listener) }
     }.onStart { emit(isTemporaryPriceTrackingActive()) }
+
+    // --- Support chat unread tracking ---
+    // The epoch millis of the newest admin support-chat reply the user has actually seen
+    // (i.e. had the support chat screen open for). Used to show/hide the unread red dot
+    // on the Settings screen's chat bubble FAB.
+    var lastSeenSupportMessageEpochMillis: Long
+        get() = sharedPreferences.getLong(KEY_LAST_SEEN_SUPPORT_MESSAGE_EPOCH_MILLIS, 0L)
+        set(value) = sharedPreferences.edit()
+            .putLong(KEY_LAST_SEEN_SUPPORT_MESSAGE_EPOCH_MILLIS, value).apply()
+
+    val lastSeenSupportMessageEpochMillisFlow: Flow<Long> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+            if (key == KEY_LAST_SEEN_SUPPORT_MESSAGE_EPOCH_MILLIS) {
+                trySend(prefs.getLong(KEY_LAST_SEEN_SUPPORT_MESSAGE_EPOCH_MILLIS, 0L))
+            }
+        }
+        registerPreferenceListener(listener)
+        awaitClose { unregisterPreferenceListener(listener) }
+    }.onStart { emit(lastSeenSupportMessageEpochMillis) }
 }

@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.davidkirsch.snapreturn.data.repository.AuthRepository
 import com.davidkirsch.snapreturn.data.repository.BillingRepository
+import com.davidkirsch.snapreturn.data.repository.SupportChatRepository
+import com.davidkirsch.snapreturn.domain.model.SupportMessage
 import com.davidkirsch.snapreturn.domain.usecase.SyncCloudReceiptsUseCase
 import com.davidkirsch.snapreturn.data.local.PreferenceManager
 import com.davidkirsch.snapreturn.data.repository.StorageRepository
@@ -27,6 +29,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -45,6 +48,7 @@ class SettingsViewModel @Inject constructor(
     private val syncCloudReceiptsUseCase: SyncCloudReceiptsUseCase,
     private val storageRepository: StorageRepository,
     private val firestoreRepository: FirestoreRepository,
+    private val supportChatRepository: SupportChatRepository,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
 
@@ -124,6 +128,19 @@ class SettingsViewModel @Inject constructor(
 
     val remindersEnabled: StateFlow<Boolean> = preferenceManager.remindersEnabledFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preferenceManager.remindersEnabled)
+
+    // True when there's an admin (David's) support-chat reply newer than the last time the
+    // user actually had the support chat screen open. Drives the red dot on the Settings
+    // screen's chat bubble FAB.
+    val hasUnreadSupportMessage: StateFlow<Boolean> = combine(
+        supportChatRepository.getMessagesFlow(),
+        preferenceManager.lastSeenSupportMessageEpochMillisFlow
+    ) { messages, lastSeenEpochMillis ->
+        val latestAdminMessageEpochMillis = messages
+            .lastOrNull { it.sender == SupportMessage.SENDER_ADMIN }
+            ?.createdAt ?: 0L
+        latestAdminMessageEpochMillis > lastSeenEpochMillis
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     val swipeHintShown: StateFlow<Boolean> = preferenceManager.swipeHintShownFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preferenceManager.swipeHintShown)
