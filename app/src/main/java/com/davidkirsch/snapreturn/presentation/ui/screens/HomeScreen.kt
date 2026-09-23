@@ -69,10 +69,12 @@ import com.davidkirsch.snapreturn.presentation.utils.BarcodeManager
 import com.davidkirsch.snapreturn.presentation.utils.horizontalFadingEdges
 import com.davidkirsch.snapreturn.presentation.utils.horizontalScrollbar
 import com.davidkirsch.snapreturn.ui.theme.*
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import java.time.temporal.TemporalAdjusters
 import kotlinx.coroutines.launch
 
 sealed interface PendingCalendarAction {
@@ -86,6 +88,23 @@ data class StateContainer(
     val warrantyTask: ReceiptItem?,
     val tab: String
 )
+
+// How many calendar days, starting from the day the scan-milestone offer is first shown to a
+// user, it's allowed to keep appearing (still gated to at most once per day within that window
+// -- see checkPromotionalOffers). After this many days from that first appearance, the offer
+// stops showing to that user permanently, even if they still otherwise qualify.
+private const val SCAN_MILESTONE_OFFER_WINDOW_DAYS = 3
+
+// Black Friday / Cyber Monday promo window: the day after Thanksgiving through Cyber Monday,
+// inclusive. Thanksgiving is the 4th Thursday of November, which moves every year, so this is
+// computed fresh from [year] rather than hardcoded as a fixed calendar date.
+private fun blackFridayWeekWindow(year: Int): ClosedRange<LocalDate> {
+    val thanksgiving = LocalDate.of(year, 11, 1)
+        .with(TemporalAdjusters.dayOfWeekInMonth(4, DayOfWeek.THURSDAY))
+    val blackFriday = thanksgiving.plusDays(1)
+    val cyberMonday = thanksgiving.plusDays(4)
+    return blackFriday..cyberMonday
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -117,6 +136,7 @@ fun HomeScreen(
 
     val scanViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.ScanViewModel = androidx.hilt.navigation.compose.hiltViewModel()
     val scanState by scanViewModel.scanState.collectAsState()
+    val billingRepository = androidx.hilt.navigation.compose.hiltViewModel<com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel>().billingRepository
     var pendingNavigationItem by remember { mutableStateOf<NavigationItem?>(null) }
     var showLeaveSelectionDialog by remember { mutableStateOf(false) }
 
@@ -125,6 +145,108 @@ fun HomeScreen(
     val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
 
     var currentDate by remember { mutableStateOf(LocalDate.now()) }
+
+    var showScanMilestoneOffer by remember { mutableStateOf(false) }
+    var showHolidayOffer by remember { mutableStateOf(false) }
+
+    // Two independent full-screen promotional offers can each be eligible on their own:
+    // -- Scan-milestone: once a free user has proven engagement (3+ scans), at most once per
+    //    calendar day, bounded to SCAN_MILESTONE_OFFER_WINDOW_DAYS calendar days from the first
+    //    time it's ever shown (a user who didn't convert in the first few chances isn't nagged
+    //    forever).
+    // -- Holiday (Black Friday / Cyber Monday): open to any FREE-tier user (no scan-count
+    //    requirement), while today falls within blackFridayWeekWindow, at most once per
+    //    calendar day.
+    // Both nudge the user toward the same upgrade, so they must never stack, and when a user
+    // happens to qualify for both at once (e.g. crossing the scan-count milestone during Black
+    // Friday week) we don't want an arbitrary "whichever check runs first" tie-break -- we want
+    // whichever offer is actually the better deal for the user right now. That means resolving
+    // real prices via BillingUtils.findPromoOffer *before* deciding what to show, not just
+    // picking one offer id over the other by priority.
+    //
+    // By design this whole check is NOT run right when a scan finishes (see the ON_RESUME guard
+    // below); it's meant to greet the user on their next visit, not interrupt a scan already in
+    // progress. Stops re-triggering on its own once the user subscribes, since subscriptionTier
+    // will no longer be FREE.
+    val checkPromotionalOffers = {
+        val today = LocalDate.now()
+        val todayEpochDay = today.toEpochDay()
+        val prefs = viewModel.preferenceManager
+
+        val milestoneFirstShownEpochDay = prefs.scanMilestoneOfferFirstShownEpochDay
+        val milestoneWindowExpired = milestoneFirstShownEpochDay != 0L &&
+            todayEpochDay - milestoneFirstShownEpochDay >= SCAN_MILESTONE_OFFER_WINDOW_DAYS
+        val milestoneEligible = !milestoneWindowExpired &&
+            subscriptionTier == com.davidkirsch.snapreturn.domain.model.SubscriptionTier.FREE &&
+            prefs.scanCount >= 3 &&
+            prefs.scanMilestoneOfferLastShownEpochDay != todayEpochDay
+
+        val holidayEligible = today in blackFridayWeekWindow(today.year) &&
+            subscriptionTier == com.davidkirsch.snapreturn.domain.model.SubscriptionTier.FREE &&
+            prefs.holidayOfferLastShownEpochDay != todayEpochDay
+
+        if (milestoneEligible || holidayEligible) {
+            // Only resolve actual promo pricing when there's a real decision to make -- avoids
+            // pointless product lookups on every resume for users eligible for neither.
+            val subscriptionProducts = billingRepository.products.value.filter {
+                it.productType == com.android.billingclient.api.BillingClient.ProductType.SUBS
+            }
+            val targetProduct = subscriptionProducts.firstOrNull {
+                it.productId.contains("pro") && it.productId.contains("annual")
+            } ?: subscriptionProducts.firstOrNull { it.productId.contains("annual") }
+
+            // An offer only "counts" once it actually resolves to a real, Play Console-configured
+            // promo price -- an offer that isn't set up yet (or whose product hasn't loaded) never
+            // wins by default just because there was nothing to compare it against.
+            val milestonePromo = if (milestoneEligible && targetProduct != null) {
+                com.davidkirsch.snapreturn.presentation.ui.utils.BillingUtils.findPromoOffer(
+                    targetProduct,
+                    com.davidkirsch.snapreturn.presentation.ui.utils.BillingUtils.SCAN_MILESTONE_OFFER_ID
+                )
+            } else null
+            val holidayPromo = if (holidayEligible && targetProduct != null) {
+                com.davidkirsch.snapreturn.presentation.ui.utils.BillingUtils.findPromoOffer(
+                    targetProduct,
+                    com.davidkirsch.snapreturn.presentation.ui.utils.BillingUtils.HOLIDAY_OFFER_ID
+                )
+            } else null
+
+            // Lowest actual price wins. Ties favor the milestone offer (arbitrary, but stable).
+            val showMilestone = when {
+                milestonePromo != null && holidayPromo != null ->
+                    milestonePromo.discountedPriceMicros <= holidayPromo.discountedPriceMicros
+                milestonePromo != null -> true
+                else -> false
+            }
+            val showHoliday = holidayPromo != null && !showMilestone
+
+            // Once an offer actually resolves a real price this check, it's considered "decided"
+            // for today whether or not it's the one that ends up on screen -- both get marked
+            // consumed for the day together, not just the winner. Without this, declining the
+            // winner -- including just backing out of the Play Billing sheet, which resumes this
+            // Activity exactly like backgrounding/foregrounding the app does, re-running this
+            // whole check -- would immediately surface the loser as a second promotional
+            // interruption in the same day, defeating the point of picking a single best offer.
+            // An offer that never resolved a price at all this check (not configured in Play
+            // Console yet, or products hadn't loaded) is left untouched so it can still be
+            // retried later today once it's actually available.
+            if (milestonePromo != null) {
+                if (showMilestone && milestoneFirstShownEpochDay == 0L) {
+                    prefs.scanMilestoneOfferFirstShownEpochDay = todayEpochDay
+                }
+                prefs.scanMilestoneOfferLastShownEpochDay = todayEpochDay
+            }
+            if (holidayPromo != null) {
+                prefs.holidayOfferLastShownEpochDay = todayEpochDay
+            }
+
+            if (showMilestone) {
+                showScanMilestoneOffer = true
+            } else if (showHoliday) {
+                showHolidayOffer = true
+            }
+        }
+    }
 
     // Screen tracking
     LaunchedEffect(selectedNavItem) {
@@ -142,6 +264,17 @@ fun HomeScreen(
                 // (cancel/downgrade in the Play Store app, natural expiration) -- re-query on
                 // every resume so tier-gated UI doesn't go stale until Settings or a relaunch.
                 viewModel.refreshSubscriptionStatus()
+                // Guard against the scan flow itself: returning from the ML Kit document
+                // scanner (an external Activity, launched via startIntentSenderForResult in
+                // ScanScreen) fires this same ON_RESUME before the receipt has even been OCR'd
+                // yet -- Android delivers that activity result callback (which flips scanState
+                // to ProcessingImage) before ON_RESUME, so gating on Idle reliably tells a real
+                // "user reopened the app" resume apart from this transient mid-scan one, which
+                // is exactly the distinction we want: this offer should greet the user on their
+                // next visit, never interrupt a scan in progress.
+                if (scanState is com.davidkirsch.snapreturn.presentation.ui.viewmodel.ScanState.Idle) {
+                    checkPromotionalOffers()
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -878,7 +1011,7 @@ fun HomeScreen(
                                 // Reset filters and navigate to Tracking (tasks) tab
                                 viewModel.updateTaskTypeFilter("Returns")
                                 viewModel.updateCategoryFilter("All")
-                                viewModel.updateSelectedNavItem(tasksNavItem) 
+                                viewModel.updateSelectedNavItem(tasksNavItem)
                             },
                             onBack = { viewModel.updateSelectedNavItem(homeNavItem) },
                             emptyStateViewModel = viewModel
@@ -935,9 +1068,26 @@ fun HomeScreen(
     if (showLimitPaywall) {
         PaywallBottomSheet(
             onDismiss = { showLimitPaywall = false },
-            billingRepository = androidx.hilt.navigation.compose.hiltViewModel<com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel>().billingRepository,
+            billingRepository = billingRepository,
             activity = context as android.app.Activity,
             currentTier = subscriptionTier
+        )
+    }
+
+    if (showScanMilestoneOffer) {
+        ScanMilestoneOfferDialog(
+            onDismiss = { showScanMilestoneOffer = false },
+            billingRepository = billingRepository,
+            activity = context as android.app.Activity
+        )
+    }
+
+    if (showHolidayOffer) {
+        HolidayOfferDialog(
+            onDismiss = { showHolidayOffer = false },
+            billingRepository = billingRepository,
+            activity = context as android.app.Activity,
+            windowEnd = blackFridayWeekWindow(LocalDate.now().year).endInclusive
         )
     }
 

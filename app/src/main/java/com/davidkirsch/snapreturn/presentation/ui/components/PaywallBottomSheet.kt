@@ -229,6 +229,20 @@ fun PaywallContent(
                 )
             } else {
                 // REAL PRODUCTS FROM GOOGLE PLAY
+                val monthlyProduct = remember(filteredProducts) {
+                    filteredProducts.find { it.productId.contains("monthly") }
+                }
+                val annualProduct = remember(filteredProducts) {
+                    filteredProducts.find { it.productId.contains("annual") }
+                }
+                // Computed from each plan's real Play Store price -- see
+                // BillingUtils.calculateAnnualSavingsPercent's doc for why. null (rather than a
+                // guessed figure) while either product is still loading, so the badge is simply
+                // hidden instead of showing a wrong or stale percentage.
+                val annualSavingsPercent = remember(monthlyProduct, annualProduct) {
+                    BillingUtils.calculateAnnualSavingsPercent(monthlyProduct, annualProduct)
+                }
+
                 filteredProducts.sortedBy { it.productId.contains("monthly") }.forEach { product ->
                     val isAnnual = product.productId.contains("annual")
                     val isSelected = selectedProductId == product.productId
@@ -239,7 +253,7 @@ fun PaywallContent(
                         price = offerInfo?.formattedPrice ?: "...",
                         subtitle = offerInfo?.subtitle ?: (if (isAnnual) "Best Value" else "Flexible"),
                         isSelected = isSelected,
-                        badgeText = if (isAnnual) "SAVE 33%" else null,
+                        badgeText = if (isAnnual) annualSavingsPercent?.let { "SAVE $it%" } else null,
                         modifier = Modifier.weight(1f),
                         onClick = { selectedProductId = product.productId }
                     )
