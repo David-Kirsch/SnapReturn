@@ -36,10 +36,11 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.davidkirsch.snapreturn.presentation.ui.screens.NavigationItem
+import dev.chrisbanes.haze.HazeDefaults
 import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
 
 class HalfMoonCradleShape(
     private val fabRadiusDp: Dp = 35.dp,
@@ -97,7 +98,6 @@ class HalfMoonCradleShape(
     }
 }
 
-@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun BottomNavigationBar(
     hazeState: HazeState,
@@ -148,7 +148,24 @@ fun BottomNavigationBar(
                 .clip(cradleShape)
                 .hazeEffect(
                     state = hazeState,
-                    style = HazeMaterials.ultraThin(containerColor = MaterialTheme.colorScheme.surface)
+                    // Custom style instead of a HazeMaterials preset: the presets (e.g.
+                    // ultraThin) ignore any alpha you pass into containerColor -- they
+                    // internally overwrite the tint's alpha with a fixed 0.35f/0.55f, so
+                    // tuning transparency requires building our own HazeStyle. Tint alpha is
+                    // the main see-through lever (lower = more see-through). Blur radius only
+                    // needs to go slightly above the presets' fixed 24.dp -- pushing it too far
+                    // (e.g. 48.dp) over-smooths the content into a flat wash that reads as a
+                    // more solid/opaque panel, which fights the transparency we're going for.
+                    style = run {
+                        val surfaceColor = MaterialTheme.colorScheme.surface
+                        val tintAlpha = if (surfaceColor.luminance() >= 0.5f) 0.14f else 0.24f
+                        HazeStyle(
+                            backgroundColor = surfaceColor,
+                            tint = HazeTint(surfaceColor.copy(alpha = tintAlpha)),
+                            blurRadius = 15.dp,
+                            noiseFactor = HazeDefaults.noiseFactor,
+                        )
+                    }
                 )
                 .border(
                     width = 0.75.dp,
