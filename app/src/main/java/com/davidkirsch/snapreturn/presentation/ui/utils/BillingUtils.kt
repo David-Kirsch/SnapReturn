@@ -14,12 +14,16 @@ data class SubscriptionOfferInfo(
  * A discounted, limited-audience promotional offer (e.g. the scan-milestone
  * offer) distinct from [SubscriptionOfferInfo]'s trial/base-plan parsing --
  * carries both the regular and discounted price so a promo screen can render
- * a strikethrough comparison instead of just a single price.
+ * a strikethrough comparison instead of just a single price. [discountedPriceMicros]
+ * is the raw, comparable form of [discountedFormattedPrice] -- used by HomeScreen to decide
+ * which of two simultaneously-eligible promotional offers is actually the better deal, since
+ * formatted price strings can't be compared directly.
  */
 data class PromoOfferInfo(
     val offerToken: String,
     val originalFormattedPrice: String,
     val discountedFormattedPrice: String,
+    val discountedPriceMicros: Long,
     val discountPercent: Int,
     val billingPeriodLabel: String
 )
@@ -212,6 +216,7 @@ object BillingUtils {
             offerToken = promoOffer.offerToken,
             originalFormattedPrice = regularPhase.formattedPrice,
             discountedFormattedPrice = discountedPhase.formattedPrice,
+            discountedPriceMicros = discountedPhase.priceAmountMicros,
             discountPercent = discountPercent,
             billingPeriodLabel = if (isAnnual) "year" else "month"
         )
