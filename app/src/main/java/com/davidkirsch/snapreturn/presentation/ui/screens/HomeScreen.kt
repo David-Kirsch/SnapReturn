@@ -126,6 +126,26 @@ fun HomeScreen(
 
     var currentDate by remember { mutableStateOf(LocalDate.now()) }
 
+    var showScanMilestoneOffer by remember { mutableStateOf(false) }
+
+    // Scan-milestone subscription offer: once a free user has proven engagement (3+ scans),
+    // nudge them with a discounted offer the next time the app comes to the foreground --
+    // cold start, or backgrounding and returning -- at most once per calendar day. By design
+    // this is NOT shown right when a scan finishes (see the ON_RESUME guard below); it's meant
+    // to greet the user on their next visit, not interrupt the scan they're already mid-flow
+    // on. Stops re-triggering on its own once the user subscribes, since subscriptionTier will
+    // no longer be FREE.
+    val checkScanMilestoneOffer = {
+        val todayEpochDay = LocalDate.now().toEpochDay()
+        if (subscriptionTier == com.davidkirsch.snapreturn.domain.model.SubscriptionTier.FREE &&
+            viewModel.preferenceManager.scanCount >= 0 &&
+            viewModel.preferenceManager.scanMilestoneOfferLastShownEpochDay != todayEpochDay
+        ) {
+            viewModel.preferenceManager.scanMilestoneOfferLastShownEpochDay = todayEpochDay
+            showScanMilestoneOffer = true
+        }
+    }
+
     // Screen tracking
     LaunchedEffect(selectedNavItem) {
         selectedNavItem?.let {
@@ -142,6 +162,17 @@ fun HomeScreen(
                 // (cancel/downgrade in the Play Store app, natural expiration) -- re-query on
                 // every resume so tier-gated UI doesn't go stale until Settings or a relaunch.
                 viewModel.refreshSubscriptionStatus()
+                // Guard against the scan flow itself: returning from the ML Kit document
+                // scanner (an external Activity, launched via startIntentSenderForResult in
+                // ScanScreen) fires this same ON_RESUME before the receipt has even been OCR'd
+                // yet -- Android delivers that activity result callback (which flips scanState
+                // to ProcessingImage) before ON_RESUME, so gating on Idle reliably tells a real
+                // "user reopened the app" resume apart from this transient mid-scan one, which
+                // is exactly the distinction we want: this offer should greet the user on their
+                // next visit, never interrupt a scan in progress.
+                if (scanState is com.davidkirsch.snapreturn.presentation.ui.viewmodel.ScanState.Idle) {
+                    checkScanMilestoneOffer()
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -878,7 +909,7 @@ fun HomeScreen(
                                 // Reset filters and navigate to Tracking (tasks) tab
                                 viewModel.updateTaskTypeFilter("Returns")
                                 viewModel.updateCategoryFilter("All")
-                                viewModel.updateSelectedNavItem(tasksNavItem) 
+                                viewModel.updateSelectedNavItem(tasksNavItem)
                             },
                             onBack = { viewModel.updateSelectedNavItem(homeNavItem) },
                             emptyStateViewModel = viewModel
@@ -938,6 +969,14 @@ fun HomeScreen(
             billingRepository = androidx.hilt.navigation.compose.hiltViewModel<com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel>().billingRepository,
             activity = context as android.app.Activity,
             currentTier = subscriptionTier
+        )
+    }
+
+    if (showScanMilestoneOffer) {
+        ScanMilestoneOfferDialog(
+            onDismiss = { showScanMilestoneOffer = false },
+            billingRepository = androidx.hilt.navigation.compose.hiltViewModel<com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel>().billingRepository,
+            activity = context as android.app.Activity
         )
     }
 

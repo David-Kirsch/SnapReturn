@@ -187,12 +187,35 @@ class BillingRepositoryImpl @Inject constructor(
         if (billingResult.responseCode == BillingClient.BillingResponseCode.OK && productDetailsList != null) {
             synchronized(this) {
                 val currentList = _products.value
-                _products.value = (currentList + productDetailsList).distinctBy { it.productId }
+                // Freshly-queried entries MUST come first: distinctBy keeps the first
+                // occurrence of each key, so putting currentList first (as this used to)
+                // silently discarded every re-query's results in favor of whatever was
+                // already cached -- meaning a price change in Play Console (or anything
+                // else about a product) would never show up in this app process's
+                // lifetime once that productId had been queried once, since this
+                // repository is a @Singleton. That's exactly the paywall-tile-shows-
+                // stale-price-but-billing-sheet-is-correct symptom: the billing sheet is
+                // rendered live by the Play Store app from the product/offer id, so it
+                // was never affected by this cache; only our own displayed price was.
+                _products.value = (productDetailsList + currentList).distinctBy { it.productId }
             }
             
             Log.d(TAG, "Total products now: ${_products.value.size}")
             productDetailsList.forEach { product ->
-                Log.d(TAG, "  Loaded: ${product.productId} (${product.productType})")
+                // Log the actual price Play just returned for this query, not just the
+                // productId -- this is what tells us whether a "still showing old price"
+                // report is a stale client-side cache (this log would already show the
+                // new price) or Play itself still serving the old catalog to
+                // queryProductDetailsAsync (this log shows the old price too, even
+                // though the purchase sheet -- a separate, live-rendered Play Store UI --
+                // may already reflect the change).
+                val phaseSummary = product.subscriptionOfferDetails
+                    ?.joinToString(" | ") { offer ->
+                        val prices = offer.pricingPhases.pricingPhaseList
+                            .joinToString(",") { it.formattedPrice }
+                        "${offer.offerId ?: "base"}=[$prices]"
+                    } ?: product.oneTimePurchaseOfferDetails?.formattedPrice ?: "no price info"
+                Log.d(TAG, "  Loaded: ${product.productId} (${product.productType}) -> $phaseSummary")
             }
         } else {
             Log.e(TAG, "Query Product Details Failed: ${billingResult.debugMessage} (Code: ${billingResult.responseCode})")
@@ -287,7 +310,7 @@ class BillingRepositoryImpl @Inject constructor(
         }
     }
 
-    override fun launchBillingFlow(activity: Activity, productDetails: ProductDetails) {
+    override fun launchBillingFlow(activity: Activity, productDetails: ProductDetails, offerToken: String?) {
         Log.d(TAG, "launchBillingFlow called for productId=${productDetails.productId}, type=${productDetails.productType}")
         if (!billingClient.isReady) {
             Log.w(TAG, "BillingClient is not ready. Attempting reconnect...")
@@ -312,12 +335,15 @@ class BillingRepositoryImpl @Inject constructor(
 
         if (isSubscription) {
             val isUpdate = _activePurchaseToken.value != null && _subscriptionTier.value != SubscriptionTier.FREE
-            val offerToken = BillingUtils.parseSubscriptionOffer(productDetails, ignoreTrial = isUpdate)?.offerToken
-            if (offerToken == null) {
+            // A caller-supplied token (e.g. a promo offer from BillingUtils.findPromoOffer)
+            // wins outright; otherwise fall back to the existing auto-resolution.
+            val resolvedOfferToken = offerToken
+                ?: BillingUtils.parseSubscriptionOffer(productDetails, ignoreTrial = isUpdate)?.offerToken
+            if (resolvedOfferToken == null) {
                 Log.e(TAG, "No offer token found for subscription: ${productDetails.productId}")
                 return
             }
-            productDetailsParamsBuilder.setOfferToken(offerToken)
+            productDetailsParamsBuilder.setOfferToken(resolvedOfferToken)
         }
         
         val billingFlowParamsBuilder = BillingFlowParams.newBuilder()

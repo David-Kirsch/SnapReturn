@@ -45,9 +45,15 @@ interface BillingRepository {
     suspend fun refreshSubscription()
 
     /**
-     * Launches the billing flow for a specific product
+     * Launches the billing flow for a specific product.
+     *
+     * @param offerToken When null (the default), the offer is auto-resolved via
+     * [com.davidkirsch.snapreturn.presentation.ui.utils.BillingUtils.parseSubscriptionOffer]
+     * as before (trial if eligible, otherwise the base plan). Pass a specific
+     * token -- e.g. from [com.davidkirsch.snapreturn.presentation.ui.utils.BillingUtils.findPromoOffer]
+     * -- to launch that exact offer instead, such as a scan-milestone promo.
      */
-    fun launchBillingFlow(activity: Activity, productDetails: ProductDetails)
+    fun launchBillingFlow(activity: Activity, productDetails: ProductDetails, offerToken: String? = null)
 
     /**
      * Flow that emits product IDs of successfully purchased tips

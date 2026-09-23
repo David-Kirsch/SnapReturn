@@ -94,6 +94,7 @@ class ScanViewModel @Inject constructor(
                         _scanState.value = ScanState.ScanError("No items were detected on this receipt. Please ensure the receipt is flat, well-lit, and try again.")
                     } else {
                         analyticsManager.logReceiptScanned(success = true, merchant = receipt.merchantName)
+                        preferenceManager.incrementScanCount()
                         // Prioritize ML Kit barcode, fallback to Gemini's OCR extraction
                         val finalBarcodeValue = barcodeData?.first ?: receipt.barcodeValue
                         val finalBarcodeFormat = barcodeData?.second ?: receipt.barcodeFormat
