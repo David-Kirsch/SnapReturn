@@ -132,6 +132,12 @@ class SettingsViewModel @Inject constructor(
     // True when there's an admin (David's) support-chat reply newer than the last time the
     // user actually had the support chat screen open. Drives the red dot on the Settings
     // screen's chat bubble FAB.
+    // Whether the support chat feature is turned on right now (config/app_config.json in
+    // Firebase Storage, synced via SyncManager). Combined with isSubscribed/
+    // subscriptionTier == PRO at the call site to also keep this limited to paying users.
+    val supportChatEnabled: StateFlow<Boolean> = preferenceManager.supportChatEnabledFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preferenceManager.supportChatEnabled)
+
     val hasUnreadSupportMessage: StateFlow<Boolean> = combine(
         supportChatRepository.getMessagesFlow(),
         preferenceManager.lastSeenSupportMessageEpochMillisFlow

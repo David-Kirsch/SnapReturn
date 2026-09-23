@@ -93,7 +93,7 @@ fun SupportChatScreen(
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = "Have a question or ran into an issue? Send a message and David will reply personally.",
+                            text = "Have a question or ran into an issue? Send a message and David will reply personally \u2014 usually within a day or two.",
                             fontSize = 14.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 16.dp)
@@ -111,6 +111,15 @@ fun SupportChatScreen(
                         ChatBubble(message)
                     }
                 }
+            }
+
+            if (messages.isNotEmpty() && messages.last().sender == SupportMessage.SENDER_USER) {
+                Text(
+                    text = "Waiting for a reply \u2014 David usually responds within a day or two.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
             }
 
             if (uiState.error != null) {

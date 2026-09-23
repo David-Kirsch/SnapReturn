@@ -112,6 +112,7 @@ fun SettingsScreen(
 
     val remindersEnabled by viewModel.remindersEnabled.collectAsState()
     val hasUnreadSupportMessage by viewModel.hasUnreadSupportMessage.collectAsState()
+    val supportChatEnabled by viewModel.supportChatEnabled.collectAsState()
     val remindersDaysBefore by viewModel.remindersDaysBefore.collectAsState()
     val reminderHour by viewModel.reminderHour.collectAsState()
     val reminderMinute by viewModel.reminderMinute.collectAsState()
@@ -1345,7 +1346,7 @@ fun SettingsScreen(
                 }
             )
         }
-        if (isSubscribed && subscriptionTier == SubscriptionTier.PRO && BuildConfig.VERSION_CODE < 53) {
+        if (isSubscribed && subscriptionTier == SubscriptionTier.PRO && supportChatEnabled) {
 
         // --- Support chat bubble FAB (bottom-right) ---
         // Lets the user jump straight into the support chat from anywhere in Settings.

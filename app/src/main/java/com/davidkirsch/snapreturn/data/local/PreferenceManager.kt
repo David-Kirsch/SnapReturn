@@ -58,6 +58,7 @@ class PreferenceManager @Inject constructor(
         const val KEY_PROFILE_PHOTO_URI = "profile_photo_uri"
         const val KEY_MAX_ACTIVE_ITEMS_SUBSCRIBED = "max_active_items_subscribed"
         const val KEY_MAX_ACTIVE_ITEMS_FREE = "max_active_items_free"
+        const val KEY_SUPPORT_CHAT_ENABLED = "support_chat_enabled"
         const val KEY_USER_LOCATION_CODE = "user_location_code"
         const val KEY_USER_LANGUAGE_CODE = "user_language_code"
         const val KEY_USER_COUNTRY_ISO = "user_country_iso"
@@ -199,6 +200,22 @@ class PreferenceManager @Inject constructor(
     var maxActiveItemsFree: Int
         get() = sharedPreferences.getInt(KEY_MAX_ACTIVE_ITEMS_FREE, 1)
         set(value) = sharedPreferences.edit().putInt(KEY_MAX_ACTIVE_ITEMS_FREE, value).apply()
+
+    // Support chat feature kill switch, sourced from config/app_config.json in Firebase
+    // Storage (see SyncManager.fetchRemoteConfig()). Defaults to off.
+    var supportChatEnabled: Boolean
+        get() = sharedPreferences.getBoolean(KEY_SUPPORT_CHAT_ENABLED, false)
+        set(value) = sharedPreferences.edit().putBoolean(KEY_SUPPORT_CHAT_ENABLED, value).apply()
+
+    val supportChatEnabledFlow: Flow<Boolean> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+            if (key == KEY_SUPPORT_CHAT_ENABLED) {
+                trySend(prefs.getBoolean(KEY_SUPPORT_CHAT_ENABLED, false))
+            }
+        }
+        registerPreferenceListener(listener)
+        awaitClose { unregisterPreferenceListener(listener) }
+    }.onStart { emit(supportChatEnabled) }
 
     fun getMaxActiveItems(isSubscribed: Boolean = this.isSubscribed): Int {
         return if (isSubscribed) maxActiveItemsSubscribed else maxActiveItemsFree
