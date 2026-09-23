@@ -69,10 +69,12 @@ import com.davidkirsch.snapreturn.presentation.utils.BarcodeManager
 import com.davidkirsch.snapreturn.presentation.utils.horizontalFadingEdges
 import com.davidkirsch.snapreturn.presentation.utils.horizontalScrollbar
 import com.davidkirsch.snapreturn.ui.theme.*
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import java.time.temporal.TemporalAdjusters
 import kotlinx.coroutines.launch
 
 sealed interface PendingCalendarAction {
@@ -92,6 +94,17 @@ data class StateContainer(
 // -- see checkScanMilestoneOffer). After this many days from that first appearance, the offer
 // stops showing to that user permanently, even if they still otherwise qualify.
 private const val SCAN_MILESTONE_OFFER_WINDOW_DAYS = 3
+
+// Black Friday / Cyber Monday promo window: the day after Thanksgiving through Cyber Monday,
+// inclusive. Thanksgiving is the 4th Thursday of November, which moves every year, so this is
+// computed fresh from [year] rather than hardcoded as a fixed calendar date.
+private fun blackFridayWeekWindow(year: Int): ClosedRange<LocalDate> {
+    val thanksgiving = LocalDate.of(year, 11, 1)
+        .with(TemporalAdjusters.dayOfWeekInMonth(4, DayOfWeek.THURSDAY))
+    val blackFriday = thanksgiving.plusDays(1)
+    val cyberMonday = thanksgiving.plusDays(4)
+    return blackFriday..cyberMonday
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -164,6 +177,27 @@ fun HomeScreen(
         }
     }
 
+    var showHolidayOffer by remember { mutableStateOf(false) }
+
+    // Black Friday / Cyber Monday promo: open to any FREE-tier user (no scan-count requirement,
+    // unlike the scan-milestone offer above) while today falls within blackFridayWeekWindow, at
+    // most once per calendar day. Returns true if it triggered, so the ON_RESUME handler can
+    // skip the scan-milestone check on the same resume and avoid stacking two full-screen offers.
+    val checkHolidayOffer = {
+        val today = LocalDate.now()
+        val window = blackFridayWeekWindow(today.year)
+        if (today in window &&
+            subscriptionTier == com.davidkirsch.snapreturn.domain.model.SubscriptionTier.FREE &&
+            viewModel.preferenceManager.holidayOfferLastShownEpochDay != today.toEpochDay()
+        ) {
+            viewModel.preferenceManager.holidayOfferLastShownEpochDay = today.toEpochDay()
+            showHolidayOffer = true
+            true
+        } else {
+            false
+        }
+    }
+
     // Screen tracking
     LaunchedEffect(selectedNavItem) {
         selectedNavItem?.let {
@@ -189,7 +223,9 @@ fun HomeScreen(
                 // is exactly the distinction we want: this offer should greet the user on their
                 // next visit, never interrupt a scan in progress.
                 if (scanState is com.davidkirsch.snapreturn.presentation.ui.viewmodel.ScanState.Idle) {
-                    checkScanMilestoneOffer()
+                    if (!checkHolidayOffer()) {
+                        checkScanMilestoneOffer()
+                    }
                 }
             }
         }
@@ -995,6 +1031,15 @@ fun HomeScreen(
             onDismiss = { showScanMilestoneOffer = false },
             billingRepository = androidx.hilt.navigation.compose.hiltViewModel<com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel>().billingRepository,
             activity = context as android.app.Activity
+        )
+    }
+
+    if (showHolidayOffer) {
+        HolidayOfferDialog(
+            onDismiss = { showHolidayOffer = false },
+            billingRepository = androidx.hilt.navigation.compose.hiltViewModel<com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel>().billingRepository,
+            activity = context as android.app.Activity,
+            windowEnd = blackFridayWeekWindow(LocalDate.now().year).endInclusive
         )
     }
 

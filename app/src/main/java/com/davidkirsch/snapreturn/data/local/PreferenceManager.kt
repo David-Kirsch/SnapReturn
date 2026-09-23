@@ -53,6 +53,8 @@ class PreferenceManager @Inject constructor(
             "scan_milestone_offer_last_shown_epoch_day"
         const val KEY_SCAN_MILESTONE_OFFER_FIRST_SHOWN_EPOCH_DAY =
             "scan_milestone_offer_first_shown_epoch_day"
+        const val KEY_HOLIDAY_OFFER_LAST_SHOWN_EPOCH_DAY =
+            "holiday_offer_last_shown_epoch_day"
         const val KEY_PROFILE_PHOTO_URI = "profile_photo_uri"
         const val KEY_MAX_ACTIVE_ITEMS_SUBSCRIBED = "max_active_items_subscribed"
         const val KEY_MAX_ACTIVE_ITEMS_FREE = "max_active_items_free"
@@ -268,6 +270,16 @@ class PreferenceManager @Inject constructor(
         get() = sharedPreferences.getLong(KEY_SCAN_MILESTONE_OFFER_FIRST_SHOWN_EPOCH_DAY, 0L)
         set(value) = sharedPreferences.edit()
             .putLong(KEY_SCAN_MILESTONE_OFFER_FIRST_SHOWN_EPOCH_DAY, value).apply()
+
+    // Epoch day (java.time.LocalDate.toEpochDay) the Black Friday / Cyber Monday holiday offer
+    // was last shown, so it surfaces at most once per calendar day. No "first shown" window is
+    // needed here (unlike the scan-milestone offer) -- the calendar window itself (see
+    // blackFridayWeekWindow in HomeScreen) already bounds how many days this can ever show.
+    // 0L means never shown.
+    var holidayOfferLastShownEpochDay: Long
+        get() = sharedPreferences.getLong(KEY_HOLIDAY_OFFER_LAST_SHOWN_EPOCH_DAY, 0L)
+        set(value) = sharedPreferences.edit()
+            .putLong(KEY_HOLIDAY_OFFER_LAST_SHOWN_EPOCH_DAY, value).apply()
 
     var profilePhotoUri: String?
         get() = sharedPreferences.getString(KEY_PROFILE_PHOTO_URI, null)

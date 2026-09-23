@@ -37,6 +37,16 @@ object BillingUtils {
     const val SCAN_MILESTONE_OFFER_ID = "scan-milestone-offer"
 
     /**
+     * The Play Console offer id for the Black Friday / Cyber Monday promo (see
+     * HolidayOfferDialog). Like [SCAN_MILESTONE_OFFER_ID], this should be "Developer determined"
+     * eligibility -- Play hands it back unconditionally, so our own trigger logic (calendar
+     * window + FREE tier + daily gate, see HomeScreen's checkHolidayOffer) is what actually
+     * decides who sees it. Also excluded from [parseSubscriptionOffer]'s normal resolution via
+     * [GATED_PROMOTIONAL_OFFER_IDS] for the same reason.
+     */
+    const val HOLIDAY_OFFER_ID = "black-friday-offer"
+
+    /**
      * Promotional offer ids that must only ever be applied via their own explicit flow (e.g.
      * [findPromoOffer] + ScanMilestoneOfferDialog's "Get Offer Now" button), never picked up
      * automatically by [parseSubscriptionOffer]'s normal trial/base-plan resolution. Without
@@ -45,7 +55,7 @@ object BillingUtils {
      * `offers.firstOrNull()` fallback in the everyday subscribe paywall depending on list order,
      * letting anyone get the discount without ever seeing the milestone dialog.
      */
-    private val GATED_PROMOTIONAL_OFFER_IDS = setOf(SCAN_MILESTONE_OFFER_ID)
+    private val GATED_PROMOTIONAL_OFFER_IDS = setOf(SCAN_MILESTONE_OFFER_ID, HOLIDAY_OFFER_ID)
 
     /**
      * Parses ProductDetails to find the best eligible offer -- a free trial, or any other
