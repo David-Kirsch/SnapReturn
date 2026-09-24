@@ -365,9 +365,15 @@ class AuthRepositoryImpl @Inject constructor(
 
     override suspend fun signOut() {
         try {
+            val isReviewerAccount = ReviewerAccount.isCurrentUser()
+
             // 1. Clear FCM token and subscription from cloud before signing out
             firestoreRepository.clearFcmToken()
-            firestoreRepository.clearSubscription()
+            if (!isReviewerAccount) {
+                firestoreRepository.clearSubscription()
+            } else {
+                android.util.Log.i("AuthRepository", "Skipping subscription clear for reviewer account.")
+            }
 
             // 2. Clear local data
             receiptDao.deleteAllReceipts()

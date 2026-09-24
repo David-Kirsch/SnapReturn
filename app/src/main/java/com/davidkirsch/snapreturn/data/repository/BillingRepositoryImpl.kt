@@ -341,18 +341,32 @@ class BillingRepositoryImpl @Inject constructor(
                 }
 
                 val hasSub = topTier != SubscriptionTier.FREE
-                _isSubscribed.value = hasSub
-                _subscriptionTier.value = topTier
-                _activePurchaseToken.value = activeToken
-                preferenceManager.isSubscribed = hasSub
-                preferenceManager.subscriptionTier = topTier
-                analyticsManager.setUserSubscriptionStatus(hasSub)
-                analyticsManager.setUserSubscriptionTier(topTier)
-                Log.d(TAG, "Purchases queried. Is Subscribed: $hasSub, Tier: $topTier")
-                
-                // Sync with Firebase if necessary
-                syncSubscriptionWithFirebase(topTier, null)
-                onSubsResult?.invoke(hasSub)
+
+                if (ReviewerAccount.isCurrentUser() && !hasSub) {
+                    // The reviewer account's Pro status lives only as a manual override in
+                    // Firestore -- it has no real Play purchase, so Play will always
+                    // (correctly, but unhelpfully here) report nothing for it. Don't let that
+                    // "no purchase" result stomp the locally-cached Pro state; leave the cache
+                    // exactly as-is and let repopulateFromFirestoreIfNeeded() (called right
+                    // after this, from refreshSubscription()) re-apply Pro from Firestore.
+                    // Applying the normal downgrade path here would flip the app's own UI to
+                    // "Free" for this account on every single launch.
+                    Log.d(TAG, "Reviewer account has no Play purchase (expected) -- leaving cached local subscription state as-is.")
+                    onSubsResult?.invoke(_isSubscribed.value)
+                } else {
+                    _isSubscribed.value = hasSub
+                    _subscriptionTier.value = topTier
+                    _activePurchaseToken.value = activeToken
+                    preferenceManager.isSubscribed = hasSub
+                    preferenceManager.subscriptionTier = topTier
+                    analyticsManager.setUserSubscriptionStatus(hasSub)
+                    analyticsManager.setUserSubscriptionTier(topTier)
+                    Log.d(TAG, "Purchases queried. Is Subscribed: $hasSub, Tier: $topTier")
+
+                    // Sync with Firebase if necessary
+                    syncSubscriptionWithFirebase(topTier, null)
+                    onSubsResult?.invoke(hasSub)
+                }
             } else {
                 Log.e(TAG, "queryPurchasesAsync (SUBS) failed: ${billingResult.debugMessage}")
                 onSubsResult?.invoke(_isSubscribed.value)
@@ -381,6 +395,17 @@ class BillingRepositoryImpl @Inject constructor(
      * Throttled to once a day unless the tier has changed.
      */
     private fun syncSubscriptionWithFirebase(currentTier: SubscriptionTier, expirationDate: Long?) {
+        if (ReviewerAccount.isCurrentUser()) {
+            // The reviewer account's Pro status is a manual override written directly into
+            // Firestore, not a real Play purchase -- Play Billing will always (correctly, but
+            // unhelpfully here) report "no active subscription" for it, since Google's
+            // reviewers can't buy anything. Without this check, the very first queryPurchases()
+            // after this account signs in would sync that "no purchase" result straight to
+            // Firestore as FREE and silently overwrite the override.
+            Log.d(TAG, "Skipping Firebase subscription sync for reviewer account.")
+            return
+        }
+
         val lastSyncedTier = preferenceManager.lastSyncedTier
         val lastSyncTime = preferenceManager.subscriptionLastSyncTime
         val currentTime = System.currentTimeMillis()
@@ -391,6 +416,20 @@ class BillingRepositoryImpl @Inject constructor(
 
         if (needsSync) {
             scope.launch(Dispatchers.IO) {
+                // Re-check right here, not just at the top of this function. This write is
+                // deferred onto a background dispatcher, and FirestoreRepositoryImpl resolves
+                // "which user's document" lazily via auth.currentUser at the moment it actually
+                // runs -- not at the moment this coroutine was scheduled. If a different
+                // account was signed in when needsSync was computed above (e.g. the anonymous
+                // guest session queried Play right at app launch) and the reviewer account
+                // signs in before this coroutine gets to run, this write would otherwise land
+                // on the *now-current* reviewer's document instead of whichever account it was
+                // actually computed for -- silently overwriting the reviewer's manually-granted
+                // Pro status the moment they sign in. Bailing out here closes that race.
+                if (ReviewerAccount.isCurrentUser()) {
+                    Log.d(TAG, "Skipping deferred Firebase subscription sync -- reviewer account is now signed in.")
+                    return@launch
+                }
                 try {
                     firestoreRepository.updateSubscription(currentTier, expirationDate)
                     preferenceManager.lastSyncedTier = currentTier
