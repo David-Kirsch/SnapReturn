@@ -95,6 +95,14 @@ data class StateContainer(
 // stops showing to that user permanently, even if they still otherwise qualify.
 private const val SCAN_MILESTONE_OFFER_WINDOW_DAYS = 3
 
+// How many currently-active (not yet returned, not expired) items a free-tier user needs to
+// have saved before the scan-milestone offer becomes eligible. Previously gated on a
+// cumulative scan count; using active item count instead ties the offer to a moment that
+// actually matters to the user -- having real items to track -- and it lines up with the
+// free-tier active-item limit, so the offer tends to show right around when they'd otherwise
+// hit that cap.
+private const val SCAN_MILESTONE_OFFER_ITEM_COUNT_THRESHOLD = 3
+
 // "Enjoying the app?" rating prompt (see RateAppBottomSheet / checkRateAppPrompt): shown
 // right after the user finishes scanning and saving a receipt -- a moment they've just had a
 // win, rather than an interruption the instant they open the app -- once they've proven some
@@ -161,15 +169,18 @@ fun HomeScreen(
     var showRateAppPrompt by remember { mutableStateOf(false) }
 
     // Two independent full-screen promotional offers can each be eligible on their own:
-    // -- Scan-milestone: once a free user has proven engagement (3+ scans), at most once per
-    //    calendar day, bounded to SCAN_MILESTONE_OFFER_WINDOW_DAYS calendar days from the first
-    //    time it's ever shown (a user who didn't convert in the first few chances isn't nagged
-    //    forever).
-    // -- Holiday (Black Friday / Cyber Monday): open to any FREE-tier user (no scan-count
+    // -- Scan-milestone: once a free user has SCAN_MILESTONE_OFFER_ITEM_COUNT_THRESHOLD or more
+    //    currently-active items saved, at most once per calendar day, bounded to
+    //    SCAN_MILESTONE_OFFER_WINDOW_DAYS calendar days from the first time it's ever shown (a
+    //    user who didn't convert in the first few chances isn't nagged forever). Since this is
+    //    the user's *current* active-item count (not a lifetime total), dropping back below the
+    //    threshold -- e.g. after completing a return -- makes the offer ineligible again until
+    //    they're back over it, same as the free-tier limit check itself.
+    // -- Holiday (Black Friday / Cyber Monday): open to any FREE-tier user (no item-count
     //    requirement), while today falls within blackFridayWeekWindow, at most once per
     //    calendar day.
     // Both nudge the user toward the same upgrade, so they must never stack, and when a user
-    // happens to qualify for both at once (e.g. crossing the scan-count milestone during Black
+    // happens to qualify for both at once (e.g. crossing the item-count milestone during Black
     // Friday week) we don't want an arbitrary "whichever check runs first" tie-break -- we want
     // whichever offer is actually the better deal for the user right now. That means resolving
     // real prices via BillingUtils.findPromoOffer *before* deciding what to show, not just
@@ -184,12 +195,16 @@ fun HomeScreen(
         val todayEpochDay = today.toEpochDay()
         val prefs = viewModel.preferenceManager
 
+        val activeItemsCount = tasks.count { item ->
+            !item.isReturned && (item.returnDeadlineDate == null || !item.returnDeadlineDate!!.isBefore(today))
+        }
+
         val milestoneFirstShownEpochDay = prefs.scanMilestoneOfferFirstShownEpochDay
         val milestoneWindowExpired = milestoneFirstShownEpochDay != 0L &&
             todayEpochDay - milestoneFirstShownEpochDay >= SCAN_MILESTONE_OFFER_WINDOW_DAYS
         val milestoneEligible = !milestoneWindowExpired &&
             subscriptionTier == com.davidkirsch.snapreturn.domain.model.SubscriptionTier.FREE &&
-            prefs.scanCount >= 3 &&
+            activeItemsCount >= SCAN_MILESTONE_OFFER_ITEM_COUNT_THRESHOLD &&
             prefs.scanMilestoneOfferLastShownEpochDay != todayEpochDay
 
         val holidayEligible = today in blackFridayWeekWindow(today.year) &&
