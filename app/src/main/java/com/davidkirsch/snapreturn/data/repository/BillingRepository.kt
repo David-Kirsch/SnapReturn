@@ -70,4 +70,15 @@ interface BillingRepository {
      * Flow that emits product IDs of successfully purchased tips
      */
     val tipEvent: kotlinx.coroutines.flow.SharedFlow<String>
+
+    /**
+     * Resets the in-memory subscription state ([isSubscribed], [subscriptionTier], etc.) back
+     * to "no subscription" immediately -- without touching Play Billing or Firestore. Call this
+     * right after signing a user out so any screen observing [isSubscribed] (e.g. Settings)
+     * stops showing the just-signed-out account's Pro status right away, instead of continuing
+     * to show it until the next billing query happens to run (previously only on app
+     * background/resume). Clearing persisted preferences is the caller's responsibility -- this
+     * only touches the live StateFlows the UI actually observes.
+     */
+    fun clearLocalSubscriptionState()
 }

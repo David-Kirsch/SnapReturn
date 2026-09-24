@@ -442,6 +442,30 @@ class BillingRepositoryImpl @Inject constructor(
         }
     }
 
+    override fun clearLocalSubscriptionState() {
+        // Play Billing subscriptions belong to the DEVICE's signed-in Google Play Store
+        // account, not to this app's Firebase login -- so for a real paying customer, signing
+        // out of the app changes nothing about what Play will report on the very next query
+        // (a screen load, app resume). Force-clearing here unconditionally used to cause a
+        // false "not subscribed" flash for exactly those real subscribers, right up until that
+        // next query re-confirmed the same still-active purchase.
+        //
+        // activePurchaseToken is only non-null when the current entitlement is actually backed
+        // by a live Play purchase on this device. When it's null, the entitlement came from
+        // somewhere else entirely -- Firestore repopulation, e.g. the reviewer account's manual
+        // override -- and nothing about signing out changes what the NEXT signed-in account
+        // (an anonymous guest, here) should see. That's the only case this should clear.
+        if (_activePurchaseToken.value != null) {
+            Log.d(TAG, "Not clearing local subscription state on sign-out -- an active Play purchase token is present on this device.")
+            return
+        }
+
+        _isSubscribed.value = false
+        _subscriptionTier.value = SubscriptionTier.FREE
+        _subscriptionExpiration.value = null
+        Log.d(TAG, "Local subscription state cleared (sign-out) -- no Play-backed purchase was active.")
+    }
+
     private fun getTierForProducts(products: List<String>): SubscriptionTier {
         return when {
             products.any { it.contains("pro") } -> SubscriptionTier.PRO

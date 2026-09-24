@@ -29,6 +29,7 @@ class AuthRepositoryImpl @Inject constructor(
     private val receiptRepository: ReceiptRepository,
     private val storageRepository: StorageRepository,
     private val preferenceManager: PreferenceManager,
+    private val billingRepository: BillingRepository,
     @ApplicationContext private val context: Context
 ) : AuthRepository {
 
@@ -378,7 +379,15 @@ class AuthRepositoryImpl @Inject constructor(
             // 2. Clear local data
             receiptDao.deleteAllReceipts()
             preferenceManager.clearSubscriptionData()
-            
+            // Also reset the live in-memory subscription state (isSubscribed/subscriptionTier
+            // StateFlows), not just the persisted preferences those flows were originally
+            // seeded from. Without this, a screen already observing BillingRepository.isSubscribed
+            // (e.g. Settings) kept showing the just-signed-out account's Pro status until
+            // whatever next happened to trigger a fresh billing query (previously only
+            // backgrounding/resuming the app) -- rather than updating the instant sign-out
+            // completes.
+            billingRepository.clearLocalSubscriptionState()
+
             // 3. Sign out of Firebase
             auth.signOut()
             
