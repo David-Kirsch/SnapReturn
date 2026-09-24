@@ -167,9 +167,21 @@ class BillingRepositoryImpl @Inject constructor(
         }
 
         queryProductDetails()
-        repopulateFromFirestoreIfNeeded()
 
-        return _isSubscribed.value
+        // Deliberately NOT calling repopulateFromFirestoreIfNeeded() here. We just got a
+        // fresh, direct, authoritative answer from Play for the signed-in Google account --
+        // there's nothing a Firestore fallback could tell us that's more current. Calling it
+        // immediately after used to race the Firestore write that queryPurchases() itself
+        // kicks off (fire-and-forget, on a background coroutine): if this was the first
+        // billing check since a purchase/expiration -- e.g. Firestore was never re-synced in
+        // the hours since -- this read would lose that race, read back the stale pre-existing
+        // Firestore value, and silently overwrite the correct fresh result with it (e.g.
+        // reporting an expired subscription as "restored -- active" right after Play itself
+        // said otherwise). repopulateFromFirestoreIfNeeded() still runs from
+        // refreshSubscription() (app launch, sign-in) where it's needed for genuine
+        // cross-account catch-up before a fresh Play answer is even available yet.
+
+        return hasSub
     }
 
     /**
