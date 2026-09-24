@@ -14,8 +14,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.resume
 
 /**
  * Implementation of [BillingRepository]
@@ -102,23 +104,33 @@ class BillingRepositoryImpl @Inject constructor(
         startConnection()
 
         // 2. Refresh from Firestore (backup/repopulate)
+        repopulateFromFirestoreIfNeeded()
+    }
+
+    /**
+     * Shared by [refreshSubscription] and [restorePurchases]: pulls the last-synced tier from
+     * Firestore and applies it locally, but only when local state is currently FREE -- this is
+     * a cross-device catch-up (e.g. subscribed on another device, or Play hasn't reported yet
+     * on this one), never allowed to downgrade what Play itself has already told this device.
+     */
+    private suspend fun repopulateFromFirestoreIfNeeded() {
         try {
             val cloudSub = firestoreRepository.getSubscription()
             if (cloudSub != null) {
                 val (tier, expiration, _) = cloudSub
-                
+
                 // Only populate if current local state is FREE to avoid overriding more recent Play data
                 // Or if we specifically want to "repopulate" after sign-in
                 if (_subscriptionTier.value == SubscriptionTier.FREE && tier != SubscriptionTier.FREE) {
                     _isSubscribed.value = true
                     _subscriptionTier.value = tier
                     _subscriptionExpiration.value = expiration
-                    
+
                     preferenceManager.isSubscribed = true
                     preferenceManager.subscriptionTier = tier
                     preferenceManager.lastSyncedTier = tier
                     preferenceManager.subscriptionLastSyncTime = System.currentTimeMillis()
-                    
+
                     analyticsManager.setUserSubscriptionStatus(true)
                     analyticsManager.setUserSubscriptionTier(tier)
                     Log.d(TAG, "Subscription repopulated from Firestore: $tier")
@@ -126,6 +138,59 @@ class BillingRepositoryImpl @Inject constructor(
             }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to repopulate subscription from Firestore", e)
+        }
+    }
+
+    /**
+     * Manual "Restore Purchases" entry point (Settings). Unlike [refreshSubscription], this
+     * actually suspends until the Play re-query has completed -- not just kicked off -- so the
+     * caller gets a real, immediate answer instead of racing an async callback.
+     *
+     * This is also the fix for a real bug: a purchase that completes on Google's side but
+     * loses connectivity before this app's [acknowledgeSubscription] call finishes (e.g. the
+     * user's connection drops right after tapping Subscribe) used to be invisible to this app
+     * forever -- [queryPurchases] required isAcknowledged == true to count a purchase as
+     * active, so an unacknowledged-but-real purchase was filtered out on every single future
+     * check, even though Play Store's own "Subscriptions" screen correctly showed it as active
+     * and billing the user. queryPurchases() now grants entitlement based on purchaseState
+     * alone and retries acknowledgement itself whenever it finds one unacknowledged, so this
+     * self-heals on the next successful network check (app launch, resume, or this button) --
+     * but the button stays as a user-facing safety net for whatever edge case isn't covered.
+     */
+    override suspend fun restorePurchases(): Boolean {
+        ensureBillingClientReady()
+
+        val hasSub = suspendCancellableCoroutine<Boolean> { cont ->
+            queryPurchases { result ->
+                if (cont.isActive) cont.resume(result)
+            }
+        }
+
+        queryProductDetails()
+        repopulateFromFirestoreIfNeeded()
+
+        return _isSubscribed.value
+    }
+
+    /**
+     * Suspends until the BillingClient connection is ready, connecting first if needed.
+     * Deliberately independent of [startConnection]'s isConnecting/callback wiring (which
+     * isn't suspend-friendly) -- this is only used by [restorePurchases], a rare, user-
+     * triggered action, so a second connection attempt racing an in-flight one from
+     * [startConnection] is an acceptable, harmless edge case.
+     */
+    private suspend fun ensureBillingClientReady() {
+        if (billingClient.isReady) return
+        suspendCancellableCoroutine<Unit> { cont ->
+            billingClient.startConnection(object : BillingClientStateListener {
+                override fun onBillingSetupFinished(billingResult: BillingResult) {
+                    if (cont.isActive) cont.resume(Unit)
+                }
+
+                override fun onBillingServiceDisconnected() {
+                    if (cont.isActive) cont.resume(Unit)
+                }
+            })
         }
     }
 
@@ -222,7 +287,7 @@ class BillingRepositoryImpl @Inject constructor(
         }
     }
 
-    private fun queryPurchases() {
+    private fun queryPurchases(onSubsResult: ((Boolean) -> Unit)? = null) {
         val params = QueryPurchasesParams.newBuilder()
             .setProductType(BillingClient.ProductType.SUBS)
             .build()
@@ -231,8 +296,18 @@ class BillingRepositoryImpl @Inject constructor(
             if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
                 var topTier = SubscriptionTier.FREE
                 var activeToken: String? = null
-                val activePurchases = purchases.filter { 
-                    it.purchaseState == Purchase.PurchaseState.PURCHASED && it.isAcknowledged 
+                // Entitlement is granted the moment Play reports PURCHASED -- acknowledgement
+                // is a separate "yes, I've granted this" receipt Google needs within 3 days to
+                // avoid auto-refunding, not a gate on whether the purchase is real. Requiring
+                // isAcknowledged here used to mean: if acknowledgeSubscription() ever failed
+                // (e.g. the user's connection dropped right after buying), Play would keep
+                // reporting the purchase as PURCHASED forever -- and Play Store's own
+                // "Subscriptions" screen would correctly show it active and billing the user --
+                // but this app would filter it out of every future queryPurchases() call too,
+                // since isAcknowledged never got set. The user would be stuck paying for a
+                // subscription this app insists they don't have.
+                val activePurchases = purchases.filter {
+                    it.purchaseState == Purchase.PurchaseState.PURCHASED
                 }
 
                 for (purchase in activePurchases) {
@@ -240,6 +315,16 @@ class BillingRepositoryImpl @Inject constructor(
                     if (tier.ordinal > topTier.ordinal) {
                         topTier = tier
                         activeToken = purchase.purchaseToken
+                    }
+                    // Retry acknowledgement for anything that didn't manage it the first time
+                    // (e.g. the acknowledgePurchase call itself failed due to a dropped
+                    // connection). This runs every time queryPurchases() does -- app launch,
+                    // every resume, and the Settings "Restore Purchases" action -- so a
+                    // purchase stuck unacknowledged self-heals on the next successful network
+                    // check instead of staying stuck forever.
+                    if (!purchase.isAcknowledged) {
+                        Log.w(TAG, "Found unacknowledged purchase for ${purchase.products}; retrying acknowledgement.")
+                        acknowledgeSubscription(purchase)
                     }
                 }
 
@@ -255,6 +340,10 @@ class BillingRepositoryImpl @Inject constructor(
                 
                 // Sync with Firebase if necessary
                 syncSubscriptionWithFirebase(topTier, null)
+                onSubsResult?.invoke(hasSub)
+            } else {
+                Log.e(TAG, "queryPurchasesAsync (SUBS) failed: ${billingResult.debugMessage}")
+                onSubsResult?.invoke(_isSubscribed.value)
             }
         }
 

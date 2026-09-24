@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.davidkirsch.snapreturn.BuildConfig
@@ -92,6 +93,8 @@ fun SettingsScreen(
     var showRegwall by remember { mutableStateOf(false) }
     var showThankYouDialog by remember { mutableStateOf(false) }
     var tippedProductId by remember { mutableStateOf<String?>(null) }
+    var isRestoringPurchases by remember { mutableStateOf(false) }
+    val restorePurchasesScope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         billingRepository.startConnection()
@@ -434,6 +437,53 @@ fun SettingsScreen(
                                     0xFF6366F1
                                 ) else Color(0xFFFACC15),
                                 modifier = Modifier.size(28.dp)
+                            )
+                        }
+                    }
+
+                    // Manual escape hatch for when Play's billing state and this app's local
+                    // state disagree -- e.g. a purchase completed on Google's side but this
+                    // device never got the chance to acknowledge it (lost connectivity right
+                    // after buying). Re-queries Play directly and retries acknowledgement for
+                    // anything still pending, so it's a real fix, not just a spinner.
+                    HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(enabled = !isRestoringPurchases) {
+                                isRestoringPurchases = true
+                                restorePurchasesScope.launch {
+                                    val hasActiveSub = billingRepository.restorePurchases()
+                                    isRestoringPurchases = false
+                                    val message = if (hasActiveSub) {
+                                        "Restored -- your subscription is active."
+                                    } else {
+                                        "No active subscription found for this Google account."
+                                    }
+                                    android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+                                }
+                            },
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Restore Purchases",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (isRestoringPurchases) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(14.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(14.dp)
                             )
                         }
                     }
