@@ -158,7 +158,24 @@ fun BottomNavigationBar(
                     // more solid/opaque panel, which fights the transparency we're going for.
                     style = run {
                         val surfaceColor = MaterialTheme.colorScheme.surface
-                        val tintAlpha = if (surfaceColor.luminance() >= 0.5f) 0.14f else 0.24f
+                        // Real blur (via RenderEffect) only exists on Android 12+ (API 31).
+                        // Below that, Haze falls back to a plain translucent scrim with no
+                        // actual blur -- its RenderScript-based blur path for older devices is
+                        // experimental/opt-in and noticeably slow (frame lag from background-
+                        // thread copying), so we don't enable it. The tint alphas below were
+                        // tuned assuming blur is also doing most of the work of obscuring
+                        // what's behind the bar; without blur, that same light tint barely
+                        // dims anything -- a tester on Android 8-11 saw the nav bar read as
+                        // nearly see-through with content fully legible behind it. Below API
+                        // 31, use a much heavier tint so the bar still reads as a deliberate
+                        // solid-ish panel instead of barely-there glass.
+                        val blurSupported = android.os.Build.VERSION.SDK_INT >=
+                            android.os.Build.VERSION_CODES.S
+                        val tintAlpha = if (blurSupported) {
+                            if (surfaceColor.luminance() >= 0.5f) 0.14f else 0.24f
+                        } else {
+                            if (surfaceColor.luminance() >= 0.5f) 0.82f else 0.88f
+                        }
                         HazeStyle(
                             backgroundColor = surfaceColor,
                             tint = HazeTint(surfaceColor.copy(alpha = tintAlpha)),
