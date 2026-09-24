@@ -96,8 +96,10 @@ data class StateContainer(
 private const val SCAN_MILESTONE_OFFER_WINDOW_DAYS = 3
 
 // "Enjoying the app?" rating prompt (see RateAppBottomSheet / checkRateAppPrompt): shown
-// once the user has proven some real engagement (scan count), spaced out so it never nags,
-// and capped at a handful of total asks across all time.
+// right after the user finishes scanning and saving a receipt -- a moment they've just had a
+// win, rather than an interruption the instant they open the app -- once they've proven some
+// real engagement (scan count), spaced out so it never nags, and capped at a handful of total
+// asks across all time.
 private const val RATE_APP_PROMPT_SCAN_COUNT_THRESHOLD = 3
 private const val RATE_APP_PROMPT_COOLDOWN_DAYS = 7
 private const val RATE_APP_PROMPT_MAX_SHOWN_COUNT = 3
@@ -258,22 +260,38 @@ fun HomeScreen(
     }
 
     // Independent of the subscription-promo checks above: nudges an engaged user to rate the
-    // app, or send feedback instead if they're not happy. Only considered when neither
-    // promotional offer is about to show this cycle, so at most one interruption ever fires
-    // per resume. See PreferenceManager's rateAppPrompt* fields for how repeats are capped.
+    // app, or send feedback instead if they're not happy. Called right after a scan+save
+    // completes (see the ScanScreen's onReceiptScanned callback below) rather than on app
+    // resume -- catching the user right after a moment of real value instead of the instant
+    // they open the app. Still checked against the promo dialogs' state so at most one
+    // interruption ever fires at a time. See PreferenceManager's rateAppPrompt* fields for how
+    // repeats are capped.
     val checkRateAppPrompt = {
         val prefs = viewModel.preferenceManager
         val todayEpochDay = LocalDate.now().toEpochDay()
         val cooldownElapsed = prefs.rateAppPromptLastShownEpochDay == 0L ||
             todayEpochDay - prefs.rateAppPromptLastShownEpochDay >= RATE_APP_PROMPT_COOLDOWN_DAYS
 
-        if (!showScanMilestoneOffer &&
+        val eligible = !showScanMilestoneOffer &&
             !showHolidayOffer &&
             !prefs.rateAppPromptDismissedForGood &&
             prefs.scanCount >= RATE_APP_PROMPT_SCAN_COUNT_THRESHOLD &&
             prefs.rateAppPromptShownCount < RATE_APP_PROMPT_MAX_SHOWN_COUNT &&
             cooldownElapsed
-        ) {
+
+        // Temporary diagnostic logging -- filter Logcat on "RateAppPrompt" to see exactly
+        // which gate blocked it on a given run. Safe to remove once this is confirmed working.
+        android.util.Log.d(
+            "RateAppPrompt",
+            "checkRateAppPrompt: eligible=$eligible " +
+                "showScanMilestoneOffer=$showScanMilestoneOffer showHolidayOffer=$showHolidayOffer " +
+                "dismissedForGood=${prefs.rateAppPromptDismissedForGood} " +
+                "scanCount=${prefs.scanCount} (need >= $RATE_APP_PROMPT_SCAN_COUNT_THRESHOLD) " +
+                "shownCount=${prefs.rateAppPromptShownCount} (need < $RATE_APP_PROMPT_MAX_SHOWN_COUNT) " +
+                "cooldownElapsed=$cooldownElapsed lastShownEpochDay=${prefs.rateAppPromptLastShownEpochDay} today=$todayEpochDay"
+        )
+
+        if (eligible) {
             prefs.rateAppPromptLastShownEpochDay = todayEpochDay
             val newCount = prefs.incrementRateAppPromptShownCount()
             if (newCount >= RATE_APP_PROMPT_MAX_SHOWN_COUNT) {
@@ -281,6 +299,7 @@ fun HomeScreen(
                 prefs.rateAppPromptDismissedForGood = true
             }
             showRateAppPrompt = true
+            android.util.Log.d("RateAppPrompt", "showRateAppPrompt = true")
         }
     }
 
@@ -310,7 +329,6 @@ fun HomeScreen(
                 // next visit, never interrupt a scan in progress.
                 if (scanState is com.davidkirsch.snapreturn.presentation.ui.viewmodel.ScanState.Idle) {
                     checkPromotionalOffers()
-                    checkRateAppPrompt()
                 }
             }
         }
@@ -1055,6 +1073,10 @@ fun HomeScreen(
                                 viewModel.updateTaskTypeFilter("Returns")
                                 viewModel.updateCategoryFilter("All")
                                 viewModel.updateSelectedNavItem(tasksNavItem)
+                                // Ask about rating right after the user's just had a win --
+                                // finished scanning and saving an item -- rather than the
+                                // instant they next open the app.
+                                checkRateAppPrompt()
                             },
                             onBack = { viewModel.updateSelectedNavItem(homeNavItem) },
                             emptyStateViewModel = viewModel
