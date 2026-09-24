@@ -12,6 +12,8 @@ import com.davidkirsch.snapreturn.data.repository.ReceiptRepository
 import com.davidkirsch.snapreturn.data.repository.ReceiptRepositoryImpl
 import com.davidkirsch.snapreturn.data.repository.StorageRepository
 import com.davidkirsch.snapreturn.data.repository.StorageRepositoryImpl
+import com.davidkirsch.snapreturn.data.repository.SupportChatRepository
+import com.davidkirsch.snapreturn.data.repository.SupportChatRepositoryImpl
 import com.davidkirsch.snapreturn.data.repository.WishlistRepository
 import com.davidkirsch.snapreturn.data.repository.WishlistRepositoryImpl
 import dagger.Binds
@@ -65,4 +67,10 @@ abstract class RepositoryModule {
     abstract fun bindWishlistRepository(
         wishlistRepositoryImpl: WishlistRepositoryImpl
     ): WishlistRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindSupportChatRepository(
+        supportChatRepositoryImpl: SupportChatRepositoryImpl
+    ): SupportChatRepository
 }

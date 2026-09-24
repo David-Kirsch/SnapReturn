@@ -54,10 +54,11 @@ import kotlinx.coroutines.delay
 private const val COUNTDOWN_SECONDS = 5 * 60
 
 /**
- * A full-screen, high-urgency "you've been scanning a lot, subscribe now and save" promo, shown
- * after the user crosses a scan-count milestone while still on the free tier (see the ON_RESUME
- * check in HomeScreen, gated by [com.davidkirsch.snapreturn.data.local.PreferenceManager.scanCount]
- * and [com.davidkirsch.snapreturn.data.local.PreferenceManager.scanMilestoneOfferLastShownEpochDay]).
+ * A full-screen, high-urgency "you've got items to track, subscribe now and save" promo, shown
+ * after the user crosses an active-item-count milestone while still on the free tier (see the
+ * ON_RESUME check in HomeScreen's checkPromotionalOffers, gated by
+ * SCAN_MILESTONE_OFFER_ITEM_COUNT_THRESHOLD currently-active items and
+ * [com.davidkirsch.snapreturn.data.local.PreferenceManager.scanMilestoneOfferLastShownEpochDay]).
  *
  * Deliberately more dramatic than the rest of the app's UI -- full-bleed gradient, oversized
  * discount and countdown, pulsing glow -- since this is a rare, high-stakes moment meant to
@@ -66,8 +67,7 @@ private const val COUNTDOWN_SECONDS = 5 * 60
  * for the dialog itself -- once it reaches zero this dialog dismisses itself (see the
  * COUNTDOWN_SECONDS LaunchedEffect) -- but not for the discount on Play's side: the promo offer
  * doesn't actually expire in Play Console when the countdown hits zero, so a user who reopens
- * this dialog later (next scan-count milestone check) still sees the same offer with a fresh
- * countdown.
+ * this dialog later (next milestone check) still sees the same offer with a fresh countdown.
  */
 @Composable
 fun ScanMilestoneOfferDialog(

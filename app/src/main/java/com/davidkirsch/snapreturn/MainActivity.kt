@@ -23,6 +23,7 @@ import com.davidkirsch.snapreturn.data.local.PreferenceManager
 import com.davidkirsch.snapreturn.presentation.ui.screens.HomeScreen
 import com.davidkirsch.snapreturn.presentation.ui.screens.HelpFAQScreen
 import com.davidkirsch.snapreturn.presentation.ui.screens.ReportIssueScreen
+import com.davidkirsch.snapreturn.presentation.ui.screens.SupportChatScreen
 import com.davidkirsch.snapreturn.presentation.ui.screens.MeetTheCreatorScreen
 import com.davidkirsch.snapreturn.presentation.ui.screens.SplashScreen
 import com.davidkirsch.snapreturn.presentation.ui.screens.auth.EmailAuthScreen
@@ -96,7 +97,10 @@ class MainActivity : ComponentActivity() {
         }
 
         val action = extras?.getString("action") ?: intent.getStringExtra("action")
-        if (action == "price_drop") {
+        if (action == "support_reply") {
+            android.util.Log.i("MainActivity", "Support reply notification tapped -- opening support chat")
+            homeViewModel?.handleSupportReplyNotification()
+        } else if (action == "price_drop") {
             val receiptId = extras?.getString("receiptId")
             val itemId = extras?.getString("itemId")
             
@@ -240,6 +244,7 @@ fun AppNavigation(
                 viewModel = homeViewModel,
                 onNavigateToEmailAuth = { navController.navigate("email_auth") },
                 onNavigateToReportIssue = { navController.navigate("report_issue") },
+                onNavigateToSupportChat = { navController.navigate("support_chat") },
                 onNavigateToHelpFAQ = { navController.navigate("help_faq") },
                 onNavigateToMeetTheCreator = { navController.navigate("meet_the_creator") },
                 onNavigateToOnboarding = { navController.navigate("onboarding_1") },
@@ -249,6 +254,12 @@ fun AppNavigation(
 
         composable("report_issue") {
             ReportIssueScreen(
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable("support_chat") {
+            SupportChatScreen(
                 onNavigateBack = { navController.popBackStack() }
             )
         }

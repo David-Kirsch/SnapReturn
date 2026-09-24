@@ -58,6 +58,10 @@ class PreferenceManager @Inject constructor(
         const val KEY_PROFILE_PHOTO_URI = "profile_photo_uri"
         const val KEY_MAX_ACTIVE_ITEMS_SUBSCRIBED = "max_active_items_subscribed"
         const val KEY_MAX_ACTIVE_ITEMS_FREE = "max_active_items_free"
+        const val KEY_SUPPORT_CHAT_ENABLED = "support_chat_enabled"
+        const val KEY_RATE_APP_PROMPT_SHOWN_COUNT = "rate_app_prompt_shown_count"
+        const val KEY_RATE_APP_PROMPT_LAST_SHOWN_EPOCH_DAY = "rate_app_prompt_last_shown_epoch_day"
+        const val KEY_RATE_APP_PROMPT_DISMISSED_FOR_GOOD = "rate_app_prompt_dismissed_for_good"
         const val KEY_USER_LOCATION_CODE = "user_location_code"
         const val KEY_USER_LANGUAGE_CODE = "user_language_code"
         const val KEY_USER_COUNTRY_ISO = "user_country_iso"
@@ -66,6 +70,7 @@ class PreferenceManager @Inject constructor(
         const val KEY_TEMP_PRICE_TRACKING_ITEM_ID = "temp_price_tracking_item_id"
         const val KEY_TEMP_PRICE_TRACKING_ITEM_NAME = "temp_price_tracking_item_name"
         const val KEY_TEMP_PRICE_TRACKING_RECEIPT_ID = "temp_price_tracking_receipt_id"
+        const val KEY_LAST_SEEN_SUPPORT_MESSAGE_EPOCH_MILLIS = "last_seen_support_message_epoch_millis"
     }
 
     val profilePhotoUriFlow: Flow<String?> = callbackFlow {
@@ -198,6 +203,22 @@ class PreferenceManager @Inject constructor(
     var maxActiveItemsFree: Int
         get() = sharedPreferences.getInt(KEY_MAX_ACTIVE_ITEMS_FREE, 1)
         set(value) = sharedPreferences.edit().putInt(KEY_MAX_ACTIVE_ITEMS_FREE, value).apply()
+
+    // Support chat feature kill switch, sourced from config/app_config.json in Firebase
+    // Storage (see SyncManager.fetchRemoteConfig()). Defaults to off.
+    var supportChatEnabled: Boolean
+        get() = sharedPreferences.getBoolean(KEY_SUPPORT_CHAT_ENABLED, false)
+        set(value) = sharedPreferences.edit().putBoolean(KEY_SUPPORT_CHAT_ENABLED, value).apply()
+
+    val supportChatEnabledFlow: Flow<Boolean> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+            if (key == KEY_SUPPORT_CHAT_ENABLED) {
+                trySend(prefs.getBoolean(KEY_SUPPORT_CHAT_ENABLED, false))
+            }
+        }
+        registerPreferenceListener(listener)
+        awaitClose { unregisterPreferenceListener(listener) }
+    }.onStart { emit(supportChatEnabled) }
 
     fun getMaxActiveItems(isSubscribed: Boolean = this.isSubscribed): Int {
         return if (isSubscribed) maxActiveItemsSubscribed else maxActiveItemsFree
@@ -428,4 +449,53 @@ class PreferenceManager @Inject constructor(
         registerPreferenceListener(listener)
         awaitClose { unregisterPreferenceListener(listener) }
     }.onStart { emit(isTemporaryPriceTrackingActive()) }
+
+    // --- Support chat unread tracking ---
+    // The epoch millis of the newest admin support-chat reply the user has actually seen
+    // (i.e. had the support chat screen open for). Used to show/hide the unread red dot
+    // on the Settings screen's chat bubble FAB.
+    var lastSeenSupportMessageEpochMillis: Long
+        get() = sharedPreferences.getLong(KEY_LAST_SEEN_SUPPORT_MESSAGE_EPOCH_MILLIS, 0L)
+        set(value) = sharedPreferences.edit()
+            .putLong(KEY_LAST_SEEN_SUPPORT_MESSAGE_EPOCH_MILLIS, value).apply()
+
+    val lastSeenSupportMessageEpochMillisFlow: Flow<Long> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+            if (key == KEY_LAST_SEEN_SUPPORT_MESSAGE_EPOCH_MILLIS) {
+                trySend(prefs.getLong(KEY_LAST_SEEN_SUPPORT_MESSAGE_EPOCH_MILLIS, 0L))
+            }
+        }
+        registerPreferenceListener(listener)
+        awaitClose { unregisterPreferenceListener(listener) }
+    }.onStart { emit(lastSeenSupportMessageEpochMillis) }
+
+    // --- "Enjoying the app?" rating prompt (see RateAppBottomSheet) ---
+    // How many times the prompt has been shown in total, across all time -- caps the total
+    // number of asks (see RATE_APP_PROMPT_MAX_SHOWN_COUNT in HomeScreen) so a user who keeps
+    // dismissing it isn't nagged forever.
+    var rateAppPromptShownCount: Int
+        get() = sharedPreferences.getInt(KEY_RATE_APP_PROMPT_SHOWN_COUNT, 0)
+        set(value) = sharedPreferences.edit().putInt(KEY_RATE_APP_PROMPT_SHOWN_COUNT, value).apply()
+
+    fun incrementRateAppPromptShownCount(): Int {
+        val newCount = rateAppPromptShownCount + 1
+        rateAppPromptShownCount = newCount
+        return newCount
+    }
+
+    // Epoch day (java.time.LocalDate.toEpochDay) the prompt was last shown, so repeat asks
+    // are spaced out by at least RATE_APP_PROMPT_COOLDOWN_DAYS (see HomeScreen). 0L means
+    // never shown.
+    var rateAppPromptLastShownEpochDay: Long
+        get() = sharedPreferences.getLong(KEY_RATE_APP_PROMPT_LAST_SHOWN_EPOCH_DAY, 0L)
+        set(value) = sharedPreferences.edit()
+            .putLong(KEY_RATE_APP_PROMPT_LAST_SHOWN_EPOCH_DAY, value).apply()
+
+    // Set permanently once the user actually taps through to the Play Store listing, or once
+    // they've dismissed the prompt RATE_APP_PROMPT_MAX_SHOWN_COUNT times -- either way, stop
+    // asking this user for good.
+    var rateAppPromptDismissedForGood: Boolean
+        get() = sharedPreferences.getBoolean(KEY_RATE_APP_PROMPT_DISMISSED_FOR_GOOD, false)
+        set(value) = sharedPreferences.edit()
+            .putBoolean(KEY_RATE_APP_PROMPT_DISMISSED_FOR_GOOD, value).apply()
 }

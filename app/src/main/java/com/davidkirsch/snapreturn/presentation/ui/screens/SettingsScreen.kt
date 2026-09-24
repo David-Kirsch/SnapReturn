@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.davidkirsch.snapreturn.BuildConfig
@@ -61,6 +62,7 @@ fun SettingsScreen(
     billingViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
     onNavigateToEmailAuth: () -> Unit = {},
     onNavigateToReportIssue: () -> Unit = {},
+    onNavigateToSupportChat: () -> Unit = {},
     onNavigateToHelpFAQ: () -> Unit = {},
     onNavigateToStorePolicies: () -> Unit = {},
     onNavigateToMeetTheCreator: () -> Unit = {},
@@ -91,6 +93,8 @@ fun SettingsScreen(
     var showRegwall by remember { mutableStateOf(false) }
     var showThankYouDialog by remember { mutableStateOf(false) }
     var tippedProductId by remember { mutableStateOf<String?>(null) }
+    var isRestoringPurchases by remember { mutableStateOf(false) }
+    val restorePurchasesScope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         billingRepository.startConnection()
@@ -110,6 +114,8 @@ fun SettingsScreen(
     var showCountryPicker by remember { mutableStateOf(false) }
 
     val remindersEnabled by viewModel.remindersEnabled.collectAsState()
+    val hasUnreadSupportMessage by viewModel.hasUnreadSupportMessage.collectAsState()
+    val supportChatEnabled by viewModel.supportChatEnabled.collectAsState()
     val remindersDaysBefore by viewModel.remindersDaysBefore.collectAsState()
     val reminderHour by viewModel.reminderHour.collectAsState()
     val reminderMinute by viewModel.reminderMinute.collectAsState()
@@ -176,197 +182,311 @@ fun SettingsScreen(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(start = 20.dp, end = 20.dp, top = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
-    ) {
-        // 0. LIQUIDGLASS SETTINGS HERO BANNER
-        SettingsHeaderBanner(
-            userEmail = userEmail,
-            isSignedIn = isSignedIn,
-            isSubscribed = isSubscribed,
-            subscriptionTier = subscriptionTier,
-            remindersEnabled = remindersEnabled,
-            remindersDaysBefore = remindersDaysBefore,
-            profilePhotoUri = profilePhotoUri,
-            onPhotoClick = {
-                if (profilePhotoUri.isNullOrEmpty()) {
-                    photoPickerLauncher.launch(
-                        PickVisualMediaRequest(
-                            ActivityResultContracts.PickVisualMedia.ImageOnly
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 20.dp, end = 20.dp, top = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            // 0. LIQUIDGLASS SETTINGS HERO BANNER
+            SettingsHeaderBanner(
+                userEmail = userEmail,
+                isSignedIn = isSignedIn,
+                isSubscribed = isSubscribed,
+                subscriptionTier = subscriptionTier,
+                remindersEnabled = remindersEnabled,
+                remindersDaysBefore = remindersDaysBefore,
+                profilePhotoUri = profilePhotoUri,
+                onPhotoClick = {
+                    if (profilePhotoUri.isNullOrEmpty()) {
+                        photoPickerLauncher.launch(
+                            PickVisualMediaRequest(
+                                ActivityResultContracts.PickVisualMedia.ImageOnly
+                            )
                         )
-                    )
-                } else {
-                    showPhotoOptionsDialog = true
-                }
-            }
-        )
-
-        // 1. Account Section
-        SettingsCard(title = "Account & Authentication") {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                when (val state = authState) {
-                    is UserAuthState.Authenticated -> {
-                        val hasEmailProvider = remember(state.user) {
-                            state.user.providerData.any { it.providerId == com.google.firebase.auth.EmailAuthProvider.PROVIDER_ID }
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Signed in as",
-                                    fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = state.user.email ?: "User",
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                            OutlinedButton(
-                                onClick = { viewModel.signOut() },
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, Color(0xFFE11D48).copy(alpha = 0.4f)),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFE11D48))
-                            ) {
-                                Text("Sign Out", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            }
-                        }
-
-                        if (!hasEmailProvider) {
-                            OutlinedButton(
-                                onClick = onNavigateToEmailAuth,
-                                modifier = Modifier.fillMaxWidth().height(46.dp),
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
-                            ) {
-                                Icon(Icons.Default.Email, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text("Add Email Login Option", fontWeight = FontWeight.Bold)
-                            }
-                        }
+                    } else {
+                        showPhotoOptionsDialog = true
                     }
-                    is UserAuthState.Guest, UserAuthState.Unauthenticated -> {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Surface(
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.fillMaxWidth()
+                }
+            )
+
+            // 1. Account Section
+            SettingsCard(title = "Account & Authentication") {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    when (val state = authState) {
+                        is UserAuthState.Authenticated -> {
+                            val hasEmailProvider = remember(state.user) {
+                                state.user.providerData.any { it.providerId == com.google.firebase.auth.EmailAuthProvider.PROVIDER_ID }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(14.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Signed in as",
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = state.user.email ?: "User",
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = { viewModel.signOut() },
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        Color(0xFFE11D48).copy(alpha = 0.4f)
+                                    ),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        contentColor = Color(
+                                            0xFFE11D48
+                                        )
+                                    )
                                 ) {
-                                    Icon(Icons.Default.Sync, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
-                                    Column {
-                                        Text("Guest Mode Active", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
-                                        Text("Receipts are saved locally. Sign in to sync your data and protect against data loss.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f))
-                                    }
+                                    Text("Sign Out", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 }
                             }
 
-                            Button(
-                                onClick = { viewModel.signInWithGoogle(context) },
-                                modifier = Modifier.fillMaxWidth().height(48.dp),
-                                enabled = !isAuthenticating,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (isSystemInDarkTheme()) Color(0xFF1F1F1F) else Color.White,
-                                    contentColor = MaterialTheme.colorScheme.onSurface
-                                ),
-                                shape = RoundedCornerShape(14.dp),
-                                elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
-                            ) {
-                                if (isAuthenticating) {
-                                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.primary)
-                                } else {
+                            if (!hasEmailProvider) {
+                                OutlinedButton(
+                                    onClick = onNavigateToEmailAuth,
+                                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
+                                    )
+                                ) {
                                     Icon(
-                                        painterResource(R.drawable.ic_google),
+                                        Icons.Default.Email,
                                         contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
-                                        tint = Color.Unspecified
+                                        modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
-                                    Text("Sign in with Google to Back Up", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                    Text("Add Email Login Option", fontWeight = FontWeight.Bold)
                                 }
                             }
+                        }
 
-                            OutlinedButton(
-                                onClick = onNavigateToEmailAuth,
-                                modifier = Modifier.fillMaxWidth().height(48.dp),
-                                enabled = !isAuthenticating,
-                                shape = RoundedCornerShape(14.dp),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
-                            ) {
-                                Icon(Icons.Default.Email, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text("Sign in with Email to Back Up", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        is UserAuthState.Guest, UserAuthState.Unauthenticated -> {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                                    ),
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Sync,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                        Column {
+                                            Text(
+                                                "Guest Mode Active",
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                            Text(
+                                                "Receipts are saved locally. Sign in to sync your data and protect against data loss.",
+                                                fontSize = 12.sp,
+                                                color = MaterialTheme.colorScheme.onSurface.copy(
+                                                    alpha = 0.8f
+                                                )
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Button(
+                                    onClick = { viewModel.signInWithGoogle(context) },
+                                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                                    enabled = !isAuthenticating,
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (isSystemInDarkTheme()) Color(0xFF1F1F1F) else Color.White,
+                                        contentColor = MaterialTheme.colorScheme.onSurface
+                                    ),
+                                    shape = RoundedCornerShape(14.dp),
+                                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
+                                    )
+                                ) {
+                                    if (isAuthenticating) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(20.dp),
+                                            strokeWidth = 2.dp,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    } else {
+                                        Icon(
+                                            painterResource(R.drawable.ic_google),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                            tint = Color.Unspecified
+                                        )
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Text(
+                                            "Sign in with Google to Back Up",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 13.sp
+                                        )
+                                    }
+                                }
+
+                                OutlinedButton(
+                                    onClick = onNavigateToEmailAuth,
+                                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                                    enabled = !isAuthenticating,
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
+                                    )
+                                ) {
+                                    Icon(
+                                        Icons.Default.Email,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Text(
+                                        "Sign in with Email to Back Up",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
-        }
 
-        // 2. Subscription & Membership Section
-        val tierTitle = when (subscriptionTier) {
-            SubscriptionTier.PRO -> "SnapReturn Pro 🌟"
-            SubscriptionTier.PREMIUM -> "SnapReturn Premium ⭐"
-            else -> "SnapReturn Membership"
-        }
-        SettingsCard(title = tierTitle) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { showPaywall = true },
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
+            // 2. Subscription & Membership Section
+            val tierTitle = when (subscriptionTier) {
+                SubscriptionTier.PRO -> "SnapReturn Pro 🌟"
+                SubscriptionTier.PREMIUM -> "SnapReturn Premium ⭐"
+                else -> "SnapReturn Membership"
+            }
+            SettingsCard(title = tierTitle) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showPaywall = true },
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (isSubscribed) "Active ${
+                                    subscriptionTier.name.lowercase()
+                                        .replaceFirstChar { it.uppercase() }
+                                } Tier" else "Get Premium / Pro",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (isSubscribed) "Tap to view or switch subscription tiers." else "Unlock unlimited receipts and automated price drop tracking.",
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (!isSubscribed) {
+                            Button(
+                                onClick = { showPaywall = true },
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    "Upgrade",
+                                    color = if (isSystemInDarkTheme()) Color.Black else Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.Star,
+                                contentDescription = "Premium",
+                                tint = if (subscriptionTier == SubscriptionTier.PRO) Color(
+                                    0xFF6366F1
+                                ) else Color(0xFFFACC15),
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
+                    }
+
+                    // Manual escape hatch for when Play's billing state and this app's local
+                    // state disagree -- e.g. a purchase completed on Google's side but this
+                    // device never got the chance to acknowledge it (lost connectivity right
+                    // after buying). Re-queries Play directly and retries acknowledgement for
+                    // anything still pending, so it's a real fix, not just a spinner.
+                    HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(enabled = !isRestoringPurchases) {
+                                isRestoringPurchases = true
+                                restorePurchasesScope.launch {
+                                    val hasActiveSub = billingRepository.restorePurchases()
+                                    isRestoringPurchases = false
+                                    val message = if (hasActiveSub) {
+                                        "Restored -- your subscription is active."
+                                    } else {
+                                        "No active subscription found for this Google account."
+                                    }
+                                    android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+                                }
+                            },
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(
-                            text = if (isSubscribed) "Active ${subscriptionTier.name.lowercase().replaceFirstChar { it.uppercase() }} Tier" else "Get Premium / Pro",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = if (isSubscribed) "Tap to view or switch subscription tiers." else "Unlock unlimited receipts and automated price drop tracking.",
-                            fontSize = 13.sp,
+                            text = "Restore Purchases",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    }
-                    if (!isSubscribed) {
-                        Button(
-                            onClick = { showPaywall = true },
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                            shape = RoundedCornerShape(12.dp),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-                        ) {
-                            Text("Upgrade", color = if (isSystemInDarkTheme()) Color.Black else Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        if (isRestoringPurchases) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(14.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(14.dp)
+                            )
                         }
-                    } else {
-                        Icon(
-                            imageVector = Icons.Default.Star,
-                            contentDescription = "Premium",
-                            tint = if (subscriptionTier == SubscriptionTier.PRO) Color(0xFF6366F1) else Color(0xFFFACC15),
-                            modifier = Modifier.size(28.dp)
-                        )
                     }
-                }
 
 //                if (isSubscribed) {
 //                    HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
@@ -387,223 +507,329 @@ fun SettingsScreen(
 //                        }
 //                    )
 //                }
-            }
-        }
-
-        // 3. Calendar Integration Section
-        SettingsCard(title = "Calendar Integration") {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "Automatically sync return deadlines to your device's primary calendar.",
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Button(
-                    onClick = {
-                        if (emptyStateViewModel.hasCalendarPermissions()) {
-                            emptyStateViewModel.syncMissingCalendarEvents(force = true)
-                        } else {
-                            permissionLauncher.launch(
-                                arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)
-                            )
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().height(46.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(18.dp), tint = if (isSystemInDarkTheme()) Color.Black else Color.White)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Sync Calendar Now", fontWeight = FontWeight.Bold, color = if (isSystemInDarkTheme()) Color.Black else Color.White, fontSize = 14.sp)
                 }
             }
-        }
 
-        // 4. Shopping Region & Currency Settings
-        SettingsCard(title = "Shopping Region & Currency") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { showCountryPicker = true },
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Country / Region", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                    Text("${userLocationConfig.locationName} (${userLocationConfig.countryIsoCode}) • Currency: ${userLocationConfig.currencyCode} (${CurrencyFormatter.getCurrencySymbol(userLocationConfig.currencyCode)})", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // 3. Calendar Integration Section
+            SettingsCard(title = "Calendar Integration") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = "Automatically sync return deadlines to your device's primary calendar.",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Button(
+                        onClick = {
+                            if (emptyStateViewModel.hasCalendarPermissions()) {
+                                emptyStateViewModel.syncMissingCalendarEvents(force = true)
+                            } else {
+                                permissionLauncher.launch(
+                                    arrayOf(
+                                        Manifest.permission.READ_CALENDAR,
+                                        Manifest.permission.WRITE_CALENDAR
+                                    )
+                                )
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Sync,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = if (isSystemInDarkTheme()) Color.Black else Color.White
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            "Sync Calendar Now",
+                            fontWeight = FontWeight.Bold,
+                            color = if (isSystemInDarkTheme()) Color.Black else Color.White,
+                            fontSize = 14.sp
+                        )
+                    }
                 }
-                Text("Change", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             }
-        }
 
-        // 4b. Notification & Reminders Settings
-        SettingsCard(title = "Reminders & Alerts") {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            // 4. Shopping Region & Currency Settings
+            SettingsCard(title = "Shopping Region & Currency") {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showCountryPicker = true },
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Enable Notifications", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                        Text("Receive push alerts before return deadlines expire", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Switch(
-                        checked = remindersEnabled,
-                        onCheckedChange = { viewModel.toggleReminders(it) },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = MaterialTheme.colorScheme.primary
+                        Text(
+                            "Country / Region",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
+                        Text(
+                            "${userLocationConfig.locationName} (${userLocationConfig.countryIsoCode}) • Currency: ${userLocationConfig.currencyCode} (${
+                                CurrencyFormatter.getCurrencySymbol(
+                                    userLocationConfig.currencyCode
+                                )
+                            })",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Text(
+                        "Change",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
+            }
 
-                if (remindersEnabled) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
-
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("Reminder Lead Time", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-
-                            Surface(
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Text(
-                                    text = "$remindersDaysBefore ${if (remindersDaysBefore == 1) "Day Before" else "Days Before"}",
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
-                            }
-                        }
-
-                        Slider(
-                            value = remindersDaysBefore.toFloat(),
-                            onValueChange = { viewModel.setRemindersDaysBefore(it.toInt()) },
-                            valueRange = 3f..14f,
-                            steps = 11,
-                            colors = SliderDefaults.colors(
-                                thumbColor = MaterialTheme.colorScheme.primary,
-                                activeTrackColor = MaterialTheme.colorScheme.primary,
-                                inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
-                            )
-                        )
-
-                        Text(
-                            text = remember(remindersDaysBefore, reminderHour, reminderMinute) {
-                                val hour = if (reminderHour % 12 == 0) 12 else reminderHour % 12
-                                val amPm = if (reminderHour < 12) "AM" else "PM"
-                                String.format(
-                                    Locale.US,
-                                    "Begin daily notifications %d days before deadline at %d:%02d %s",
-                                    remindersDaysBefore,
-                                    hour,
-                                    reminderMinute,
-                                    amPm
-                                )
-                            },
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                        )
-                    }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
-
+            // 4b. Notification & Reminders Settings
+            SettingsCard(title = "Reminders & Alerts") {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { showTimePicker = true }
-                            .padding(vertical = 2.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
-                            Text("Daily Reminder Time", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = remember(reminderHour, reminderMinute) {
-                                    val hour = if (reminderHour % 12 == 0) 12 else reminderHour % 12
-                                    val amPm = if (reminderHour < 12) "AM" else "PM"
-                                    String.format(Locale.US, "%d:%02d %s", hour, reminderMinute, amPm)
-                                },
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = MaterialTheme.colorScheme.primary
+                                "Enable Notifications",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                "Receive push alerts before return deadlines expire",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        OutlinedButton(
-                            onClick = { showTimePicker = true },
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                        Switch(
+                            checked = remindersEnabled,
+                            onCheckedChange = { viewModel.toggleReminders(it) },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary
+                            )
+                        )
+                    }
+
+                    if (remindersEnabled) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "Reminder Lead Time",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+
+                                Surface(
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                                    ),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text(
+                                        text = "$remindersDaysBefore ${if (remindersDaysBefore == 1) "Day Before" else "Days Before"}",
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        modifier = Modifier.padding(
+                                            horizontal = 8.dp,
+                                            vertical = 3.dp
+                                        )
+                                    )
+                                }
+                            }
+
+                            Slider(
+                                value = remindersDaysBefore.toFloat(),
+                                onValueChange = { viewModel.setRemindersDaysBefore(it.toInt()) },
+                                valueRange = 3f..14f,
+                                steps = 11,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = MaterialTheme.colorScheme.primary,
+                                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                                    inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(
+                                        alpha = 0.08f
+                                    )
+                                )
+                            )
+
+                            Text(
+                                text = remember(remindersDaysBefore, reminderHour, reminderMinute) {
+                                    val hour = if (reminderHour % 12 == 0) 12 else reminderHour % 12
+                                    val amPm = if (reminderHour < 12) "AM" else "PM"
+                                    String.format(
+                                        Locale.US,
+                                        "Begin daily notifications %d days before deadline at %d:%02d %s",
+                                        remindersDaysBefore,
+                                        hour,
+                                        reminderMinute,
+                                        amPm
+                                    )
+                                },
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                            )
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showTimePicker = true }
+                                .padding(vertical = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Edit Time", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                            Column {
+                                Text(
+                                    "Daily Reminder Time",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = remember(reminderHour, reminderMinute) {
+                                        val hour =
+                                            if (reminderHour % 12 == 0) 12 else reminderHour % 12
+                                        val amPm = if (reminderHour < 12) "AM" else "PM"
+                                        String.format(
+                                            Locale.US,
+                                            "%d:%02d %s",
+                                            hour,
+                                            reminderMinute,
+                                            amPm
+                                        )
+                                    },
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = { showTimePicker = true },
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
+                                ),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    "Edit Time",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
 
-        // 5. Store Policy Directory Section
-        SettingsCard(title = "Store Policy Directory") {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "Look up return windows and policy terms for major retailers.",
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                OutlinedButton(
-                    onClick = {
-                        if (hasStorePolicyAccess) {
-                            onNavigateToStorePolicies()
-                        } else {
-                            showRegwall = true
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().height(46.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Icon(Icons.Default.Storefront, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Explore Store Policies", fontWeight = FontWeight.Bold)
+            // 5. Store Policy Directory Section
+            SettingsCard(title = "Store Policy Directory") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = "Look up return windows and policy terms for major retailers.",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            if (hasStorePolicyAccess) {
+                                onNavigateToStorePolicies()
+                            } else {
+                                showRegwall = true
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+                        border = BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
+                        ),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Storefront,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Explore Store Policies", fontWeight = FontWeight.Bold)
+                    }
                 }
             }
-        }
 
-        // 6. Help & Feedback Section
-        SettingsCard(title = "Help & Support") {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(
-                    onClick = onNavigateToHelpFAQ,
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Help & FAQ", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                }
+            // 6. Help & Feedback Section
+            SettingsCard(title = "Help & Support") {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = onNavigateToHelpFAQ,
+                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+                        border = BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                        ),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.HelpOutline,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Help & FAQ", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
 
-                OutlinedButton(
-                    onClick = onNavigateToReportIssue,
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Icon(Icons.Default.BugReport, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Report an Issue", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                }
+                    OutlinedButton(
+                        onClick = onNavigateToReportIssue,
+                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+                        border = BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                        ),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.BugReport,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Report an Issue", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+
+//                OutlinedButton(
+//                    onClick = onNavigateToSupportChat,
+//                    modifier = Modifier.fillMaxWidth().height(44.dp),
+//                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+//                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+//                    shape = RoundedCornerShape(14.dp)
+//                ) {
+//                    Icon(Icons.Default.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(16.dp))
+//                    Spacer(modifier = Modifier.width(8.dp))
+//                    Text("Message Support", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+//                }
 
 //                OutlinedButton(
 //                    onClick = {
@@ -620,445 +846,594 @@ fun SettingsScreen(
 //                    Text("Replay App Onboarding Tour", fontWeight = FontWeight.Bold, fontSize = 13.sp)
 //                }
 
-                OutlinedButton(
-                    onClick = {
-                        val intent = android.content.Intent(android.content.Intent.ACTION_SENDTO).apply {
-                            data = android.net.Uri.parse("mailto:")
-                            putExtra(android.content.Intent.EXTRA_EMAIL, arrayOf("David@SnapReturn.app"))
-                            putExtra(android.content.Intent.EXTRA_SUBJECT, "Contacting you via SnapReturn")
-                        }
-                        try {
-                            context.startActivity(intent)
-                        } catch (e: Exception) {
-                            android.widget.Toast.makeText(context, "No email client found", android.widget.Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Icon(Icons.Default.MailOutline, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Contact Developer", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                }
-            }
-        }
-
-        // About the Creator Section
-        SettingsCard(title = "About the Creator") {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "Learn more about the story and vision behind SnapReturn.",
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                OutlinedButton(
-                    onClick = onNavigateToMeetTheCreator,
-                    modifier = Modifier.fillMaxWidth().height(46.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Meet the Creator", fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-
-        // 7. Debug Tools (In Debug Mode)
-        if (showTriggerButton) {
-            SettingsCard(title = "Debug Tools") {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(
-                        onClick = { emptyStateViewModel.createTestWarrantyItem() },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = DarkTeal),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text("1. Create Test Warranty Item (30d)")
-                    }
-
-                    Button(
-                        onClick = { DeadlineReminderWorker.runOnceNow(context) },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = DarkTeal),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text("2. Trigger Test Notification")
-                    }
-
-                    Button(
+                    OutlinedButton(
                         onClick = {
-                            viewModel.resetOnboarding()
-                            android.widget.Toast.makeText(context, "Onboarding reset! Restart app to see flow.", android.widget.Toast.LENGTH_LONG).show()
+                            val intent =
+                                android.content.Intent(android.content.Intent.ACTION_SENDTO).apply {
+                                    data = android.net.Uri.parse("mailto:")
+                                    putExtra(
+                                        android.content.Intent.EXTRA_EMAIL,
+                                        arrayOf("David@SnapReturn.app")
+                                    )
+                                    putExtra(
+                                        android.content.Intent.EXTRA_SUBJECT,
+                                        "Contacting you via SnapReturn"
+                                    )
+                                }
+                            try {
+                                context.startActivity(intent)
+                            } catch (e: Exception) {
+                                android.widget.Toast.makeText(
+                                    context,
+                                    "No email client found",
+                                    android.widget.Toast.LENGTH_SHORT
+                                ).show()
+                            }
                         },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color.Gray),
-                        shape = RoundedCornerShape(12.dp)
+                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+                        border = BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                        ),
+                        shape = RoundedCornerShape(14.dp)
                     ) {
-                        Text("3. Reset Onboarding Flag")
+                        Icon(
+                            Icons.Default.MailOutline,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Contact Developer", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     }
                 }
             }
-        }
 
-        // 8. Tip Jar Section
-        TipJarSection(
-            products = products,
-            onTipSelected = { productId ->
-                val product = products.find { it.productId == productId }
-                val activity = context.findActivity()
-                if (product != null && activity != null) {
-                    billingRepository.launchBillingFlow(activity, product)
-                } else if (product == null) {
-                    android.widget.Toast.makeText(context, "Tip product not found", android.widget.Toast.LENGTH_SHORT).show()
-                } else {
-                    android.widget.Toast.makeText(context, "Activity not available", android.widget.Toast.LENGTH_SHORT).show()
-                }
-            }
-        )
-
-        // 9. Delete Account Section
-        if (isSignedIn) {
-            SettingsCard(title = "Privacy & Data") {
+            // About the Creator Section
+            SettingsCard(title = "About the Creator") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        text = "Permanently delete your account and all scanned receipts from cloud servers.",
+                        text = "Learn more about the story and vision behind SnapReturn.",
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     OutlinedButton(
-                        onClick = { viewModel.showDeleteConfirmation() },
-                        modifier = Modifier.fillMaxWidth().height(44.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFE11D48)),
-                        border = BorderStroke(1.dp, Color(0xFFE11D48).copy(alpha = 0.4f)),
+                        onClick = onNavigateToMeetTheCreator,
+                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+                        border = BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
+                        ),
                         shape = RoundedCornerShape(14.dp)
                     ) {
-                        Icon(Icons.Default.DeleteForever, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(
+                            Icons.Default.Person,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Delete Account & Cloud Data", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("Meet the Creator", fontWeight = FontWeight.Bold)
                     }
                 }
             }
-        }
 
-        // 10. App Info Section
-        SettingsCard(title = "App Info") {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Version", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                    Surface(
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Text(
-                            text = appVersion,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
+            // 7. Debug Tools (In Debug Mode)
+            if (showTriggerButton) {
+                SettingsCard(title = "Debug Tools") {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Button(
+                            onClick = { emptyStateViewModel.createTestWarrantyItem() },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = DarkTeal),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("1. Create Test Warranty Item (30d)")
+                        }
+
+                        Button(
+                            onClick = { DeadlineReminderWorker.runOnceNow(context) },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = DarkTeal),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("2. Trigger Test Notification")
+                        }
+
+                        Button(
+                            onClick = {
+                                viewModel.resetOnboarding()
+                                android.widget.Toast.makeText(
+                                    context,
+                                    "Onboarding reset! Restart app to see flow.",
+                                    android.widget.Toast.LENGTH_LONG
+                                ).show()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color.Gray),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("3. Reset Onboarding Flag")
+                        }
                     }
                 }
+            }
 
-                currentUserId?.let { uid ->
-                    HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+            // 8. Tip Jar Section
+            TipJarSection(
+                products = products,
+                onTipSelected = { productId ->
+                    val product = products.find { it.productId == productId }
+                    val activity = context.findActivity()
+                    if (product != null && activity != null) {
+                        billingRepository.launchBillingFlow(activity, product)
+                    } else if (product == null) {
+                        android.widget.Toast.makeText(
+                            context,
+                            "Tip product not found",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        android.widget.Toast.makeText(
+                            context,
+                            "Activity not available",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            )
+
+            // 9. Delete Account Section
+            if (isSignedIn) {
+                SettingsCard(title = "Privacy & Data") {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            text = "Permanently delete your account and all scanned receipts from cloud servers.",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedButton(
+                            onClick = { viewModel.showDeleteConfirmation() },
+                            modifier = Modifier.fillMaxWidth().height(44.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = Color(
+                                    0xFFE11D48
+                                )
+                            ),
+                            border = BorderStroke(1.dp, Color(0xFFE11D48).copy(alpha = 0.4f)),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.DeleteForever,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                "Delete Account & Cloud Data",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 10. App Info Section
+            SettingsCard(title = "App Info") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(uid))
-                                android.widget.Toast.makeText(context, "Support ID copied to clipboard", android.widget.Toast.LENGTH_SHORT).show()
-                            },
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
-                            Text("Support ID", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                            Text("Tap to copy for support reference", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = if (uid.length > 10) "${uid.take(10)}..." else uid,
-                                fontSize = 12.sp,
-                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Icon(
-                                imageVector = Icons.Default.ContentCopy,
-                                contentDescription = "Copy Support ID",
-                                modifier = Modifier.size(14.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // Credits Footer
-        Column(
-            modifier = Modifier
-                .clickable(onClick = onNavigateToMeetTheCreator)
-                .fillMaxWidth()
-                .padding(bottom = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text("Crafted with ❤️ in New York City by", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("David Kirsch", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-        }
-
-        Spacer(modifier = Modifier.height(WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 90.dp))
-    }
-
-    if (showRegwall) {
-        RegwallBottomSheet(
-            onDismiss = { showRegwall = false },
-            onCreateAccountClick = {
-                showRegwall = false
-                onNavigateToEmailAuth()
-            },
-            onSubscribeClick = {
-                showRegwall = false
-                showPaywall = true
-            }
-        )
-    }
-
-    if (showPhotoOptionsDialog) {
-        AlertDialog(
-            shape = RoundedCornerShape(24.dp),
-            onDismissRequest = { showPhotoOptionsDialog = false },
-            title = { Text("Profile Photo", fontWeight = FontWeight.Bold) },
-            text = { Text("Would you like to change your profile photo or remove it?") },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showPhotoOptionsDialog = false
-                        photoPickerLauncher.launch(
-                            PickVisualMediaRequest(
-                                ActivityResultContracts.PickVisualMedia.ImageOnly
-                            )
+                        Text(
+                            "Version",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text("Change Photo", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(
-                        onClick = {
-                            showPhotoOptionsDialog = false
-                            viewModel.removeProfilePhoto()
+                        Surface(
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                text = appVersion,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
                         }
-                    ) {
-                        Text("Remove", color = Color(0xFFE11D48), fontWeight = FontWeight.Bold)
                     }
-                    TextButton(onClick = { showPhotoOptionsDialog = false }) {
-                        Text("Cancel")
-                    }
-                }
-            },
-            containerColor = MaterialTheme.colorScheme.surface
-        )
-    }
 
-    if (showPaywall) {
-        val activity = context.findActivity()
-        if (activity != null) {
-            PaywallBottomSheet(
-                onDismiss = { showPaywall = false },
-                billingRepository = billingRepository,
-                activity = activity,
-                currentTier = subscriptionTier
-            )
-        }
-    }
-
-    if (showMergeDialog) {
-        AlertDialog(
-            shape = RoundedCornerShape(24.dp),
-            onDismissRequest = { viewModel.onCancelMerge() },
-            title = { Text("Merge Guest Receipts?", fontWeight = FontWeight.Bold) },
-            text = { 
-                Text("You have receipts scanned as a guest. Would you like to merge them into ${pendingMergeEmail ?: "your Google account"} or keep them separate?") 
-            },
-            confirmButton = {
-                Button(
-                    onClick = { viewModel.onConfirmMerge() },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text("Merge Receipts", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel.onKeepSeparate() }) {
-                    Text("Keep Separate")
-                }
-            },
-            containerColor = MaterialTheme.colorScheme.surface
-        )
-    }
-
-    if (showDeleteConfirmation) {
-        AlertDialog(
-            shape = RoundedCornerShape(24.dp),
-            onDismissRequest = { viewModel.hideDeleteConfirmation() },
-            title = { Text("Delete Account & Data?", color = Color(0xFFE11D48), fontWeight = FontWeight.Bold) },
-            text = { 
-                Text("This will permanently remove all your scanned receipts from our cloud servers and delete your account. This action is irreversible.") 
-            },
-            confirmButton = {
-                Button(
-                    onClick = { viewModel.deleteAccount() },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE11D48)),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text("Delete Everything", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel.hideDeleteConfirmation() }) {
-                    Text("Cancel")
-                }
-            },
-            containerColor = MaterialTheme.colorScheme.surface
-        )
-    }
-
-    if (showThankYouDialog) {
-        AlertDialog(
-            shape = RoundedCornerShape(24.dp),
-            onDismissRequest = { showThankYouDialog = false },
-            title = { 
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                    Text("❤️ You're Awesome!", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                }
-            },
-            text = {
-                val message = when (tippedProductId) {
-                    "tip_small" -> "Thank you so much for the coffee! It really helps keep the coding sessions going."
-                    "tip_medium" -> "Wow, thank you for the lunch! I really appreciate your generous support."
-                    "tip_large" -> "You're a legend! Thank you for fueling a full coding session. Your support means everything."
-                    else -> "Thank you so much for your support! It means a lot to me as an independent developer."
-                }
-                Text(
-                    text = message,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                    fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = { showThankYouDialog = false },
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text("You're welcome!", fontWeight = FontWeight.Bold)
-                }
-            },
-            containerColor = MaterialTheme.colorScheme.surface
-        )
-    }
-
-    if (showTimePicker) {
-        val timePickerState = rememberTimePickerState(initialHour = reminderHour, initialMinute = reminderMinute)
-        AlertDialog(
-            shape = RoundedCornerShape(24.dp),
-            onDismissRequest = { showTimePicker = false },
-            containerColor = MaterialTheme.colorScheme.surface,
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.setReminderTime(timePickerState.hour, timePickerState.minute)
-                        showTimePicker = false
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text("OK", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showTimePicker = false }) {
-                    Text("Cancel")
-                }
-            },
-            text = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    TimePicker(state = timePickerState)
-                }
-            }
-        )
-    }
-
-    if (showCountryPicker) {
-        AlertDialog(
-            shape = RoundedCornerShape(24.dp),
-            onDismissRequest = { showCountryPicker = false },
-            containerColor = MaterialTheme.colorScheme.surface,
-            title = { Text("Select Shopping Country", fontWeight = FontWeight.Bold) },
-            text = {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 360.dp)
-                ) {
-                    items(LocationCodeManager.supportedLocations) { item ->
-                        val isSelected = item.locationCode == userLocationConfig.locationCode
+                    currentUserId?.let { uid ->
+                        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
-                                    viewModel.updateLocationConfig(item)
-                                    showCountryPicker = false
-                                }
-                                .padding(vertical = 12.dp, horizontal = 8.dp),
+                                    clipboardManager.setText(
+                                        androidx.compose.ui.text.AnnotatedString(
+                                            uid
+                                        )
+                                    )
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        "Support ID copied to clipboard",
+                                        android.widget.Toast.LENGTH_SHORT
+                                    ).show()
+                                },
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column {
                                 Text(
-                                    text = "${item.locationName} (${item.countryIsoCode})",
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                    "Support ID",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "${item.locationName} (${item.countryIsoCode}) • Currency: ${item.currencyCode} (${CurrencyFormatter.getCurrencySymbol(item.currencyCode)})",
+                                    "Tap to copy for support reference",
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            if (isSelected) {
-                                Text("✓", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = if (uid.length > 10) "${uid.take(10)}..." else uid,
+                                    fontSize = 12.sp,
+                                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Icon(
+                                    imageVector = Icons.Default.ContentCopy,
+                                    contentDescription = "Copy Support ID",
+                                    modifier = Modifier.size(14.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { showCountryPicker = false }) {
-                    Text("Close")
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Credits Footer
+            Column(
+                modifier = Modifier
+                    .clickable(onClick = onNavigateToMeetTheCreator)
+                    .fillMaxWidth()
+                    .padding(bottom = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    "Crafted with ❤️ in New York City by",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    "David Kirsch",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            Spacer(
+                modifier = Modifier.height(
+                    WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 90.dp
+                )
+            )
+        }
+
+        if (showRegwall) {
+            RegwallBottomSheet(
+                onDismiss = { showRegwall = false },
+                onCreateAccountClick = {
+                    showRegwall = false
+                    onNavigateToEmailAuth()
+                },
+                onSubscribeClick = {
+                    showRegwall = false
+                    showPaywall = true
+                }
+            )
+        }
+
+        if (showPhotoOptionsDialog) {
+            AlertDialog(
+                shape = RoundedCornerShape(24.dp),
+                onDismissRequest = { showPhotoOptionsDialog = false },
+                title = { Text("Profile Photo", fontWeight = FontWeight.Bold) },
+                text = { Text("Would you like to change your profile photo or remove it?") },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            showPhotoOptionsDialog = false
+                            photoPickerLauncher.launch(
+                                PickVisualMediaRequest(
+                                    ActivityResultContracts.PickVisualMedia.ImageOnly
+                                )
+                            )
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Change Photo", fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(
+                            onClick = {
+                                showPhotoOptionsDialog = false
+                                viewModel.removeProfilePhoto()
+                            }
+                        ) {
+                            Text("Remove", color = Color(0xFFE11D48), fontWeight = FontWeight.Bold)
+                        }
+                        TextButton(onClick = { showPhotoOptionsDialog = false }) {
+                            Text("Cancel")
+                        }
+                    }
+                },
+                containerColor = MaterialTheme.colorScheme.surface
+            )
+        }
+
+        if (showPaywall) {
+            val activity = context.findActivity()
+            if (activity != null) {
+                PaywallBottomSheet(
+                    onDismiss = { showPaywall = false },
+                    billingRepository = billingRepository,
+                    activity = activity,
+                    currentTier = subscriptionTier
+                )
+            }
+        }
+
+        if (showMergeDialog) {
+            AlertDialog(
+                shape = RoundedCornerShape(24.dp),
+                onDismissRequest = { viewModel.onCancelMerge() },
+                title = { Text("Merge Guest Receipts?", fontWeight = FontWeight.Bold) },
+                text = {
+                    Text("You have receipts scanned as a guest. Would you like to merge them into ${pendingMergeEmail ?: "your Google account"} or keep them separate?")
+                },
+                confirmButton = {
+                    Button(
+                        onClick = { viewModel.onConfirmMerge() },
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Merge Receipts", fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { viewModel.onKeepSeparate() }) {
+                        Text("Keep Separate")
+                    }
+                },
+                containerColor = MaterialTheme.colorScheme.surface
+            )
+        }
+
+        if (showDeleteConfirmation) {
+            AlertDialog(
+                shape = RoundedCornerShape(24.dp),
+                onDismissRequest = { viewModel.hideDeleteConfirmation() },
+                title = {
+                    Text(
+                        "Delete Account & Data?",
+                        color = Color(0xFFE11D48),
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                text = {
+                    Text("This will permanently remove all your scanned receipts from our cloud servers and delete your account. This action is irreversible.")
+                },
+                confirmButton = {
+                    Button(
+                        onClick = { viewModel.deleteAccount() },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE11D48)),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("Delete Everything", fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { viewModel.hideDeleteConfirmation() }) {
+                        Text("Cancel")
+                    }
+                },
+                containerColor = MaterialTheme.colorScheme.surface
+            )
+        }
+
+        if (showThankYouDialog) {
+            AlertDialog(
+                shape = RoundedCornerShape(24.dp),
+                onDismissRequest = { showThankYouDialog = false },
+                title = {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            "❤️ You're Awesome!",
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                },
+                text = {
+                    val message = when (tippedProductId) {
+                        "tip_small" -> "Thank you so much for the coffee! It really helps keep the coding sessions going."
+                        "tip_medium" -> "Wow, thank you for the lunch! I really appreciate your generous support."
+                        "tip_large" -> "You're a legend! Thank you for fueling a full coding session. Your support means everything."
+                        else -> "Thank you so much for your support! It means a lot to me as an independent developer."
+                    }
+                    Text(
+                        text = message,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = { showThankYouDialog = false },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("You're welcome!", fontWeight = FontWeight.Bold)
+                    }
+                },
+                containerColor = MaterialTheme.colorScheme.surface
+            )
+        }
+
+        if (showTimePicker) {
+            val timePickerState =
+                rememberTimePickerState(initialHour = reminderHour, initialMinute = reminderMinute)
+            AlertDialog(
+                shape = RoundedCornerShape(24.dp),
+                onDismissRequest = { showTimePicker = false },
+                containerColor = MaterialTheme.colorScheme.surface,
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            viewModel.setReminderTime(timePickerState.hour, timePickerState.minute)
+                            showTimePicker = false
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("OK", fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showTimePicker = false }) {
+                        Text("Cancel")
+                    }
+                },
+                text = {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        TimePicker(state = timePickerState)
+                    }
+                }
+            )
+        }
+
+        if (showCountryPicker) {
+            AlertDialog(
+                shape = RoundedCornerShape(24.dp),
+                onDismissRequest = { showCountryPicker = false },
+                containerColor = MaterialTheme.colorScheme.surface,
+                title = { Text("Select Shopping Country", fontWeight = FontWeight.Bold) },
+                text = {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 360.dp)
+                    ) {
+                        items(LocationCodeManager.supportedLocations) { item ->
+                            val isSelected = item.locationCode == userLocationConfig.locationCode
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        viewModel.updateLocationConfig(item)
+                                        showCountryPicker = false
+                                    }
+                                    .padding(vertical = 12.dp, horizontal = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text(
+                                        text = "${item.locationName} (${item.countryIsoCode})",
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = "${item.locationName} (${item.countryIsoCode}) • Currency: ${item.currencyCode} (${
+                                            CurrencyFormatter.getCurrencySymbol(
+                                                item.currencyCode
+                                            )
+                                        })",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                if (isSelected) {
+                                    Text(
+                                        "✓",
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showCountryPicker = false }) {
+                        Text("Close")
+                    }
+                }
+            )
+        }
+        if (isSubscribed && subscriptionTier == SubscriptionTier.PRO && supportChatEnabled) {
+
+        // --- Support chat bubble FAB (bottom-right) ---
+        // Lets the user jump straight into the support chat from anywhere in Settings.
+        // A small red dot appears when David has replied and the user hasn't seen it yet.
+        FloatingActionButton(
+            onClick = onNavigateToSupportChat,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(
+                    end = 20.dp,
+                    // Clear the translucent floating bottom nav bar (custom cradle shape,
+                    // ~98.dp tall including its top spacer for the center scan button) plus
+                    // the system nav bar inset, same pattern used elsewhere in HomeScreen's
+                    // tabs for content that needs to sit above that bar.
+                    bottom = WindowInsets.navigationBars.asPaddingValues()
+                        .calculateBottomPadding() + 110.dp
+                ),
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = Color.White
+        ) {
+            Box {
+                Icon(
+                    Icons.Default.ChatBubbleOutline,
+                    contentDescription = "Message Support"
+                )
+                if (hasUnreadSupportMessage) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .offset(x = 4.dp, y = (-4).dp)
+                            .size(10.dp)
+                            .background(color = Color(0xFFE11D48), shape = CircleShape)
+                    )
                 }
             }
-        )
+        }
+    }
     }
 }
 

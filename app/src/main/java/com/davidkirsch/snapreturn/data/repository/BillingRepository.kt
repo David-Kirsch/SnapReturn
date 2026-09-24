@@ -45,6 +45,17 @@ interface BillingRepository {
     suspend fun refreshSubscription()
 
     /**
+     * Manual "Restore Purchases" entry point (Settings). Unlike [refreshSubscription], this
+     * suspends until the Google Play re-query has actually completed (not just started) --
+     * retrying acknowledgement for any purchase that never managed it -- plus a Firestore
+     * reconciliation, then returns whether the user has an active subscription. Use this
+     * wherever the UI needs an accurate, immediate answer rather than a fire-and-forget
+     * refresh; see BillingRepositoryImpl.restorePurchases for the bug this exists to recover
+     * from.
+     */
+    suspend fun restorePurchases(): Boolean
+
+    /**
      * Launches the billing flow for a specific product.
      *
      * @param offerToken When null (the default), the offer is auto-resolved via

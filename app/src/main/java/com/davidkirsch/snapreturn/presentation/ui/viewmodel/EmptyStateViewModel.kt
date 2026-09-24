@@ -189,6 +189,11 @@ class EmptyStateViewModel @Inject constructor(
     private val _limitReachedEvent = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val limitReachedEvent: SharedFlow<String> = _limitReachedEvent.asSharedFlow()
 
+    // Fired when the user taps a "support reply" push notification, so the UI
+    // can navigate straight into the support chat screen.
+    private val _openSupportChatEvent = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val openSupportChatEvent: SharedFlow<Unit> = _openSupportChatEvent.asSharedFlow()
+
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val maxActiveItemsLimit: StateFlow<Int> = isSubscribed
         .flatMapLatest { subscribed ->
@@ -447,6 +452,10 @@ class EmptyStateViewModel @Inject constructor(
 
     fun selectTaskForWarranty(task: ReceiptItem?) {
         _selectedTaskIdForWarranty.value = task?.id
+    }
+
+    fun handleSupportReplyNotification() {
+        _openSupportChatEvent.tryEmit(Unit)
     }
 
     fun handlePriceDropNotification(
