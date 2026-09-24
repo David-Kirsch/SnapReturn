@@ -95,6 +95,13 @@ data class StateContainer(
 // stops showing to that user permanently, even if they still otherwise qualify.
 private const val SCAN_MILESTONE_OFFER_WINDOW_DAYS = 3
 
+// "Enjoying the app?" rating prompt (see RateAppBottomSheet / checkRateAppPrompt): shown
+// once the user has proven some real engagement (scan count), spaced out so it never nags,
+// and capped at a handful of total asks across all time.
+private const val RATE_APP_PROMPT_SCAN_COUNT_THRESHOLD = 3
+private const val RATE_APP_PROMPT_COOLDOWN_DAYS = 7
+private const val RATE_APP_PROMPT_MAX_SHOWN_COUNT = 3
+
 // Black Friday / Cyber Monday promo window: the day after Thanksgiving through Cyber Monday,
 // inclusive. Thanksgiving is the 4th Thursday of November, which moves every year, so this is
 // computed fresh from [year] rather than hardcoded as a fixed calendar date.
@@ -149,6 +156,7 @@ fun HomeScreen(
 
     var showScanMilestoneOffer by remember { mutableStateOf(false) }
     var showHolidayOffer by remember { mutableStateOf(false) }
+    var showRateAppPrompt by remember { mutableStateOf(false) }
 
     // Two independent full-screen promotional offers can each be eligible on their own:
     // -- Scan-milestone: once a free user has proven engagement (3+ scans), at most once per
@@ -249,6 +257,33 @@ fun HomeScreen(
         }
     }
 
+    // Independent of the subscription-promo checks above: nudges an engaged user to rate the
+    // app, or send feedback instead if they're not happy. Only considered when neither
+    // promotional offer is about to show this cycle, so at most one interruption ever fires
+    // per resume. See PreferenceManager's rateAppPrompt* fields for how repeats are capped.
+    val checkRateAppPrompt = {
+        val prefs = viewModel.preferenceManager
+        val todayEpochDay = LocalDate.now().toEpochDay()
+        val cooldownElapsed = prefs.rateAppPromptLastShownEpochDay == 0L ||
+            todayEpochDay - prefs.rateAppPromptLastShownEpochDay >= RATE_APP_PROMPT_COOLDOWN_DAYS
+
+        if (!showScanMilestoneOffer &&
+            !showHolidayOffer &&
+            !prefs.rateAppPromptDismissedForGood &&
+            prefs.scanCount >= RATE_APP_PROMPT_SCAN_COUNT_THRESHOLD &&
+            prefs.rateAppPromptShownCount < RATE_APP_PROMPT_MAX_SHOWN_COUNT &&
+            cooldownElapsed
+        ) {
+            prefs.rateAppPromptLastShownEpochDay = todayEpochDay
+            val newCount = prefs.incrementRateAppPromptShownCount()
+            if (newCount >= RATE_APP_PROMPT_MAX_SHOWN_COUNT) {
+                // That was the last one we'll ever show -- stop asking this user for good.
+                prefs.rateAppPromptDismissedForGood = true
+            }
+            showRateAppPrompt = true
+        }
+    }
+
     // Screen tracking
     LaunchedEffect(selectedNavItem) {
         selectedNavItem?.let {
@@ -275,6 +310,7 @@ fun HomeScreen(
                 // next visit, never interrupt a scan in progress.
                 if (scanState is com.davidkirsch.snapreturn.presentation.ui.viewmodel.ScanState.Idle) {
                     checkPromotionalOffers()
+                    checkRateAppPrompt()
                 }
             }
         }
@@ -1096,6 +1132,55 @@ fun HomeScreen(
             billingRepository = billingRepository,
             activity = context as android.app.Activity,
             windowEnd = blackFridayWeekWindow(LocalDate.now().year).endInclusive
+        )
+    }
+
+    if (showRateAppPrompt) {
+        com.davidkirsch.snapreturn.presentation.ui.components.RateAppBottomSheet(
+            onDismiss = { showRateAppPrompt = false },
+            onRateOnPlayStore = {
+                showRateAppPrompt = false
+                viewModel.preferenceManager.rateAppPromptDismissedForGood = true
+                val packageName = context.packageName
+                try {
+                    context.startActivity(
+                        android.content.Intent(
+                            android.content.Intent.ACTION_VIEW,
+                            android.net.Uri.parse("market://details?id=$packageName")
+                        ).apply {
+                            setPackage("com.android.vending")
+                        }
+                    )
+                } catch (e: android.content.ActivityNotFoundException) {
+                    context.startActivity(
+                        android.content.Intent(
+                            android.content.Intent.ACTION_VIEW,
+                            android.net.Uri.parse("https://play.google.com/store/apps/details?id=$packageName")
+                        )
+                    )
+                }
+            },
+            onReportBug = {
+                showRateAppPrompt = false
+                onNavigateToReportIssue()
+            },
+            onContactDeveloper = {
+                showRateAppPrompt = false
+                val intent = android.content.Intent(android.content.Intent.ACTION_SENDTO).apply {
+                    data = android.net.Uri.parse("mailto:")
+                    putExtra(android.content.Intent.EXTRA_EMAIL, arrayOf("David@SnapReturn.app"))
+                    putExtra(android.content.Intent.EXTRA_SUBJECT, "Contacting you via SnapReturn")
+                }
+                try {
+                    context.startActivity(intent)
+                } catch (e: Exception) {
+                    android.widget.Toast.makeText(
+                        context,
+                        "No email client found",
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
         )
     }
 

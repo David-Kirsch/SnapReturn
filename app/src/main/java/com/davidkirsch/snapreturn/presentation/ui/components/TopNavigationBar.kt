@@ -15,6 +15,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -22,12 +23,16 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun SnapReturnText(
     modifier: Modifier = Modifier,
-    addShadow: Boolean = false
+    addShadow: Boolean = false,
+    // Callers on a dark/colored background (e.g. a teal gradient promo) can override these
+    // for contrast; defaults match the normal top-bar-on-light-surface treatment exactly.
+    snapColor: Color = MaterialTheme.colorScheme.onSurface,
+    returnColor: Color = MaterialTheme.colorScheme.primary,
+    // Default (Start) matches Text's own default, so every existing call site (the actual
+    // top bar) is unaffected; a caller centering this within a fillMaxWidth() modifier (e.g.
+    // a promo bottom sheet) can override it.
+    textAlign: TextAlign = TextAlign.Start
 ) {
-    val snapColor = MaterialTheme.colorScheme.onSurface
-    // Use a slightly more vibrant teal on dark backgrounds for legibility
-    val returnColor = MaterialTheme.colorScheme.primary
-
     val annotatedString = buildAnnotatedString {
         withStyle(style = SpanStyle(color = snapColor)) {
             append("Snap")
@@ -48,6 +53,7 @@ fun SnapReturnText(
                 blurRadius = 4f
             ) else null
         ),
+        textAlign = textAlign,
         modifier = modifier
     )
 }
