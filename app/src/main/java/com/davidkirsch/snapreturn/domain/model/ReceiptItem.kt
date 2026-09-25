@@ -126,6 +126,25 @@ data class ReceiptItem(
     val returnDeadlineDate: LocalDate?
         get() = returnDeadlineDateString?.let { try { LocalDate.parse(it) } catch (e: Exception) { null } }
 
+    /**
+     * Whether a price-drop check is still worth running for this item: the return
+     * deadline (if known) hasn't passed and the item isn't already marked returned.
+     * Mirrors the backend's `isWithinReturnWindow` gate in processUserPrices --
+     * a price drop only helps if the item can still be returned/rebought or
+     * price-matched, so a receipt scanned well after its return window closed
+     * (or an item already marked returned) shouldn't trigger checkSingleProductPrice
+     * just because the user is PRO or has temporary tracking active. An unknown
+     * deadline (not yet computed) doesn't block -- only a deadline we know has
+     * actually passed does.
+     */
+    @get:Exclude
+    val isWithinReturnWindow: Boolean
+        get() {
+            if (isReturned) return false
+            val deadline = returnDeadlineDate ?: return true
+            return !deadline.isBefore(LocalDate.now())
+        }
+
     @get:Exclude
     val purchaseDate: LocalDate
         get() = try { LocalDate.parse(purchaseDateString) } catch (e: Exception) { LocalDate.now() }

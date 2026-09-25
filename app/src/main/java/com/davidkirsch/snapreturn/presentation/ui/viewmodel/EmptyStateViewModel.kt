@@ -146,8 +146,11 @@ class EmptyStateViewModel @Inject constructor(
                     )
                     updateReceiptItemUseCase.execute(updatedItem)
 
-                    // Instantly trigger price drop check Cloud Function for this specific item
-                    receiptParser.checkSingleProductPrice(latestItem.receiptId, updatedItem.id)
+                    // Instantly trigger price drop check Cloud Function for this specific item,
+                    // unless its return window has already closed.
+                    if (updatedItem.isWithinReturnWindow) {
+                        receiptParser.checkSingleProductPrice(latestItem.receiptId, updatedItem.id)
+                    }
                 }
             } catch (e: Exception) {
                 android.util.Log.e("EmptyStateViewModel", "Failed to sync temporary price tracking item to Firestore", e)
@@ -356,7 +359,7 @@ class EmptyStateViewModel @Inject constructor(
                 // or the item has temporary price tracking enabled (same gating as saveTaskEdits).
                 val isProUser = subscriptionTier.value == com.davidkirsch.snapreturn.domain.model.SubscriptionTier.PRO
                 val hasTempTracking = updated.priceTrackingActive && updated.priceTrackingUntil != null && updated.priceTrackingUntil > System.currentTimeMillis()
-                if (isProUser || hasTempTracking) {
+                if ((isProUser || hasTempTracking) && updated.isWithinReturnWindow) {
                     viewModelScope.launch {
                         try {
                             receiptParser.checkSingleProductPrice(updated.receiptId, updated.id)
@@ -790,7 +793,7 @@ class EmptyStateViewModel @Inject constructor(
             // Trigger instant price check Cloud Function if user is PRO or item has temporary price tracking enabled
             val isProUser = subscriptionTier.value == com.davidkirsch.snapreturn.domain.model.SubscriptionTier.PRO
             val hasTempTracking = task.priceTrackingActive && task.priceTrackingUntil != null && task.priceTrackingUntil > System.currentTimeMillis()
-            if (isProUser || hasTempTracking) {
+            if ((isProUser || hasTempTracking) && task.isWithinReturnWindow) {
                 launch {
                     try {
                         receiptParser.checkSingleProductPrice(task.receiptId, task.id)

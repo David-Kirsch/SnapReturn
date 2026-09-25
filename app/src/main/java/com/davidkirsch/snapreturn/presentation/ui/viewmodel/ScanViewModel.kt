@@ -392,7 +392,10 @@ class ScanViewModel @Inject constructor(
                             val isProUser = preferenceManager.subscriptionTier == com.davidkirsch.snapreturn.domain.model.SubscriptionTier.PRO
                             saved.items.forEach { item ->
                                 val hasTempTracking = item.priceTrackingActive && item.priceTrackingUntil != null && item.priceTrackingUntil > System.currentTimeMillis()
-                                if (isProUser || hasTempTracking) {
+                                // Skip items whose return window has already closed (e.g. a
+                                // receipt scanned well after purchase) -- a price drop isn't
+                                // actionable once the item can no longer be returned/rebought.
+                                if ((isProUser || hasTempTracking) && item.isWithinReturnWindow) {
                                     receiptParser.checkSingleProductPrice(saved.id, item.id)
                                 }
                             }
