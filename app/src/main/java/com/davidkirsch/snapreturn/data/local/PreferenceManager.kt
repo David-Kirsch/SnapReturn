@@ -59,6 +59,7 @@ class PreferenceManager @Inject constructor(
         const val KEY_MAX_ACTIVE_ITEMS_SUBSCRIBED = "max_active_items_subscribed"
         const val KEY_MAX_ACTIVE_ITEMS_FREE = "max_active_items_free"
         const val KEY_SUPPORT_CHAT_ENABLED = "support_chat_enabled"
+        const val KEY_CALENDAR_SYNC_ENABLED = "calendar_sync_enabled"
         const val KEY_RATE_APP_PROMPT_SHOWN_COUNT = "rate_app_prompt_shown_count"
         const val KEY_RATE_APP_PROMPT_LAST_SHOWN_EPOCH_DAY = "rate_app_prompt_last_shown_epoch_day"
         const val KEY_RATE_APP_PROMPT_DISMISSED_FOR_GOOD = "rate_app_prompt_dismissed_for_good"
@@ -219,6 +220,25 @@ class PreferenceManager @Inject constructor(
         registerPreferenceListener(listener)
         awaitClose { unregisterPreferenceListener(listener) }
     }.onStart { emit(supportChatEnabled) }
+
+    // Whether the app is allowed to create/update return-deadline events on the device's
+    // calendar. Independent from the OS READ_CALENDAR/WRITE_CALENDAR runtime permission --
+    // this is the in-app opt-out (see Settings > Calendar Integration) so a user who has
+    // granted calendar access can still turn off event creation without leaving the app.
+    // Defaults to true so existing users who already have calendar sync working see no change.
+    var calendarSyncEnabled: Boolean
+        get() = sharedPreferences.getBoolean(KEY_CALENDAR_SYNC_ENABLED, true)
+        set(value) = sharedPreferences.edit().putBoolean(KEY_CALENDAR_SYNC_ENABLED, value).apply()
+
+    val calendarSyncEnabledFlow: Flow<Boolean> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+            if (key == KEY_CALENDAR_SYNC_ENABLED) {
+                trySend(prefs.getBoolean(KEY_CALENDAR_SYNC_ENABLED, true))
+            }
+        }
+        registerPreferenceListener(listener)
+        awaitClose { unregisterPreferenceListener(listener) }
+    }.onStart { emit(calendarSyncEnabled) }
 
     fun getMaxActiveItems(isSubscribed: Boolean = this.isSubscribed): Int {
         return if (isSubscribed) maxActiveItemsSubscribed else maxActiveItemsFree

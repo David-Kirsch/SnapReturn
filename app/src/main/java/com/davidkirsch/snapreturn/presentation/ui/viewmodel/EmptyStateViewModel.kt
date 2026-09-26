@@ -1010,6 +1010,46 @@ class EmptyStateViewModel @Inject constructor(
 
     fun hasCalendarPermissions() = calendarSync.hasCalendarPermissions()
 
+    val calendarSyncEnabled: StateFlow<Boolean> = preferenceManager.calendarSyncEnabledFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preferenceManager.calendarSyncEnabled)
+
+    /**
+     * Toggles the in-app calendar-sync preference (Settings > Calendar Integration).
+     * Turning it off also removes every calendar event SnapReturn has already created, so
+     * disabling sync doesn't leave stale, never-updated-again events sitting on the user's
+     * calendar. Turning it back on backfills events for any items missing one.
+     */
+    fun setCalendarSyncEnabled(enabled: Boolean) {
+        preferenceManager.calendarSyncEnabled = enabled
+        if (enabled) {
+            syncMissingCalendarEvents(force = true, showToast = false)
+            return
+        }
+
+        viewModelScope.launch {
+            try {
+                val itemsWithEvents = repository.getAllItems().first()
+                    .filter { it.calendarEventId != null }
+
+                if (itemsWithEvents.isEmpty()) return@launch
+
+                itemsWithEvents.forEach { item ->
+                    calendarSync.deleteReturnDeadlineEvent(item.calendarEventId)
+                }
+                updateReceiptItemsUseCase.execute(
+                    itemsWithEvents.map { it.copy(calendarEventId = null) }
+                )
+                calendarSync.notifyCalendarChanged(showToast = false)
+                android.util.Log.d(
+                    "EmptyStateViewModel",
+                    "Calendar sync disabled. Removed ${itemsWithEvents.size} existing calendar event(s)."
+                )
+            } catch (e: Exception) {
+                android.util.Log.e("EmptyStateViewModel", "Error cleaning up calendar events after disabling sync", e)
+            }
+        }
+    }
+
     /**
      * Delete a task and its associated calendar event
      */

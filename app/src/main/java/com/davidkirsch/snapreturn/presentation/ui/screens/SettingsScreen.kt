@@ -114,6 +114,7 @@ fun SettingsScreen(
     var showCountryPicker by remember { mutableStateOf(false) }
 
     val remindersEnabled by viewModel.remindersEnabled.collectAsState()
+    val calendarSyncEnabled by emptyStateViewModel.calendarSyncEnabled.collectAsState()
     val hasUnreadSupportMessage by viewModel.hasUnreadSupportMessage.collectAsState()
     val supportChatEnabled by viewModel.supportChatEnabled.collectAsState()
     val remindersDaysBefore by viewModel.remindersDaysBefore.collectAsState()
@@ -513,41 +514,76 @@ fun SettingsScreen(
             // 3. Calendar Integration Section
             SettingsCard(title = "Calendar Integration") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        text = "Automatically sync return deadlines to your device's primary calendar.",
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Button(
-                        onClick = {
-                            if (emptyStateViewModel.hasCalendarPermissions()) {
-                                emptyStateViewModel.syncMissingCalendarEvents(force = true)
-                            } else {
-                                permissionLauncher.launch(
-                                    arrayOf(
-                                        Manifest.permission.READ_CALENDAR,
-                                        Manifest.permission.WRITE_CALENDAR
-                                    )
-                                )
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth().height(46.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                        shape = RoundedCornerShape(14.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            Icons.Default.Sync,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                            tint = if (isSystemInDarkTheme()) Color.Black else Color.White
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "Sync to Calendar",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                "Automatically sync return deadlines to your device's primary calendar.",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = calendarSyncEnabled,
+                            onCheckedChange = { enabled ->
+                                if (enabled && !emptyStateViewModel.hasCalendarPermissions()) {
+                                    permissionLauncher.launch(
+                                        arrayOf(
+                                            Manifest.permission.READ_CALENDAR,
+                                            Manifest.permission.WRITE_CALENDAR
+                                        )
+                                    )
+                                }
+                                emptyStateViewModel.setCalendarSyncEnabled(enabled)
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary
+                            )
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            "Sync Calendar Now",
-                            fontWeight = FontWeight.Bold,
-                            color = if (isSystemInDarkTheme()) Color.Black else Color.White,
-                            fontSize = 14.sp
-                        )
+                    }
+
+                    if (calendarSyncEnabled) {
+                        Button(
+                            onClick = {
+                                if (emptyStateViewModel.hasCalendarPermissions()) {
+                                    emptyStateViewModel.syncMissingCalendarEvents(force = true)
+                                } else {
+                                    permissionLauncher.launch(
+                                        arrayOf(
+                                            Manifest.permission.READ_CALENDAR,
+                                            Manifest.permission.WRITE_CALENDAR
+                                        )
+                                    )
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth().height(46.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Sync,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                                tint = if (isSystemInDarkTheme()) Color.Black else Color.White
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                "Sync Calendar Now",
+                                fontWeight = FontWeight.Bold,
+                                color = if (isSystemInDarkTheme()) Color.Black else Color.White,
+                                fontSize = 14.sp
+                            )
+                        }
                     }
                 }
             }

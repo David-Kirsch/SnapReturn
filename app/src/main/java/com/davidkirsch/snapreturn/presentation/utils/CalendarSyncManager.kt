@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.provider.CalendarContract
 import android.util.Log
 import androidx.core.content.ContextCompat
+import com.davidkirsch.snapreturn.data.local.PreferenceManager
 import com.davidkirsch.snapreturn.domain.model.ReceiptItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -17,7 +18,10 @@ import java.time.ZoneId
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 
-class CalendarSyncManager(private val context: Context) {
+class CalendarSyncManager(
+    private val context: Context,
+    private val preferenceManager: PreferenceManager
+) {
     
     private val TAG = "CalendarSyncManager"
     private val syncMutex = Mutex()
@@ -51,12 +55,20 @@ class CalendarSyncManager(private val context: Context) {
                 granted(Manifest.permission.WRITE_CALENDAR)
     }
 
+    /** True when the user hasn't opted out of calendar sync in Settings (independent of OS permission). */
+    fun isSyncEnabled(): Boolean = preferenceManager.calendarSyncEnabled
+
     /**
      * Creates or updates the return-deadline event for [task].
      * Returns the event id to persist, or null if permissions are missing / the write failed.
      */
     suspend fun upsertReturnDeadlineEvent(task: ReceiptItem): Long? =
         withContext(Dispatchers.IO) {
+            if (!isSyncEnabled()) {
+                Log.d(TAG, "Calendar sync disabled by user in Settings")
+                return@withContext null
+            }
+
             if (!hasCalendarPermissions()) {
                 Log.w(TAG, "Calendar permissions not granted")
                 return@withContext null

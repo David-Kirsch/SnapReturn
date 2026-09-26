@@ -1,6 +1,7 @@
 package com.davidkirsch.snapreturn.di
 
 import android.content.Context
+import com.davidkirsch.snapreturn.data.local.PreferenceManager
 import com.davidkirsch.snapreturn.presentation.utils.CalendarSyncManager
 import dagger.Module
 import dagger.Provides
@@ -15,7 +16,10 @@ object UtilModule {
 
     @Provides
     @Singleton
-    fun provideCalendarSyncManager(@ApplicationContext context: Context): CalendarSyncManager {
-        return CalendarSyncManager(context)
+    fun provideCalendarSyncManager(
+        @ApplicationContext context: Context,
+        preferenceManager: PreferenceManager
+    ): CalendarSyncManager {
+        return CalendarSyncManager(context, preferenceManager)
     }
 }
