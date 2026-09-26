@@ -18,6 +18,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -80,6 +82,66 @@ fun TaskDetailViewCard(
     val hasBarcode = !task.barcodeValue.isNullOrBlank() && barcodeBitmap != null
     val hasReceipt = !task.imageUri.isNullOrBlank()
 
+    // Price-drop state, hoisted here (rather than only inside the "PRICE DROP
+    // BANNER & CTA" section below) so the hero card's red savings banner and
+    // that section's PriceDropBanner can share one derivation instead of
+    // computing it twice.
+    val isProTier = subscriptionTier == SubscriptionTier.PRO
+    val isTempTrackingActive = task.priceTrackingActive && task.priceTrackingUntil != null && task.priceTrackingUntil > System.currentTimeMillis()
+    val isPriceTrackingActive = isProTier || isTempTrackingActive
+    val isReturnWindowActive = !task.isReturned && (task.returnDeadlineDate != null && !today.isAfter(task.returnDeadlineDate!!))
+
+    val currentListing = task.marketListings.firstOrNull { it.price > 0 }
+    val derivedPriceDrop = if (!isPriceTrackingActive) {
+        null
+    } else {
+        priceDropInfo
+            ?: currentListing?.let {
+                PriceDropInfo(
+                    receiptId = task.receiptId,
+                    itemId = task.id,
+                    cheaperPrice = it.price,
+                    merchantName = it.seller,
+                    shoppingUrl = it.shopping_url,
+                    listingsJson = null
+                )
+            }
+            ?: if (task.lastAlertedPrice != null && task.lastAlertedPrice < task.unitPrice) {
+                PriceDropInfo(
+                    receiptId = task.receiptId,
+                    itemId = task.id,
+                    cheaperPrice = task.lastAlertedPrice,
+                    merchantName = task.lastAlertedMerchant ?: "Another Retailer",
+                    shoppingUrl = task.lastAlertedUrl ?: "",
+                    listingsJson = task.lastAlertedListingsJson
+                )
+            } else null
+    }
+
+    val heroPriceListings = remember(derivedPriceDrop?.listingsJson, task.marketListings) {
+        val parsedFromInfo = derivedPriceDrop?.listingsJson?.let { PriceDropListing.parseListingsJson(it) } ?: emptyList()
+        when {
+            parsedFromInfo.isNotEmpty() -> parsedFromInfo
+            task.marketListings.any { it.seller.isNotEmpty() || it.price > 0 } -> task.marketListings
+            derivedPriceDrop != null -> listOf(PriceDropListing(derivedPriceDrop.cheaperPrice, derivedPriceDrop.merchantName, derivedPriceDrop.shoppingUrl))
+            else -> emptyList()
+        }
+    }.take(3)
+    val heroFirstListing = heroPriceListings.firstOrNull()
+    val heroFirstListingMatchesMerchant = heroFirstListing?.let { isMerchantMatch(it.seller, task.merchantName) } == true
+    // Only an actionable, same-merchant drop counts as "savings" worth a red
+    // banner -- a cheaper price at a different retailer isn't something this
+    // purchase's receipt can get price-matched or rebought-and-returned against.
+    // isPriceTrackingActive is required too so this stays in lockstep with the
+    // PriceDropBanner section below, which only renders at all when tracking
+    // is active -- without it the hero ribbon could show even while the lower
+    // banner is hidden entirely (e.g. free tier with tracking expired).
+    val heroHasPriceDrop = isReturnWindowActive && isPriceTrackingActive && heroFirstListingMatchesMerchant &&
+        heroFirstListing?.let { it.price > 0 && (task.unitPrice <= 0.0 || it.price < task.unitPrice) } == true
+    val heroSavingsAmount = if (heroHasPriceDrop && task.unitPrice > 0.0) {
+        heroFirstListing?.let { (task.unitPrice - it.price).coerceAtLeast(0.0) }
+    } else null
+
     var showFullImage by remember { mutableStateOf(false) }
     var showFullStockImage by remember { mutableStateOf(false) }
     var showFullBarcode by remember { mutableStateOf(false) }
@@ -108,173 +170,204 @@ fun TaskDetailViewCard(
             shadowElevation = 4.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Box(
-                modifier = Modifier
-                    .background(gradientBrush)
-                    .padding(20.dp)
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+            // Wraps the card's normal content plus the diagonal savings ribbon so
+            // the ribbon can use Modifier.align/offset against the whole card --
+            // Surface clips everything drawn here to its own rounded shape, which
+            // is what keeps the oversized rotated ribbon from spilling past the
+            // card's rounded corners.
+            Box {
+                Box(
+                    modifier = Modifier
+                        .background(gradientBrush)
+                        .padding(20.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            if (!task.merchantFaviconUrl.isNullOrBlank()) {
-                                Surface(
-                                    modifier = Modifier.size(28.dp),
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = Color.White.copy(alpha = 0.15f)
-                                ) {
-                                    AsyncImage(
-                                        model = task.merchantFaviconUrl,
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                if (!task.merchantFaviconUrl.isNullOrBlank()) {
+                                    Surface(
+                                        modifier = Modifier.size(28.dp),
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = Color.White.copy(alpha = 0.15f)
+                                    ) {
+                                        AsyncImage(
+                                            model = task.merchantFaviconUrl,
+                                            contentDescription = task.merchantName,
+                                            modifier = Modifier.fillMaxSize().padding(3.dp),
+                                            contentScale = ContentScale.Fit
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                } else if (merchantLogo != null) {
+                                    Image(
+                                        painter = painterResource(id = merchantLogo),
                                         contentDescription = task.merchantName,
-                                        modifier = Modifier.fillMaxSize().padding(3.dp),
+                                        modifier = Modifier.height(22.dp).widthIn(max = 70.dp),
                                         contentScale = ContentScale.Fit
                                     )
+                                    Spacer(modifier = Modifier.width(8.dp))
                                 }
-                                Spacer(modifier = Modifier.width(8.dp))
-                            } else if (merchantLogo != null) {
-                                Image(
-                                    painter = painterResource(id = merchantLogo),
-                                    contentDescription = task.merchantName,
-                                    modifier = Modifier.height(22.dp).widthIn(max = 70.dp),
-                                    contentScale = ContentScale.Fit
+                                Text(
+                                    text = task.merchantName.uppercase(),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MintAccent,
+                                    letterSpacing = 1.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
-                                Spacer(modifier = Modifier.width(8.dp))
                             }
-                            Text(
-                                text = task.merchantName.uppercase(),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = MintAccent,
-                                letterSpacing = 1.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
 
-                        Spacer(modifier = Modifier.width(12.dp))
+                            Spacer(modifier = Modifier.width(12.dp))
 
-                        val daysUntil = task.returnDeadlineDate?.let { ChronoUnit.DAYS.between(today, it) }
-                        val (badgeBg, badgeBorder, badgeTextColor, badgeText) = when {
-                            task.isReturned -> Quadruple(
-                                Color(0xFF00B259).copy(alpha = 0.25f),
-                                Color(0xFF00B259),
-                                Color.White,
-                                "✓ Returned"
-                            )
-                            // A verified 0-day policy means the item was confirmed
-                            // non-returnable, distinct from an unknown or expired window.
-                            task.returnPolicyDays == 0 -> Quadruple(
-                                Color.White.copy(alpha = 0.12f),
-                                Color.White.copy(alpha = 0.25f),
-                                Color.White.copy(alpha = 0.8f),
-                                "No Returns Accepted"
-                            )
-                            daysUntil == null -> Quadruple(
-                                Color.White.copy(alpha = 0.12f),
-                                Color.White.copy(alpha = 0.25f),
-                                Color.White.copy(alpha = 0.8f),
-                                "Window Unknown"
-                            )
-                            daysUntil < 0 -> Quadruple(
-                                Color.White.copy(alpha = 0.12f),
-                                Color.White.copy(alpha = 0.25f),
-                                Color.White.copy(alpha = 0.8f),
-                                "Return Window Expired"
-                            )
-                            daysUntil == 0L -> Quadruple(
-                                Color(0xFFE11D48).copy(alpha = 0.3f),
-                                Color(0xFFE11D48),
-                                Color.White,
-                                "⚡ Return Today"
-                            )
-                            daysUntil <= 3 -> Quadruple(
-                                Color(0xFFE11D48).copy(alpha = 0.3f),
-                                Color(0xFFE11D48),
-                                Color.White,
-                                "⚡ Return in $daysUntil Days"
-                            )
-                            else -> Quadruple(
-                                Color.White.copy(alpha = 0.15f),
-                                MintAccent.copy(alpha = 0.5f),
-                                MintAccent,
-                                "⏱️ Return in $daysUntil Days"
-                            )
-                        }
+                            val daysUntil = task.returnDeadlineDate?.let { ChronoUnit.DAYS.between(today, it) }
+                            val (badgeBg, badgeBorder, badgeTextColor, badgeText) = when {
+                                task.isReturned -> Quadruple(
+                                    Color(0xFF00B259).copy(alpha = 0.25f),
+                                    Color(0xFF00B259),
+                                    Color.White,
+                                    "✓ Returned"
+                                )
+                                // A verified 0-day policy means the item was confirmed
+                                // non-returnable, distinct from an unknown or expired window.
+                                task.returnPolicyDays == 0 -> Quadruple(
+                                    Color.White.copy(alpha = 0.12f),
+                                    Color.White.copy(alpha = 0.25f),
+                                    Color.White.copy(alpha = 0.8f),
+                                    "No Returns Accepted"
+                                )
+                                daysUntil == null -> Quadruple(
+                                    Color.White.copy(alpha = 0.12f),
+                                    Color.White.copy(alpha = 0.25f),
+                                    Color.White.copy(alpha = 0.8f),
+                                    "Window Unknown"
+                                )
+                                daysUntil < 0 -> Quadruple(
+                                    Color.White.copy(alpha = 0.12f),
+                                    Color.White.copy(alpha = 0.25f),
+                                    Color.White.copy(alpha = 0.8f),
+                                    "Return Window Expired"
+                                )
+                                daysUntil == 0L -> Quadruple(
+                                    Color(0xFFE11D48).copy(alpha = 0.3f),
+                                    Color(0xFFE11D48),
+                                    Color.White,
+                                    "⚡ Return Today"
+                                )
+                                daysUntil <= 3 -> Quadruple(
+                                    Color(0xFFE11D48).copy(alpha = 0.3f),
+                                    Color(0xFFE11D48),
+                                    Color.White,
+                                    "⚡ Return in $daysUntil Days"
+                                )
+                                else -> Quadruple(
+                                    Color.White.copy(alpha = 0.15f),
+                                    MintAccent.copy(alpha = 0.5f),
+                                    MintAccent,
+                                    "⏱️ Return in $daysUntil Days"
+                                )
+                            }
 
-                        Surface(
-                            color = badgeBg,
-                            border = BorderStroke(1.dp, badgeBorder),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text(
-                                text = badgeText,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = badgeTextColor,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        if (task.stockImageUrl.isNotBlank()) {
                             Surface(
-                                modifier = Modifier.size(80.dp),
-                                shape = RoundedCornerShape(16.dp),
-                                color = Color.White,
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.3f)),
-                                shadowElevation = 2.dp
+                                color = badgeBg,
+                                border = BorderStroke(1.dp, badgeBorder),
+                                shape = RoundedCornerShape(8.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .clickable { showFullStockImage = true },
-                                    contentAlignment = Alignment.Center
+                                Text(
+                                    text = badgeText,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = badgeTextColor,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            if (task.stockImageUrl.isNotBlank()) {
+                                Surface(
+                                    modifier = Modifier.size(80.dp),
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = Color.White,
+                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.3f)),
+                                    shadowElevation = 2.dp
                                 ) {
-                                    AsyncImage(
-                                        model = task.stockImageUrl,
-                                        contentDescription = task.itemName,
+                                    Box(
                                         modifier = Modifier
                                             .fillMaxSize()
-                                            .padding(6.dp),
-                                        contentScale = ContentScale.Fit
-                                    )
+                                            .clickable { showFullStockImage = true },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        AsyncImage(
+                                            model = task.stockImageUrl,
+                                            contentDescription = task.itemName,
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .padding(6.dp),
+                                            contentScale = ContentScale.Fit
+                                        )
+                                    }
                                 }
                             }
-                        }
 
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = task.itemName,
-                                fontSize = 19.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.White,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = CurrencyFormatter.format(task.totalPrice, task.currency),
-                                fontSize = 24.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = MintAccent
-                            )
-                            Text(
-                                text = "Purchased ${task.purchaseDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}",
-                                fontSize = 12.sp,
-                                color = Color.White.copy(alpha = 0.7f)
-                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = task.itemName,
+                                    fontSize = 19.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color.White,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = CurrencyFormatter.format(task.totalPrice, task.currency),
+                                    fontSize = 24.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MintAccent
+                                )
+                                Text(
+                                    text = "Purchased ${task.purchaseDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}",
+                                    fontSize = 12.sp,
+                                    color = Color.White.copy(alpha = 0.7f)
+                                )
+                            }
                         }
+                    }
+                }
+
+                // Diagonal red "savings" ribbon across the card's bottom-left
+                // corner, overlapping the product photo -- heroHasPriceDrop /
+                // heroSavingsAmount are derived near the top of this composable.
+                if (heroHasPriceDrop && heroSavingsAmount != null && heroSavingsAmount > 0.0) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .offset(x = (-60).dp, y = (-15).dp)
+                            .rotate(45f)
+                            .background(Color(0xFFE11D48))
+                            .width(190.dp)
+                            .padding(vertical = 5.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Save ${CurrencyFormatter.format(heroSavingsAmount, task.currency)}",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White,
+                            maxLines = 1
+                        )
                     }
                 }
             }
@@ -901,10 +994,9 @@ fun TaskDetailViewCard(
         }
 
         // PRICE DROP BANNER & CTA
-        val isProTier = subscriptionTier == SubscriptionTier.PRO
-        val isTempTrackingActive = task.priceTrackingActive && task.priceTrackingUntil != null && task.priceTrackingUntil > System.currentTimeMillis()
-        val isPriceTrackingActive = isProTier || isTempTrackingActive
-        val isReturnWindowActive = !task.isReturned && (task.returnDeadlineDate != null && !today.isAfter(task.returnDeadlineDate!!))
+        // isProTier / isTempTrackingActive / isPriceTrackingActive / isReturnWindowActive
+        // are hoisted above (before the hero card) so the hero banner and this
+        // section derive price-drop state from the same values.
 
         var showDetailRewardedAdDialog by remember { mutableStateOf(false) }
 
@@ -1045,32 +1137,7 @@ fun TaskDetailViewCard(
         // fallback (only ever set when a drop was seen, so it can go stale
         // once the price recovers). null here means no check has resolved
         // a listing yet, which the banner renders as "still monitoring".
-        val currentListing = task.marketListings.firstOrNull { it.price > 0 }
-        val derivedPriceDrop = if (!isPriceTrackingActive) {
-            null
-        } else {
-            priceDropInfo
-                ?: currentListing?.let {
-                    PriceDropInfo(
-                        receiptId = task.receiptId,
-                        itemId = task.id,
-                        cheaperPrice = it.price,
-                        merchantName = it.seller,
-                        shoppingUrl = it.shopping_url,
-                        listingsJson = null
-                    )
-                }
-                ?: if (task.lastAlertedPrice != null && task.lastAlertedPrice < task.unitPrice) {
-                    PriceDropInfo(
-                        receiptId = task.receiptId,
-                        itemId = task.id,
-                        cheaperPrice = task.lastAlertedPrice,
-                        merchantName = task.lastAlertedMerchant ?: "Another Retailer",
-                        shoppingUrl = task.lastAlertedUrl ?: "",
-                        listingsJson = task.lastAlertedListingsJson
-                    )
-                } else null
-        }
+        // currentListing / derivedPriceDrop are hoisted above (before the hero card).
 
         // Always show the radar while tracking is active and the return
         // window is open, even with no drop yet, so the user always knows
@@ -1773,7 +1840,14 @@ fun PriceDropBanner(
     // is what decides whether this render is a genuine drop or a "still
     // watching, no change yet" state.
     val hasPriceDrop = listings.firstOrNull()?.let { it.price > 0 && (unitPrice <= 0.0 || it.price < unitPrice) } ?: false
+    // What the user could get back if the same-merchant price drop pans out --
+    // never claimed as guaranteed (see isPriceMatchInfoExpanded below): plenty
+    // of stores don't auto-refund the difference even inside the return window.
+    val amountBack = if (hasPriceDrop && unitPrice > 0.0) {
+        listings.firstOrNull()?.let { (unitPrice - it.price).coerceAtLeast(0.0) }
+    } else null
     var isOtherDealsExpanded by remember { mutableStateOf(false) }
+    var isPriceMatchInfoExpanded by remember { mutableStateOf(false) }
 
     Surface(
         shape = RoundedCornerShape(24.dp),
@@ -1929,23 +2003,56 @@ fun PriceDropBanner(
 
                             if (isFirstItemMerchantMatch) {
                                 if (hasPriceDrop) {
-                                    Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = Color(0xFF7C3AED).copy(alpha = 0.12f),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = Color(0xFF7C3AED).copy(alpha = 0.12f),
+                                            modifier = Modifier.fillMaxWidth()
                                         ) {
-                                            Text("🎉", fontSize = 14.sp)
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Text("🎉", fontSize = 14.sp)
+                                                Text(
+                                                    text = if (amountBack != null && amountBack > 0.0) {
+                                                        "You could get ${CurrencyFormatter.format(amountBack, currency)} back — ${firstListing.seller} dropped the price since you bought this."
+                                                    } else {
+                                                        "The store where you bought this (${firstListing.seller}) is selling it for cheaper!"
+                                                    },
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = Color(0xFF6D28D9),
+                                                    lineHeight = 16.sp
+                                                )
+                                            }
+                                        }
+
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable { isPriceMatchInfoExpanded = !isPriceMatchInfoExpanded }
+                                                .padding(horizontal = 4.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            Text("ⓘ", fontSize = 11.sp, color = Color(0xFF7C3AED).copy(alpha = 0.75f))
                                             Text(
-                                                text = "The store where you bought this (${firstListing.seller}) is selling it for cheaper!",
-                                                fontSize = 11.5.sp,
+                                                text = "How do I actually get this?",
+                                                fontSize = 10.5.sp,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = Color(0xFF6D28D9),
-                                                lineHeight = 16.sp
+                                                color = Color(0xFF7C3AED).copy(alpha = 0.85f)
+                                            )
+                                        }
+
+                                        if (isPriceMatchInfoExpanded) {
+                                            Text(
+                                                text = "Not every store refunds the difference automatically, even within your return window — ask about a price adjustment first. If they say no, you can buy it now at the new price and return your original purchase with the receipt you already have, which nets the same savings (as long as it's still in stock).",
+                                                fontSize = 10.5.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                lineHeight = 14.sp,
+                                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
                                             )
                                         }
                                     }
