@@ -3,6 +3,7 @@ package com.davidkirsch.snapreturn.data.local.dao
 import androidx.room.*
 import com.davidkirsch.snapreturn.data.local.entities.ReceiptEntity
 import com.davidkirsch.snapreturn.data.local.entities.ReceiptItemEntity
+import com.davidkirsch.snapreturn.data.local.entities.PriceDropSavingsEventEntity
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -97,4 +98,18 @@ interface ReceiptDao {
         insertReceiptItems(itemsToInsert)
         return receiptId
     }
+
+    // ===== Price Drop Savings Events (Insights screen history) =====
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPriceDropSavingsEvent(event: PriceDropSavingsEventEntity): Long
+
+    @Query("SELECT * FROM price_drop_savings_events ORDER BY detectedAt DESC")
+    fun getAllPriceDropSavingsEvents(): Flow<List<PriceDropSavingsEventEntity>>
+
+    // Used to dedupe: only log a new event when the tracked price actually
+    // moved since the last one we recorded for this item (see
+    // SyncManager.maybeLogPriceDropSavings).
+    @Query("SELECT * FROM price_drop_savings_events WHERE itemId = :itemId ORDER BY detectedAt DESC LIMIT 1")
+    suspend fun getLatestPriceDropSavingsEventForItem(itemId: Long): PriceDropSavingsEventEntity?
 }

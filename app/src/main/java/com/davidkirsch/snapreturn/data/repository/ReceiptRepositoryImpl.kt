@@ -5,6 +5,8 @@ import com.davidkirsch.snapreturn.data.local.dao.GeminiReceiptParser
 import com.davidkirsch.snapreturn.data.local.dao.ReceiptDao
 import com.davidkirsch.snapreturn.domain.model.Receipt
 import com.davidkirsch.snapreturn.domain.model.ReceiptItem
+import com.davidkirsch.snapreturn.domain.model.PriceDropSavingsEvent
+import com.davidkirsch.snapreturn.data.local.entities.PriceDropSavingsEventEntity
 import com.davidkirsch.snapreturn.presentation.utils.ReceiptImageManager
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.Flow
@@ -518,6 +520,23 @@ class ReceiptRepositoryImpl @Inject constructor(
         }
     }
 
+    // ===== Price Drop Savings Events (Insights screen history) =====
+
+    override suspend fun logPriceDropSavingsEvent(event: PriceDropSavingsEvent) = withContext(Dispatchers.IO) {
+        receiptDao.insertPriceDropSavingsEvent(event.toEntity())
+        Unit
+    }
+
+    override fun getAllPriceDropSavingsEvents(): Flow<List<PriceDropSavingsEvent>> =
+        receiptDao.getAllPriceDropSavingsEvents().map { entities ->
+            entities.map { it.toDomainModel() }
+        }
+
+    override suspend fun getLatestPriceDropSavingsEventForItem(itemId: Long): PriceDropSavingsEvent? =
+        withContext(Dispatchers.IO) {
+            receiptDao.getLatestPriceDropSavingsEventForItem(itemId)?.toDomainModel()
+        }
+
     /**
      * Reconstructs a full Receipt object from Room and saves it to Firestore.
      */
@@ -716,4 +735,30 @@ class ReceiptRepositoryImpl @Inject constructor(
             createdAt = this.createdAt,
             updatedAt = this.updatedAt
         )
+
+    private fun PriceDropSavingsEvent.toEntity() = PriceDropSavingsEventEntity(
+        id = this.id,
+        itemId = this.itemId,
+        itemName = this.itemName,
+        merchantName = this.merchantName,
+        category = this.category,
+        originalPrice = this.originalPrice,
+        newPrice = this.newPrice,
+        amountSaved = this.amountSaved,
+        currency = this.currency,
+        detectedAt = this.detectedAt
+    )
+
+    private fun PriceDropSavingsEventEntity.toDomainModel() = PriceDropSavingsEvent(
+        id = this.id,
+        itemId = this.itemId,
+        itemName = this.itemName,
+        merchantName = this.merchantName,
+        category = this.category,
+        originalPrice = this.originalPrice,
+        newPrice = this.newPrice,
+        amountSaved = this.amountSaved,
+        currency = this.currency,
+        detectedAt = this.detectedAt
+    )
 }

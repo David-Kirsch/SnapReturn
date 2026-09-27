@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.davidkirsch.snapreturn.data.repository.FirestoreRepository
 import com.davidkirsch.snapreturn.data.repository.ReceiptRepository
 import com.davidkirsch.snapreturn.domain.model.ReceiptItem
+import com.davidkirsch.snapreturn.domain.model.PriceDropSavingsEvent
 import com.davidkirsch.snapreturn.presentation.utils.BarcodeManager
 import com.davidkirsch.snapreturn.domain.usecase.GetUpcomingDeadlinesUseCase
 import com.davidkirsch.snapreturn.domain.usecase.UpdateReceiptItemUseCase
@@ -188,6 +189,13 @@ class EmptyStateViewModel @Inject constructor(
             !item.isReturned && (item.returnDeadlineDate == null || !item.returnDeadlineDate!!.isBefore(currentDate))
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    // All logged price-drop savings events, for the Insights screen's
+    // weekly/monthly/yearly/lifetime "saved from price drops" stat -- see
+    // PriceDropSavingsEvent's doc comment for why this is a real history
+    // rather than a snapshot of today's live deals.
+    val priceDropSavingsEvents: StateFlow<List<PriceDropSavingsEvent>> = repository.getAllPriceDropSavingsEvents()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _limitReachedEvent = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val limitReachedEvent: SharedFlow<String> = _limitReachedEvent.asSharedFlow()
