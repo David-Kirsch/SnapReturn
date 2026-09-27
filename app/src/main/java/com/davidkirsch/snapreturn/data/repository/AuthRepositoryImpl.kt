@@ -114,7 +114,7 @@ class AuthRepositoryImpl @Inject constructor(
                         if (localItemCount == 0) {
                             android.util.Log.i("AuthRepository", "Local data is empty despite remote collision. Forcing account switch.")
                             auth.signOut()
-                            if (localReceiptCount > 0) receiptDao.deleteAllReceipts()
+                            if (localReceiptCount > 0) receiptDao.clearAllLocalData()
                             
                             val authResult = auth.signInWithCredential(credential).await()
                             authResult.user?.let {
@@ -314,7 +314,7 @@ class AuthRepositoryImpl @Inject constructor(
 
                 if (localItemCount == 0 && !hasRemoteData) {
                     auth.signOut()
-                    receiptDao.deleteAllReceipts()
+                    receiptDao.clearAllLocalData()
                 }
             }
 
@@ -377,7 +377,7 @@ class AuthRepositoryImpl @Inject constructor(
             }
 
             // 2. Clear local data
-            receiptDao.deleteAllReceipts()
+            receiptDao.clearAllLocalData()
             preferenceManager.clearSubscriptionData()
             // Also reset the live in-memory subscription state (isSubscribed/subscriptionTier
             // StateFlows), not just the persisted preferences those flows were originally
@@ -464,7 +464,7 @@ class AuthRepositoryImpl @Inject constructor(
             batch.commit().await()
             
             // 3. Delete from local database
-            receiptDao.deleteAllReceipts()
+            receiptDao.clearAllLocalData()
             
             // 4. Delete the Firebase Auth user account
             // Note: This may fail if the user hasn't logged in recently.

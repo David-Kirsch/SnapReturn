@@ -35,6 +35,22 @@ interface ReceiptDao {
     @Query("DELETE FROM receipts")
     suspend fun deleteAllReceipts()
 
+    @Query("DELETE FROM price_drop_savings_events")
+    suspend fun deleteAllPriceDropSavingsEvents()
+
+    // Wipes ALL local data tied to the signed-in user -- receipts/items (which
+    // cascade-delete via their foreign key) plus the price-drop savings ledger,
+    // which is intentionally NOT foreign-keyed to receipts (see
+    // PriceDropSavingsEvent's doc comment) and so would otherwise survive a
+    // sign-out/account-switch and leak into the next signed-in user's Insights.
+    // Always call this (not deleteAllReceipts alone) whenever local data needs
+    // to be cleared for identity reasons.
+    @Transaction
+    suspend fun clearAllLocalData() {
+        deleteAllReceipts()
+        deleteAllPriceDropSavingsEvents()
+    }
+
     @Query("SELECT COUNT(*) FROM receipts")
     fun getReceiptCount(): Flow<Int>
 

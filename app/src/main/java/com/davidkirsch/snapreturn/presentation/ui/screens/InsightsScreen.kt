@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -121,7 +122,12 @@ private fun computeInsightsStats(
         ((returnedInPeriod.size.toDouble() / decidedCount) * 100).toInt()
     } else null
 
-    val eventsInPeriod = savingsEvents.filter { it.detectedAt.inPeriod() }
+    // Collapse near-duplicate events before bucketing by period -- see
+    // dedupePriceDropEvents' doc comment for why this only drops events whose item
+    // is no longer live, and never touches events for two genuinely separate items.
+    val liveItemIds = tasks.mapNotNull { it.id.toLongOrNull() }.toSet()
+    val dedupedSavingsEvents = dedupePriceDropEvents(savingsEvents, liveItemIds)
+    val eventsInPeriod = dedupedSavingsEvents.filter { it.detectedAt.inPeriod() }
     val priceDropSavings = eventsInPeriod.sumOf { it.amountSaved }
 
     val categorySpend = spentItems
@@ -149,6 +155,51 @@ private fun computeInsightsStats(
     )
 }
 
+// How close two events for the same merchant + before/after price need to be in time
+// to be treated as the stale/live pair of one rematch-duplicated item, rather than two
+// independent occurrences of the same drop months apart.
+private const val DUPLICATE_PRICE_DROP_EVENT_WINDOW_MS = 48L * 60 * 60 * 1000
+
+/**
+ * Collapses price-drop events that almost certainly describe the same real-world drop
+ * logged twice because the underlying receipt item got duplicated or re-matched under a
+ * new itemId (see SyncManager.maybeLogPriceDropSavings' doc comment).
+ *
+ * This can NOT be told apart from a user genuinely owning two of the same product (two
+ * separate line items, same merchant, same price) by merchant+price alone -- both cases
+ * look identical from the event data. The distinguishing signal is whether the item
+ * behind an event still exists: a rematch leaves its old item orphaned (deleted/replaced),
+ * while two genuine purchases both still have live items today. So within a group of
+ * events that share a merchant and before/after price, an orphaned event is only dropped
+ * when a *live* event in that same group is close enough in time to be its replacement;
+ * live events are never dropped, and a group where every item is now gone is left alone
+ * entirely, since there's no way to tell a stale duplicate from real history at that point.
+ */
+private fun dedupePriceDropEvents(
+    events: List<PriceDropSavingsEvent>,
+    liveItemIds: Set<Long>
+): List<PriceDropSavingsEvent> {
+    if (events.size <= 1) return events
+    return events
+        .groupBy { "${it.merchantName.trim().lowercase()}|${it.originalPrice}|${it.newPrice}" }
+        .values
+        .flatMap { group ->
+            if (group.size <= 1) return@flatMap group
+            val live = group.filter { it.itemId in liveItemIds }
+            if (live.isEmpty()) {
+                group
+            } else {
+                val orphaned = group - live.toSet()
+                val keptOrphaned = orphaned.filter { orphanedEvent ->
+                    live.none { liveEvent ->
+                        kotlin.math.abs(orphanedEvent.detectedAt - liveEvent.detectedAt) <= DUPLICATE_PRICE_DROP_EVENT_WINDOW_MS
+                    }
+                }
+                live + keptOrphaned
+            }
+        }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InsightsScreen(
@@ -163,6 +214,8 @@ fun InsightsScreen(
 
     var period by rememberSaveable { mutableStateOf(InsightsPeriod.MONTHLY) }
     var isExporting by remember { mutableStateOf(false) }
+    var selectedDetail by remember { mutableStateOf<InsightsDetailKind?>(null) }
+    val detailSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val today = remember { LocalDate.now() }
     val stats = remember(tasks, savingsEvents, period, today) {
@@ -207,7 +260,8 @@ fun InsightsScreen(
                         "${stats.itemCount} item${if (stats.itemCount == 1) "" else "s"} · avg ${CurrencyFormatter.format(stats.avgOrderValue, currency)}"
                     } else {
                         "No purchases tracked ${periodDescriptor(period)}"
-                    }
+                    },
+                    onClick = { selectedDetail = InsightsDetailKind.SPENT }
                 )
             }
 
@@ -222,7 +276,8 @@ fun InsightsScreen(
                         iconTint = PrimaryEmerald,
                         label = "Kept by Returning",
                         value = CurrencyFormatter.format(stats.recoveredByReturning, currency),
-                        caption = "${stats.returnedCount} returned"
+                        caption = "${stats.returnedCount} returned",
+                        onClick = { selectedDetail = InsightsDetailKind.RETURNED }
                     )
                     InsightsStatCard(
                         modifier = Modifier.weight(1f),
@@ -230,7 +285,8 @@ fun InsightsScreen(
                         iconTint = Color(0xFF7C3AED),
                         label = "From Price Drops",
                         value = CurrencyFormatter.format(stats.priceDropSavings, currency),
-                        caption = "${stats.priceDropCount} drop${if (stats.priceDropCount == 1) "" else "s"} found"
+                        caption = "${stats.priceDropCount} drop${if (stats.priceDropCount == 1) "" else "s"} found",
+                        onClick = { selectedDetail = InsightsDetailKind.PRICE_DROPS }
                     )
                 }
             }
@@ -246,7 +302,8 @@ fun InsightsScreen(
                         iconTint = Color(0xFFE11D48),
                         label = "Missed (Expired)",
                         value = CurrencyFormatter.format(stats.missedValue, currency),
-                        caption = "${stats.missedCount} window${if (stats.missedCount == 1) "" else "s"} closed"
+                        caption = "${stats.missedCount} window${if (stats.missedCount == 1) "" else "s"} closed",
+                        onClick = { selectedDetail = InsightsDetailKind.MISSED }
                     )
                     InsightsStatCard(
                         modifier = Modifier.weight(1f),
@@ -316,6 +373,262 @@ fun InsightsScreen(
             }
         }
     }
+
+    val detailKind = selectedDetail
+    if (detailKind != null) {
+        ModalBottomSheet(
+            onDismissRequest = { selectedDetail = null },
+            sheetState = detailSheetState,
+            dragHandle = { BottomSheetDefaults.DragHandle() },
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
+            InsightsDetailSheetContent(kind = detailKind, stats = stats, currency = currency)
+        }
+    }
+}
+
+@Composable
+private fun InsightsDetailSheetContent(
+    kind: InsightsDetailKind,
+    stats: InsightsStats,
+    currency: String
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(max = 520.dp)
+            .padding(horizontal = 20.dp)
+    ) {
+        Text(
+            kind.title,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+
+        when (kind) {
+            InsightsDetailKind.PRICE_DROPS -> {
+                if (stats.priceDropEvents.isEmpty()) {
+                    InsightsDetailEmptyState("No price drops found for this period.")
+                } else {
+                    LazyColumn(
+                        contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(stats.priceDropEvents) { event ->
+                            PriceDropHistoryRow(event = event)
+                        }
+                    }
+                }
+            }
+            InsightsDetailKind.RETURNED -> {
+                if (stats.returnedItems.isEmpty()) {
+                    InsightsDetailEmptyState("No returned items for this period.")
+                } else {
+                    LazyColumn(
+                        contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(stats.returnedItems) { item ->
+                            InsightsItemHistoryRow(
+                                itemName = item.itemName,
+                                merchantName = item.merchantName,
+                                dateLabel = item.returnedAt?.let {
+                                    java.time.Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDate()
+                                        .format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))
+                                } ?: "Unknown date",
+                                trailingValue = CurrencyFormatter.format(item.totalPrice, currency),
+                                trailingLabel = "kept"
+                            )
+                        }
+                    }
+                }
+            }
+            InsightsDetailKind.MISSED -> {
+                if (stats.missedItems.isEmpty()) {
+                    InsightsDetailEmptyState("No missed return windows for this period.")
+                } else {
+                    LazyColumn(
+                        contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(stats.missedItems) { item ->
+                            InsightsItemHistoryRow(
+                                itemName = item.itemName,
+                                merchantName = item.merchantName,
+                                dateLabel = item.returnDeadlineDate?.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))
+                                    ?: "Unknown date",
+                                trailingValue = CurrencyFormatter.format(item.totalPrice, currency),
+                                trailingLabel = "missed"
+                            )
+                        }
+                    }
+                }
+            }
+            InsightsDetailKind.SPENT -> {
+                if (stats.spentItems.isEmpty()) {
+                    InsightsDetailEmptyState("No purchases tracked for this period.")
+                } else {
+                    LazyColumn(
+                        contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(stats.spentItems) { item ->
+                            InsightsItemHistoryRow(
+                                itemName = item.itemName,
+                                merchantName = item.merchantName,
+                                dateLabel = item.purchaseDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy")),
+                                trailingValue = CurrencyFormatter.format(item.totalPrice, currency),
+                                trailingLabel = "spent"
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InsightsDetailEmptyState(message: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 32.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            message,
+            fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
+    }
+}
+
+@Composable
+private fun PriceDropHistoryRow(event: PriceDropSavingsEvent) {
+    val dateLabel = remember(event.detectedAt) {
+        java.time.Instant.ofEpochMilli(event.detectedAt).atZone(ZoneId.systemDefault()).toLocalDate()
+            .format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))
+    }
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    event.itemName,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    "${event.merchantName} · $dateLabel",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        CurrencyFormatter.format(event.originalPrice, event.currency),
+                        fontSize = 11.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(11.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        CurrencyFormatter.format(event.newPrice, event.currency),
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF7C3AED)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                "-${CurrencyFormatter.format(event.amountSaved, event.currency)}",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color(0xFF7C3AED)
+            )
+        }
+    }
+}
+
+@Composable
+private fun InsightsItemHistoryRow(
+    itemName: String,
+    merchantName: String,
+    dateLabel: String,
+    trailingValue: String,
+    trailingLabel: String
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    itemName,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    "$merchantName · $dateLabel",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    trailingValue,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    trailingLabel,
+                    fontSize = 10.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
 }
 
 private fun periodDescriptor(period: InsightsPeriod): String = when (period) {
@@ -361,14 +674,16 @@ private fun PeriodSelectorRow(selected: InsightsPeriod, onSelect: (InsightsPerio
 }
 
 @Composable
-private fun InsightsHeroStat(label: String, value: String, subtitle: String) {
+private fun InsightsHeroStat(label: String, value: String, subtitle: String, onClick: (() -> Unit)? = null) {
     val gradientBrush = androidx.compose.ui.graphics.Brush.linearGradient(
         colors = listOf(TealPrimary, DarkTeal, Color(0xFF0F3A40))
     )
     Surface(
         shape = RoundedCornerShape(22.dp),
         color = DarkTeal,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
     ) {
         Box(
             modifier = Modifier
@@ -412,13 +727,14 @@ private fun InsightsStatCard(
     iconTint: Color,
     label: String,
     value: String,
-    caption: String
+    caption: String,
+    onClick: (() -> Unit)? = null
 ) {
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)),
-        modifier = modifier
+        modifier = modifier.then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Surface(

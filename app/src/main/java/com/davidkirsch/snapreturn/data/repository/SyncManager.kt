@@ -245,6 +245,18 @@ class SyncManager @Inject constructor(
                 // Already logged this exact price -- nothing new happened.
                 return
             }
+
+            // NOTE: we deliberately do NOT try to dedupe across different itemIds here.
+            // A receipt item that gets duplicated/re-matched under a new id (an OCR/AI
+            // correction) and a user who genuinely bought two of the same product as
+            // separate line items produce an identical signal at this point -- two
+            // items, same merchant, same before/after price -- and cloudItem is always
+            // "live" right now, so there's no way to tell them apart here. Getting this
+            // wrong by skipping a legitimate second item would silently and permanently
+            // lose a real savings event, which is worse than an occasional duplicate row.
+            // The Insights screen handles the true-duplicate case instead, where it can
+            // check whether the *other* item behind a matching event still exists.
+
             localRepository.logPriceDropSavingsEvent(
                 PriceDropSavingsEvent(
                     itemId = itemIdLong,

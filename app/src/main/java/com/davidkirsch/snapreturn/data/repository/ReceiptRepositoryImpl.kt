@@ -513,7 +513,7 @@ class ReceiptRepositoryImpl @Inject constructor(
 
     override suspend fun clearAllReceipts(): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            receiptDao.deleteAllReceipts()
+            receiptDao.clearAllLocalData()
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)
