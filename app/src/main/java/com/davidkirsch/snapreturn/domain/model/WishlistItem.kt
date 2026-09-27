@@ -31,5 +31,15 @@ data class WishlistItem(
     val productId: String? = null,
     val source: String = "google",
     val blacklistedProductIds: List<String> = emptyList(),
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    // How many daily checks in a row have found no valid listing for this
+    // item. The backend (processUserWishlistPrices) stops checking once
+    // this hits MAX_CONSECUTIVE_WISHLIST_FAILURES (3) and clears topPrices/
+    // productId at that point, rather than leaving a stale price in place
+    // with no way to tell it's no longer being refreshed. The UI uses this
+    // to show a "couldn't find it anymore, search again" state instead of
+    // the normal "pricing coming soon" one (see WishlistDetailSheet).
+    // Resetting a match (WishlistRepository.resetWishlistItemMatch) resets
+    // this back to 0 so the item resumes daily checks.
+    val consecutiveFailedChecks: Int = 0
 )
