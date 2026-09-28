@@ -130,6 +130,13 @@ interface ReceiptRepository {
     suspend fun getItemsWithWarrantyExpiringBetween(startMs: Long, endMs: Long): List<ReceiptItem>
 
     /**
+     * Marks the "warranty expiring soon" reminder as sent for the given item ids,
+     * so DeadlineReminderWorker's widened lookback window doesn't re-notify for
+     * them every day. See ReceiptItemEntity.warrantyReminderSent.
+     */
+    suspend fun markWarrantyReminderSent(itemIds: List<String>)
+
+    /**
      * Get all items with expired return deadlines (for archival/cleanup).
      */
     fun getExpiredItems(): Flow<List<ReceiptItem>>

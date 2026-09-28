@@ -494,6 +494,14 @@ class ReceiptRepositoryImpl @Inject constructor(
             receiptDao.getItemsWithWarrantyExpiringBetween(startMs, endMs).map { it.toDomainModel() }
         }
 
+    override suspend fun markWarrantyReminderSent(itemIds: List<String>): Unit =
+        withContext(Dispatchers.IO) {
+            val ids = itemIds.mapNotNull { it.toLongOrNull() }
+            if (ids.isNotEmpty()) {
+                receiptDao.markWarrantyReminderSent(ids)
+            }
+        }
+
     override fun getExpiredItems(): Flow<List<ReceiptItem>> {
         // Use start of today (midnight) for date comparison, not current time
         val todayStartMs = java.time.LocalDate.now()

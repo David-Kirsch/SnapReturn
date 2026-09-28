@@ -105,9 +105,16 @@ class DeadlineReminderWorker @AssistedInject constructor(
         }
 
         // --- Warranty Expiry Reminders (Step 5) ---
+        // Window (today -> today+30), not a single exact day: this worker only runs
+        // once daily, and a single-exact-day check has no way to recover if that one
+        // day's run is skipped (Doze, phone off overnight, exact-alarm permission
+        // missing so it falls back to an inexact/delayed alarm) -- it would just never
+        // fire for that item, ever. The return-deadline check above already uses a
+        // window for the same reason. warrantyReminderSent (persisted per item) is
+        // what keeps this from re-sending every day once it's gone out once.
         val warrantyLeadDays = 30L
         val warrantyTargetDate = today.plusDays(warrantyLeadDays)
-        val warrantyStartMs = warrantyTargetDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val warrantyStartMs = today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val warrantyEndMs = warrantyTargetDate.atTime(LocalTime.MAX).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         
         var warrantyExpiringItems = repository.getItemsWithWarrantyExpiringBetween(warrantyStartMs, warrantyEndMs)
@@ -127,11 +134,18 @@ class DeadlineReminderWorker @AssistedInject constructor(
         if (warrantyExpiringItems.isNotEmpty()) {
             val (warrantyMessage, notificationId) = if (warrantyExpiringItems.size == 1) {
                 val item = warrantyExpiringItems.first()
-                "Your ${item.itemName} warranty expires in 30 days. Test them now for any defects before coverage ends." to (200000 + (item.id.filter { it.isDigit() }.toIntOrNull() ?: 0))
+                val daysLeft = java.time.temporal.ChronoUnit.DAYS.between(today, item.warrantyExpiryDate).toInt()
+                val msg = when (daysLeft) {
+                    0 -> "Today is the last day of your ${item.itemName} warranty. Test it now for any defects before coverage ends."
+                    1 -> "Your ${item.itemName} warranty expires tomorrow. Test it now for any defects before coverage ends."
+                    else -> "Your ${item.itemName} warranty expires in $daysLeft days. Test it now for any defects before coverage ends."
+                }
+                msg to (200000 + (item.id.filter { it.isDigit() }.toIntOrNull() ?: 0))
             } else {
-                "You have ${warrantyExpiringItems.size} warranties expiring in 30 days. Check your items for any defects now." to 200001
+                "You have ${warrantyExpiringItems.size} warranties expiring within 30 days. Check your items for any defects now." to 200001
             }
             notificationHelper.showDeadlineReminderWithMessage(warrantyMessage, "Warranty Deadline Approaching", notificationId = notificationId)
+            repository.markWarrantyReminderSent(warrantyExpiringItems.map { it.id })
         }
 
         return Result.success()

@@ -67,6 +67,18 @@ data class ReceiptItemEntity(
     val whatIsCovered: String? = null,
     val whatIsExcluded: String? = null,
     val serialNumber: String? = null,
+    // True once the "warranty expiring soon" push has gone out for this item's
+    // CURRENT warrantyExpiryDate. Deliberately off the domain model (ReceiptItem)
+    // and never synced to Firestore -- it's local notification-scheduling state,
+    // not item data. Because toEntity() in ReceiptRepositoryImpl always builds a
+    // fresh entity from the domain model without this field, ANY edit to the item
+    // (not just a warranty correction) naturally resets it to false. That's
+    // intentional: an edited item gets one more heads-up reminder rather than
+    // silently never notifying again after a correction. Only
+    // markWarrantyReminderSent() (called by DeadlineReminderWorker right after it
+    // sends the notification) sets it true.
+    @ColumnInfo(defaultValue = "0")
+    val warrantyReminderSent: Boolean = false,
 
     // --- Overlapping Coverage Hierarchy ---
     val coverageLayers: List<CoverageLayer> = emptyList(),

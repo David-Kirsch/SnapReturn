@@ -89,8 +89,15 @@ interface ReceiptDao {
     @Query("SELECT * FROM receipt_items WHERE returnDeadlineDate >= :startMs AND returnDeadlineDate <= :endMs AND isReturned = 0")
     suspend fun getItemsExpiringBetween(startMs: Long, endMs: Long): List<ReceiptItemEntity>
 
-    @Query("SELECT * FROM receipt_items WHERE hasWarranty = 1 AND warrantyExpiryDate >= :startMs AND warrantyExpiryDate <= :endMs")
+    // isReturned = 0: a returned item shouldn't still get "test it for defects"
+    // pushes. warrantyReminderSent = 0: once the 30-day heads-up has gone out for
+    // an item's current warrantyExpiryDate, don't repeat it every day the window
+    // is re-checked (see DeadlineReminderWorker + markWarrantyReminderSent).
+    @Query("SELECT * FROM receipt_items WHERE hasWarranty = 1 AND isReturned = 0 AND warrantyReminderSent = 0 AND warrantyExpiryDate >= :startMs AND warrantyExpiryDate <= :endMs")
     suspend fun getItemsWithWarrantyExpiringBetween(startMs: Long, endMs: Long): List<ReceiptItemEntity>
+
+    @Query("UPDATE receipt_items SET warrantyReminderSent = 1 WHERE id IN (:ids)")
+    suspend fun markWarrantyReminderSent(ids: List<Long>)
 
     @Query("SELECT * FROM receipt_items WHERE returnDeadlineDate < :nowMs AND isReturned = 0 ORDER BY returnDeadlineDate DESC")
     fun getExpiredItems(nowMs: Long): Flow<List<ReceiptItemEntity>>
