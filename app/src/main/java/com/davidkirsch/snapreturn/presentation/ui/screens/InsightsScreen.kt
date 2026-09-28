@@ -72,15 +72,17 @@ private data class InsightsStats(
 )
 
 /**
- * Which stat tile the user tapped, if any -- drives which history list the
- * detail sheet at the bottom of InsightsScreen shows. Kept private/simple
- * since Return Rate has no list of its own (it's a ratio of the other two).
+ * Which stat tile the user tapped, if any -- drives which history list (and which
+ * plain-language description) the detail sheet at the bottom of InsightsScreen shows.
+ * RETURN_RATE has no history list of its own (it's a ratio of RETURNED and MISSED), so
+ * its sheet shows just the description plus a small breakdown instead.
  */
 private enum class InsightsDetailKind(val title: String) {
     SPENT("All Purchases"),
     RETURNED("Returned Items"),
     MISSED("Missed / Expired Items"),
-    PRICE_DROPS("Price Drop History")
+    PRICE_DROPS("Price Drop History"),
+    RETURN_RATE("Return Rate")
 }
 
 private fun periodStart(period: InsightsPeriod, today: LocalDate): LocalDate? = when (period) {
@@ -323,7 +325,8 @@ fun InsightsScreen(
                         iconTint = TealPrimary,
                         label = "Return Rate",
                         value = stats.returnRatePercent?.let { "$it%" } ?: "—",
-                        caption = if (stats.returnRatePercent != null) "of decided items" else "No decisions yet"
+                        caption = if (stats.returnRatePercent != null) "of decided items" else "No decisions yet",
+                        onClick = { selectedDetail = InsightsDetailKind.RETURN_RATE }
                     )
                 }
             }
@@ -394,7 +397,7 @@ fun InsightsScreen(
             dragHandle = { BottomSheetDefaults.DragHandle() },
             containerColor = MaterialTheme.colorScheme.surface
         ) {
-            InsightsDetailSheetContent(kind = detailKind, stats = stats, currency = currency)
+            InsightsDetailSheetContent(kind = detailKind, stats = stats, currency = currency, period = period)
         }
     }
 }
@@ -403,7 +406,8 @@ fun InsightsScreen(
 private fun InsightsDetailSheetContent(
     kind: InsightsDetailKind,
     stats: InsightsStats,
-    currency: String
+    currency: String,
+    period: InsightsPeriod
 ) {
     Column(
         modifier = Modifier
@@ -418,6 +422,17 @@ private fun InsightsDetailSheetContent(
             color = MaterialTheme.colorScheme.onSurface
         )
         Spacer(modifier = Modifier.height(4.dp))
+        // Plain-language explanation of what this tile's number actually means --
+        // added because "Kept by Returning" / "From Price Drops" / etc. read as
+        // unclear shorthand on first use without it.
+        Text(
+            detailDescription(kind, stats, period),
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 4.dp)
+        )
+        Spacer(modifier = Modifier.height(8.dp))
 
         when (kind) {
             InsightsDetailKind.PRICE_DROPS -> {
@@ -498,7 +513,90 @@ private fun InsightsDetailSheetContent(
                     }
                 }
             }
+            InsightsDetailKind.RETURN_RATE -> {
+                // No history list of its own -- it's a ratio of RETURNED and MISSED, so
+                // show that breakdown directly instead of an empty-looking sheet.
+                val decidedCount = stats.returnedCount + stats.missedCount
+                if (decidedCount == 0) {
+                    InsightsDetailEmptyState("No returned or expired items to calculate a rate from yet.")
+                } else {
+                    Column(
+                        modifier = Modifier.padding(top = 4.dp, bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        ReturnRateBreakdownRow(
+                            label = "Returned",
+                            count = stats.returnedCount,
+                            iconTint = PrimaryEmerald
+                        )
+                        ReturnRateBreakdownRow(
+                            label = "Missed (expired)",
+                            count = stats.missedCount,
+                            iconTint = Color(0xFFE11D48)
+                        )
+                    }
+                }
+            }
         }
+    }
+}
+
+// "this week" / "this month" / "this year" / "overall" -- phrasing for a description
+// sentence like "...items you returned this month". Deliberately separate from
+// periodDescriptor() above, whose LIFETIME case ("yet") only reads correctly at the end
+// of "No purchases tracked yet", not mid-sentence here.
+private fun periodDescriptionPhrase(period: InsightsPeriod): String = when (period) {
+    InsightsPeriod.WEEKLY -> "this week"
+    InsightsPeriod.MONTHLY -> "this month"
+    InsightsPeriod.YEARLY -> "this year"
+    InsightsPeriod.LIFETIME -> "overall"
+}
+
+// One plain-language sentence per tile, shown at the top of its detail sheet, explaining
+// what the number on the tile actually represents -- e.g. "Kept by Returning" alone
+// doesn't make clear it's money recovered by returning items, not items kept.
+private fun detailDescription(kind: InsightsDetailKind, stats: InsightsStats, period: InsightsPeriod): String {
+    val whenPhrase = periodDescriptionPhrase(period)
+    return when (kind) {
+        InsightsDetailKind.SPENT ->
+            "Every purchase you're tracking $whenPhrase — ${stats.itemCount} item${if (stats.itemCount == 1) "" else "s"} — whether you kept it or returned it."
+        InsightsDetailKind.RETURNED ->
+            "The amount you recouped by returning ${stats.returnedCount} item${if (stats.returnedCount == 1) "" else "s"} $whenPhrase."
+        InsightsDetailKind.PRICE_DROPS ->
+            "How much you saved when ${stats.priceDropCount} tracked item${if (stats.priceDropCount == 1) "" else "s"} dropped in price after you bought ${if (stats.priceDropCount == 1) "it" else "them"} — the gap between what you paid and the lower price we found."
+        InsightsDetailKind.MISSED ->
+            "The value of ${stats.missedCount} item${if (stats.missedCount == 1) "" else "s"} whose return window closed $whenPhrase before you returned ${if (stats.missedCount == 1) "it" else "them"} — money that's no longer recoverable."
+        InsightsDetailKind.RETURN_RATE -> {
+            val decidedCount = stats.returnedCount + stats.missedCount
+            "Of the $decidedCount item${if (decidedCount == 1) "" else "s"} you've decided on $whenPhrase — returned, or kept past the deadline — the share you actually returned."
+        }
+    }
+}
+
+@Composable
+private fun ReturnRateBreakdownRow(label: String, count: Int, iconTint: Color) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .background(iconTint, shape = CircleShape)
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Text(
+            label,
+            fontSize = 13.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            "$count item${if (count == 1) "" else "s"}",
+            fontSize = 13.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
