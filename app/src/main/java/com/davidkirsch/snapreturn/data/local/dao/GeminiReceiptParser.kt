@@ -173,6 +173,24 @@ class GeminiReceiptParser @Inject constructor(
         val source: String = "google"
     )
 
+    // Search-result titles come straight from the retailer's own listing data
+    // (Google Shopping / Amazon, via DataForSEO) and occasionally carry raw
+    // spacing artifacts -- most commonly a hyphen that's part of a compound
+    // word ("Over-Ear") picking up a stray trailing space ("Over- Ear"),
+    // which reads as broken/sloppy rather than a real product name. This
+    // only collapses whitespace right after a hyphen that's NOT already
+    // preceded by whitespace (i.e. the hyphen is attached to the previous
+    // word, so it's a compound-word hyphen) -- a genuine spaced dash used as
+    // a clause separator ("iPhone 15 - Unlocked") has whitespace on both
+    // sides already and is left untouched. Also collapses any run of
+    // repeated whitespace. Applied once here, at the single place every
+    // search result (wishlist add-item search AND receipt re-match search)
+    // gets parsed, rather than duplicated per screen.
+    private fun String.cleanProductTitle(): String =
+        this.replace(Regex("""(?<=\S)-\s+"""), "-")
+            .replace(Regex("""\s+"""), " ")
+            .trim()
+
     private fun extractJsonArrayFromResponse(response: String): String {
         val jsonStart = response.indexOf("[")
         val jsonEnd = response.lastIndexOf("]") + 1
@@ -239,7 +257,9 @@ class GeminiReceiptParser @Inject constructor(
             val jsonString = extractJsonArrayFromResponse(responseText)
             val type = com.squareup.moshi.Types.newParameterizedType(List::class.java, ProductSearchResult::class.java)
             val adapter = moshi.adapter<List<ProductSearchResult>>(type)
-            adapter.fromJson(jsonString) ?: emptyList()
+            (adapter.fromJson(jsonString) ?: emptyList()).map {
+                it.copy(title = it.title.cleanProductTitle())
+            }
         } catch (e: Exception) {
             Log.e("GeminiReceiptParser", "Failed to search products", e)
             emptyList()

@@ -126,7 +126,7 @@ private fun RateAppContent(
                     Icons.Default.Close,
                     contentDescription = "Close",
                     tint = Color.White.copy(alpha = 0.8f),
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }

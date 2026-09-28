@@ -61,6 +61,7 @@ class EmptyStateViewModelTest {
         every { billingRepository.isSubscribed } returns MutableStateFlow(false)
         every { preferenceManager.getMaxActiveItems(any()) } answers { if (firstArg()) 10 else 1 }
         every { getUpcomingDeadlinesUseCase.execute(any(), any(), any(), any()) } returns flowOf(emptyList())
+        every { repository.getAllPriceDropSavingsEvents() } returns flowOf(emptyList())
         coEvery { updateReceiptItemUseCase.execute(any()) } returns Result.success(Unit)
         coEvery { repository.unmarkItemAsReturned(any()) } returns Result.success(Unit)
         

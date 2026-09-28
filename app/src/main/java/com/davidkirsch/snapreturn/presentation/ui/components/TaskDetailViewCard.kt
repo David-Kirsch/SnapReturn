@@ -363,8 +363,8 @@ fun TaskDetailViewCard(
                     ) {
                         Text(
                             text = "Save ${CurrencyFormatter.format(heroSavingsAmount, task.currency)}",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Normal,
                             color = Color.White,
                             maxLines = 1
                         )
@@ -786,7 +786,12 @@ fun TaskDetailViewCard(
                                                             verticalAlignment = Alignment.CenterVertically,
                                                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                                                         ) {
-                                                            Text("🎯", fontSize = 10.sp)
+                                                            Icon(
+                                                                imageVector = Icons.Filled.GpsFixed,
+                                                                contentDescription = null,
+                                                                tint = Color.White,
+                                                                modifier = Modifier.size(10.dp)
+                                                            )
                                                             Text(
                                                                 text = "LIKELY PURCHASED ITEM",
                                                                 fontSize = 9.sp,
@@ -1027,7 +1032,12 @@ fun TaskDetailViewCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text("🎉", fontSize = 22.sp)
+                            Icon(
+                                imageVector = Icons.Filled.TrackChanges,
+                                contentDescription = null,
+                                tint = PrimaryEmerald,
+                                modifier = Modifier.size(24.dp)
+                            )
                             Column {
                                 Text(
                                     text = "1-Day Price Drop Tracking Active",
@@ -1054,7 +1064,12 @@ fun TaskDetailViewCard(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Text("🏷️", fontSize = 14.sp)
+                                    Icon(
+                                        imageVector = Icons.Filled.Sell,
+                                        contentDescription = null,
+                                        tint = PrimaryEmerald,
+                                        modifier = Modifier.size(16.dp)
+                                    )
                                     Text(
                                         text = "You paid the lowest price! Current market price is higher (${CurrencyFormatter.format(lowestMarketPrice, task.currency)}).",
                                         fontSize = 11.sp,
@@ -1219,13 +1234,24 @@ fun TaskDetailViewCard(
 
         // 2. QUICK ACTIONS TOOLBAR ("Nice looking buttons for Barcode & Receipt")
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                text = "⚡ QUICK ACTIONS",
-                fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.primary,
-                fontSize = 11.sp,
-                letterSpacing = 1.sp
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Bolt,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(13.dp)
+                )
+                Text(
+                    text = "QUICK ACTIONS",
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontSize = 11.sp,
+                    letterSpacing = 1.sp
+                )
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1875,7 +1901,12 @@ fun PriceDropBanner(
                         modifier = Modifier.size(28.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Text("💰", fontSize = 14.sp)
+                            Icon(
+                                imageVector = Icons.Filled.AttachMoney,
+                                contentDescription = null,
+                                tint = Color(0xFF0D9488),
+                                modifier = Modifier.size(16.dp)
+                            )
                         }
                     }
                     Text(
@@ -2014,7 +2045,12 @@ fun PriceDropBanner(
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                                             ) {
-                                                Text("🎉", fontSize = 14.sp)
+                                                Icon(
+                                                    imageVector = Icons.Filled.TrendingDown,
+                                                    contentDescription = null,
+                                                    tint = Color(0xFF7C3AED),
+                                                    modifier = Modifier.size(16.dp)
+                                                )
                                                 Text(
                                                     text = if (amountBack != null && amountBack > 0.0) {
                                                         "You could get ${CurrencyFormatter.format(amountBack, currency)} back — ${firstListing.seller} dropped the price since you bought this."
@@ -2039,7 +2075,7 @@ fun PriceDropBanner(
                                         ) {
                                             Text("ⓘ", fontSize = 11.sp, color = Color(0xFF7C3AED).copy(alpha = 0.75f))
                                             Text(
-                                                text = "How do I actually get this?",
+                                                text = "How to claim this price match",
                                                 fontSize = 10.5.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = Color(0xFF7C3AED).copy(alpha = 0.85f)

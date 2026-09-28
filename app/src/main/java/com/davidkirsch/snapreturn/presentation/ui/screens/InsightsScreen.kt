@@ -752,7 +752,7 @@ private fun periodDescriptor(period: InsightsPeriod): String = when (period) {
 private fun PeriodSelectorRow(selected: InsightsPeriod, onSelect: (InsightsPeriod) -> Unit) {
     Surface(
         shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(modifier = Modifier.padding(4.dp)) {
@@ -813,7 +813,7 @@ private fun InsightsHeroStat(label: String, value: String, subtitle: String, onC
                 Text(
                     value,
                     color = Color.White,
-                    fontSize = 34.sp,
+                    fontSize = 30.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
                 Spacer(modifier = Modifier.height(4.dp))

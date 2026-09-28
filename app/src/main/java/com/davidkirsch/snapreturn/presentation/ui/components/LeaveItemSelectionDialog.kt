@@ -44,8 +44,8 @@ fun LeaveItemSelectionDialog(
         title = {
             Text(
                 text = "Leave Item Selection?",
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 20.sp,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center
             )
@@ -62,25 +62,25 @@ fun LeaveItemSelectionDialog(
         confirmButton = {
             Button(
                 onClick = onConfirmLeave,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.error,
                     contentColor = Color.White
                 )
             ) {
-                Text("Leave Screen", fontWeight = FontWeight.Bold)
+                Text("Leave Screen", fontWeight = FontWeight.Bold, fontSize = 16.sp)
             }
         },
         dismissButton = {
             OutlinedButton(
                 onClick = onDismiss,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(14.dp),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)),
                 colors = ButtonDefaults.outlinedButtonColors(
                     contentColor = MaterialTheme.colorScheme.onSurface
                 )
             ) {
-                Text("Keep Editing", fontWeight = FontWeight.Bold)
+                Text("Keep Editing", fontWeight = FontWeight.Bold, fontSize = 16.sp)
             }
         }
     )

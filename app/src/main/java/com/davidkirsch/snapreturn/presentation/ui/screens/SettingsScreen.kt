@@ -1706,7 +1706,7 @@ fun TipJarSection(
     SettingsCard(title = "Fuel the Code ⚡") {
         Text(
             text = "Enjoying SnapReturn? Buy the developer a snack to keep late-night development sessions going. Thank you for your support!",
-            style = MaterialTheme.typography.bodyMedium,
+            fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(modifier = Modifier.height(12.dp))

@@ -12,40 +12,35 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
-// Modern Teal Color Palette based on dashboard design
-val TealPrimary = Color(0xFF23767E)
-val TealSecondary = Color(0xFF339DA5)
-val TealBackground = Color(0xFF287983)
-val TealSurface = Color(0x99BDE0E2)
-
-val TextDarkPrimary = Color(0xFF0F171B)
-val TextMutedSecondary = Color(0xFF5A6E75)
-val FreeItem = Color(0xFF0E68A4)
-
-
 private val DarkColorScheme = darkColorScheme(
     primary = DarkAccentTeal,
-    secondary = DarkMutedTeal,
+    secondary = TealSecondary,
+    tertiary = MintAccent,
     background = DarkBackgroundMain,
     surface = DarkSurfaceCard,
-    onPrimary = Color.Black,
-    onSecondary = Color.Black,
+    surfaceVariant = DarkSurfaceCardElevated,
+    onPrimary = Color(0xFF042F2E),
+    onSecondary = Color(0xFF042F2E),
     onBackground = DarkTextPrimary,
     onSurface = DarkTextPrimary,
-    onSurfaceVariant = DarkMutedTeal,
+    onSurfaceVariant = DarkTextMuted,
+    outline = DarkBorderColor,
     onSecondaryFixedVariant = FreeItem
 )
 
 private val LightColorScheme = lightColorScheme(
     primary = TealPrimary,
     secondary = TealSecondary,
+    tertiary = MintAccent,
     background = LightCanvas,
-    surface = Color.White,
+    surface = LightSurfaceCard,
+    surfaceVariant = Color(0xFFF1F5F9),
     onPrimary = Color.White,
     onSecondary = Color.White,
     onBackground = TextDarkPrimary,
     onSurface = TextDarkPrimary,
     onSurfaceVariant = TextMutedSecondary,
+    outline = LightBorderColor,
     onSecondaryFixedVariant = FreeItem
 )
 
