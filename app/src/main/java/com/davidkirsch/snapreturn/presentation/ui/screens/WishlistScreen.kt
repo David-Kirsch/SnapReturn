@@ -188,7 +188,7 @@ fun WishlistScreen(
                             Column {
                                 Text(
                                     text = "Select Wishlist Product",
-                                    fontSize = 18.sp,
+                                    fontSize = 20.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
@@ -306,12 +306,12 @@ fun WishlistScreen(
                                                 )
                                             }
                                             Surface(
-                                                shape = RoundedCornerShape(6.dp),
+                                                shape = RoundedCornerShape(8.dp),
                                                 color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
                                             ) {
                                                 Text(
                                                     text = product.seller,
-                                                    fontSize = 9.sp,
+                                                    fontSize = 10.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = MaterialTheme.colorScheme.primary,
                                                     maxLines = 1,
@@ -421,7 +421,12 @@ fun WishlistInfoBanner(isPro: Boolean) {
                             color = Color.White.copy(alpha = 0.15f)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Text("🏷️", fontSize = 16.sp)
+                                Icon(
+                                    imageVector = Icons.Filled.Sell,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                         }
                         Text(
@@ -758,7 +763,12 @@ fun WishlistDetailSheet(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("💰", fontSize = 14.sp)
+                            Icon(
+                                imageVector = Icons.Filled.AttachMoney,
+                                contentDescription = null,
+                                tint = Color(0xFF0D9488),
+                                modifier = Modifier.size(16.dp)
+                            )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "Live Price Comparisons",
@@ -1029,7 +1039,7 @@ fun AddItemDialog(
                 Text(
                     text = "Add to Wishlist",
                     fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
 
@@ -1208,7 +1218,12 @@ fun AddItemDialog(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("✨", fontSize = 14.sp)
+                        Icon(
+                            imageVector = Icons.Filled.AutoAwesome,
+                            contentDescription = null,
+                            tint = Color(0xFF0D9488),
+                            modifier = Modifier.size(16.dp)
+                        )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "SnapReturn automatically scans major retailers for price updates every 24 hours.",

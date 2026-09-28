@@ -328,12 +328,12 @@ fun SwipeableTaskItem(
                     offsetX.animateTo(0f, tween(250))
                 }
             },
-            containerColor = Color.White,
-            tonalElevation = 0.dp,
-            title = { Text("Delete Item") },
-            text = { Text("Are you sure you want to delete this item and its receipt? This action cannot be undone.") },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("Delete Item", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface) },
+            text = { Text("Are you sure you want to delete this item and its receipt? This action cannot be undone.", color = MaterialTheme.colorScheme.onSurfaceVariant) },
             confirmButton = {
-                TextButton(
+                Button(
                     onClick = {
                         showDeleteConfirm = false
                         scope.launch {
@@ -346,9 +346,10 @@ fun SwipeableTaskItem(
                             onDelete()
                         }
                     },
-                    colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFD32F2F))
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE11D48)),
+                    shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text("Delete")
+                    Text("Delete", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -358,7 +359,7 @@ fun SwipeableTaskItem(
                         offsetX.animateTo(0f, tween(250))
                     }
                 }) {
-                    Text("Cancel")
+                    Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -582,7 +583,12 @@ fun TaskListItem(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
                                 ) {
-                                    Text("💰", fontSize = 10.sp)
+                                    Icon(
+                                        imageVector = Icons.Filled.AttachMoney,
+                                        contentDescription = null,
+                                        tint = Color(0xFF0D9488),
+                                        modifier = Modifier.size(12.dp)
+                                    )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
                                         text = "PRICE DROP",
@@ -729,23 +735,35 @@ fun TaskListItem(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            // Weighted + ellipsized so a long label ("Active Protection Plan
+                            // (723 days left)") shrinks instead of squeezing the date on the
+                            // right into too little width and wrapping it onto two lines --
+                            // the date is the thing that always needs to stay intact.
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f, fill = false)
+                            ) {
                                 Text("🛡️", fontSize = 11.sp)
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = if (isLocked) "Premium required for warranty tracking" else task.warrantyStatus,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.primary
+                                    color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                             
                             if (!isLocked && task.warrantyDate != null) {
+                                Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = "(${task.warrantyDate})",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }

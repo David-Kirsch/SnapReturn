@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 import com.davidkirsch.snapreturn.presentation.ui.components.SnapReturnText
 import kotlinx.coroutines.delay
 import com.davidkirsch.snapreturn.R
-import com.davidkirsch.snapreturn.ui.theme.LightGrey
+import com.davidkirsch.snapreturn.ui.theme.SplashBackground
 
 @Composable
 fun SplashScreen(
@@ -58,7 +58,7 @@ fun SplashScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(LightGrey),
+            .background(SplashBackground),
         contentAlignment = Alignment.Center
     ) {
         Column(

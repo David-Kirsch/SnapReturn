@@ -132,7 +132,7 @@ fun ActiveReturnLimitDialog(
                     Text(
                         text = "Got It",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp
+                        fontSize = 16.sp
                     )
                 }
             }

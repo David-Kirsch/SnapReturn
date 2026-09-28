@@ -301,7 +301,7 @@ fun RewardedAdDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = if (isSystemInDarkTheme()) Color.Black else Color.White
@@ -316,7 +316,7 @@ fun RewardedAdDialog(
                         Text(
                             text = "Watch Short Video Ad",
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 15.sp
+                            fontSize = 16.sp
                         )
                     }
 

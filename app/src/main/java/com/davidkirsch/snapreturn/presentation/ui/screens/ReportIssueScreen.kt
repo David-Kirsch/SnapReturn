@@ -145,10 +145,10 @@ fun ReportIssueScreen(
                 Spacer(modifier = Modifier.height(24.dp))
                 
                 Text(
-                    "Category",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    "CATEGORY",
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.primary
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 
@@ -199,10 +199,10 @@ fun ReportIssueScreen(
                 Spacer(modifier = Modifier.height(24.dp))
                 
                 Text(
-                    "Description",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    "DESCRIPTION",
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.primary
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 
@@ -227,10 +227,10 @@ fun ReportIssueScreen(
                 Spacer(modifier = Modifier.height(24.dp))
 
                 Text(
-                    "Screenshots (Optional)",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    "SCREENSHOTS (OPTIONAL)",
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.primary
                 )
                 Spacer(modifier = Modifier.height(8.dp))
 
@@ -283,7 +283,7 @@ fun ReportIssueScreen(
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(8.dp)
+                    shape = RoundedCornerShape(12.dp)
                 ) {
                     Icon(
                         Icons.Default.AddPhotoAlternate,
@@ -309,7 +309,7 @@ fun ReportIssueScreen(
                     onClick = viewModel::submitReport,
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !uiState.isLoading,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(12.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary,
                         contentColor = MaterialTheme.colorScheme.onPrimary

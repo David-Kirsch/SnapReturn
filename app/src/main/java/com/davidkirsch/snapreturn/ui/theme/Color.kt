@@ -2,47 +2,67 @@ package com.davidkirsch.snapreturn.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Dark Mode Specific Colors (to match requested look)
-val DarkBackgroundMain = Color(0xFF000000)
-val DarkSurfaceCard = Color(0xFF383838)
-val DarkAccentTeal = Color(0xFF78B7BB) // Vibrant teal for headers and icons
-val DarkMutedTeal = Color(0xFF5A9CA0)  // Slightly muted teal for sub-headers
-val DarkTextPrimary = Color(0xFFFFFFFF)
-val DarkTextMuted = Color(0xFFB7BABA)
+// Modern Luxury Palette Tokens
+val TealPrimary = Color(0xFF0F766E)         // Deep Emerald Teal
+val TealSecondary = Color(0xFF14B8A6)       // Vibrant Radiant Cyan-Teal
+val TealBackground = Color(0xFF115E59)      // Rich Mid-Teal
+val TealSurface = Color(0x1A14B8A6)         // Subtle translucent teal wash
 
-// Teal Palette Constants
-val TealBackgroundStart = Color(0xFF339DA5)
-val TealBackgroundEnd = Color(0xFF287983)
-val CardSurfaceColor = Color(0x99BDE0E2) // Semi-translucent panel color
-val TaskTileBackground = Color(0xFFEBF3F5)
-val AccentTeal = Color(0xFF23767E)
+// Premium Accents & Highlights
+val MintAccent = Color(0xFF10B981)          // Emerald Mint Accent
+val PrimaryEmerald = Color(0xFF059669)      // Success Emerald
+val PremiumGold = Color(0xFFF59E0B)         // Luxury Gold for Pro/Premium Badges
+val PremiumGoldLight = Color(0xFFFBBF24)    // Radiant Gold Accent
+val DarkTeal = Color(0xFF0D3B40)            // Deep Luxury Teal Background
+val CardBgDark = Color(0xFF132F34)          // Deep Teal Card Surface
+
+// Dark Mode Specific Tokens
+val DarkBackgroundMain = Color(0xFF0B1114)   // Deep Obsidian
+val DarkSurfaceCard = Color(0xFF141E23)      // Elevated Slate Card
+val DarkSurfaceCardElevated = Color(0xFF1C2830) // High-elevation Slate Card
+val DarkAccentTeal = Color(0xFF2DD4BF)      // Radiant Bright Teal for dark headers/icons
+val DarkMutedTeal = Color(0xFF0D9488)       // Muted Teal
+val DarkTextPrimary = Color(0xFFF8FAFC)     // Crisp White
+val DarkTextMuted = Color(0xFF94A3B8)       // Soft Slate Gray
+val DarkBorderColor = Color(0x2694A3B8)     // 15% opacity slate border
+
+// Light Mode Specific Tokens
+val LightCanvas = Color(0xFFF8FAFC)          // Clean Soft Canvas
+val LightSurfaceCard = Color(0xFFFFFFFF)     // Pure White Surface
+val TextDarkPrimary = Color(0xFF0F172A)     // Deep Slate Primary Text
+val TextMutedSecondary = Color(0xFF64748B)  // Muted Slate Secondary Text
+val LightBorderColor = Color(0xFFE2E8F0)    // Crisp Subtle Border
+
+// Legacy Palette Aliases (Maintained for Compatibility)
+val SplashBackground = Color(0xFFB7BABA)    // Original Splash Background (#B7BABA)
+val TealBackgroundStart = Color(0xFF14B8A6)
+val TealBackgroundEnd = Color(0xFF0F766E)
+val CardSurfaceColor = Color(0x1A14B8A6)
+val TaskTileBackground = Color(0xFFF1F5F9)
+val AccentTeal = Color(0xFF0F766E)
 val LightGrey = Color(0xFFB7BABA)
 
 // Overview Chart Colors
-val PieColor1 = Color(0xFF1E7582)
-val PieColor2 = Color(0xFF88D0B3)
-val PieColor3 = Color(0xFFF3AB55)
+val PieColor1 = Color(0xFF0F766E)
+val PieColor2 = Color(0xFF10B981)
+val PieColor3 = Color(0xFFF59E0B)
 
-// Typography Colors
-val TextDark = Color(0xFF0F171B)
-val TextMuted = Color(0xFF5A6E75)
-val BodyTextGray = Color(0xFF222222)
+// Typography & Text Aliases
+val TextDark = Color(0xFF0F172A)
+val TextMuted = Color(0xFF64748B)
+val BodyTextGray = Color(0xFF334155)
+val TextDarkGrey = Color(0xFF0F172A)
+val TextMutedGrey = Color(0xFF64748B)
 
-// Screen 3 specific (Lock Screen simulation)
-val LockScreenBgStart = Color(0xFF2C3539)
-val LockScreenBgEnd = Color(0xFF12181B)
-val NotificationBannerBg = Color(0xFFE5E5EA)
-val DialogBg = Color(0xFFF2F2F7)
-val SystemBlue = Color(0xFF007AFF)
+// Lock Screen & System Simulation Tokens
+val LockScreenBgStart = Color(0xFF1E293B)
+val LockScreenBgEnd = Color(0xFF0F172A)
+val NotificationBannerBg = Color(0xFFF1F5F9)
+val DialogBg = Color(0xFFFFFFFF)
+val SystemBlue = Color(0xFF2563EB)
+val FreeItem = Color(0xFF2563EB)
 
-// Polished Theme Tokens
-val LightCanvas = Color(0xFFF6F8F7)
-val DarkTeal = Color(0xFF154E56)
-val CardBgDark = Color(0xFF1E5D66)
-val MintAccent = Color(0xFF80E8B8)
-val PrimaryEmerald = Color(0xFF00B259)
-val TextDarkGrey = Color(0xFF111827)
-val TextMutedGrey = Color(0xFF6B7280)
+// Legacy Material Palette Aliases
 val Purple80 = Color(0xFFD0BCFF)
 val PurpleGrey80 = Color(0xFFCCC2DC)
 val Pink80 = Color(0xFFEFB8C8)

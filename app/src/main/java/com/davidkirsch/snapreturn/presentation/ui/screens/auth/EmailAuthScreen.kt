@@ -14,7 +14,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -67,12 +66,13 @@ fun EmailAuthScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.White,
-                    titleContentColor = TextDarkGrey
+                    containerColor = MaterialTheme.colorScheme.background,
+                    titleContentColor = MaterialTheme.colorScheme.primary,
+                    navigationIconContentColor = MaterialTheme.colorScheme.primary
                 )
             )
         },
-        containerColor = Color.White
+        containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
         Column(
             modifier = Modifier
@@ -80,11 +80,6 @@ fun EmailAuthScreen(
                 .padding(padding)
                 .consumeWindowInsets(padding)
                 .imePadding()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(Color.White, LightCanvas)
-                    )
-                )
                 .verticalScroll(rememberScrollState())
                 .padding(24.dp)
                 .animateContentSize(),
@@ -95,7 +90,7 @@ fun EmailAuthScreen(
                 text = if (isLinking) "Link Your Account" else if (isSignUp) "Protect Your Receipts" else "Welcome Back",
                 fontSize = 28.sp,
                 fontWeight = FontWeight.ExtraBold,
-                color = TextDarkGrey,
+                color = MaterialTheme.colorScheme.onSurface,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
             
@@ -103,8 +98,8 @@ fun EmailAuthScreen(
                 text = if (isLinking) "Add an email and password to log in with either method." 
                        else if (isSignUp) "Create an account to protect your data." 
                        else "Sign in to access your synced receipts.",
-                fontSize = 15.sp,
-                color = TextMutedGrey,
+                fontSize = 14.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
 
@@ -114,56 +109,66 @@ fun EmailAuthScreen(
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically()
             ) {
-                Column(
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 12.dp)
-                        .background(Color.White, RoundedCornerShape(20.dp))
-                        .padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                        .padding(vertical = 8.dp)
                 ) {
-                    Text(
-                        text = "ACCOUNT BENEFITS",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = DarkTeal,
-                        letterSpacing = 1.sp
-                    )
-                    
-                    AuthFeatureRow(
-                        icon = Icons.Default.CloudSync,
-                        title = "Real-time Cloud Sync",
-                        subtitle = "Your receipts, instantly everywhere."
-                    )
-                    AuthFeatureRow(
-                        icon = Icons.Default.Shield,
-                        title = "Data Protection",
-                        subtitle = "Encrypted storage for your peace of mind."
-                    )
-                    AuthFeatureRow(
-                        icon = Icons.Default.History,
-                        title = "Full History Access",
-                        subtitle = "Keep records forever, even on new phones."
-                    )
-                    AuthFeatureRow(
-                        icon = Icons.Default.NotificationsActive,
-                        title = "Reliable Alerts",
-                        subtitle = "Cloud-powered deadline tracking."
-                    )
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Text(
+                            text = "ACCOUNT BENEFITS",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            letterSpacing = 1.sp
+                        )
+                        
+                        AuthFeatureRow(
+                            icon = Icons.Default.CloudSync,
+                            title = "Real-time Cloud Sync",
+                            subtitle = "Your receipts, instantly everywhere."
+                        )
+                        AuthFeatureRow(
+                            icon = Icons.Default.Shield,
+                            title = "Data Protection",
+                            subtitle = "Encrypted storage for your peace of mind."
+                        )
+                        AuthFeatureRow(
+                            icon = Icons.Default.History,
+                            title = "Full History Access",
+                            subtitle = "Keep records forever, even on new phones."
+                        )
+                        AuthFeatureRow(
+                            icon = Icons.Default.NotificationsActive,
+                            title = "Reliable Alerts",
+                            subtitle = "Cloud-powered deadline tracking."
+                        )
+                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
             OutlinedTextField(
                 value = email,
                 onValueChange = { email = it },
                 label = { Text("Email") },
                 modifier = Modifier.fillMaxWidth(),
-                leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
+                leadingIcon = { Icon(Icons.Default.Email, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 singleLine = true,
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(16.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+                )
             )
 
             OutlinedTextField(
@@ -171,19 +176,24 @@ fun EmailAuthScreen(
                 onValueChange = { password = it },
                 label = { Text("Password") },
                 modifier = Modifier.fillMaxWidth(),
-                leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null) },
+                leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                 trailingIcon = {
                     IconButton(onClick = { passwordVisible = !passwordVisible }) {
                         Icon(
                             imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                            contentDescription = if (passwordVisible) "Hide password" else "Show password"
+                            contentDescription = if (passwordVisible) "Hide password" else "Show password",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 },
                 visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 singleLine = true,
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(16.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+                )
             )
 
             if (!isSignUp && !isLinking) {
@@ -197,9 +207,9 @@ fun EmailAuthScreen(
                     ) {
                         Text(
                             text = "Forgot Password?",
-                            color = DarkTeal,
+                            color = MaterialTheme.colorScheme.primary,
                             fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
@@ -207,8 +217,8 @@ fun EmailAuthScreen(
 
             if (uiState.resetSentMessage != null) {
                 Surface(
-                    color = DarkTeal.copy(alpha = 0.1f),
-                    shape = RoundedCornerShape(8.dp),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -219,13 +229,13 @@ fun EmailAuthScreen(
                         Icon(
                             imageVector = Icons.Default.CheckCircle,
                             contentDescription = null,
-                            tint = DarkTeal,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
                             text = uiState.resetSentMessage ?: "",
                             fontSize = 13.sp,
-                            color = DarkTeal,
+                            color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Medium
                         )
                     }
@@ -244,7 +254,7 @@ fun EmailAuthScreen(
             if (uiState.isCollision) {
                 Surface(
                     color = MaterialTheme.colorScheme.errorContainer,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
@@ -262,7 +272,7 @@ fun EmailAuthScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
             Button(
                 onClick = {
@@ -272,19 +282,20 @@ fun EmailAuthScreen(
                         viewModel.signIn(email, password)
                     }
                 },
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = DarkTeal),
-                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                shape = RoundedCornerShape(16.dp),
                 enabled = !uiState.isLoading && email.isNotBlank() && password.isNotBlank()
             ) {
                 if (uiState.isLoading) {
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp), color = Color.White)
+                    CircularProgressIndicator(modifier = Modifier.size(22.dp), color = Color.White)
                 } else {
                     Text(
                         if (isLinking) "Link Email" 
                         else if (isSignUp) "Sign Up" 
                         else "Sign In", 
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
                     )
                 }
             }
@@ -298,7 +309,8 @@ fun EmailAuthScreen(
                 ) {
                     Text(
                         text = if (isSignUp) "Already have an account? Sign In" else "Don't have an account? Sign Up",
-                        color = DarkTeal
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }
@@ -310,25 +322,27 @@ fun EmailAuthScreen(
 
     if (showMergeDialog) {
         AlertDialog(
+            shape = RoundedCornerShape(24.dp),
             onDismissRequest = { viewModel.onCancelMerge() },
-            title = { Text("Merge Guest Receipts?") },
+            title = { Text("Merge Guest Receipts?", fontWeight = FontWeight.Bold) },
             text = { 
                 Text("You have receipts scanned as a guest. Would you like to merge them into ${pendingMergeEmail ?: "your account"} or keep them separate?") 
             },
             confirmButton = {
                 Button(
                     onClick = { viewModel.onConfirmMerge() },
-                    colors = ButtonDefaults.buttonColors(containerColor = DarkTeal)
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                    shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text("Merge Receipts")
+                    Text("Merge Receipts", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.onKeepSeparate() }) {
-                    Text("Keep Separate", color = TextMutedGrey)
+                    Text("Keep Separate", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
-            containerColor = Color.White
+            containerColor = MaterialTheme.colorScheme.surface
         )
     }
 }
@@ -346,29 +360,29 @@ private fun AuthFeatureRow(
     ) {
         Surface(
             shape = RoundedCornerShape(12.dp),
-            color = MintAccent.copy(alpha = 0.15f),
-            modifier = Modifier.size(48.dp)
+            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+            modifier = Modifier.size(44.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = DarkTeal,
-                    modifier = Modifier.size(24.dp)
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(22.dp)
                 )
             }
         }
         Column {
             Text(
                 text = title,
-                fontSize = 15.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
-                color = TextDarkGrey
+                color = MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = subtitle,
-                fontSize = 13.sp,
-                color = TextMutedGrey
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

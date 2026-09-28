@@ -1423,40 +1423,90 @@ fun FinancialSummaryHero(
         RecoveredTimeframe.MONTHLY -> monthlyRecovered
     }
 
-    val timeframeLabel = when (timeframe) {
-        RecoveredTimeframe.LIFETIME -> "Total Saved"
-        RecoveredTimeframe.YTD -> "YTD Saved"
-        RecoveredTimeframe.MONTHLY -> "Monthly Saved"
-    }
-
-    val gradientBrush = androidx.compose.ui.graphics.Brush.linearGradient(
+    val gradientBrush = Brush.linearGradient(
         colors = listOf(
-            TealPrimary,
-            DarkTeal,
-            Color(0xFF0F3A40)
+            Color(0xFF0F766E), // Deep Emerald Teal
+            Color(0xFF0A3337), // Rich Midnight Teal
+            Color(0xFF071B1E)  // Dark Obsidian Teal
         )
     )
 
     Card(
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = DarkTeal),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF0A3337)),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
         modifier = modifier.fillMaxWidth()
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(gradientBrush)
-                .padding(22.dp)
+                .padding(20.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                // Timeframe Selector Tabs for Saved Value
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "FINANCIAL SUMMARY",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MintAccent,
+                        letterSpacing = 1.2.sp
+                    )
+
+                    Surface(
+                        color = Color.White.copy(alpha = 0.1f),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.15f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            RecoveredTimeframe.entries.forEach { tf ->
+                                val isSelected = timeframe == tf
+                                val label = when (tf) {
+                                    RecoveredTimeframe.LIFETIME -> "Total"
+                                    RecoveredTimeframe.YTD -> "YTD"
+                                    RecoveredTimeframe.MONTHLY -> "Month"
+                                }
+                                Surface(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable { timeframe = tf },
+                                    color = if (isSelected) MintAccent else Color.Transparent,
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontSize = 10.sp,
+                                        fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
+                                        color = if (isSelected) Color(0xFF042F2E) else Color.White.copy(alpha = 0.8f),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Main Financial Metrics Split Row
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Pending Value Metric
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             Surface(
                                 color = Color.White.copy(alpha = 0.15f),
                                 shape = CircleShape,
@@ -1467,82 +1517,90 @@ fun FinancialSummaryHero(
                                         imageVector = Icons.Default.HourglassTop,
                                         contentDescription = null,
                                         tint = Color.White,
-                                        modifier = Modifier.size(12.dp)
+                                        modifier = Modifier.size(11.dp)
                                     )
                                 }
                             }
                             Text(
-                                "PENDING RETURNS",
+                                text = "Pending Returns",
                                 color = Color.White.copy(alpha = 0.75f),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.5.sp
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold
                             )
                         }
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            CurrencyFormatter.format(pendingValue),
+                            text = CurrencyFormatter.format(pendingValue),
                             color = Color.White,
-                            fontSize = 30.sp,
-                            fontWeight = FontWeight.ExtraBold
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
                     Box(
                         modifier = Modifier
                             .width(1.dp)
-                            .height(44.dp)
+                            .height(48.dp)
                             .background(Color.White.copy(alpha = 0.15f))
                     )
 
+                    // Recovered / Saved Metric
                     Column(
-                        horizontalAlignment = Alignment.End,
-                        modifier = Modifier.clickable {
-                            timeframe = when (timeframe) {
-                                RecoveredTimeframe.LIFETIME -> RecoveredTimeframe.YTD
-                                RecoveredTimeframe.YTD -> RecoveredTimeframe.MONTHLY
-                                RecoveredTimeframe.MONTHLY -> RecoveredTimeframe.LIFETIME
-                            }
-                        }
+                        modifier = Modifier.weight(1f),
+                        horizontalAlignment = Alignment.End
                     ) {
-                        Surface(
-                            color = MintAccent.copy(alpha = 0.2f),
-                            shape = RoundedCornerShape(8.dp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            Text(
+                                text = when (timeframe) {
+                                    RecoveredTimeframe.LIFETIME -> "Total Saved"
+                                    RecoveredTimeframe.YTD -> "YTD Saved"
+                                    RecoveredTimeframe.MONTHLY -> "Monthly Saved"
+                                },
+                                color = MintAccent,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Surface(
+                                color = MintAccent.copy(alpha = 0.2f),
+                                shape = CircleShape,
+                                modifier = Modifier.size(20.dp)
                             ) {
-                                Text(
-                                    timeframeLabel,
-                                    color = MintAccent,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Icon(
-                                    imageVector = Icons.Default.SwapHoriz,
-                                    contentDescription = null,
-                                    tint = MintAccent,
-                                    modifier = Modifier.size(12.dp)
-                                )
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.TrendingUp,
+                                        contentDescription = null,
+                                        tint = MintAccent,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                }
                             }
                         }
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            CurrencyFormatter.format(recoveredValue),
+                            text = CurrencyFormatter.format(recoveredValue),
                             color = MintAccent,
-                            fontSize = 30.sp,
-                            fontWeight = FontWeight.ExtraBold
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
 
+                // Alert Banner Strip if active deadlines exist
                 if (daysUntilNext != null) {
                     val isUrgent = daysUntilNext <= remindersDaysBefore
                     Surface(
-                        color = Color.White.copy(alpha = 0.12f),
-                        border = BorderStroke(1.dp, if (isUrgent) Color(0xFFF43F5E).copy(alpha = 0.5f) else Color.White.copy(alpha = 0.2f)),
+                        color = if (isUrgent) Color(0xFF2D1016) else Color.White.copy(alpha = 0.1f),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isUrgent) Color(0xFFF43F5E).copy(alpha = 0.6f) else Color.White.copy(alpha = 0.18f)
+                        ),
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -1553,7 +1611,8 @@ fun FinancialSummaryHero(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
                             ) {
                                 Icon(
                                     imageVector = if (isUrgent) Icons.Default.NotificationsActive else Icons.Default.CheckCircle,
@@ -1563,21 +1622,23 @@ fun FinancialSummaryHero(
                                 )
                                 Column {
                                     Text(
-                                        text = if (isUrgent) "Urgent Return Deadline" else "Return Window Safe",
+                                        text = if (isUrgent) "Urgent Return Window" else "Return Window Safe",
                                         color = Color.White,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
-                                        text = if (daysUntilNext == 0) "Return window closes Today!" else "$daysUntilNext ${if (daysUntilNext == 1) "day" else "days"} remaining",
+                                        text = if (daysUntilNext == 0) "Return window closes Today!" else "$daysUntilNext ${if (daysUntilNext == 1) "day" else "days"} remaining until deadline",
                                         color = Color.White.copy(alpha = 0.8f),
                                         fontSize = 11.sp
                                     )
                                 }
                             }
 
+                            Spacer(modifier = Modifier.width(8.dp))
+
                             Surface(
-                                color = if (isUrgent) Color(0xFFE11D48) else MintAccent.copy(alpha = 0.3f),
+                                color = if (isUrgent) Color(0xFFE11D48) else MintAccent.copy(alpha = 0.25f),
                                 shape = RoundedCornerShape(8.dp)
                             ) {
                                 Text(
@@ -1592,27 +1653,44 @@ fun FinancialSummaryHero(
                     }
                 }
 
+                // Full Insights Link Bar
                 if (onViewInsightsClick != null) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(onClick = onViewInsightsClick),
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically
+                    Surface(
+                        onClick = onViewInsightsClick,
+                        color = Color.White.copy(alpha = 0.08f),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            "View spending & savings insights",
-                            color = MintAccent,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                            contentDescription = null,
-                            tint = MintAccent,
-                            modifier = Modifier.size(14.dp)
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.BarChart,
+                                    contentDescription = null,
+                                    tint = MintAccent,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "View Spending & Savings Insights",
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                contentDescription = null,
+                                tint = MintAccent,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -1658,9 +1736,11 @@ fun PriceProtectionRadarCard(
                     color = if (isProSubscriber) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color(0xFFF59E0B).copy(alpha = 0.12f)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = if (isProSubscriber) "📉" else "⚡",
-                            fontSize = 22.sp
+                        Icon(
+                            imageVector = if (isProSubscriber) Icons.Filled.TrendingDown else Icons.Filled.Bolt,
+                            contentDescription = null,
+                            tint = if (isProSubscriber) MaterialTheme.colorScheme.primary else Color(0xFFF59E0B),
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                 }
@@ -1681,12 +1761,12 @@ fun PriceProtectionRadarCard(
                         )
                         Surface(
                             color = if (isProSubscriber) PrimaryEmerald.copy(alpha = 0.15f) else Color(0xFFF59E0B).copy(alpha = 0.15f),
-                            shape = RoundedCornerShape(6.dp)
+                            shape = RoundedCornerShape(8.dp)
                         ) {
                             Text(
                                 text = if (isProSubscriber) "PRO ACTIVE" else "PRO FEATURE",
                                 maxLines = 1,
-                                fontSize = 9.sp,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = if (isProSubscriber) PrimaryEmerald else Color(0xFFD97706),
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -1888,11 +1968,11 @@ fun TipOfTheWeekCard(
 
                 Surface(
                     color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
-                    shape = RoundedCornerShape(6.dp)
+                    shape = RoundedCornerShape(8.dp)
                 ) {
                     Text(
                         text = "UPDATES WEEKLY",
-                        fontSize = 9.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -1932,7 +2012,12 @@ fun UrgentReturnHeader(count: Int) {
                 modifier = Modifier.size(24.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text("⚡", fontSize = 12.sp)
+                    Icon(
+                        imageVector = Icons.Filled.Bolt,
+                        contentDescription = null,
+                        tint = Color(0xFFE11D48),
+                        modifier = Modifier.size(14.dp)
+                    )
                 }
             }
             Text(
@@ -2297,7 +2382,12 @@ fun AllReturnedSuccessCard(
                 color = PrimaryEmerald.copy(alpha = 0.15f)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text("🎉", fontSize = 30.sp)
+                    Icon(
+                        imageVector = Icons.Filled.CheckCircle,
+                        contentDescription = null,
+                        tint = PrimaryEmerald,
+                        modifier = Modifier.size(34.dp)
+                    )
                 }
             }
 
@@ -2384,7 +2474,7 @@ fun TrackingHeaderBanner(
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = CurrencyFormatter.format(activeTasksTotalValue),
-                            fontSize = 28.sp,
+                            fontSize = 30.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = Color.White
                         )
@@ -2402,7 +2492,12 @@ fun TrackingHeaderBanner(
                         modifier = Modifier.size(48.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Text("📊", fontSize = 22.sp)
+                            Icon(
+                                imageVector = Icons.Filled.BarChart,
+                                contentDescription = null,
+                                tint = MintAccent,
+                                modifier = Modifier.size(24.dp)
+                            )
                         }
                     }
                 }
@@ -2427,7 +2522,12 @@ fun TrackingHeaderBanner(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Text("⏱️", fontSize = 11.sp)
+                            Icon(
+                                imageVector = Icons.Filled.Timer,
+                                contentDescription = null,
+                                tint = if (returnsSelected) MintAccent else Color.White,
+                                modifier = Modifier.size(12.dp)
+                            )
                             Text(
                                 text = "$activeTasksCount Returnables",
                                 fontSize = 10.5.sp,
@@ -2455,7 +2555,12 @@ fun TrackingHeaderBanner(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Text("🛡️", fontSize = 11.sp)
+                            Icon(
+                                imageVector = Icons.Filled.Shield,
+                                contentDescription = null,
+                                tint = if (warrantiesSelected) MintAccent else Color.White,
+                                modifier = Modifier.size(12.dp)
+                            )
                             Text(
                                 text = "$warrantiesCount Warranties",
                                 fontSize = 10.5.sp,
@@ -2483,7 +2588,12 @@ fun TrackingHeaderBanner(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Text("📦", fontSize = 11.sp)
+                            Icon(
+                                imageVector = Icons.Filled.Archive,
+                                contentDescription = null,
+                                tint = if (archiveSelected) MintAccent else Color.White,
+                                modifier = Modifier.size(12.dp)
+                            )
                             Text(
                                 text = "$archiveCount Archive",
                                 fontSize = 10.5.sp,
@@ -2660,9 +2770,9 @@ fun ManualEntryDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
-        tonalElevation = 0.dp,
-        title = { Text("Manual Return Entry", fontWeight = FontWeight.ExtraBold, color = DarkTeal) },
+        shape = RoundedCornerShape(24.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = { Text("Manual Return Entry", fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary) },
         confirmButton = {
             Button(
                 onClick = {
@@ -2670,14 +2780,15 @@ fun ManualEntryDialog(
                         onConfirm(itemName, merchant, price.toDoubleOrNull() ?: 0.0, deadline, category)
                     }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = DarkTeal)
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                shape = RoundedCornerShape(12.dp)
             ) {
                 Text("Add Item", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = TextMutedGrey)
+                Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         text = {
@@ -2688,7 +2799,11 @@ fun ManualEntryDialog(
                     label = { Text("Item Name") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                    )
                 )
                 OutlinedTextField(
                     value = merchant,
@@ -2696,7 +2811,11 @@ fun ManualEntryDialog(
                     label = { Text("Merchant / Store") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                    )
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -2709,7 +2828,11 @@ fun ManualEntryDialog(
                         label = { Text("Price ($)") },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                        )
                     )
 
                     Box(
@@ -2717,8 +2840,8 @@ fun ManualEntryDialog(
                             .weight(1.2f)
                             .height(56.dp)
                             .padding(top = 8.dp)
-                            .background(LightCanvas, RoundedCornerShape(12.dp))
-                            .border(1.dp, DarkTeal.copy(alpha = 0.1f), RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
+                            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f), RoundedCornerShape(12.dp))
                             .clickable { showDatePicker = true }
                             .padding(horizontal = 12.dp),
                         contentAlignment = Alignment.CenterStart
@@ -2728,14 +2851,14 @@ fun ManualEntryDialog(
                                 imageVector = Icons.Default.CalendarToday,
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp),
-                                tint = DarkTeal
+                                tint = MaterialTheme.colorScheme.primary
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = deadline.format(java.time.format.DateTimeFormatter.ofPattern("MMM dd")),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = TextDarkGrey
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
@@ -2753,7 +2876,11 @@ fun ManualEntryDialog(
                         label = { Text("Category") },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
                         modifier = Modifier.menuAnchor().fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            unfocusedBorderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                        )
                     )
                     ExposedDropdownMenu(
                         expanded = expanded,
@@ -2779,16 +2906,16 @@ fun ManualEntryDialog(
             initialSelectedDateMillis = deadline.atStartOfDay(java.time.ZoneId.of("UTC")).toInstant().toEpochMilli()
         )
         val datePickerColors = DatePickerDefaults.colors(
-            containerColor = Color.White,
-            titleContentColor = DarkTeal,
-            headlineContentColor = DarkTeal,
-            todayContentColor = DarkTeal,
-            todayDateBorderColor = DarkTeal,
-            selectedDayContainerColor = DarkTeal,
+            containerColor = MaterialTheme.colorScheme.surface,
+            titleContentColor = MaterialTheme.colorScheme.primary,
+            headlineContentColor = MaterialTheme.colorScheme.primary,
+            todayContentColor = MaterialTheme.colorScheme.primary,
+            todayDateBorderColor = MaterialTheme.colorScheme.primary,
+            selectedDayContainerColor = MaterialTheme.colorScheme.primary,
             selectedDayContentColor = Color.White,
-            dayContentColor = TextDarkGrey,
-            weekdayContentColor = TextMutedGrey,
-            navigationContentColor = DarkTeal
+            dayContentColor = MaterialTheme.colorScheme.onSurface,
+            weekdayContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            navigationContentColor = MaterialTheme.colorScheme.primary
         )
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
@@ -2799,11 +2926,11 @@ fun ManualEntryDialog(
                         deadline = java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.of("UTC")).toLocalDate()
                     }
                     showDatePicker = false
-                }) { Text("OK", fontWeight = FontWeight.Bold, color = DarkTeal) }
+                }) { Text("OK", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
             },
             dismissButton = {
                 TextButton(onClick = { showDatePicker = false }) {
-                    Text("Cancel", color = TextMutedGrey)
+                    Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         ) {
@@ -2891,7 +3018,7 @@ fun FreeTierUsageCard(
             } else {
                 Surface(
                     color = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
-                    shape = RoundedCornerShape(6.dp)
+                    shape = RoundedCornerShape(8.dp)
                 ) {
                     Text(
                         text = "FREE TIER",

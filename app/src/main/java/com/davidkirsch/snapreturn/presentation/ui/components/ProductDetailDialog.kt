@@ -96,7 +96,7 @@ fun ProductDetailDialog(
                         Column {
                             Text(
                                 text = "Product Details",
-                                fontSize = 18.sp,
+                                fontSize = 20.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -245,21 +245,22 @@ fun ProductDetailDialog(
                     OutlinedButton(
                         onClick = { if (!isLoading) onCancel() },
                         enabled = !isLoading,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
                     ) {
                         Text(
                             text = "Cancel",
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp
                         )
                     }
 
                     Button(
                         onClick = onConfirm,
                         enabled = !isLoading,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
@@ -273,7 +274,8 @@ fun ProductDetailDialog(
                         } else {
                             Text(
                                 text = "Confirm",
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp
                             )
                         }
                     }

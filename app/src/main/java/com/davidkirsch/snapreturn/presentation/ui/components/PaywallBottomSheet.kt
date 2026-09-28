@@ -132,13 +132,13 @@ fun PaywallContent(
                 onClick = onDismiss,
                 modifier = Modifier.align(Alignment.TopEnd)
             ) {
-                Icon(Icons.Default.Close, contentDescription = "Close", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Default.Close, contentDescription = "Close", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
             }
         }
 
         Text(
             text = if (selectedTier == SubscriptionTier.PRO) "Unlock SnapReturn Pro" else "Get SnapReturn Premium",
-            fontSize = 24.sp,
+            fontSize = 20.sp,
             fontWeight = FontWeight.ExtraBold,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center
@@ -334,7 +334,7 @@ fun PaywallContent(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = Color.Black
             ),
-            shape = RoundedCornerShape(16.dp)
+            shape = RoundedCornerShape(14.dp)
         ) {
             val buttonText = remember(selectedProductId, selectedTier, currentTier, products) {
                 if (selectedProductId == null) return@remember "Select a Plan"

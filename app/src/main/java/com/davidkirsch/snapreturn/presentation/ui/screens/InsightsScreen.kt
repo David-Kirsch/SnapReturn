@@ -813,7 +813,7 @@ private fun InsightsHeroStat(label: String, value: String, subtitle: String, onC
                 Text(
                     value,
                     color = Color.White,
-                    fontSize = 34.sp,
+                    fontSize = 30.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
                 Spacer(modifier = Modifier.height(4.dp))
