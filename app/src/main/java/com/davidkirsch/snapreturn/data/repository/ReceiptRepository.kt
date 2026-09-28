@@ -130,6 +130,13 @@ interface ReceiptRepository {
     suspend fun getItemsWithWarrantyExpiringBetween(startMs: Long, endMs: Long): List<ReceiptItem>
 
     /**
+     * Marks the "warranty expiring soon" reminder as sent for the given item ids,
+     * so DeadlineReminderWorker's widened lookback window doesn't re-notify for
+     * them every day. See ReceiptItemEntity.warrantyReminderSent.
+     */
+    suspend fun markWarrantyReminderSent(itemIds: List<String>)
+
+    /**
      * Get all items with expired return deadlines (for archival/cleanup).
      */
     fun getExpiredItems(): Flow<List<ReceiptItem>>
@@ -148,4 +155,23 @@ interface ReceiptRepository {
      * Clear all cached receipts (user logout, cache reset).
      */
     suspend fun clearAllReceipts(): Result<Unit>
+
+    // ===== Price Drop Savings Events (Insights screen history) =====
+
+    /**
+     * Logs one detected price drop to the savings history ledger. See
+     * PriceDropSavingsEvent's doc comment for why this is append-only.
+     */
+    suspend fun logPriceDropSavingsEvent(event: com.davidkirsch.snapreturn.domain.model.PriceDropSavingsEvent)
+
+    /**
+     * All logged price-drop savings events, newest first.
+     */
+    fun getAllPriceDropSavingsEvents(): Flow<List<com.davidkirsch.snapreturn.domain.model.PriceDropSavingsEvent>>
+
+    /**
+     * Most recent savings event logged for [itemId], if any -- used to dedupe
+     * so the same price isn't logged as a "new" drop on every sync tick.
+     */
+    suspend fun getLatestPriceDropSavingsEventForItem(itemId: Long): com.davidkirsch.snapreturn.domain.model.PriceDropSavingsEvent?
 }

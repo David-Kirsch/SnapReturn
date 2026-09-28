@@ -33,6 +33,30 @@ class AuthRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context
 ) : AuthRepository {
 
+    /**
+     * Clears the CURRENTLY signed-in account's Firestore subscription fields, but only if
+     * that account is anonymous. MUST be called before whatever auth call is about to switch
+     * to a different account, while the anon user is still auth.currentUser.
+     *
+     * This used to live in an AuthStateListener that reacted to the account switch AFTER it
+     * already happened -- which looked right, but Firestore's security rules only allow a
+     * client to write to its OWN signed-in uid's document. By the time that listener fired,
+     * auth.currentUser was already the NEW account, so the write to the OLD anon uid's doc was
+     * silently rejected as a permission error every time (caught, logged, and never surfaced).
+     * Calling this beforehand, while still authenticated as the anon account being abandoned,
+     * is the only way the client is actually allowed to perform this clear.
+     */
+    private suspend fun clearOutgoingAnonSubscription() {
+        val user = auth.currentUser
+        if (user != null && user.isAnonymous) {
+            try {
+                firestoreRepository.clearSubscription()
+            } catch (e: Exception) {
+                android.util.Log.e("AuthRepository", "Failed to clear anon subscription before account switch", e)
+            }
+        }
+    }
+
     override val currentUser: FirebaseUser?
         get() = auth.currentUser
 
@@ -87,6 +111,7 @@ class AuthRepositoryImpl @Inject constructor(
                 // Only perform the "Safe Switch" if we are absolutely certain there is no data
                 if (localItemCount == 0 && localReceiptCount == 0 && !hasRemoteData) {
                     android.util.Log.d("AuthRepository", "Verified empty guest shell. Switching to Google account.")
+                    clearOutgoingAnonSubscription()
                     auth.signOut()
                     val authResult = auth.signInWithCredential(credential).await()
                     val newUser = authResult.user
@@ -113,8 +138,9 @@ class AuthRepositoryImpl @Inject constructor(
                         // We sign out of the guest and sign into the existing account.
                         if (localItemCount == 0) {
                             android.util.Log.i("AuthRepository", "Local data is empty despite remote collision. Forcing account switch.")
+                            clearOutgoingAnonSubscription()
                             auth.signOut()
-                            if (localReceiptCount > 0) receiptDao.deleteAllReceipts()
+                            if (localReceiptCount > 0) receiptDao.clearAllLocalData()
                             
                             val authResult = auth.signInWithCredential(credential).await()
                             authResult.user?.let {
@@ -216,6 +242,10 @@ class AuthRepositoryImpl @Inject constructor(
             val allGuestReceipts = getGuestReceipts(guestUid)
             val allGuestWishlist = getGuestWishlistItems(guestUid)
 
+            // 1b. Clear the guest's own Firestore subscription fields while it's still the
+            // signed-in account -- security rules won't allow this write once we've switched.
+            clearOutgoingAnonSubscription()
+
             // 2. Sign in to Google account
             val authResult = auth.signInWithCredential(credential).await()
             val permanentUser = authResult.user ?: return Result.failure(Exception("Google Sign-In failed"))
@@ -239,6 +269,10 @@ class AuthRepositoryImpl @Inject constructor(
             // 1. Fetch Guest Data (receipts + wishlist) before switching accounts
             val allGuestReceipts = getGuestReceipts(guestUid)
             val allGuestWishlist = getGuestWishlistItems(guestUid)
+
+            // 1b. Clear the guest's own Firestore subscription fields while it's still the
+            // signed-in account -- security rules won't allow this write once we've switched.
+            clearOutgoingAnonSubscription()
 
             // 2. Sign in to Email account
             val authResult = auth.signInWithEmailAndPassword(email, password).await()
@@ -306,6 +340,11 @@ class AuthRepositoryImpl @Inject constructor(
             
             // Similar logic to Google: if current guest is empty, sign out first
             if (user != null && user.isAnonymous) {
+                // Unlike signInWithGoogle, this function always calls
+                // signInWithEmailAndPassword below regardless of which branch runs here --
+                // it never attempts a link -- so the anon account is abandoned either way.
+                // Clear its Firestore subscription fields now, while it's still current.
+                clearOutgoingAnonSubscription()
                 val localItemCount = try { receiptDao.getItemCount().first() } catch (e: Exception) { 0 }
                 val hasRemoteData = try {
                     !firestore.collection("users").document(user.uid)
@@ -314,7 +353,7 @@ class AuthRepositoryImpl @Inject constructor(
 
                 if (localItemCount == 0 && !hasRemoteData) {
                     auth.signOut()
-                    receiptDao.deleteAllReceipts()
+                    receiptDao.clearAllLocalData()
                 }
             }
 
@@ -377,7 +416,7 @@ class AuthRepositoryImpl @Inject constructor(
             }
 
             // 2. Clear local data
-            receiptDao.deleteAllReceipts()
+            receiptDao.clearAllLocalData()
             preferenceManager.clearSubscriptionData()
             // Also reset the live in-memory subscription state (isSubscribed/subscriptionTier
             // StateFlows), not just the persisted preferences those flows were originally
@@ -393,7 +432,19 @@ class AuthRepositoryImpl @Inject constructor(
             
             // 4. Immediately establish a fresh anonymous guest session
             auth.signInAnonymously().await()
-            
+
+            // 5. Populate the new anon session's own Firestore doc right away, rather than
+            // waiting for whatever screen happens to be visible next to incidentally call
+            // billingRepository.startConnection() (e.g. leaving and returning to Settings).
+            // The device's Play purchase, if any, is still active and belongs to this new
+            // session just as much as the last one -- queryPurchases() is what actually syncs
+            // subscriptionTier/expiration/orderId/purchaseToken into its doc.
+            try {
+                billingRepository.refreshSubscription()
+            } catch (e: Exception) {
+                android.util.Log.e("AuthRepository", "Failed to refresh subscription for new guest session", e)
+            }
+
             android.util.Log.i("AuthRepository", "Sign-out complete. Local data cleared and fresh guest session established.")
         } catch (e: Exception) {
             android.util.Log.e("AuthRepository", "Error during sign-out/guest restoration", e)
@@ -464,7 +515,7 @@ class AuthRepositoryImpl @Inject constructor(
             batch.commit().await()
             
             // 3. Delete from local database
-            receiptDao.deleteAllReceipts()
+            receiptDao.clearAllLocalData()
             
             // 4. Delete the Firebase Auth user account
             // Note: This may fail if the user hasn't logged in recently.
@@ -472,7 +523,15 @@ class AuthRepositoryImpl @Inject constructor(
             
             // 5. Restore a fresh guest session
             auth.signInAnonymously().await()
-            
+
+            // 6. Same gap as signOut(): populate the new session's Firestore doc now rather
+            // than waiting for an incidental screen visit to call startConnection() again.
+            try {
+                billingRepository.refreshSubscription()
+            } catch (e: Exception) {
+                android.util.Log.e("AuthRepository", "Failed to refresh subscription for new guest session", e)
+            }
+
             Result.success(Unit)
         } catch (e: Exception) {
             android.util.Log.e("AuthRepository", "Failed to delete account", e)

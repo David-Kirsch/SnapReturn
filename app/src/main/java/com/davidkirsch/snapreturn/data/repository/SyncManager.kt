@@ -2,6 +2,8 @@ package com.davidkirsch.snapreturn.data.repository
 
 import android.util.Log
 import com.davidkirsch.snapreturn.presentation.utils.CalendarSyncManager
+import com.davidkirsch.snapreturn.domain.model.ReceiptItem
+import com.davidkirsch.snapreturn.domain.model.PriceDropSavingsEvent
 import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -92,7 +94,14 @@ class SyncManager @Inject constructor(
                         // 2. Handle Upserts: Add or update receipts from Firestore
                         for (receipt in cloudReceipts) {
                             val localReceipt = localRepository.getReceiptById(receipt.id.toLongOrNull() ?: 0L).first()
-                            
+
+                            // Log any newly-detected price drop to the savings history ledger
+                            // BEFORE writing the cloud state locally -- independent of whether
+                            // this tick ends up as a full scanReceipt() or a no-op below, so it
+                            // runs on every sync tick and relies on maybeLogPriceDropSavings'
+                            // own DB-backed dedupe rather than on which branch fires.
+                            receipt.items.forEach { cloudItem -> maybeLogPriceDropSavings(cloudItem) }
+
                             // ONLY update local if cloud is strictly newer to prevent "echo" glitch
                             if (localReceipt == null || receipt.updatedAt > localReceipt.updatedAt) {
                                 Log.i("SyncManager", "Updating local receipt ${receipt.merchantName} from cloud (Cloud: ${receipt.updatedAt}, Local: ${localReceipt?.updatedAt ?: 0})")
@@ -205,5 +214,72 @@ class SyncManager @Inject constructor(
                 Log.e("SyncManager", "Failed to sync user location to Firestore", e)
             }
         }
+    }
+
+    /**
+     * Logs a savings event to the Insights history ledger the first time we
+     * see [cloudItem]'s tracked retailer price sit below what the user paid.
+     * Only counts a same-merchant drop on an item that's still returnable --
+     * mirrors the "actionable" gate used for the hero savings banner in
+     * TaskDetailViewCard, so this ledger only ever counts drops that were
+     * genuinely worth something to the user at the time.
+     *
+     * Dedup is DB-backed (compares against the last logged price for this
+     * item) rather than diffed against the pre-sync local state, so it's
+     * safe to call unconditionally on every sync tick.
+     */
+    private suspend fun maybeLogPriceDropSavings(cloudItem: ReceiptItem) {
+        if (cloudItem.isReturned || !cloudItem.isWithinReturnWindow) return
+        val itemIdLong = cloudItem.id.toLongOrNull() ?: return
+        val bestListing = cloudItem.marketListings.firstOrNull { it.price > 0 } ?: return
+        if (!isSameMerchant(bestListing.seller, cloudItem.merchantName)) return
+
+        val originalPrice = cloudItem.unitPrice
+        if (originalPrice <= 0.0 || bestListing.price >= originalPrice) return
+        val amountSaved = (originalPrice - bestListing.price).coerceAtLeast(0.0)
+        if (amountSaved <= 0.0) return
+
+        try {
+            val latest = localRepository.getLatestPriceDropSavingsEventForItem(itemIdLong)
+            if (latest != null && latest.newPrice == bestListing.price) {
+                // Already logged this exact price -- nothing new happened.
+                return
+            }
+
+            // NOTE: we deliberately do NOT try to dedupe across different itemIds here.
+            // A receipt item that gets duplicated/re-matched under a new id (an OCR/AI
+            // correction) and a user who genuinely bought two of the same product as
+            // separate line items produce an identical signal at this point -- two
+            // items, same merchant, same before/after price -- and cloudItem is always
+            // "live" right now, so there's no way to tell them apart here. Getting this
+            // wrong by skipping a legitimate second item would silently and permanently
+            // lose a real savings event, which is worse than an occasional duplicate row.
+            // The Insights screen handles the true-duplicate case instead, where it can
+            // check whether the *other* item behind a matching event still exists.
+
+            localRepository.logPriceDropSavingsEvent(
+                PriceDropSavingsEvent(
+                    itemId = itemIdLong,
+                    itemName = cloudItem.itemName,
+                    merchantName = cloudItem.merchantName,
+                    category = cloudItem.category,
+                    originalPrice = originalPrice,
+                    newPrice = bestListing.price,
+                    amountSaved = amountSaved,
+                    currency = cloudItem.currency,
+                    detectedAt = System.currentTimeMillis()
+                )
+            )
+            Log.i("SyncManager", "Logged price-drop savings event for ${cloudItem.itemName}: $amountSaved saved at ${cloudItem.merchantName}")
+        } catch (e: Exception) {
+            Log.e("SyncManager", "Failed to log price-drop savings event for ${cloudItem.itemName}", e)
+        }
+    }
+
+    private fun isSameMerchant(seller: String?, itemMerchantName: String?): Boolean {
+        if (seller.isNullOrBlank() || itemMerchantName.isNullOrBlank()) return false
+        val s = seller.trim().lowercase()
+        val m = itemMerchantName.trim().lowercase()
+        return s == m || s.contains(m) || m.contains(s)
     }
 }

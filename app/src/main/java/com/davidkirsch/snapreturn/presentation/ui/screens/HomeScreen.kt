@@ -136,6 +136,7 @@ fun HomeScreen(
     onNavigateToHelpFAQ: () -> Unit = {},
     onNavigateToMeetTheCreator: () -> Unit = {},
     onNavigateToOnboarding: () -> Unit = {},
+    onNavigateToInsights: () -> Unit = {},
     onLoginSuccess: () -> Unit = {}
 ) {
     val selectedNavItem by viewModel.selectedNavigationItem.collectAsState()
@@ -798,7 +799,8 @@ fun HomeScreen(
                                         ytdRecovered = ytdRecovered,
                                         monthlyRecovered = monthlyRecovered,
                                         daysUntilNext = daysUntilNext,
-                                        remindersDaysBefore = lastChanceWindow
+                                        remindersDaysBefore = lastChanceWindow,
+                                        onViewInsightsClick = onNavigateToInsights
                                     )
                                 }
                             }
@@ -1410,7 +1412,8 @@ fun FinancialSummaryHero(
     monthlyRecovered: Double,
     daysUntilNext: Int?,
     remindersDaysBefore: Int,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onViewInsightsClick: (() -> Unit)? = null
 ) {
     var timeframe by rememberSaveable { mutableStateOf(RecoveredTimeframe.LIFETIME) }
 
@@ -1586,6 +1589,30 @@ fun FinancialSummaryHero(
                                 )
                             }
                         }
+                    }
+                }
+
+                if (onViewInsightsClick != null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = onViewInsightsClick),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "View spending & savings insights",
+                            color = MintAccent,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = null,
+                            tint = MintAccent,
+                            modifier = Modifier.size(14.dp)
+                        )
                     }
                 }
             }

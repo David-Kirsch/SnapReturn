@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.davidkirsch.snapreturn.data.repository.FirestoreRepository
 import com.davidkirsch.snapreturn.data.repository.ReceiptRepository
 import com.davidkirsch.snapreturn.domain.model.ReceiptItem
+import com.davidkirsch.snapreturn.domain.model.PriceDropSavingsEvent
 import com.davidkirsch.snapreturn.presentation.utils.BarcodeManager
 import com.davidkirsch.snapreturn.domain.usecase.GetUpcomingDeadlinesUseCase
 import com.davidkirsch.snapreturn.domain.usecase.UpdateReceiptItemUseCase
@@ -188,6 +189,13 @@ class EmptyStateViewModel @Inject constructor(
             !item.isReturned && (item.returnDeadlineDate == null || !item.returnDeadlineDate!!.isBefore(currentDate))
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
+    // All logged price-drop savings events, for the Insights screen's
+    // weekly/monthly/yearly/lifetime "saved from price drops" stat -- see
+    // PriceDropSavingsEvent's doc comment for why this is a real history
+    // rather than a snapshot of today's live deals.
+    val priceDropSavingsEvents: StateFlow<List<PriceDropSavingsEvent>> = repository.getAllPriceDropSavingsEvents()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _limitReachedEvent = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val limitReachedEvent: SharedFlow<String> = _limitReachedEvent.asSharedFlow()
@@ -388,13 +396,19 @@ class EmptyStateViewModel @Inject constructor(
                 val finalBrandOrMerchant = if (!finalBrand.isNullOrBlank()) finalBrand else task.merchantName
 
                 val mfrMonths = warranty.warranty_months ?: 0
-                val months = if (mfrMonths > 0) mfrMonths else 12
-                val mfrExpiry = task.purchaseDate.plusMonths(months.toLong())
-                
-                val primaryLayer = com.davidkirsch.snapreturn.domain.model.CoverageLayer(
+                // Only build/attach a manufacturer-warranty layer when the lookup
+                // actually found one. This used to default to a fake 12-month
+                // warranty whenever mfrMonths was 0 or unknown (a consumable/grocery
+                // item, or an inconclusive lookup), which showed the user a confident
+                // "Active" coverage layer with a real -- but fabricated -- expiry
+                // date for coverage that doesn't exist.
+                val hasMfrWarranty = mfrMonths > 0
+                val mfrExpiry = if (hasMfrWarranty) task.purchaseDate.plusMonths(mfrMonths.toLong()) else null
+
+                val primaryLayer = if (hasMfrWarranty) com.davidkirsch.snapreturn.domain.model.CoverageLayer(
                     type = com.davidkirsch.snapreturn.domain.model.CoverageType.MANUFACTURER_LIMITED,
                     providerName = warranty.provider_name ?: finalBrandOrMerchant,
-                    durationMonths = months,
+                    durationMonths = mfrMonths,
                     startDateString = task.purchaseDateString,
                     expiryDateString = mfrExpiry.toString(),
                     claimPortalUrl = warranty.claim_url,
@@ -404,7 +418,7 @@ class EmptyStateViewModel @Inject constructor(
                     claimSteps = warranty.claim_steps.ifEmpty { listOf("Contact manufacturer support", "Provide proof of purchase") },
                     coveredSummary = warranty.covered_summary ?: "Hardware defects, manufacturing flaws, parts & labor.",
                     exclusionsSummary = warranty.exclusions_summary ?: "Accidental drops, liquid damage, misuse."
-                )
+                ) else null
 
                 val returnLayer = if ((task.returnPolicyDays ?: -1) >= 0 && task.returnDeadlineDateString != null) {
                     com.davidkirsch.snapreturn.domain.model.CoverageLayer(
@@ -429,19 +443,24 @@ class EmptyStateViewModel @Inject constructor(
                 // Re-fetch latest task state from tasks.value or Room repository to preserve concurrent edits (such as priceTrackingUntil or priceTrackingActive)
                 val latestTask = tasks.value.find { it.id == task.id } ?: repository.getItemById(task.id.toLongOrNull() ?: -1L) ?: task
 
+                // hasWarranty/warrantyMonths/etc below deliberately reflect ONLY
+                // what this fresh lookup found for the newly re-matched product --
+                // not whatever warranty data the item happened to carry from before
+                // the correction, which described a different product and would be
+                // stale (or fabricated, per the old fallback above) for this one.
                 val enhancedTask = latestTask.copy(
-                    hasWarranty = true,
+                    hasWarranty = hasMfrWarranty,
                     brand = finalBrand,
-                    warrantyMonths = months,
-                    warrantyType = warranty.warranty_type,
-                    warrantyProviderName = warranty.provider_name ?: finalBrandOrMerchant,
-                    claimPortalUrl = warranty.claim_url,
-                    supportPhone = warranty.support_phone,
-                    requiredForClaim = warranty.requirements.ifEmpty { listOf("Original Receipt", "Serial Number") },
-                    claimSteps = warranty.claim_steps.ifEmpty { listOf("Contact manufacturer support", "Provide proof of purchase") },
-                    whatIsCovered = warranty.covered_summary ?: "Hardware defects, manufacturing flaws, parts & labor.",
-                    whatIsExcluded = warranty.exclusions_summary ?: "Accidental drops, liquid damage, misuse.",
-                    warrantyExpiryDateString = mfrExpiry.toString(),
+                    warrantyMonths = if (hasMfrWarranty) mfrMonths else 0,
+                    warrantyType = if (hasMfrWarranty) warranty.warranty_type else null,
+                    warrantyProviderName = if (hasMfrWarranty) (warranty.provider_name ?: finalBrandOrMerchant) else null,
+                    claimPortalUrl = if (hasMfrWarranty) warranty.claim_url else null,
+                    supportPhone = if (hasMfrWarranty) warranty.support_phone else null,
+                    requiredForClaim = if (hasMfrWarranty) warranty.requirements.ifEmpty { listOf("Original Receipt", "Serial Number") } else emptyList(),
+                    claimSteps = if (hasMfrWarranty) warranty.claim_steps.ifEmpty { listOf("Contact manufacturer support", "Provide proof of purchase") } else emptyList(),
+                    whatIsCovered = if (hasMfrWarranty) (warranty.covered_summary ?: "Hardware defects, manufacturing flaws, parts & labor.") else null,
+                    whatIsExcluded = if (hasMfrWarranty) (warranty.exclusions_summary ?: "Accidental drops, liquid damage, misuse.") else null,
+                    warrantyExpiryDateString = mfrExpiry?.toString(),
                     coverageLayers = listOfNotNull(returnLayer, primaryLayer) + existingOtherLayers
                 )
 

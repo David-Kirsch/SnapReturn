@@ -26,6 +26,7 @@ import com.davidkirsch.snapreturn.presentation.ui.screens.ReportIssueScreen
 import com.davidkirsch.snapreturn.presentation.ui.screens.SupportChatScreen
 import com.davidkirsch.snapreturn.presentation.ui.screens.MeetTheCreatorScreen
 import com.davidkirsch.snapreturn.presentation.ui.screens.SplashScreen
+import com.davidkirsch.snapreturn.presentation.ui.screens.InsightsScreen
 import com.davidkirsch.snapreturn.presentation.ui.screens.auth.EmailAuthScreen
 import com.davidkirsch.snapreturn.presentation.ui.screens.onboarding.*
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.EmailAuthViewModel
@@ -248,7 +249,15 @@ fun AppNavigation(
                 onNavigateToHelpFAQ = { navController.navigate("help_faq") },
                 onNavigateToMeetTheCreator = { navController.navigate("meet_the_creator") },
                 onNavigateToOnboarding = { navController.navigate("onboarding_1") },
+                onNavigateToInsights = { navController.navigate("insights") },
                 onLoginSuccess = triggerCalendarSync
+            )
+        }
+
+        composable("insights") {
+            InsightsScreen(
+                viewModel = homeViewModel,
+                onNavigateBack = { navController.popBackStack() }
             )
         }
 

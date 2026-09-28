@@ -8,6 +8,7 @@ import androidx.room.AutoMigration
 import com.davidkirsch.snapreturn.data.local.dao.ReceiptDao
 import com.davidkirsch.snapreturn.data.local.entities.ReceiptEntity
 import com.davidkirsch.snapreturn.data.local.entities.ReceiptItemEntity
+import com.davidkirsch.snapreturn.data.local.entities.PriceDropSavingsEventEntity
 
 /**
  * Room Database for SnapReturn app.
@@ -19,11 +20,11 @@ import com.davidkirsch.snapreturn.data.local.entities.ReceiptItemEntity
  *
  * Migration Strategy:
  * For production, implement Migration classes and add them via addMigrations().
- * Current version: 13 (added marketListings to ReceiptItemEntity)
+ * Current version: 22 (added ReceiptItemEntity.warrantyReminderSent)
  */
 @Database(
-    entities = [ReceiptEntity::class, ReceiptItemEntity::class],
-    version = 20,
+    entities = [ReceiptEntity::class, ReceiptItemEntity::class, PriceDropSavingsEventEntity::class],
+    version = 22,
     exportSchema = true,
     // Add autoMigrations here whenever you increment the version.
     autoMigrations = [
@@ -39,7 +40,14 @@ import com.davidkirsch.snapreturn.data.local.entities.ReceiptItemEntity
         AutoMigration(from = 18, to = 19),
         // v20: added ReceiptItemEntity.preferredPrimaryCoverageType (nullable
         // with a default, so a straightforward auto-migration).
-        AutoMigration(from = 19, to = 20)
+        AutoMigration(from = 19, to = 20),
+        // v21: added the price_drop_savings_events table (Insights screen
+        // history). A brand new table is a pure addition Room's schema diff
+        // handles automatically, same as the earlier auto-migrations here.
+        AutoMigration(from = 20, to = 21),
+        // v22: added ReceiptItemEntity.warrantyReminderSent (nullable-with-default
+        // column addition, same auto-migration shape as v19->v20).
+        AutoMigration(from = 21, to = 22)
     ]
 )
 @androidx.room.TypeConverters(RoomConverters::class)

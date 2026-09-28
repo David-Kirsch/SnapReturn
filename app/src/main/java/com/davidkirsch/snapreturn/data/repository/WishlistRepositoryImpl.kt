@@ -111,7 +111,12 @@ class WishlistRepositoryImpl @Inject constructor(
         val docRef = collection.document(itemId)
         val updates = mutableMapOf<String, Any?>(
             "productId" to null,
-            "topPrices" to emptyList<com.davidkirsch.snapreturn.domain.model.WishlistPriceListing>()
+            "topPrices" to emptyList<com.davidkirsch.snapreturn.domain.model.WishlistPriceListing>(),
+            // Un-suspends the item: processUserWishlistPrices stops checking
+            // once this reaches MAX_CONSECUTIVE_WISHLIST_FAILURES, so without
+            // this reset a manual relink would immediately be skipped again
+            // on the very next daily run.
+            "consecutiveFailedChecks" to 0
         )
         if (!currentProductId.isNullOrBlank()) {
             updates["blacklistedProductIds"] = FieldValue.arrayUnion(currentProductId)

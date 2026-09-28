@@ -3,6 +3,7 @@ package com.davidkirsch.snapreturn.data.local.dao
 import androidx.room.*
 import com.davidkirsch.snapreturn.data.local.entities.ReceiptEntity
 import com.davidkirsch.snapreturn.data.local.entities.ReceiptItemEntity
+import com.davidkirsch.snapreturn.data.local.entities.PriceDropSavingsEventEntity
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -33,6 +34,22 @@ interface ReceiptDao {
 
     @Query("DELETE FROM receipts")
     suspend fun deleteAllReceipts()
+
+    @Query("DELETE FROM price_drop_savings_events")
+    suspend fun deleteAllPriceDropSavingsEvents()
+
+    // Wipes ALL local data tied to the signed-in user -- receipts/items (which
+    // cascade-delete via their foreign key) plus the price-drop savings ledger,
+    // which is intentionally NOT foreign-keyed to receipts (see
+    // PriceDropSavingsEvent's doc comment) and so would otherwise survive a
+    // sign-out/account-switch and leak into the next signed-in user's Insights.
+    // Always call this (not deleteAllReceipts alone) whenever local data needs
+    // to be cleared for identity reasons.
+    @Transaction
+    suspend fun clearAllLocalData() {
+        deleteAllReceipts()
+        deleteAllPriceDropSavingsEvents()
+    }
 
     @Query("SELECT COUNT(*) FROM receipts")
     fun getReceiptCount(): Flow<Int>
@@ -72,8 +89,15 @@ interface ReceiptDao {
     @Query("SELECT * FROM receipt_items WHERE returnDeadlineDate >= :startMs AND returnDeadlineDate <= :endMs AND isReturned = 0")
     suspend fun getItemsExpiringBetween(startMs: Long, endMs: Long): List<ReceiptItemEntity>
 
-    @Query("SELECT * FROM receipt_items WHERE hasWarranty = 1 AND warrantyExpiryDate >= :startMs AND warrantyExpiryDate <= :endMs")
+    // isReturned = 0: a returned item shouldn't still get "test it for defects"
+    // pushes. warrantyReminderSent = 0: once the 30-day heads-up has gone out for
+    // an item's current warrantyExpiryDate, don't repeat it every day the window
+    // is re-checked (see DeadlineReminderWorker + markWarrantyReminderSent).
+    @Query("SELECT * FROM receipt_items WHERE hasWarranty = 1 AND isReturned = 0 AND warrantyReminderSent = 0 AND warrantyExpiryDate >= :startMs AND warrantyExpiryDate <= :endMs")
     suspend fun getItemsWithWarrantyExpiringBetween(startMs: Long, endMs: Long): List<ReceiptItemEntity>
+
+    @Query("UPDATE receipt_items SET warrantyReminderSent = 1 WHERE id IN (:ids)")
+    suspend fun markWarrantyReminderSent(ids: List<Long>)
 
     @Query("SELECT * FROM receipt_items WHERE returnDeadlineDate < :nowMs AND isReturned = 0 ORDER BY returnDeadlineDate DESC")
     fun getExpiredItems(nowMs: Long): Flow<List<ReceiptItemEntity>>
@@ -97,4 +121,18 @@ interface ReceiptDao {
         insertReceiptItems(itemsToInsert)
         return receiptId
     }
+
+    // ===== Price Drop Savings Events (Insights screen history) =====
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPriceDropSavingsEvent(event: PriceDropSavingsEventEntity): Long
+
+    @Query("SELECT * FROM price_drop_savings_events ORDER BY detectedAt DESC")
+    fun getAllPriceDropSavingsEvents(): Flow<List<PriceDropSavingsEventEntity>>
+
+    // Used to dedupe: only log a new event when the tracked price actually
+    // moved since the last one we recorded for this item (see
+    // SyncManager.maybeLogPriceDropSavings).
+    @Query("SELECT * FROM price_drop_savings_events WHERE itemId = :itemId ORDER BY detectedAt DESC LIMIT 1")
+    suspend fun getLatestPriceDropSavingsEventForItem(itemId: Long): PriceDropSavingsEventEntity?
 }

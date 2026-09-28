@@ -347,6 +347,27 @@ data class ReceiptItem(
 }
 
 /**
+ * A single logged instance of a price drop actually being detected for an
+ * item, used to build real weekly/monthly/yearly/lifetime savings history on
+ * the Insights screen (as opposed to PriceDropInfo below, which only ever
+ * reflects the current live state of one item). Written once per drop by
+ * SyncManager.maybeLogPriceDropSavings -- see that function and
+ * PriceDropSavingsEventEntity for why this is never recomputed retroactively.
+ */
+data class PriceDropSavingsEvent(
+    val id: Long = 0,
+    val itemId: Long,
+    val itemName: String,
+    val merchantName: String,
+    val category: String,
+    val originalPrice: Double,
+    val newPrice: Double,
+    val amountSaved: Double,
+    val currency: String,
+    val detectedAt: Long
+)
+
+/**
  * Data class representing a price drop alert for a specific item.
  */
 data class PriceDropInfo(

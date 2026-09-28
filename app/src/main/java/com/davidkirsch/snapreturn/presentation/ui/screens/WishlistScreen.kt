@@ -54,6 +54,12 @@ import com.davidkirsch.snapreturn.presentation.ui.viewmodel.WishlistViewModel
 import com.davidkirsch.snapreturn.ui.theme.*
 import java.util.*
 
+// Mirrors the backend's MAX_CONSECUTIVE_WISHLIST_FAILURES (functions/index.js) --
+// processUserWishlistPrices stops daily-checking an item once its
+// consecutiveFailedChecks reaches this, so the detail sheet switches from
+// "pricing coming soon" to a "couldn't find it anymore" state at the same point.
+private const val WISHLIST_SUSPENDED_AFTER_FAILURES = 3
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WishlistScreen(
@@ -767,6 +773,7 @@ fun WishlistDetailSheet(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 if (item.topPrices.isEmpty()) {
+                    val isSuspended = item.consecutiveFailedChecks >= WISHLIST_SUSPENDED_AFTER_FAILURES
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -776,11 +783,25 @@ fun WishlistDetailSheet(
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
-                                text = "Item added! \nWe'll have pricing updates for you within the next 24 hours. 🎉",
+                                text = if (isSuspended) {
+                                    "We couldn't find this item at any retailer after several tries, so we've stopped checking it daily."
+                                } else {
+                                    "Item added! \nWe'll have pricing updates for you within the next 24 hours. 🎉"
+                                },
                                 fontSize = 13.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
                             )
+                            if (isSuspended) {
+                                Spacer(modifier = Modifier.height(12.dp))
+                                TextButton(onClick = onResetMatch) {
+                                    Text(
+                                        text = "Search again",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
                         }
                     }
                 } else {

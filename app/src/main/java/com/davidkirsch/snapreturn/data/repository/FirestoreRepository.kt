@@ -53,15 +53,32 @@ interface FirestoreRepository {
 
     /**
      * Updates the user's subscription tier and expiration date in their root document.
+     * When [orderId]/[purchaseToken] are supplied (a real purchase/acknowledgement/active-query
+     * event, not just a routine tier re-sync), they're also written so support can look up a
+     * user's subscription in the Play Console by Order ID. Omitted fields are left untouched --
+     * this never clears a previously-recorded orderId/purchaseToken by calling with nulls.
      * Path: users/{userId}
      */
-    suspend fun updateSubscription(tier: com.davidkirsch.snapreturn.domain.model.SubscriptionTier, expirationDate: Long?)
+    suspend fun updateSubscription(
+        tier: com.davidkirsch.snapreturn.domain.model.SubscriptionTier,
+        expirationDate: Long?,
+        orderId: String? = null,
+        purchaseToken: String? = null
+    )
 
     /**
      * Removes the user's subscription tier and expiration from their root document.
      * Path: users/{userId}
      */
     suspend fun clearSubscription()
+
+    /**
+     * Same as [clearSubscription], but for an explicit [uid] rather than the currently signed-in
+     * user. For cleaning up an account (typically an abandoned anonymous session) that is no
+     * longer the signed-in user by the time the cleanup runs.
+     * Path: users/{uid}
+     */
+    suspend fun clearSubscriptionForUid(uid: String)
 
     /**
      * Fetches the user's subscription tier and expiration from Firestore.
