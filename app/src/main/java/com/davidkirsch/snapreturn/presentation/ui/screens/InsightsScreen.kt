@@ -90,6 +90,18 @@ private fun periodStart(period: InsightsPeriod, today: LocalDate): LocalDate? = 
     InsightsPeriod.LIFETIME -> null
 }
 
+// For a returned item, `category` is overwritten to the literal "Returned Items"
+// marker at return time, so grouping/display by it directly would show that marker
+// as if it were a real category. `originalCategory` preserves the real pre-return
+// category -- mirrors the restore pattern used in TaskDetailViewCard.kt.
+private fun ReceiptItem.displayCategory(): String {
+    return if (category == "Returned Items") {
+        originalCategory?.takeIf { it.isNotBlank() && it != "Returned Items" } ?: "Other"
+    } else {
+        category.ifBlank { "Other" }
+    }
+}
+
 private fun computeInsightsStats(
     tasks: List<ReceiptItem>,
     savingsEvents: List<PriceDropSavingsEvent>,
@@ -131,7 +143,7 @@ private fun computeInsightsStats(
     val priceDropSavings = eventsInPeriod.sumOf { it.amountSaved }
 
     val categorySpend = spentItems
-        .groupBy { it.category.ifBlank { "Other" } }
+        .groupBy { it.displayCategory() }
         .map { (category, items) -> category to items.sumOf { it.totalPrice } }
         .filter { it.second > 0.0 }
         .sortedByDescending { it.second }

@@ -27,6 +27,18 @@ import java.util.Locale
  */
 object InsightsPdfExporter {
 
+    // Mirrors the same helper in InsightsScreen.kt: for a returned item, `category`
+    // is overwritten to the literal "Returned Items" marker at return time, so this
+    // substitutes back the real pre-return category for display in the exported PDF.
+    private fun ReceiptItem.displayCategory(): String {
+        return if (category == "Returned Items") {
+            originalCategory?.takeIf { it.isNotBlank() && it != "Returned Items" } ?: "Other"
+        } else {
+            category.ifBlank { "Other" }
+        }
+    }
+
+
     private const val PAGE_WIDTH = 595 // A4 @ 72dpi, points
     private const val PAGE_HEIGHT = 842
     private const val MARGIN = 36f
@@ -108,7 +120,7 @@ object InsightsPdfExporter {
             canvas.drawText(item.purchaseDate.format(dateFormatter), cols.date, y, rowPaint)
             canvas.drawText(truncate(item.itemName, 30), cols.item, y, rowPaint)
             canvas.drawText(truncate(item.merchantName, 20), cols.merchant, y, rowPaint)
-            canvas.drawText(truncate(item.category, 14), cols.category, y, rowPaint)
+            canvas.drawText(truncate(item.displayCategory(), 14), cols.category, y, rowPaint)
             canvas.drawText(formatPrice(item.totalPrice, item.currency), cols.price, y, rowPaint)
             canvas.drawText(status, cols.status, y, rowPaint)
             canvas.drawLine(MARGIN, y + 6f, PAGE_WIDTH - MARGIN, y + 6f, linePaint)
