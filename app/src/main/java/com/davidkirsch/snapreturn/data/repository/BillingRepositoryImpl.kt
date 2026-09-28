@@ -8,6 +8,7 @@ import com.davidkirsch.snapreturn.data.local.PreferenceManager
 import com.davidkirsch.snapreturn.domain.model.SubscriptionTier
 import com.davidkirsch.snapreturn.presentation.ui.utils.BillingUtils
 import com.davidkirsch.snapreturn.presentation.utils.AnalyticsManager
+import com.google.firebase.auth.FirebaseAuth
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +19,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
+import java.security.MessageDigest
 
 /**
  * Implementation of [BillingRepository]
@@ -27,7 +29,8 @@ class BillingRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
     private val preferenceManager: PreferenceManager,
     private val analyticsManager: AnalyticsManager,
-    private val firestoreRepository: FirestoreRepository
+    private val firestoreRepository: FirestoreRepository,
+    private val firebaseAuth: FirebaseAuth
 ) : BillingRepository, PurchasesUpdatedListener {
 
     private val TAG = "BillingRepository"
@@ -308,6 +311,7 @@ class BillingRepositoryImpl @Inject constructor(
             if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
                 var topTier = SubscriptionTier.FREE
                 var activeToken: String? = null
+                var activeOrderId: String? = null
                 // Entitlement is granted the moment Play reports PURCHASED -- acknowledgement
                 // is a separate "yes, I've granted this" receipt Google needs within 3 days to
                 // avoid auto-refunding, not a gate on whether the purchase is real. Requiring
@@ -327,6 +331,7 @@ class BillingRepositoryImpl @Inject constructor(
                     if (tier.ordinal > topTier.ordinal) {
                         topTier = tier
                         activeToken = purchase.purchaseToken
+                        activeOrderId = purchase.orderId
                     }
                     // Retry acknowledgement for anything that didn't manage it the first time
                     // (e.g. the acknowledgePurchase call itself failed due to a dropped
@@ -363,8 +368,13 @@ class BillingRepositoryImpl @Inject constructor(
                     analyticsManager.setUserSubscriptionTier(topTier)
                     Log.d(TAG, "Purchases queried. Is Subscribed: $hasSub, Tier: $topTier")
 
-                    // Sync with Firebase if necessary
-                    syncSubscriptionWithFirebase(topTier, null)
+                    // Sync tier/expiration/order-info with Firebase for whichever account
+                    // is CURRENTLY signed in, same as tier/expiration always have -- deliberately
+                    // not restricted to the account that originally bought it. The goal is being
+                    // able to look up this device's active Play purchase from whatever account a
+                    // user is signed into when they report an issue, anon or real, regardless of
+                    // whether that's the account that made the purchase.
+                    syncSubscriptionWithFirebase(topTier, null, orderId = activeOrderId, purchaseToken = activeToken)
                     onSubsResult?.invoke(hasSub)
                 }
             } else {
@@ -394,7 +404,12 @@ class BillingRepositoryImpl @Inject constructor(
      * Synchronizes the subscription status with Firebase Firestore.
      * Throttled to once a day unless the tier has changed.
      */
-    private fun syncSubscriptionWithFirebase(currentTier: SubscriptionTier, expirationDate: Long?) {
+    private fun syncSubscriptionWithFirebase(
+        currentTier: SubscriptionTier,
+        expirationDate: Long?,
+        orderId: String? = null,
+        purchaseToken: String? = null
+    ) {
         if (ReviewerAccount.isCurrentUser()) {
             // The reviewer account's Pro status is a manual override written directly into
             // Firestore, not a real Play purchase -- Play Billing will always (correctly, but
@@ -406,13 +421,29 @@ class BillingRepositoryImpl @Inject constructor(
             return
         }
 
+        // Anonymous sessions DO sync to Firestore -- an anon user who subscribes should
+        // still get checkPricesDaily/checkWishlistPricesDaily price-check coverage. The
+        // cleanup for an anon account that gets abandoned (switched away from) lives in
+        // AuthRepositoryImpl's auth-state listener instead: it clears that specific uid's
+        // Firestore subscription fields the moment a different account becomes current,
+        // regardless of which sign-in/link/merge code path caused the switch. See that
+        // listener's doc comment for why that's the more robust place for this than trying
+        // to catch every abandonment point here.
+
         val lastSyncedTier = preferenceManager.lastSyncedTier
         val lastSyncTime = preferenceManager.subscriptionLastSyncTime
         val currentTime = System.currentTimeMillis()
         val oneDayMillis = 24 * 60 * 60 * 1000L
         val isDailyCheckDue = (currentTime - lastSyncTime) > oneDayMillis
 
-        val needsSync = currentTier != lastSyncedTier || (currentTier != SubscriptionTier.FREE && isDailyCheckDue)
+        // A genuine purchase/acknowledgement event always carries fresh orderId/purchaseToken
+        // and must never be silently dropped by the tier/daily throttle below -- that throttle
+        // exists only to stop routine polling (queryPurchases, which never passes these) from
+        // writing the same unchanged tier over and over.
+        val needsSync = currentTier != lastSyncedTier ||
+            (currentTier != SubscriptionTier.FREE && isDailyCheckDue) ||
+            orderId != null ||
+            purchaseToken != null
 
         if (needsSync) {
             scope.launch(Dispatchers.IO) {
@@ -431,7 +462,7 @@ class BillingRepositoryImpl @Inject constructor(
                     return@launch
                 }
                 try {
-                    firestoreRepository.updateSubscription(currentTier, expirationDate)
+                    firestoreRepository.updateSubscription(currentTier, expirationDate, orderId, purchaseToken)
                     preferenceManager.lastSyncedTier = currentTier
                     preferenceManager.subscriptionLastSyncTime = currentTime
                     Log.d(TAG, "Subscription synced with Firebase. Tier: $currentTier")
@@ -474,6 +505,26 @@ class BillingRepositoryImpl @Inject constructor(
         }
     }
 
+    /**
+     * SHA-256 hex digest (64 chars) of the signed-in Firebase UID, for Play Billing's
+     * obfuscatedAccountId -- lets support look up which app account made a given Play
+     * purchase (users can have multiple app logins on one Google Play account) without
+     * sending the raw UID to Google. Returns null when signed out (anonymous/guest
+     * sessions still have a Firebase UID via anonymous auth, so this is non-null in the
+     * normal case; null only if auth hasn't finished initializing yet).
+     */
+    private fun hashedAccountIdForBilling(): String? {
+        val uid = firebaseAuth.currentUser?.uid ?: return null
+        return try {
+            MessageDigest.getInstance("SHA-256")
+                .digest(uid.toByteArray(Charsets.UTF_8))
+                .joinToString("") { "%02x".format(it) }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to hash Firebase UID for obfuscatedAccountId", e)
+            null
+        }
+    }
+
     override fun launchBillingFlow(activity: Activity, productDetails: ProductDetails, offerToken: String?) {
         Log.d(TAG, "launchBillingFlow called for productId=${productDetails.productId}, type=${productDetails.productType}")
         if (!billingClient.isReady) {
@@ -512,6 +563,13 @@ class BillingRepositoryImpl @Inject constructor(
         
         val billingFlowParamsBuilder = BillingFlowParams.newBuilder()
             .setProductDetailsParamsList(listOf(productDetailsParamsBuilder.build()))
+
+        // Tags this purchase (new subscription, tip, or an upgrade/downgrade below) with the
+        // hashed Firebase UID. There's only one BillingFlowParams.Builder for the whole flow --
+        // SubscriptionUpdateParams (set further down for upgrades/downgrades) is merged into
+        // this same builder rather than carrying its own obfuscatedAccountId, so setting it
+        // once here covers the upgrade/downgrade path too.
+        hashedAccountIdForBilling()?.let { billingFlowParamsBuilder.setObfuscatedAccountId(it) }
 
         // Handle Upgrades/Downgrades if there's an active subscription
         val currentToken = _activePurchaseToken.value
@@ -583,7 +641,7 @@ class BillingRepositoryImpl @Inject constructor(
                 analyticsManager.setUserSubscriptionTier(tier)
                 
                 // Sync with Firebase immediately on successful purchase
-                syncSubscriptionWithFirebase(tier, null)
+                syncSubscriptionWithFirebase(tier, null, orderId = purchase.orderId, purchaseToken = purchase.purchaseToken)
             }
         }
     }
@@ -629,7 +687,7 @@ class BillingRepositoryImpl @Inject constructor(
                 Log.i(TAG, "Purchase acknowledged. Tier: $tier")
                 
                 // Sync with Firebase immediately on successful acknowledgement
-                syncSubscriptionWithFirebase(tier, null)
+                syncSubscriptionWithFirebase(tier, null, orderId = purchase.orderId, purchaseToken = purchase.purchaseToken)
             }
         }
     }

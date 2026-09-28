@@ -121,15 +121,26 @@ class FirestoreRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun updateSubscription(tier: SubscriptionTier, expirationDate: Long?) {
+    override suspend fun updateSubscription(
+        tier: SubscriptionTier,
+        expirationDate: Long?,
+        orderId: String?,
+        purchaseToken: String?
+    ) {
         val uid = userId ?: return
         val userDocRef = firestore.collection("users").document(uid)
-        
-        val data = mapOf(
+
+        val data = mutableMapOf<String, Any?>(
             "subscriptionTier" to tier.name,
             "subscriptionExpiration" to expirationDate,
             "subscriptionLastUpdated" to com.google.firebase.Timestamp.now()
         )
+        // Only set these when the caller actually has fresh purchase info (a purchase,
+        // acknowledgement, or active-purchase query) -- a routine tier-only re-sync passes
+        // neither, and omitting them here (rather than writing null) leaves whatever was
+        // previously recorded in place instead of blanking it out.
+        if (orderId != null) data["subscriptionOrderId"] = orderId
+        if (purchaseToken != null) data["subscriptionPurchaseToken"] = purchaseToken
 
         try {
             userDocRef.update(data).await()
@@ -140,18 +151,24 @@ class FirestoreRepositoryImpl @Inject constructor(
 
     override suspend fun clearSubscription() {
         val uid = userId ?: return
+        clearSubscriptionForUid(uid)
+    }
+
+    override suspend fun clearSubscriptionForUid(uid: String) {
         val userDocRef = firestore.collection("users").document(uid)
-        
+
         val updates = mapOf(
             "subscriptionTier" to FieldValue.delete(),
             "subscriptionExpiration" to FieldValue.delete(),
-            "subscriptionLastUpdated" to FieldValue.delete()
+            "subscriptionLastUpdated" to FieldValue.delete(),
+            "subscriptionOrderId" to FieldValue.delete(),
+            "subscriptionPurchaseToken" to FieldValue.delete()
         )
 
         try {
             userDocRef.update(updates).await()
         } catch (e: Exception) {
-            android.util.Log.e("FirestoreRepo", "Error clearing subscription data", e)
+            android.util.Log.e("FirestoreRepo", "Error clearing subscription data for $uid", e)
         }
     }
 
