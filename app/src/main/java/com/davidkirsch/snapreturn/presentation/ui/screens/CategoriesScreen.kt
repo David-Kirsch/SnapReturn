@@ -21,6 +21,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
+import com.davidkirsch.snapreturn.ui.theme.AppTextStyles
 import com.davidkirsch.snapreturn.presentation.utils.CurrencyFormatter
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -290,8 +291,7 @@ fun CategorySection(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = category,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        style = AppTextStyles.TitleLabel,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.width(10.dp))
@@ -301,8 +301,7 @@ fun CategorySection(
                     ) {
                         Text(
                             text = items.size.toString(),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
+                            style = AppTextStyles.TitleLabel
                         )
                     }
                 }

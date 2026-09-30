@@ -27,6 +27,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
+import com.davidkirsch.snapreturn.ui.theme.AppTextStyles
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -146,8 +147,7 @@ fun CameraView(
             Text(
                 text = "Place receipt inside the frame",
                 color = Color.White,
-                fontSize = 14.sp,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                style = AppTextStyles.TitleLabel,
                 modifier = Modifier.padding(bottom = 32.dp)
             )
 

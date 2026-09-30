@@ -29,6 +29,7 @@ import com.davidkirsch.snapreturn.data.repository.BillingRepository
 import com.davidkirsch.snapreturn.domain.model.SubscriptionTier
 import com.davidkirsch.snapreturn.presentation.ui.utils.BillingUtils
 import com.davidkirsch.snapreturn.presentation.utils.AnalyticsManager
+import com.davidkirsch.snapreturn.ui.theme.AppTextStyles
 import androidx.hilt.navigation.compose.hiltViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -141,8 +142,7 @@ fun PaywallContent(
 
         Text(
             text = if (selectedTier == SubscriptionTier.PRO) "Unlock SnapReturn Pro" else "Get SnapReturn Premium",
-            fontSize = 20.sp,
-            fontWeight = FontWeight.ExtraBold,
+            style = AppTextStyles.ScreenHeader,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center
         )
@@ -176,7 +176,7 @@ fun PaywallContent(
             text = if (selectedTier == SubscriptionTier.PRO) 
                 "The ultimate toolkit for smart shoppers. Includes everything in Premium plus automated price drop alerts."
                 else "Track unlimited receipts, unlock full store return policies, and get advanced warranty protection.",
-            fontSize = 14.sp,
+            style = AppTextStyles.Body,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 8.dp)
@@ -292,8 +292,7 @@ fun PaywallContent(
                     )
                     Text(
                         text = "Your remaining Premium time will be applied as a credit toward this upgrade.",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
+                        style = AppTextStyles.Caption,
                         color = MaterialTheme.colorScheme.primary,
                         lineHeight = 16.sp
                     )
@@ -317,7 +316,7 @@ fun PaywallContent(
         } else if (isDemoMode) {
             Text(
                 text = "Google Play products could not be loaded. Please ensure you are signed into a tester account. Showing demo prices for UI testing.",
-                fontSize = 11.sp,
+                style = AppTextStyles.Caption,
                 color = MaterialTheme.colorScheme.error,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(bottom = 12.dp)
@@ -369,8 +368,7 @@ fun PaywallContent(
 
             Text(
                 text = buttonText,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
+                style = AppTextStyles.TitleLabel,
                 color = Color.White
             )
         }
@@ -379,7 +377,7 @@ fun PaywallContent(
 
         Text(
             text = "Subscription automatically renews. Cancel anytime in Google Play.\n*Track up to $maxActiveItems active return items at once",
-            fontSize = 11.sp,
+            style = AppTextStyles.Caption,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
@@ -413,9 +411,8 @@ fun FeatureItem(
         }
         Text(
             text = text,
-            fontSize = 14.sp,
-            color = if (isHighlight) Color(0xFF6366F1) else MaterialTheme.colorScheme.onSurface,
-            fontWeight = if (isHighlight) FontWeight.Bold else FontWeight.Medium
+            style = AppTextStyles.Body,
+            color = if (isHighlight) Color(0xFF6366F1) else MaterialTheme.colorScheme.onSurface
         )
     }
 }
@@ -435,7 +432,7 @@ fun TierOption(
         contentColor = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Text(label, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(label, style = AppTextStyles.TitleLabel)
         }
     }
 }
@@ -475,8 +472,7 @@ fun PricingCard(
             ) {
                 Text(
                     text = title,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = AppTextStyles.TitleLabel,
                     color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(4.dp))
@@ -489,7 +485,7 @@ fun PricingCard(
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = subtitle,
-                    fontSize = 10.sp,
+                    style = AppTextStyles.Caption,
                     color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -507,8 +503,7 @@ fun PricingCard(
                 Text(
                     text = badgeText,
                     color = Color.White,
-                    fontSize = 8.sp,
-                    fontWeight = FontWeight.Black,
+                    style = AppTextStyles.TitleLabel,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                     textAlign = TextAlign.Center
                 )

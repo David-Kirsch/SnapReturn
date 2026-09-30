@@ -19,6 +19,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import com.davidkirsch.snapreturn.ui.theme.AppTextStyles
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -68,8 +69,7 @@ fun BarcodeViewerDialog(
             ) {
                 Text(
                     text = "Scan at Register",
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = AppTextStyles.ScreenHeader,
                     color = Color.Black,
                     modifier = Modifier.padding(bottom = 32.dp)
                 )
@@ -86,16 +86,15 @@ fun BarcodeViewerDialog(
 
                 Text(
                     text = barcodeValue,
-                    fontSize = 18.sp,
+                    style = AppTextStyles.Body,
                     fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Medium,
                     color = Color.Black,
                     modifier = Modifier.padding(top = 16.dp)
                 )
                 
                 Text(
                     text = "Tap anywhere to close",
-                    fontSize = 14.sp,
+                    style = AppTextStyles.Caption,
                     color = Color.Gray,
                     modifier = Modifier.padding(top = 48.dp)
                 )

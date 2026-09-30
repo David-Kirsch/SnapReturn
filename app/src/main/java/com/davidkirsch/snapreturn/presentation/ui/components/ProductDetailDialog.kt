@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.SubcomposeAsyncImage
+import com.davidkirsch.snapreturn.ui.theme.AppTextStyles
 import com.davidkirsch.snapreturn.data.local.dao.GeminiReceiptParser
 import com.davidkirsch.snapreturn.presentation.utils.CurrencyFormatter
 
@@ -96,13 +97,12 @@ fun ProductDetailDialog(
                         Column {
                             Text(
                                 text = "Product Details",
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                style = AppTextStyles.ScreenHeader,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 text = "Review full product information",
-                                fontSize = 12.sp,
+                                style = AppTextStyles.Caption,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -189,8 +189,7 @@ fun ProductDetailDialog(
                             ) {
                                 Text(
                                     text = sellerName,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    style = AppTextStyles.TitleLabel,
                                     color = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                 )
@@ -202,14 +201,12 @@ fun ProductDetailDialog(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             text = "Title",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
+                            style = AppTextStyles.TitleLabel,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
                             text = product.title,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
+                            style = AppTextStyles.TitleLabel,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
@@ -218,15 +215,14 @@ fun ProductDetailDialog(
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             text = "Description",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
+                            style = AppTextStyles.TitleLabel,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         val descriptionText = product.description.takeIf { !it.isNullOrBlank() }
                             ?: buildDefaultDescription(product)
                         Text(
                             text = descriptionText,
-                            fontSize = 14.sp,
+                            style = AppTextStyles.Body,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             lineHeight = 20.sp
                         )
@@ -252,8 +248,7 @@ fun ProductDetailDialog(
                     ) {
                         Text(
                             text = "Cancel",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp
+                            style = AppTextStyles.TitleLabel
                         )
                     }
 
@@ -274,8 +269,7 @@ fun ProductDetailDialog(
                         } else {
                             Text(
                                 text = "Confirm",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp
+                                style = AppTextStyles.TitleLabel
                             )
                         }
                     }

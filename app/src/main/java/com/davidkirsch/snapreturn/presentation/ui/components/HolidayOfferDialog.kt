@@ -36,6 +36,7 @@ import com.android.billingclient.api.BillingClient
 import com.davidkirsch.snapreturn.data.repository.BillingRepository
 import com.davidkirsch.snapreturn.presentation.ui.utils.BillingUtils
 import com.davidkirsch.snapreturn.presentation.utils.AnalyticsManager
+import com.davidkirsch.snapreturn.ui.theme.AppTextStyles
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.delay
@@ -209,8 +210,7 @@ fun HolidayOfferDialog(
                 ) {
                     Text(
                         text = "❄️ BLACK FRIDAY SALE",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        style = AppTextStyles.TitleLabel,
                         color = HolidayGold,
                         letterSpacing = 1.4.sp,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
@@ -248,8 +248,7 @@ fun HolidayOfferDialog(
 
                 Text(
                     text = if (displayFirstName != null) "$displayFirstName, our biggest sale is here" else "Our biggest sale is here",
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    style = AppTextStyles.ScreenHeader,
                     color = Color.White,
                     textAlign = TextAlign.Center,
                     lineHeight = 34.sp
@@ -259,7 +258,7 @@ fun HolidayOfferDialog(
 
                 Text(
                     text = "For Black Friday week only -- get Pro at our best price of the year.",
-                    fontSize = 15.sp,
+                    style = AppTextStyles.Caption,
                     color = Color.White.copy(alpha = 0.85f),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 12.dp)
@@ -327,8 +326,7 @@ fun HolidayOfferDialog(
                     ) {
                         Text(
                             text = "🎄 SALE ENDS IN",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            style = AppTextStyles.TitleLabel,
                             color = HolidayGold,
                             letterSpacing = 1.5.sp
                         )
@@ -347,8 +345,7 @@ fun HolidayOfferDialog(
                                     )
                                     Text(
                                         text = label,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.SemiBold,
+                                        style = AppTextStyles.Caption,
                                         color = Color.White.copy(alpha = 0.6f),
                                         letterSpacing = 1.sp
                                     )
@@ -382,8 +379,7 @@ fun HolidayOfferDialog(
                 ) {
                     Text(
                         text = "Get Holiday Deal",
-                        fontWeight = FontWeight.Black,
-                        fontSize = 18.sp
+                        style = AppTextStyles.TitleLabel
                     )
                 }
 
@@ -396,8 +392,7 @@ fun HolidayOfferDialog(
                     Text(
                         text = "Maybe later",
                         color = Color.White.copy(alpha = 0.7f),
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp
+                        style = AppTextStyles.TitleLabel
                     )
                 }
 
@@ -405,7 +400,7 @@ fun HolidayOfferDialog(
 
                 Text(
                     text = "Secure checkout via Google Play. Cancel anytime.",
-                    fontSize = 12.sp,
+                    style = AppTextStyles.Caption,
                     color = Color.White.copy(alpha = 0.55f),
                     textAlign = TextAlign.Center
                 )

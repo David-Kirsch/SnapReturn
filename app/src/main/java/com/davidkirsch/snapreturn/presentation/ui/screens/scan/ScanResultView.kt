@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import com.davidkirsch.snapreturn.ui.theme.AppTextStyles
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.davidkirsch.snapreturn.domain.model.Receipt
@@ -48,8 +49,7 @@ fun ScanResultView(
         Text(
             text = "Receipt Scanned",
             modifier = Modifier.padding(start = 16.dp, top = 24.dp),
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
+            style = AppTextStyles.ScreenHeader,
             color = Color.White
         )
 
@@ -64,15 +64,13 @@ fun ScanResultView(
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
                     text = "Merchant",
-                    fontSize = 12.sp,
-                    color = Color(0xFF999999),
-                    fontWeight = FontWeight.SemiBold
+                    style = AppTextStyles.TitleLabel,
+                    color = Color(0xFF999999)
                 )
                 Text(
                     text = receipt.merchantName,
-                    fontSize = 16.sp,
+                    style = AppTextStyles.TitleLabel,
                     color = Color.White,
-                    fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(top = 4.dp)
                 )
             }
@@ -82,8 +80,7 @@ fun ScanResultView(
         Text(
             text = "Items (${receipt.items.size})",
             modifier = Modifier.padding(start = 16.dp, top = 8.dp),
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
+            style = AppTextStyles.TitleLabel,
             color = Color.White
         )
 
@@ -104,14 +101,13 @@ fun ScanResultView(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = item.itemName,
-                            fontSize = 13.sp,
+                            style = AppTextStyles.Body,
                             color = Color.White,
-                            fontWeight = FontWeight.Medium,
                             maxLines = 1
                         )
                         Text(
                             text = "Returns by: ${item.returnDeadlineDate}",
-                            fontSize = 11.sp,
+                            style = AppTextStyles.Caption,
                             color = Color(0xFF999999),
                             modifier = Modifier.padding(top = 4.dp)
                         )

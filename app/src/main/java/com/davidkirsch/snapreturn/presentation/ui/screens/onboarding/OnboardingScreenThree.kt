@@ -227,25 +227,20 @@ fun OnboardingScreenThree(
                 ) {
                     Text(
                         text = "Set it and forget it",
-                        style = MaterialTheme.typography.headlineLarge.copy(
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 32.sp,
-                            lineHeight = 38.sp,
-                            textAlign = TextAlign.Center
-                        )
+                        style = AppTextStyles.ScreenHeader,
+                        color = Color.White,
+                        lineHeight = 38.sp,
+                        textAlign = TextAlign.Center
                     )
 
                     Spacer(modifier = Modifier.height(14.dp))
 
                     Text(
                         text = "SnapReturn will automatically research the store’s policy, add the deadline to your calendar, and send you smart alerts before it’s too late.",
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            color = Color.White.copy(alpha = 0.85f),
-                            fontSize = 15.sp,
-                            lineHeight = 22.sp,
-                            textAlign = TextAlign.Center
-                        ),
+                        style = AppTextStyles.Body,
+                        color = Color.White.copy(alpha = 0.85f),
+                        lineHeight = 22.sp,
+                        textAlign = TextAlign.Center,
                         modifier = Modifier.padding(horizontal = 8.dp)
                     )
                 }
@@ -266,10 +261,7 @@ fun OnboardingScreenThree(
                 ) {
                     Text(
                         text = "Got it!",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 17.sp
-                        )
+                        style = AppTextStyles.TitleLabel
                     )
                 }
             }

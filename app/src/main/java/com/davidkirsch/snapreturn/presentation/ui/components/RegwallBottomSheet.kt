@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.davidkirsch.snapreturn.ui.theme.AppTextStyles
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -93,8 +94,7 @@ fun RegwallContent(
 
         Text(
             text = "Access Store Policies for Free",
-            fontSize = 20.sp,
-            fontWeight = FontWeight.ExtraBold,
+            style = AppTextStyles.ScreenHeader,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center
         )
@@ -103,7 +103,7 @@ fun RegwallContent(
 
         Text(
             text = "Create a free account to unlock full store return windows, restocking fee alerts, and return rules for free.",
-            fontSize = 14.sp,
+            style = AppTextStyles.Caption,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 8.dp)
@@ -147,8 +147,7 @@ fun RegwallContent(
                 ) {
                     Text(
                         text = "Create Account",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
+                        style = AppTextStyles.TitleLabel,
                         color = MaterialTheme.colorScheme.primary
                     )
                     Spacer(modifier = Modifier.height(4.dp))
@@ -161,7 +160,7 @@ fun RegwallContent(
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "Instant access to all store policies",
-                        fontSize = 11.sp,
+                        style = AppTextStyles.Caption,
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
@@ -175,8 +174,7 @@ fun RegwallContent(
                 Text(
                     text = "FREE ACCESS",
                     color = Color.Black,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Black,
+                    style = AppTextStyles.TitleLabel,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                     textAlign = TextAlign.Center
                 )
@@ -189,16 +187,15 @@ fun RegwallContent(
             TextButton(onClick = onSubscribeClick) {
                 Text(
                     text = "Or subscribe for access without an account",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Medium
+                    style = AppTextStyles.TitleLabel,
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
         }
 
         Text(
             text = "Creating an account unlocks full store policies at no cost.\nNon-registered users require an active subscription.",
-            fontSize = 11.sp,
+            style = AppTextStyles.Caption,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )

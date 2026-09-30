@@ -33,6 +33,7 @@ import com.davidkirsch.snapreturn.domain.model.*
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import com.davidkirsch.snapreturn.ui.theme.AppTextStyles
 
 @Composable
 fun WarrantyDetailScreen(
@@ -114,7 +115,7 @@ fun WarrantyDetailScreen(
                     )
                     Text(
                         text = "Purchased: ${item.purchaseDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))} at ${item.merchantName} • $${String.format(java.util.Locale.US, "%.2f", item.totalPrice)}",
-                        fontSize = 13.sp,
+                        style = AppTextStyles.Caption,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -133,14 +134,14 @@ fun WarrantyDetailScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("🛡️ ACTIVE PRIMARY COVERAGE", fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary, fontSize = 10.sp)
+                        Text("🛡️ ACTIVE PRIMARY COVERAGE", color = MaterialTheme.colorScheme.primary, style = AppTextStyles.TitleLabel)
                         if (hasManualPrimaryOverride) {
                             TextButton(
                                 onClick = { onSetPrimaryCoverage?.invoke(null) },
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                                 modifier = Modifier.heightIn(min = 1.dp)
                             ) {
-                                Text("Reset to Automatic", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("Reset to Automatic", style = AppTextStyles.TitleLabel)
                             }
                         }
                     }
@@ -151,14 +152,13 @@ fun WarrantyDetailScreen(
                             CoverageHeader("Retailer Return Window", "Active", Color(0xFF047857))
                             Text(
                                 "You are still within the standard store return window. Always try a store return/exchange first for instant resolution.",
-                                fontSize = 13.sp,
+                                style = AppTextStyles.Body,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 "Window Ends: ${coverageStatus.expiry.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
+                                style = AppTextStyles.TitleLabel,
                                 color = Color(0xFFE11D48)
                             )
                         }
@@ -168,25 +168,25 @@ fun WarrantyDetailScreen(
                             val days = ChronoUnit.DAYS.between(today, coverageStatus.expiry).coerceAtLeast(0)
                             Text(
                                 "Status: Active ($days Days Left • Expires ${coverageStatus.expiry.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))})",
-                                fontSize = 13.sp,
+                                style = AppTextStyles.Body,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(modifier = Modifier.height(12.dp))
                             val storeCovered = (layer?.coveredSummary?.trim().takeIf { !it.isNullOrEmpty() } ?: "Drops, spills, battery, and hardware failure")
                             val storeExcluded = layer?.exclusionsSummary?.trim().orEmpty()
-                            Text("✓ Covers: $storeCovered", fontSize = 12.sp, color = Color(0xFF047857), fontWeight = FontWeight.Medium)
+                            Text("✓ Covers: $storeCovered", color = Color(0xFF047857), style = AppTextStyles.Body)
                             if (storeExcluded.isNotEmpty()) {
-                                Text("✕ Excludes: $storeExcluded", fontSize = 12.sp, color = Color(0xFFB91C1C))
+                                Text("✕ Excludes: $storeExcluded", color = Color(0xFFB91C1C), style = AppTextStyles.Body)
                             }
                             Spacer(modifier = Modifier.height(4.dp))
-                            Text("📍 Claim At: ${item.merchantName} Service Desk or online portal", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                            Text("📍 Claim At: ${item.merchantName} Service Desk or online portal", color = MaterialTheme.colorScheme.onSurface, style = AppTextStyles.Body)
                         }
                         is CoverageStatus.ManufacturerWarrantyActive -> {
                             CoverageHeader(coverageStatus.provider, "Active", Color(0xFF047857))
                             val days = ChronoUnit.DAYS.between(today, coverageStatus.expiry).coerceAtLeast(0)
                             Text(
                                 "Status: Active ($days Days Left • Expires ${coverageStatus.expiry.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))})",
-                                fontSize = 13.sp,
+                                style = AppTextStyles.Body,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(modifier = Modifier.height(12.dp))
@@ -195,24 +195,23 @@ fun WarrantyDetailScreen(
                             val excluded = (currentLayer?.exclusionsSummary ?: item.whatIsExcluded ?: "").trim()
 
                             if (covered.isNotEmpty()) {
-                                Text("✓ Covers: $covered", fontSize = 12.sp, color = Color(0xFF047857), fontWeight = FontWeight.Medium)
+                                Text("✓ Covers: $covered", color = Color(0xFF047857), style = AppTextStyles.Body)
                             }
                             if (excluded.isNotEmpty()) {
-                                Text("✕ Excludes: $excluded", fontSize = 12.sp, color = Color(0xFFB91C1C))
+                                Text("✕ Excludes: $excluded", color = Color(0xFFB91C1C), style = AppTextStyles.Body)
                             }
                         }
                         is CoverageStatus.CreditCardExtendedActive -> {
                             CoverageHeader(coverageStatus.provider, "Active", Color(0xFF047857))
                             Text(
                                 "Your credit card's extended warranty is now active. This coverage extends the manufacturer warranty and requires proof that the original OEM warranty has expired.",
-                                fontSize = 12.sp,
+                                style = AppTextStyles.Body,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 "Expires: ${coverageStatus.expiry.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
+                                style = AppTextStyles.TitleLabel,
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
@@ -220,33 +219,32 @@ fun WarrantyDetailScreen(
                             CoverageHeader(coverageStatus.provider, "Active", Color(0xFF047857))
                             Text(
                                 "Your credit card's purchase protection is active on this item -- it covers theft or accidental damage on a recent purchase, separate from any manufacturer or store warranty.",
-                                fontSize = 12.sp,
+                                style = AppTextStyles.Body,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             val ccpCovered = primaryLayer?.coveredSummary?.trim().takeIf { !it.isNullOrEmpty() }
                             val ccpExcluded = primaryLayer?.exclusionsSummary?.trim().takeIf { !it.isNullOrEmpty() }
                             if (ccpCovered != null) {
-                                Text("✓ Covers: $ccpCovered", fontSize = 12.sp, color = Color(0xFF047857), fontWeight = FontWeight.Medium)
+                                Text("✓ Covers: $ccpCovered", color = Color(0xFF047857), style = AppTextStyles.Body)
                             }
                             if (ccpExcluded != null) {
-                                Text("✕ Excludes: $ccpExcluded", fontSize = 12.sp, color = Color(0xFFB91C1C))
+                                Text("✕ Excludes: $ccpExcluded", color = Color(0xFFB91C1C), style = AppTextStyles.Body)
                             }
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 "Expires: ${coverageStatus.expiry.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
+                                style = AppTextStyles.TitleLabel,
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
                         CoverageStatus.Returned -> {
                             CoverageHeader("Item Returned", "Completed", Color(0xFF047857))
-                            Text("This item has been marked as returned. Coverage tracking is no longer active.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("This item has been marked as returned. Coverage tracking is no longer active.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = AppTextStyles.Body)
                         }
                         CoverageStatus.Expired -> {
                             CoverageHeader("Coverage Expired", "Ended", Color.Gray)
-                            Text("All known warranty and return windows for this item have concluded.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("All known warranty and return windows for this item have concluded.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = AppTextStyles.Body)
                         }
                     }
 
@@ -256,13 +254,12 @@ fun WarrantyDetailScreen(
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = "⚖️ Statutory Legal Rights",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
+                            style = AppTextStyles.TitleLabel,
                             color = MaterialTheme.colorScheme.primary
                         )
                         Text(
                             text = displayItem.statutoryRightsSummary,
-                            fontSize = 12.sp,
+                            style = AppTextStyles.Body,
                             color = MaterialTheme.colorScheme.onSurface,
                             lineHeight = 16.sp
                         )
@@ -276,7 +273,7 @@ fun WarrantyDetailScreen(
                         ) {
                             Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("View Official Merchant Policy Source", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                            Text("View Official Merchant Policy Source", color = MaterialTheme.colorScheme.primary, style = AppTextStyles.TitleLabel)
                         }
                     }
 
@@ -297,16 +294,16 @@ fun WarrantyDetailScreen(
                                     strokeWidth = 2.dp
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
-                                Text("Searching Official Data...", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                Text("Searching Official Data...", color = MaterialTheme.colorScheme.primary, style = AppTextStyles.TitleLabel)
                             } else {
-                                Text("🔎 Missing Warranty Info? Search Official Coverage", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                Text("🔎 Missing Warranty Info? Search Official Coverage", color = MaterialTheme.colorScheme.primary, style = AppTextStyles.TitleLabel)
                             }
                         }
                     }
 
                     if (calculatedLayers.size > 1) {
                         HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f))
-                        Text("OTHER COVERAGE LAYERS", fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                        Text("OTHER COVERAGE LAYERS", color = MaterialTheme.colorScheme.onSurfaceVariant, style = AppTextStyles.TitleLabel)
                         Spacer(modifier = Modifier.height(12.dp))
 
                         // Only the non-primary layers actually render as rows here, so
@@ -413,8 +410,8 @@ fun WarrantyDetailScreen(
                                 }
                             }
                             Column {
-                                Text("Paid with ${networkInfo?.displayName ?: detectedNetwork}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                                Text("Real terms from the card network, not a guess", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Paid with ${networkInfo?.displayName ?: detectedNetwork}", color = MaterialTheme.colorScheme.onSurface, style = AppTextStyles.TitleLabel)
+                                Text("Real terms from the card network, not a guess", color = MaterialTheme.colorScheme.onSurfaceVariant, style = AppTextStyles.Caption)
                             }
                         }
 
@@ -422,7 +419,7 @@ fun WarrantyDetailScreen(
                             Text(
                                 text = networkTiers.firstOrNull()?.notes
                                     ?: "${networkInfo?.displayName ?: detectedNetwork} doesn't offer extended warranty or purchase protection on any current card.",
-                                fontSize = 12.sp,
+                                style = AppTextStyles.Body,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         } else if (programs.size == 1) {
@@ -432,7 +429,7 @@ fun WarrantyDetailScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("I have a card with these benefits", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                                Text("I have a card with these benefits", color = MaterialTheme.colorScheme.onSurface, style = AppTextStyles.TitleLabel)
                                 Switch(
                                     checked = selectedProgram != null,
                                     onCheckedChange = { checked ->
@@ -448,7 +445,7 @@ fun WarrantyDetailScreen(
                             // Issuer-specific programs (e.g. "Chase Sapphire Preferred /
                             // Sapphire Reserve") are listed ahead of the generic network
                             // tiers -- pick whichever actually matches your card.
-                            Text("Which card is this?", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                            Text("Which card is this?", color = MaterialTheme.colorScheme.onSurface, style = AppTextStyles.TitleLabel)
                             Row(
                                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -459,13 +456,13 @@ fun WarrantyDetailScreen(
                                         onClick = {
                                             onSetCreditCardTier?.invoke(if (selectedProgram?.key == p.key) null else p.key)
                                         },
-                                        label = { Text(p.displayName, fontSize = 12.sp) }
+                                        label = { Text(p.displayName, style = AppTextStyles.TitleLabel) }
                                     )
                                 }
                             }
                             Text(
                                 "Not sure? Pick the option closest to your card's name, or check its Guide to Benefits.",
-                                fontSize = 10.sp,
+                                style = AppTextStyles.Caption,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -478,7 +475,7 @@ fun WarrantyDetailScreen(
                                 Text(
                                     text = "As of ${cardBenefitRepository.asOf ?: "recently"}. " +
                                         (selectedProgram.benefits.notes ?: "Verify exact terms with the number on your card."),
-                                    fontSize = 10.sp,
+                                    style = AppTextStyles.Caption,
                                     color = MaterialTheme.colorScheme.tertiary,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
@@ -496,10 +493,10 @@ fun WarrantyDetailScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("What You Need to File", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 15.sp)
+                    Text("What You Need to File", color = MaterialTheme.colorScheme.primary, style = AppTextStyles.TitleLabel)
 
                     Column {
-                        Text("1. Device Serial Number", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                        Text("1. Device Serial Number", color = MaterialTheme.colorScheme.onSurface, style = AppTextStyles.TitleLabel)
                         Spacer(modifier = Modifier.height(6.dp))
                         var serialText by remember { mutableStateOf(item.serialNumber ?: "") }
                         OutlinedTextField(
@@ -522,7 +519,7 @@ fun WarrantyDetailScreen(
                     }
 
                     Column {
-                        Text("2. Proof of Purchase", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                        Text("2. Proof of Purchase", color = MaterialTheme.colorScheme.onSurface, style = AppTextStyles.TitleLabel)
                         Spacer(modifier = Modifier.height(6.dp))
                         Button(
                             onClick = onExportReceipt,
@@ -551,7 +548,7 @@ fun WarrantyDetailScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("How to File a Claim", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 15.sp)
+                        Text("How to File a Claim", color = MaterialTheme.colorScheme.primary, style = AppTextStyles.TitleLabel)
 
                         currentSteps.forEachIndexed { index, step ->
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
@@ -561,10 +558,10 @@ fun WarrantyDetailScreen(
                                     modifier = Modifier.size(22.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
-                                        Text("${index + 1}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                        Text("${index + 1}", color = MaterialTheme.colorScheme.primary, style = AppTextStyles.TitleLabel)
                                     }
                                 }
-                                Text(step, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface, lineHeight = 18.sp, modifier = Modifier.weight(1f))
+                                Text(step, color = MaterialTheme.colorScheme.onSurface, lineHeight = 18.sp, modifier = Modifier.weight(1f), style = AppTextStyles.Body)
                             }
                         }
                     }
@@ -583,7 +580,7 @@ fun WarrantyDetailScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Official Support Channels", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 15.sp)
+                        Text("Official Support Channels", color = MaterialTheme.colorScheme.primary, style = AppTextStyles.TitleLabel)
 
                         if (!portalUrl.isNullOrBlank()) {
                             OutlinedButton(
@@ -685,8 +682,7 @@ private fun CoverageLayerRow(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     title,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = AppTextStyles.TitleLabel,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 if (subtitle.isNotEmpty() && canExpand) {
@@ -702,7 +698,7 @@ private fun CoverageLayerRow(
                     }
                     Text(
                         text = annotatedSubtitle,
-                        fontSize = 11.sp,
+                        style = AppTextStyles.Caption,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         inlineContent = mapOf(
                             infoIconId to InlineTextContent(
@@ -725,7 +721,7 @@ private fun CoverageLayerRow(
                         ) { expanded = !expanded }
                     )
                 } else if (subtitle.isNotEmpty()) {
-                    Text(subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, style = AppTextStyles.Caption)
                 } else if (canExpand) {
                     // No subtitle text to anchor to -- fall back to a standalone
                     // tappable icon so the expand affordance still exists.
@@ -746,8 +742,7 @@ private fun CoverageLayerRow(
                 Text(
                     text = statusLabel,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = AppTextStyles.TitleLabel,
                     color = statusColor
                 )
             }
@@ -762,14 +757,14 @@ private fun CoverageLayerRow(
             ) {
                 if (!coveredSummary.isNullOrBlank()) {
                     Row {
-                        Text("✓ ", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFF047857))
-                        Text(coveredSummary, fontSize = 11.sp, color = Color(0xFF047857), lineHeight = 15.sp)
+                        Text("✓ ", color = Color(0xFF047857), style = AppTextStyles.Body)
+                        Text(coveredSummary, color = Color(0xFF047857), lineHeight = 15.sp, style = AppTextStyles.Body)
                     }
                 }
                 if (!exclusionsSummary.isNullOrBlank()) {
                     Row {
-                        Text("✕ ", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color(0xFFB91C1C))
-                        Text(exclusionsSummary, fontSize = 11.sp, color = Color(0xFFB91C1C), lineHeight = 15.sp)
+                        Text("✕ ", color = Color(0xFFB91C1C), style = AppTextStyles.Body)
+                        Text(exclusionsSummary, color = Color(0xFFB91C1C), lineHeight = 15.sp, style = AppTextStyles.Body)
                     }
                 }
                 // Only offered for a layer that's genuinely active right now
@@ -781,7 +776,7 @@ private fun CoverageLayerRow(
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                         modifier = Modifier.heightIn(min = 1.dp)
                     ) {
-                        Text("Use This to File Instead", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("Use This to File Instead", style = AppTextStyles.TitleLabel)
                     }
                 }
             }

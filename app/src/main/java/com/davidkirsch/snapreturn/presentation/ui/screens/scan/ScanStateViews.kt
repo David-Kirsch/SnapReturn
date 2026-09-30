@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import com.davidkirsch.snapreturn.ui.theme.AppTextStyles
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,14 +58,13 @@ fun ScanErrorView(
 
             Text(
                 text = "Scan Unsuccessful",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.ExtraBold,
+                style = AppTextStyles.ScreenHeader,
                 color = DarkTeal
             )
 
             Text(
                 text = error,
-                fontSize = 14.sp,
+                style = AppTextStyles.Caption,
                 color = Color.Gray,
                 textAlign = TextAlign.Center,
                 lineHeight = 20.sp
@@ -135,15 +135,14 @@ fun PermissionDeniedView(
 
             Text(
                 text = "Camera Permission Required",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
+                style = AppTextStyles.ScreenHeader,
                 color = DarkTeal,
                 textAlign = TextAlign.Center
             )
 
             Text(
                 text = "This app needs camera access to scan receipts.",
-                fontSize = 14.sp,
+                style = AppTextStyles.Caption,
                 color = Color.Gray,
                 textAlign = TextAlign.Center
             )

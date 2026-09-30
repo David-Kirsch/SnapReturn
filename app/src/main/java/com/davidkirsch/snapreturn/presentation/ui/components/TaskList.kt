@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import com.davidkirsch.snapreturn.presentation.ui.utils.MerchantUtils
 import com.davidkirsch.snapreturn.presentation.utils.CurrencyFormatter
+import com.davidkirsch.snapreturn.ui.theme.AppTextStyles
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Brush
@@ -84,10 +85,9 @@ fun TaskListSection(
                 Text(
                     text = "No upcoming return deadlines.\nScan a receipt to get started!",
                     color = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f),
-                    fontSize = 15.sp,
+                    style = AppTextStyles.Caption,
                     textAlign = TextAlign.Center,
-                    lineHeight = 22.sp,
-                    fontWeight = FontWeight.Bold
+                    lineHeight = 22.sp
                 )
             }
         } else {
@@ -391,8 +391,7 @@ fun SwipeableTaskItem(
                     Text(
                         text = "swipe left to delete",
                         color = Color.White,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold
+                        style = AppTextStyles.Caption
                     )
                 }
             }
@@ -416,8 +415,7 @@ fun SwipeableTaskItem(
                     Text(
                         text = "swipe right to edit",
                         color = if (isSystemInDarkTheme()) Color.Black else Color.White,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold
+                        style = AppTextStyles.Caption
                     )
                 }
             }
@@ -547,8 +545,7 @@ fun TaskListItem(
                                 ) {
                                     Text(
                                         text = task.merchantName,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.ExtraBold,
+                                        style = AppTextStyles.TitleLabel,
                                         color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                         maxLines = 1,
@@ -561,8 +558,7 @@ fun TaskListItem(
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
                                     text = task.merchantName,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    style = AppTextStyles.TitleLabel,
                                     color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -592,8 +588,7 @@ fun TaskListItem(
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
                                         text = "PRICE DROP",
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.ExtraBold,
+                                        style = AppTextStyles.TitleLabel,
                                         color = Color(0xFF0D9488)
                                     )
                                 }
@@ -674,9 +669,8 @@ fun TaskListItem(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = task.amount,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.primary,
-                                fontSize = 17.sp
+                                style = AppTextStyles.TitleLabel,
+                                color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.primary
                             )
                         }
 
@@ -713,8 +707,7 @@ fun TaskListItem(
                             ) {
                                 Text(
                                     text = badgeText,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    style = AppTextStyles.TitleLabel,
                                     color = badgeTextColor,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
@@ -747,8 +740,7 @@ fun TaskListItem(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = if (isLocked) "Premium required for warranty tracking" else task.warrantyStatus,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    style = AppTextStyles.TitleLabel,
                                     color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.primary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -759,8 +751,7 @@ fun TaskListItem(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = "(${task.warrantyDate})",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Medium,
+                                    style = AppTextStyles.Caption,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     softWrap = false

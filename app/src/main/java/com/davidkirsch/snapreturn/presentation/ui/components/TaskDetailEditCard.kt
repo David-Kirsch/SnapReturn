@@ -91,7 +91,7 @@ fun TaskDetailEditCard(
                 )
                 Text(
                     text = "Note: Please do not modify this data unless it is incorrect. Adjusting fields may affect return policy and warranty accuracy.",
-                    fontSize = 12.sp,
+                    style = AppTextStyles.Caption,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 16.sp,
                     modifier = Modifier.weight(1f)
@@ -107,7 +107,7 @@ fun TaskDetailEditCard(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("GENERAL INFORMATION", fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary, fontSize = 11.sp)
+                Text("GENERAL INFORMATION", style = AppTextStyles.TitleLabel, color = MaterialTheme.colorScheme.primary)
                 
                 OutlinedTextField(
                     value = title,
@@ -157,7 +157,7 @@ fun TaskDetailEditCard(
 
                 // Category Selector
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("CATEGORY", fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary, fontSize = 11.sp)
+                    Text("CATEGORY", style = AppTextStyles.TitleLabel, color = MaterialTheme.colorScheme.primary)
                     val categoryOptions = listOf("Clothing", "Electronics", "Jewelry", "Accessories", "Home", "Groceries", "Other")
                     var categoryExpanded by remember { mutableStateOf(false) }
 
@@ -198,7 +198,7 @@ fun TaskDetailEditCard(
 
                 // Payment Method Selector
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("PAYMENT METHOD", fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary, fontSize = 11.sp)
+                    Text("PAYMENT METHOD", style = AppTextStyles.TitleLabel, color = MaterialTheme.colorScheme.primary)
                     val paymentOptions = listOf("VISA", "MASTERCARD", "AMEX", "DISCOVER", "CASH", "GIFT_CARD", "OTHER")
                     var expanded by remember { mutableStateOf(false) }
                     
@@ -251,7 +251,7 @@ fun TaskDetailEditCard(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("WARRANTY PROTECTION", fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary, fontSize = 11.sp)
+                Text("WARRANTY PROTECTION", style = AppTextStyles.TitleLabel, color = MaterialTheme.colorScheme.primary)
                 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
@@ -260,7 +260,7 @@ fun TaskDetailEditCard(
                         colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Track Warranty for this item", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                    Text("Track Warranty for this item", style = AppTextStyles.TitleLabel, color = MaterialTheme.colorScheme.onSurface)
                 }
                 
                 if (hasWarranty) {
@@ -277,7 +277,7 @@ fun TaskDetailEditCard(
                     }
                     Text(
                         "Tracking a $warrantyMonths-month coverage window starting from purchase date.",
-                        fontSize = 11.sp,
+                        style = AppTextStyles.Caption,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -292,7 +292,7 @@ fun TaskDetailEditCard(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("RETURN DEADLINE", fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary, fontSize = 11.sp)
+                Text("RETURN DEADLINE", style = AppTextStyles.TitleLabel, color = MaterialTheme.colorScheme.primary)
                 
                 Surface(
                     modifier = Modifier
@@ -310,11 +310,10 @@ fun TaskDetailEditCard(
                     ) {
                         Icon(Icons.Default.CalendarToday, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                         Column {
-                            Text("Current Deadline", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Current Deadline", style = AppTextStyles.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
                                 text = selectedDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy")),
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
+                                style = AppTextStyles.TitleLabel,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
@@ -323,7 +322,7 @@ fun TaskDetailEditCard(
                 
                 Text(
                     "Tap to manually adjust the return window if the AI extraction was incorrect.",
-                    fontSize = 11.sp,
+                    style = AppTextStyles.Caption,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 16.sp
                 )
@@ -338,7 +337,7 @@ fun TaskDetailEditCard(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("NOTES / RETURN INSTRUCTIONS", fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary, fontSize = 11.sp)
+                Text("NOTES / RETURN INSTRUCTIONS", style = AppTextStyles.TitleLabel, color = MaterialTheme.colorScheme.primary)
                 
                 OutlinedTextField(
                     value = notesText,
@@ -365,7 +364,7 @@ fun TaskDetailEditCard(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text("PROOF OF PURCHASE", fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary, fontSize = 11.sp)
+                    Text("PROOF OF PURCHASE", style = AppTextStyles.TitleLabel, color = MaterialTheme.colorScheme.primary)
                     
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         task.imageUri?.let { uri ->
@@ -388,7 +387,7 @@ fun TaskDetailEditCard(
                                     shape = RoundedCornerShape(4.dp),
                                     color = Color.Black.copy(alpha = 0.6f)
                                 ) {
-                                    Text("View", color = Color.White, fontSize = 9.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+                                    Text("View", color = Color.White, style = AppTextStyles.TitleLabel, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
                                 }
                             }
                         }
@@ -413,7 +412,7 @@ fun TaskDetailEditCard(
                                     contentScale = ContentScale.FillBounds,
                                     filterQuality = FilterQuality.None
                                 )
-                                Text("Ref: ${task.barcodeValue?.take(10) ?: "..."}", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Ref: ${task.barcodeValue?.take(10) ?: "..."}", style = AppTextStyles.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
@@ -469,7 +468,7 @@ fun TaskDetailEditCard(
         ) {
             Icon(Icons.Default.Check, null)
             Spacer(modifier = Modifier.width(12.dp))
-            Text("Save Changes", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text("Save Changes", style = AppTextStyles.TitleLabel)
         }
 
         Spacer(modifier = Modifier.height(120.dp))

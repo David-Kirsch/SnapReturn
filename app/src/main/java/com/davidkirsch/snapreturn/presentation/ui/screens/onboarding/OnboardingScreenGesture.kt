@@ -70,25 +70,20 @@ fun OnboardingScreenGesture(
 
                     Text(
                         text = "Simple gesture\ncontrols.",
-                        style = MaterialTheme.typography.headlineLarge.copy(
-                            color = AccentTeal,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 32.sp,
-                            lineHeight = 38.sp,
-                            textAlign = TextAlign.Center
-                        )
+                        style = AppTextStyles.ScreenHeader,
+                        color = AccentTeal,
+                        lineHeight = 38.sp,
+                        textAlign = TextAlign.Center
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))
 
                     Text(
                         text = "Manage your receipts with quick swipe gestures right on your item list. No complex menus required.",
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            color = TextDark,
-                            fontSize = 15.sp,
-                            lineHeight = 22.sp,
-                            textAlign = TextAlign.Center
-                        ),
+                        style = AppTextStyles.Body,
+                        color = TextDark,
+                        lineHeight = 22.sp,
+                        textAlign = TextAlign.Center,
                         modifier = Modifier.padding(horizontal = 4.dp)
                     )
                 }
@@ -108,10 +103,7 @@ fun OnboardingScreenGesture(
                 ) {
                     Text(
                         text = "Next",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 17.sp
-                        )
+                        style = AppTextStyles.TitleLabel
                     )
                 }
             }
@@ -174,13 +166,12 @@ private fun GestureIllustrationGraphic(modifier: Modifier = Modifier) {
                     Column {
                         Text(
                             text = "Swipe Right ➡️",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
+                            style = AppTextStyles.TitleLabel,
                             color = DarkTeal
                         )
                         Text(
                             text = "Edit item price or return date",
-                            fontSize = 12.sp,
+                            style = AppTextStyles.Caption,
                             color = TextMuted
                         )
                     }
@@ -223,13 +214,12 @@ private fun GestureIllustrationGraphic(modifier: Modifier = Modifier) {
                     Column {
                         Text(
                             text = "⬅️ Swipe Left",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
+                            style = AppTextStyles.TitleLabel,
                             color = Color(0xFFE11D48)
                         )
                         Text(
                             text = "Delete / remove from list",
-                            fontSize = 12.sp,
+                            style = AppTextStyles.Caption,
                             color = TextMuted
                         )
                     }

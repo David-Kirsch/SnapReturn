@@ -15,6 +15,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import com.davidkirsch.snapreturn.ui.theme.AppTextStyles
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -99,8 +100,7 @@ fun TopNavigationBar(
                 } else {
                     Text(
                         text = title,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
+                        style = AppTextStyles.ScreenHeader,
                         color = MaterialTheme.colorScheme.primary
                     )
                 }

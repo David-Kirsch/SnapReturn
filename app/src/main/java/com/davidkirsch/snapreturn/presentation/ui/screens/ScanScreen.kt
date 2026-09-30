@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import com.davidkirsch.snapreturn.ui.theme.AppTextStyles
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -294,15 +295,14 @@ fun ScanScreen(
                 title = {
                     Text(
                         text = "Watch Video Ad to Save Items",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
+                        style = AppTextStyles.ScreenHeader,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
                 },
                 text = {
                     Text(
                         text = "Free Tier users can watch a short video ad to save and track $itemText.",
-                        fontSize = 14.sp,
+                        style = AppTextStyles.Body,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
@@ -338,7 +338,7 @@ fun ScanScreen(
                     ) {
                         Icon(androidx.compose.material.icons.Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Watch Short Video Ad", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
+                        Text("Watch Short Video Ad", style = AppTextStyles.TitleLabel)
                     }
                 },
                 dismissButton = {
@@ -348,7 +348,7 @@ fun ScanScreen(
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Cancel / Do Not Save", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                        Text("Cancel / Do Not Save", color = MaterialTheme.colorScheme.onSurfaceVariant, style = AppTextStyles.TitleLabel)
                     }
                 }
             )

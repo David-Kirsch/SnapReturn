@@ -216,8 +216,7 @@ fun TaskDetailViewCard(
                                 }
                                 Text(
                                     text = task.merchantName.uppercase(),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    style = AppTextStyles.TitleLabel,
                                     color = MintAccent,
                                     letterSpacing = 1.sp,
                                     maxLines = 1,
@@ -282,8 +281,7 @@ fun TaskDetailViewCard(
                             ) {
                                 Text(
                                     text = badgeText,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    style = AppTextStyles.TitleLabel,
                                     color = badgeTextColor,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                 )
@@ -324,8 +322,7 @@ fun TaskDetailViewCard(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = task.itemName,
-                                    fontSize = 19.sp,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    style = AppTextStyles.TitleLabel,
                                     color = Color.White,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
@@ -339,7 +336,7 @@ fun TaskDetailViewCard(
                                 )
                                 Text(
                                     text = "Purchased ${task.purchaseDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}",
-                                    fontSize = 12.sp,
+                                    style = AppTextStyles.Caption,
                                     color = Color.White.copy(alpha = 0.7f)
                                 )
                             }
@@ -363,8 +360,7 @@ fun TaskDetailViewCard(
                     ) {
                         Text(
                             text = "Save ${CurrencyFormatter.format(heroSavingsAmount, task.currency)}",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Normal,
+                            style = AppTextStyles.TitleLabel,
                             color = Color.White,
                             maxLines = 1
                         )
@@ -397,7 +393,7 @@ fun TaskDetailViewCard(
             ) {
                 Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Not right item? Correct & re-match", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text("Not right item? Correct & re-match", style = AppTextStyles.TitleLabel)
             }
         }
 
@@ -448,13 +444,12 @@ fun TaskDetailViewCard(
                                 Column {
                                     Text(
                                         text = "Correct Item Details",
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.ExtraBold,
+                                        style = AppTextStyles.ScreenHeader,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
                                         text = "Refine search terms for accurate matching",
-                                        fontSize = 12.sp,
+                                        style = AppTextStyles.Caption,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
@@ -594,15 +589,14 @@ fun TaskDetailViewCard(
 
                         Text(
                             text = "Searching Product Candidates...",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            style = AppTextStyles.ScreenHeader,
                             color = MaterialTheme.colorScheme.onSurface,
                             textAlign = TextAlign.Center
                         )
 
                         Text(
                             text = "Finding matching products on Google Shopping for '${task.itemName}'...",
-                            fontSize = 13.sp,
+                            style = AppTextStyles.Caption,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
                             lineHeight = 18.sp
@@ -621,8 +615,7 @@ fun TaskDetailViewCard(
                                 Text("🔎", fontSize = 12.sp)
                                 Text(
                                     text = "Google Shopping Search",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    style = AppTextStyles.TitleLabel,
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
@@ -681,13 +674,12 @@ fun TaskDetailViewCard(
                                 Column {
                                     Text(
                                         text = "Select Correct Item",
-                                        fontSize = 17.sp,
-                                        fontWeight = FontWeight.ExtraBold,
+                                        style = AppTextStyles.ScreenHeader,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
                                         text = "Choose the exact match from Google Shopping",
-                                        fontSize = 11.sp,
+                                        style = AppTextStyles.Caption,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -724,12 +716,11 @@ fun TaskDetailViewCard(
                                     Text("🔍", fontSize = 36.sp)
                                     Text(
                                         text = "No matching products found",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 16.sp
+                                        style = AppTextStyles.TitleLabel
                                     )
                                     Text(
                                         text = "Try editing your search query with more specific terms.",
-                                        fontSize = 13.sp,
+                                        style = AppTextStyles.Caption,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         textAlign = TextAlign.Center
                                     )
@@ -794,8 +785,7 @@ fun TaskDetailViewCard(
                                                             )
                                                             Text(
                                                                 text = "LIKELY PURCHASED ITEM",
-                                                                fontSize = 9.sp,
-                                                                fontWeight = FontWeight.ExtraBold,
+                                                                style = AppTextStyles.TitleLabel,
                                                                 color = Color.White,
                                                                 letterSpacing = 0.5.sp
                                                             )
@@ -808,8 +798,7 @@ fun TaskDetailViewCard(
                                                     ) {
                                                         Text(
                                                             text = product.seller,
-                                                            fontSize = 10.sp,
-                                                            fontWeight = FontWeight.Bold,
+                                                            style = AppTextStyles.TitleLabel,
                                                             color = Color(0xFF7C3AED),
                                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                                         )
@@ -843,8 +832,7 @@ fun TaskDetailViewCard(
                                                     ) {
                                                         Text(
                                                             text = product.title,
-                                                            fontSize = 14.sp,
-                                                            fontWeight = FontWeight.Bold,
+                                                            style = AppTextStyles.TitleLabel,
                                                             color = MaterialTheme.colorScheme.onSurface,
                                                             maxLines = 2,
                                                             overflow = TextOverflow.Ellipsis
@@ -861,8 +849,7 @@ fun TaskDetailViewCard(
 
                                                         Text(
                                                             text = "💡 Matches receipt merchant (${task.merchantName})",
-                                                            fontSize = 11.sp,
-                                                            fontWeight = FontWeight.Medium,
+                                                            style = AppTextStyles.Caption,
                                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                             maxLines = 2,
                                                             overflow = TextOverflow.Ellipsis
@@ -908,8 +895,7 @@ fun TaskDetailViewCard(
 
                                                 Text(
                                                     text = product.title,
-                                                    fontSize = 13.sp,
-                                                    fontWeight = FontWeight.Bold,
+                                                    style = AppTextStyles.TitleLabel,
                                                     color = MaterialTheme.colorScheme.onSurface,
                                                     maxLines = 2,
                                                     overflow = TextOverflow.Ellipsis
@@ -934,8 +920,7 @@ fun TaskDetailViewCard(
                                                     ) {
                                                         Text(
                                                             text = product.seller,
-                                                            fontSize = 9.sp,
-                                                            fontWeight = FontWeight.Bold,
+                                                            style = AppTextStyles.TitleLabel,
                                                             color = MaterialTheme.colorScheme.primary,
                                                             maxLines = 1,
                                                             overflow = TextOverflow.Ellipsis,
@@ -1041,13 +1026,12 @@ fun TaskDetailViewCard(
                             Column {
                                 Text(
                                     text = "1-Day Price Drop Tracking Active",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    style = AppTextStyles.TitleLabel,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
                                     text = "Automated price drop monitoring active for this item ($remainingHours hrs remaining).",
-                                    fontSize = 11.sp,
+                                    style = AppTextStyles.Caption,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -1072,8 +1056,7 @@ fun TaskDetailViewCard(
                                     )
                                     Text(
                                         text = "You paid the lowest price! Current market price is ${CurrencyFormatter.format(lowestMarketPrice, task.currency)}.",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        style = AppTextStyles.Body,
                                         color = PrimaryEmerald
                                     )
                                 }
@@ -1110,13 +1093,12 @@ fun TaskDetailViewCard(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Enable Price Drop Alerts for 1 Day",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
+                                    style = AppTextStyles.TitleLabel,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
                                     text = "Watch a short video ad to track automated price drops for '${task.itemName}' for 1 day.",
-                                    fontSize = 11.sp,
+                                    style = AppTextStyles.Caption,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -1135,8 +1117,7 @@ fun TaskDetailViewCard(
                         ) {
                             Text(
                                 text = "Watch Video to Track Prices (24h) 🎬",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp
+                                style = AppTextStyles.TitleLabel
                             )
                         }
                     }
@@ -1246,9 +1227,8 @@ fun TaskDetailViewCard(
                 )
                 Text(
                     text = "QUICK ACTIONS",
-                    fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.primary,
-                    fontSize = 11.sp,
+                    style = AppTextStyles.TitleLabel,
                     letterSpacing = 1.sp
                 )
             }
@@ -1334,9 +1314,8 @@ fun TaskDetailViewCard(
                 ) {
                     Text(
                         text = "🛡️ SMART COVERAGE ADVISOR",
-                        fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.primary,
-                        fontSize = 11.sp,
+                        style = AppTextStyles.TitleLabel,
                         letterSpacing = 0.8.sp
                     )
                     Surface(
@@ -1347,8 +1326,7 @@ fun TaskDetailViewCard(
                         Text(
                             text = statusText.uppercase(),
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            style = AppTextStyles.TitleLabel,
                             color = statusColor
                         )
                     }
@@ -1429,7 +1407,7 @@ fun TaskDetailViewCard(
                     ) {
                         Icon(Icons.Default.Security, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Open Warranty Passport", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("Open Warranty Passport", style = AppTextStyles.TitleLabel)
                     }
                 }
 
@@ -1465,8 +1443,7 @@ fun TaskDetailViewCard(
                                 } else {
                                     "Merchant Return Policy"
                                 },
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
+                                style = AppTextStyles.TitleLabel,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
 
@@ -1477,8 +1454,7 @@ fun TaskDetailViewCard(
                                 ) {
                                     Text(
                                         text = "ESTIMATE",
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        style = AppTextStyles.TitleLabel,
                                         color = MaterialTheme.colorScheme.tertiary,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                     )
@@ -1489,7 +1465,7 @@ fun TaskDetailViewCard(
                         if (task.returnDeadlineDate == null) {
                             Text(
                                 text = "Specific return deadline not verified by merchant.",
-                                fontSize = 12.sp,
+                                style = AppTextStyles.Caption,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -1515,8 +1491,7 @@ fun TaskDetailViewCard(
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = if (task.returnPolicySourceUrl != null) "View Merchant Policy Page" else "Visit ${task.merchantName} Website",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
+                                    style = AppTextStyles.TitleLabel,
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
@@ -1529,13 +1504,12 @@ fun TaskDetailViewCard(
                             )
                             Text(
                                 text = "⚖️ Statutory Legal Rights:",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 11.sp,
+                                style = AppTextStyles.TitleLabel,
                                 color = MaterialTheme.colorScheme.primary
                             )
                             Text(
                                 text = task.statutoryRightsSummary,
-                                fontSize = 12.sp,
+                                style = AppTextStyles.Body,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 lineHeight = 16.sp
                             )
@@ -1559,9 +1533,8 @@ fun TaskDetailViewCard(
             ) {
                 Text(
                     text = "📋 ITEM DETAILS & NOTES",
-                    fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.primary,
-                    fontSize = 11.sp,
+                    style = AppTextStyles.TitleLabel,
                     letterSpacing = 0.8.sp
                 )
 
@@ -1583,8 +1556,7 @@ fun TaskDetailViewCard(
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = "Notes / Instructions",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        style = AppTextStyles.TitleLabel,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Surface(
@@ -1595,7 +1567,7 @@ fun TaskDetailViewCard(
                     ) {
                         Text(
                             text = task.notes?.ifBlank { null } ?: "No additional notes added for this item.",
-                            fontSize = 13.sp,
+                            style = AppTextStyles.Body,
                             color = MaterialTheme.colorScheme.onSurface,
                             lineHeight = 19.sp,
                             modifier = Modifier.padding(12.dp)
@@ -1619,7 +1591,7 @@ fun TaskDetailViewCard(
                 ) {
                     Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(10.dp))
-                    Text("Mark as Returned", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("Mark as Returned", style = AppTextStyles.TitleLabel)
                 }
             } else {
                 OutlinedButton(
@@ -1631,7 +1603,7 @@ fun TaskDetailViewCard(
                 ) {
                     Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(10.dp))
-                    Text("Revert to Active", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text("Revert to Active", style = AppTextStyles.TitleLabel)
                 }
             }
         }
@@ -1719,13 +1691,12 @@ fun QuickActionButton(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    style = AppTextStyles.TitleLabel,
                     color = if (enabled) MaterialTheme.colorScheme.onSurface else Color.Gray
                 )
                 Text(
                     text = subtitle,
-                    fontSize = 11.sp,
+                    style = AppTextStyles.Caption,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -1760,8 +1731,8 @@ private fun CoverageRow(title: String, color: Color, subtitle: String) {
             }
         }
         Column {
-            Text(title, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp)
-            Text(subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, style = AppTextStyles.TitleLabel, color = MaterialTheme.colorScheme.onSurface)
+            Text(subtitle, style = AppTextStyles.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -1769,9 +1740,9 @@ private fun CoverageRow(title: String, color: Color, subtitle: String) {
 @Composable
 private fun DetailItem(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
-        Text(label.uppercase(), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label.uppercase(), style = AppTextStyles.TitleLabel, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(modifier = Modifier.height(2.dp))
-        Text(value, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+        Text(value, style = AppTextStyles.TitleLabel, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 
@@ -1826,9 +1797,8 @@ fun PriceDropBanner(
                 Column {
                     Text(
                         text = "PRICE PROTECTION RADAR",
-                        fontWeight = FontWeight.ExtraBold,
                         color = Color(0xFF0D9488),
-                        fontSize = 11.sp,
+                        style = AppTextStyles.TitleLabel,
                         letterSpacing = 0.8.sp
                     )
                     Spacer(modifier = Modifier.height(2.dp))
@@ -1838,7 +1808,7 @@ fun PriceDropBanner(
                         } else {
                             "We're actively monitoring this item for price changes."
                         },
-                        fontSize = 12.sp,
+                        style = AppTextStyles.Body,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         lineHeight = 16.sp
                     )
@@ -1911,9 +1881,8 @@ fun PriceDropBanner(
                     }
                     Text(
                         text = "PRICE PROTECTION RADAR",
-                        fontWeight = FontWeight.ExtraBold,
                         color = Color(0xFF0D9488),
-                        fontSize = 11.sp,
+                        style = AppTextStyles.TitleLabel,
                         letterSpacing = 0.8.sp
                     )
                 }
@@ -1926,8 +1895,7 @@ fun PriceDropBanner(
                     Text(
                         text = if (!hasPriceDrop) "MONITORING" else if (listings.size > 1) "DEALS FOUND" else "PRICE DROP",
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        style = AppTextStyles.TitleLabel,
                         color = Color(0xFF0D9488)
                     )
                 }
@@ -2003,8 +1971,7 @@ fun PriceDropBanner(
                                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                         Text(
                                             text = firstListing.seller,
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Bold,
+                                            style = AppTextStyles.TitleLabel,
                                             color = MaterialTheme.colorScheme.onSurface,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -2028,7 +1995,7 @@ fun PriceDropBanner(
                                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                                     modifier = Modifier.height(38.dp)
                                 ) {
-                                    Text("View Deal ↗", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text("View Deal ↗", style = AppTextStyles.TitleLabel)
                                 }
                             }
 
@@ -2057,8 +2024,7 @@ fun PriceDropBanner(
                                                     } else {
                                                         "The store where you bought this (${firstListing.seller}) is selling it for cheaper!"
                                                     },
-                                                    fontSize = 11.5.sp,
-                                                    fontWeight = FontWeight.SemiBold,
+                                                    style = AppTextStyles.Body,
                                                     color = Color(0xFF6D28D9),
                                                     lineHeight = 16.sp
                                                 )
@@ -2076,8 +2042,7 @@ fun PriceDropBanner(
                                             Text("ⓘ", fontSize = 11.sp, color = Color(0xFF7C3AED).copy(alpha = 0.75f))
                                             Text(
                                                 text = "How to claim this price match",
-                                                fontSize = 10.5.sp,
-                                                fontWeight = FontWeight.SemiBold,
+                                                style = AppTextStyles.TitleLabel,
                                                 color = Color(0xFF7C3AED).copy(alpha = 0.85f)
                                             )
                                         }
@@ -2085,7 +2050,7 @@ fun PriceDropBanner(
                                         if (isPriceMatchInfoExpanded) {
                                             Text(
                                                 text = "Not every store refunds the difference automatically, even within your return window — ask about a price adjustment first. If they say no, you can buy it now at the new price and return your original purchase with the receipt you already have, which nets the same savings (as long as it's still in stock).",
-                                                fontSize = 10.5.sp,
+                                                style = AppTextStyles.Caption,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 lineHeight = 14.sp,
                                                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
@@ -2106,8 +2071,7 @@ fun PriceDropBanner(
                                             Text("📡", fontSize = 14.sp)
                                             Text(
                                                 text = "We're actively monitoring this item for price changes at ${firstListing.seller}.",
-                                                fontSize = 11.5.sp,
-                                                fontWeight = FontWeight.SemiBold,
+                                                style = AppTextStyles.Body,
                                                 color = Color(0xFF0D9488),
                                                 lineHeight = 16.sp
                                             )
@@ -2129,8 +2093,7 @@ fun PriceDropBanner(
                         ) {
                             Text(
                                 text = if (isOtherDealsExpanded) "Hide other deals ∧" else "Show ${listings.size - 1} other deal${if (listings.size - 1 > 1) "s" else ""} ∨",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
+                                style = AppTextStyles.TitleLabel
                             )
                         }
 
@@ -2157,14 +2120,13 @@ fun PriceDropBanner(
                                         Text("💡", fontSize = 12.sp)
                                         Text(
                                             text = "Other Retailers Offering Lower Prices",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
+                                            style = AppTextStyles.TitleLabel,
                                             color = MaterialTheme.colorScheme.primary
                                         )
                                     }
                                     Text(
                                         text = "Check with ${itemMerchantName ?: "where you bought it"} to see if they offer a price match guarantee to refund you the difference.",
-                                        fontSize = 10.sp,
+                                        style = AppTextStyles.Caption,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         lineHeight = 14.sp
                                     )
@@ -2215,8 +2177,7 @@ fun PriceDropBanner(
                                             Column {
                                                 Text(
                                                     text = listing.seller,
-                                                    fontSize = 13.sp,
-                                                    fontWeight = FontWeight.Bold,
+                                                    style = AppTextStyles.TitleLabel,
                                                     color = MaterialTheme.colorScheme.onSurface,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
@@ -2240,7 +2201,7 @@ fun PriceDropBanner(
                                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                                             modifier = Modifier.height(36.dp)
                                         ) {
-                                            Text("View Deal ↗", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                            Text("View Deal ↗", style = AppTextStyles.TitleLabel)
                                         }
                                     }
                                 }
@@ -2292,8 +2253,7 @@ fun PriceDropBanner(
                                         Column {
                                             Text(
                                                 text = listing.seller,
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.Bold,
+                                                style = AppTextStyles.TitleLabel,
                                                 color = MaterialTheme.colorScheme.onSurface,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
@@ -2317,7 +2277,7 @@ fun PriceDropBanner(
                                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                                         modifier = Modifier.height(36.dp)
                                     ) {
-                                        Text("View Deal ↗", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        Text("View Deal ↗", style = AppTextStyles.TitleLabel)
                                     }
                                 }
                             }

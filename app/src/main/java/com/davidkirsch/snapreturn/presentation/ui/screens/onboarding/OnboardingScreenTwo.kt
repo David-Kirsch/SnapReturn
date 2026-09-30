@@ -73,10 +73,8 @@ fun OnboardingScreenTwo(
                     // Main Headline
                     Text(
                         text = "Scan receipts.\nSelect items.",
-                        style = MaterialTheme.typography.headlineLarge.copy(
+                        style = AppTextStyles.ScreenHeader.copy(
                             color = AccentTeal,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 32.sp,
                             lineHeight = 38.sp,
                             textAlign = TextAlign.Center
                         )
@@ -87,9 +85,8 @@ fun OnboardingScreenTwo(
                     // Subtext
                     Text(
                         text = "Snap a photo of any physical or digital receipt. SnapReturn instantly extracts the items. You simply check off the ones you might want to return.",
-                        style = MaterialTheme.typography.bodyLarge.copy(
+                        style = AppTextStyles.Body.copy(
                             color = TextDark,
-                            fontSize = 15.sp,
                             lineHeight = 22.sp,
                             textAlign = TextAlign.Center
                         ),
@@ -113,10 +110,7 @@ fun OnboardingScreenTwo(
                 ) {
                     Text(
                         text = "Next",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 17.sp
-                        )
+                        style = AppTextStyles.TitleLabel
                     )
                 }
             }
@@ -177,8 +171,7 @@ private fun InteractiveReceiptIllustration(
                         // Store Header
                         Text(
                             text = "Nike Store",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp,
+                            style = AppTextStyles.TitleLabel,
                             color = Color.Black
                         )
                         Spacer(modifier = Modifier.height(6.dp))
@@ -205,8 +198,8 @@ private fun InteractiveReceiptIllustration(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Description", fontSize = 11.sp, color = TextMuted)
-                            Text("Store", fontSize = 11.sp, color = TextMuted)
+                            Text("Description", style = AppTextStyles.Caption, color = TextMuted)
+                            Text("Store", style = AppTextStyles.Caption, color = TextMuted)
                         }
 
                         Spacer(modifier = Modifier.height(8.dp))
@@ -216,8 +209,8 @@ private fun InteractiveReceiptIllustration(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Nike Running Shoes -", fontSize = 11.sp, color = Color.Gray)
-                            Text("$85.00", fontSize = 11.sp, color = Color.Gray)
+                            Text("Nike Running Shoes -", style = AppTextStyles.Caption, color = Color.Gray)
+                            Text("$85.00", style = AppTextStyles.Caption, color = Color.Gray)
                         }
 
                         Spacer(modifier = Modifier.height(65.dp)) // Gap behind floating cards
@@ -226,8 +219,8 @@ private fun InteractiveReceiptIllustration(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Total:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.Black)
-                            Text("$97.00", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.Black)
+                            Text("Total:", style = AppTextStyles.TitleLabel, color = Color.Black)
+                            Text("$97.00", style = AppTextStyles.TitleLabel, color = Color.Black)
                         }
                     }
                 }
@@ -322,9 +315,7 @@ private fun ExtractedItemOverlayCard(
 
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
+                style = AppTextStyles.TitleLabel.copy(
                     color = Color.Black
                 )
             )

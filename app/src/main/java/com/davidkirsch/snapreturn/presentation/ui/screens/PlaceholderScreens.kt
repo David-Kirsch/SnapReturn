@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import com.davidkirsch.snapreturn.ui.theme.AppTextStyles
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.davidkirsch.snapreturn.BuildConfig
@@ -53,8 +54,7 @@ fun PlaceholderScreen(
             ) {
                 Text(
                     text = "$title Coming Soon",
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = AppTextStyles.ScreenHeader,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 
@@ -78,7 +78,7 @@ fun PlaceholderScreen(
                     
                     Text(
                         text = "(Requires a task expiring tomorrow)",
-                        fontSize = 12.sp,
+                        style = AppTextStyles.Caption,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                     )
                 }

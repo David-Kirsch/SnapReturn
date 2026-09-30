@@ -94,8 +94,7 @@ private fun QuickActionButton(
             Text(
                 text = label,
                 color = Color.White,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.ExtraBold,
+                style = AppTextStyles.TitleLabel,
                 letterSpacing = 0.5.sp
             )
         }
@@ -125,8 +124,7 @@ fun FinancialImpactCard(
                 Text(
                     text = "Pending Returns",
                     color = Color.White.copy(alpha = 0.7f),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium
+                    style = AppTextStyles.Caption
                 )
                 Text(
                     text = CurrencyFormatter.format(activeValue),
@@ -145,8 +143,7 @@ fun FinancialImpactCard(
                 Text(
                     text = "Money Recovered",
                     color = Color.White.copy(alpha = 0.7f),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium
+                    style = AppTextStyles.Caption
                 )
                 Text(
                     text = CurrencyFormatter.format(recoveredValue),
@@ -172,8 +169,7 @@ fun CategoryPulseSection(
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
             text = "By Category",
-            fontSize = 15.sp,
-            fontWeight = FontWeight.ExtraBold,
+            style = AppTextStyles.TitleLabel,
             color = Color.White,
             modifier = Modifier.padding(horizontal = 4.dp)
         )
@@ -200,8 +196,7 @@ fun CategoryPulseSection(
                         )
                         Text(
                             text = category,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
+                            style = AppTextStyles.Caption,
                             color = Color.White.copy(alpha = 0.6f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis

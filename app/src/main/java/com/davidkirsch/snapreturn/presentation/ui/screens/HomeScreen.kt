@@ -898,8 +898,7 @@ fun HomeScreen(
                                     ) {
                                         Text(
                                             "View All Tracked Items in Tracking Tab",
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 13.sp,
+                                            style = AppTextStyles.TitleLabel,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -1268,7 +1267,7 @@ fun StorePolicyShortcutCard(
                 )
                 Text(
                     text = "Look up return windows & restocking fees for 100+ major retailers instantly.",
-                    fontSize = 12.sp,
+                    style = AppTextStyles.Caption,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 16.sp
                 )
@@ -1307,8 +1306,7 @@ fun WarrantiesSummaryPill(
                 Text("🛡️", fontSize = 14.sp)
                 Text(
                     text = "$count Active ${if (count == 1) "Warranty" else "Warranties"}",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = AppTextStyles.TitleLabel,
                     color = MaterialTheme.colorScheme.primary
                 )
             }
@@ -1346,8 +1344,7 @@ fun QuickActionsHomeRow(
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     "🛡️View Warranties",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp,
+                    style = AppTextStyles.TitleLabel,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1371,8 +1368,7 @@ fun QuickActionsHomeRow(
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     "Scan Receipt",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp,
+                    style = AppTextStyles.TitleLabel,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1391,8 +1387,7 @@ fun QuickActionsHomeRow(
             Spacer(modifier = Modifier.width(6.dp))
             Text(
                 "Store Policies",
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp,
+                style = AppTextStyles.TitleLabel,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1453,8 +1448,7 @@ fun FinancialSummaryHero(
                 ) {
                     Text(
                         text = "FINANCIAL SUMMARY",
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        style = AppTextStyles.TitleLabel,
                         color = MintAccent,
                         letterSpacing = 1.2.sp
                     )
@@ -1484,8 +1478,7 @@ fun FinancialSummaryHero(
                                 ) {
                                     Text(
                                         text = label,
-                                        fontSize = 10.sp,
-                                        fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
+                                        style = AppTextStyles.TitleLabel,
                                         color = if (isSelected) Color(0xFF042F2E) else Color.White.copy(alpha = 0.8f),
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                     )
@@ -1524,8 +1517,7 @@ fun FinancialSummaryHero(
                             Text(
                                 text = "Pending Returns",
                                 color = Color.White.copy(alpha = 0.75f),
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold
+                                style = AppTextStyles.TitleLabel
                             )
                         }
                         Spacer(modifier = Modifier.height(6.dp))
@@ -1562,8 +1554,7 @@ fun FinancialSummaryHero(
                                     RecoveredTimeframe.MONTHLY -> "Monthly Saved"
                                 },
                                 color = MintAccent,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold
+                                style = AppTextStyles.TitleLabel
                             )
                             Surface(
                                 color = MintAccent.copy(alpha = 0.2f),
@@ -1624,13 +1615,12 @@ fun FinancialSummaryHero(
                                     Text(
                                         text = if (isUrgent) "Urgent Return Window" else "Return Window Safe",
                                         color = Color.White,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold
+                                        style = AppTextStyles.TitleLabel
                                     )
                                     Text(
                                         text = if (daysUntilNext == 0) "Return window closes Today!" else "$daysUntilNext ${if (daysUntilNext == 1) "day" else "days"} remaining until deadline",
                                         color = Color.White.copy(alpha = 0.8f),
-                                        fontSize = 11.sp
+                                        style = AppTextStyles.Caption
                                     )
                                 }
                             }
@@ -1643,8 +1633,7 @@ fun FinancialSummaryHero(
                             ) {
                                 Text(
                                     text = if (daysUntilNext == 0) "DUE TODAY" else if (isUrgent) "ACTION REQ" else "SAFE",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    style = AppTextStyles.TitleLabel,
                                     color = if (isUrgent) Color.White else MintAccent,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                 )
@@ -1680,8 +1669,7 @@ fun FinancialSummaryHero(
                                 Text(
                                     text = "View Spending & Savings Insights",
                                     color = Color.White,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
+                                    style = AppTextStyles.TitleLabel
                                 )
                             }
                             Icon(
@@ -1766,8 +1754,7 @@ fun PriceProtectionRadarCard(
                             Text(
                                 text = if (isProSubscriber) "PRO ACTIVE" else "PRO FEATURE",
                                 maxLines = 1,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                style = AppTextStyles.TitleLabel,
                                 color = if (isProSubscriber) PrimaryEmerald else Color(0xFFD97706),
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
@@ -1780,7 +1767,7 @@ fun PriceProtectionRadarCard(
                         } else {
                             "Monitors " + if (CurrencyFormatter.format(activeValue) != "$0.00") "${CurrencyFormatter.format(activeValue)} in purchases for price drops during return windows. Upgrade to Pro to activate." else "purchases for price drops during return windows. Upgrade to Pro to activate."
                         },
-                        fontSize = 12.sp,
+                        style = AppTextStyles.Caption,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         lineHeight = 16.sp
                     )
@@ -1836,7 +1823,7 @@ fun RetailerPolicyQuickLookupCard(
                         )
                         Text(
                             text = "Instant return rules for 100+ top retailers",
-                            fontSize = 12.sp,
+                            style = AppTextStyles.Caption,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -1874,8 +1861,8 @@ fun RetailerPolicyQuickLookupCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Text(store, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                            Text("• $window", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium)
+                            Text(store, style = AppTextStyles.TitleLabel, color = MaterialTheme.colorScheme.onSurface)
+                            Text("• $window", style = AppTextStyles.Caption, color = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
@@ -1960,8 +1947,7 @@ fun TipOfTheWeekCard(
                     }
                     Text(
                         text = "Tip of the Week",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
+                        style = AppTextStyles.TitleLabel,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
@@ -1972,8 +1958,7 @@ fun TipOfTheWeekCard(
                 ) {
                     Text(
                         text = "UPDATES WEEKLY",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        style = AppTextStyles.TitleLabel,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                     )
@@ -1983,13 +1968,12 @@ fun TipOfTheWeekCard(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = currentTip.title,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = AppTextStyles.TitleLabel,
                     color = MaterialTheme.colorScheme.primary
                 )
                 Text(
                     text = currentTip.description,
-                    fontSize = 12.sp,
+                    style = AppTextStyles.Caption,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 17.sp
                 )
@@ -2022,8 +2006,7 @@ fun UrgentReturnHeader(count: Int) {
             }
             Text(
                 text = "Last Chance Returns",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
+                style = AppTextStyles.TitleLabel,
                 color = MaterialTheme.colorScheme.onSurface
             )
         }
@@ -2152,8 +2135,7 @@ fun SpotlightUrgentCard(
                     ) {
                         Text(
                             text = if (isLocked) "🔒 ITEM LOCKED" else if (daysUntil == 0) "﹗DUE TODAY" else "RETURN WITHIN $daysUntil DAYS ($deadlineStr)",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            style = AppTextStyles.TitleLabel,
                             color = if (isLocked) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFFE11D48),
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
@@ -2225,15 +2207,14 @@ fun SpotlightUrgentCard(
                         )
                         Text(
                             text = task.merchantName,
-                            fontSize = 13.sp,
+                            style = AppTextStyles.Caption,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
 
                     Text(
                         text = CurrencyFormatter.format(task.totalPrice, task.currency),
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        style = AppTextStyles.TitleLabel,
                         color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.onSurface
                     )
                 }
@@ -2272,8 +2253,7 @@ fun SpotlightUrgentCard(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = primaryButtonText,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
+                            style = AppTextStyles.TitleLabel,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -2300,8 +2280,7 @@ fun SpotlightUrgentCard(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             "Mark Returned",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
+                            style = AppTextStyles.TitleLabel,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -2394,14 +2373,13 @@ fun AllReturnedSuccessCard(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = "All Returns Completed!",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    style = AppTextStyles.TitleLabel,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "You've returned $returnedCount ${if (returnedCount == 1) "item" else "items"} and recovered ${CurrencyFormatter.format(totalRecovered)}.",
-                    fontSize = 14.sp,
+                    style = AppTextStyles.Caption,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
@@ -2466,8 +2444,7 @@ fun TrackingHeaderBanner(
                     Column {
                         Text(
                             text = "SMART TRACKING & PROTECTION",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            style = AppTextStyles.TitleLabel,
                             color = MintAccent,
                             letterSpacing = 1.2.sp
                         )
@@ -2480,7 +2457,7 @@ fun TrackingHeaderBanner(
                         )
                         Text(
                             text = "Total value in active return window",
-                            fontSize = 12.sp,
+                            style = AppTextStyles.Caption,
                             color = Color.White.copy(alpha = 0.75f)
                         )
                     }
@@ -2530,8 +2507,7 @@ fun TrackingHeaderBanner(
                             )
                             Text(
                                 text = "$activeTasksCount Returnables",
-                                fontSize = 10.5.sp,
-                                fontWeight = if (returnsSelected) FontWeight.ExtraBold else FontWeight.Bold,
+                                style = AppTextStyles.TitleLabel,
                                 color = if (returnsSelected) MintAccent else Color.White,
                                 maxLines = 1,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
@@ -2563,8 +2539,7 @@ fun TrackingHeaderBanner(
                             )
                             Text(
                                 text = "$warrantiesCount Warranties",
-                                fontSize = 10.5.sp,
-                                fontWeight = if (warrantiesSelected) FontWeight.ExtraBold else FontWeight.Bold,
+                                style = AppTextStyles.TitleLabel,
                                 color = if (warrantiesSelected) MintAccent else Color.White,
                                 maxLines = 1,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
@@ -2596,8 +2571,7 @@ fun TrackingHeaderBanner(
                             )
                             Text(
                                 text = "$archiveCount Archive",
-                                fontSize = 10.5.sp,
-                                fontWeight = if (archiveSelected) FontWeight.ExtraBold else FontWeight.Bold,
+                                style = AppTextStyles.TitleLabel,
                                 color = if (archiveSelected) MintAccent else Color.White,
                                 maxLines = 1,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
@@ -2659,14 +2633,13 @@ fun EmptyStateContent(
                 ) {
                     Text(
                         text = "Smart Return Protection",
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        style = AppTextStyles.ScreenHeader,
                         color = MaterialTheme.colorScheme.onSurface,
                         textAlign = TextAlign.Center
                     )
                     Text(
                         text = "Never miss a return window or waste money again. Snap a photo of any receipt to track deadlines automatically.",
-                        fontSize = 14.sp,
+                        style = AppTextStyles.Caption,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                         lineHeight = 20.sp
@@ -2685,8 +2658,7 @@ fun EmptyStateContent(
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "Scan Your First Receipt",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
+                        style = AppTextStyles.TitleLabel,
                         color = if (isSystemInDarkTheme()) Color.Black else Color.White
                     )
                 }
@@ -2699,7 +2671,7 @@ fun EmptyStateContent(
                 ) {
                     Icon(Icons.Default.Storefront, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Look Up Retailer Store Policies", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("Look Up Retailer Store Policies", style = AppTextStyles.TitleLabel)
                 }
             }
         }
@@ -2740,13 +2712,12 @@ private fun GuideStep(icon: String, title: String, description: String) {
         Column {
             Text(
                 text = title,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
+                style = AppTextStyles.TitleLabel,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = description,
-                fontSize = 13.sp,
+                style = AppTextStyles.Caption,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -2856,8 +2827,7 @@ fun ManualEntryDialog(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = deadline.format(java.time.format.DateTimeFormatter.ofPattern("MMM dd")),
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
+                                style = AppTextStyles.TitleLabel,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
@@ -2988,8 +2958,7 @@ fun FreeTierUsageCard(
                         } else {
                             "Free ${if (maxFreeSlots == 1) "Slot" else "Slots"} Used ($usedSlotsCount/$maxFreeSlots)"
                         },
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
+                        style = AppTextStyles.TitleLabel,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
@@ -3010,8 +2979,7 @@ fun FreeTierUsageCard(
                 ) {
                     Text(
                         text = "Unlock Pro",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        style = AppTextStyles.TitleLabel,
                         color = if (isSystemInDarkTheme()) Color.Black else Color.White
                     )
                 }
@@ -3022,8 +2990,7 @@ fun FreeTierUsageCard(
                 ) {
                     Text(
                         text = "FREE TIER",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
+                        style = AppTextStyles.TitleLabel,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )

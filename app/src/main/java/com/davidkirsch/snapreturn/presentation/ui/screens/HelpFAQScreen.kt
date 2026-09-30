@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import com.davidkirsch.snapreturn.ui.theme.AppTextStyles
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -104,8 +105,7 @@ fun HelpFAQScreen(
             item {
                 Text(
                     text = "Common Questions",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = AppTextStyles.TitleLabel,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
@@ -131,7 +131,7 @@ fun HelpFAQScreen(
                         )
                         Text(
                             "If you couldn't find the answer you're looking for, please use the 'Report an Issue' feature to contact the developer directly.",
-                            fontSize = 14.sp,
+                            style = AppTextStyles.Caption,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 8.dp)
                         )
@@ -154,7 +154,7 @@ fun HelpFAQScreen(
                         )
                         Text(
                             "Review feature walkthroughs anytime.",
-                            fontSize = 14.sp,
+                            style = AppTextStyles.Caption,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)
                         )
@@ -207,8 +207,7 @@ fun FAQExpandableCard(item: FAQItem) {
             ) {
                 Text(
                     text = item.question,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    style = AppTextStyles.TitleLabel,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
                 )
@@ -225,7 +224,7 @@ fun FAQExpandableCard(item: FAQItem) {
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
                         text = item.answer,
-                        fontSize = 14.sp,
+                        style = AppTextStyles.Body,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         lineHeight = 20.sp
                     )

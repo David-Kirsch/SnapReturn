@@ -12,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import com.davidkirsch.snapreturn.ui.theme.AppTextStyles
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -44,8 +45,7 @@ fun LeaveItemSelectionDialog(
         title = {
             Text(
                 text = "Leave Item Selection?",
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 20.sp,
+                style = AppTextStyles.ScreenHeader,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center
             )
@@ -53,7 +53,7 @@ fun LeaveItemSelectionDialog(
         text = {
             Text(
                 text = "Are you sure you want to leave? Your scanned receipt items will not be saved and you will need to rescan the receipt.",
-                fontSize = 14.sp,
+                style = AppTextStyles.Body,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 lineHeight = 20.sp
@@ -68,7 +68,7 @@ fun LeaveItemSelectionDialog(
                     contentColor = Color.White
                 )
             ) {
-                Text("Leave Screen", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("Leave Screen", style = AppTextStyles.TitleLabel)
             }
         },
         dismissButton = {
@@ -80,7 +80,7 @@ fun LeaveItemSelectionDialog(
                     contentColor = MaterialTheme.colorScheme.onSurface
                 )
             ) {
-                Text("Keep Editing", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("Keep Editing", style = AppTextStyles.TitleLabel)
             }
         }
     )

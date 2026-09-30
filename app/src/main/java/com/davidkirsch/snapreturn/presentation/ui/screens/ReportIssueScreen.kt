@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import com.davidkirsch.snapreturn.ui.theme.AppTextStyles
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -95,8 +96,7 @@ fun ReportIssueScreen(
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
                         "Thank You!",
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
+                        style = AppTextStyles.ScreenHeader,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(8.dp))
@@ -146,8 +146,7 @@ fun ReportIssueScreen(
                 
                 Text(
                     "CATEGORY",
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 11.sp,
+                    style = AppTextStyles.TitleLabel,
                     color = MaterialTheme.colorScheme.primary
                 )
                 Spacer(modifier = Modifier.height(8.dp))
@@ -200,8 +199,7 @@ fun ReportIssueScreen(
                 
                 Text(
                     "DESCRIPTION",
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 11.sp,
+                    style = AppTextStyles.TitleLabel,
                     color = MaterialTheme.colorScheme.primary
                 )
                 Spacer(modifier = Modifier.height(8.dp))
@@ -228,8 +226,7 @@ fun ReportIssueScreen(
 
                 Text(
                     "SCREENSHOTS (OPTIONAL)",
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 11.sp,
+                    style = AppTextStyles.TitleLabel,
                     color = MaterialTheme.colorScheme.primary
                 )
                 Spacer(modifier = Modifier.height(8.dp))

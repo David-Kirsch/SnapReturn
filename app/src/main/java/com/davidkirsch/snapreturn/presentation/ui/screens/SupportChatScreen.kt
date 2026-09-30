@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import com.davidkirsch.snapreturn.ui.theme.AppTextStyles
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -94,7 +95,7 @@ fun SupportChatScreen(
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
                             text = "Have a question or ran into an issue? Send a message and David will reply personally \u2014 usually within a day or two.",
-                            fontSize = 14.sp,
+                            style = AppTextStyles.Body,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 16.dp)
                         )
@@ -116,7 +117,7 @@ fun SupportChatScreen(
             if (messages.isNotEmpty() && messages.last().sender == SupportMessage.SENDER_USER) {
                 Text(
                     text = "Waiting for a reply \u2014 David usually responds within a day or two.",
-                    fontSize = 12.sp,
+                    style = AppTextStyles.Caption,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                 )
@@ -126,7 +127,7 @@ fun SupportChatScreen(
                 Text(
                     text = uiState.error ?: "",
                     color = MaterialTheme.colorScheme.error,
-                    fontSize = 12.sp,
+                    style = AppTextStyles.Caption,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                 )
             }
@@ -183,8 +184,7 @@ private fun ChatBubble(message: SupportMessage) {
         if (!isFromUser) {
             Text(
                 text = "David",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
+                style = AppTextStyles.TitleLabel,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(start = 12.dp, bottom = 2.dp)
             )
@@ -203,12 +203,12 @@ private fun ChatBubble(message: SupportMessage) {
                 )
                 .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
-            Text(text = message.text, color = textColor, fontSize = 14.sp)
+            Text(text = message.text, color = textColor, style = AppTextStyles.Body)
         }
         if (message.createdAt > 0L) {
             Text(
                 text = formatMessageTime(message.createdAt),
-                fontSize = 10.sp,
+                style = AppTextStyles.Caption,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                 modifier = Modifier.padding(start = 4.dp, top = 2.dp, end = 4.dp)
             )

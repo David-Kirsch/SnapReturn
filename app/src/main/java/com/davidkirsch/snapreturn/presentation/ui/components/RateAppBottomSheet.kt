@@ -18,13 +18,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.davidkirsch.snapreturn.ui.theme.DarkTeal
 import com.davidkirsch.snapreturn.ui.theme.MintAccent
 import com.davidkirsch.snapreturn.ui.theme.TealPrimary
+import com.davidkirsch.snapreturn.ui.theme.AppTextStyles
 
 // Same teal -> dark teal -> near-black gradient used by ScanMilestoneOfferDialog / other
 // promo surfaces, so this reads as the same "branded moment" family rather than a one-off.
@@ -150,8 +149,7 @@ private fun RateAppContent(
             RateAppStep.ASK -> {
                 Text(
                     text = "Enjoying it so far? 🙂",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = AppTextStyles.ScreenHeader,
                     color = Color.White,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
@@ -159,7 +157,7 @@ private fun RateAppContent(
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "Your feedback helps a ton — I'm building this solo!",
-                    fontSize = 13.sp,
+                    style = AppTextStyles.Caption,
                     color = Color.White.copy(alpha = 0.75f),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
@@ -176,7 +174,7 @@ private fun RateAppContent(
                         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
                         shape = RoundedCornerShape(14.dp)
                     ) {
-                        Text("Not really", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text("Not really", style = AppTextStyles.TitleLabel)
                     }
                     Button(
                         onClick = { step = RateAppStep.HAPPY },
@@ -187,7 +185,7 @@ private fun RateAppContent(
                             contentColor = Color(0xFF06201F)
                         )
                     ) {
-                        Text("Loving it!", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text("Loving it!", style = AppTextStyles.TitleLabel)
                     }
                 }
             }
@@ -195,8 +193,7 @@ private fun RateAppContent(
             RateAppStep.HAPPY -> {
                 Text(
                     text = "That means a lot! 🎉",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = AppTextStyles.TitleLabel,
                     color = Color.White,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
@@ -204,7 +201,7 @@ private fun RateAppContent(
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "Mind leaving a quick rating? It really helps.",
-                    fontSize = 13.sp,
+                    style = AppTextStyles.Caption,
                     color = Color.White.copy(alpha = 0.75f),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
@@ -219,7 +216,7 @@ private fun RateAppContent(
                         contentColor = Color(0xFF06201F)
                     )
                 ) {
-                    Text("Rate on Play Store", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("Rate on Play Store", style = AppTextStyles.TitleLabel)
                 }
                 Spacer(modifier = Modifier.height(2.dp))
                 TextButton(
@@ -228,9 +225,8 @@ private fun RateAppContent(
                 ) {
                     Text(
                         "Maybe later",
-                        fontSize = 12.sp,
-                        color = Color.White.copy(alpha = 0.65f),
-                        fontWeight = FontWeight.Medium
+                        style = AppTextStyles.TitleLabel,
+                        color = Color.White.copy(alpha = 0.65f)
                     )
                 }
             }
@@ -238,8 +234,7 @@ private fun RateAppContent(
             RateAppStep.UNHAPPY -> {
                 Text(
                     text = "Sorry to hear that",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = AppTextStyles.TitleLabel,
                     color = Color.White,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
@@ -247,7 +242,7 @@ private fun RateAppContent(
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "Let me know what's wrong — whichever's easiest:",
-                    fontSize = 13.sp,
+                    style = AppTextStyles.Caption,
                     color = Color.White.copy(alpha = 0.75f),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
@@ -271,7 +266,7 @@ private fun RateAppContent(
                             modifier = Modifier.size(15.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Report Bug", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Report Bug", style = AppTextStyles.TitleLabel)
                     }
                     OutlinedButton(
                         onClick = onContactDeveloper,
@@ -287,7 +282,7 @@ private fun RateAppContent(
                             modifier = Modifier.size(15.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Contact", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text("Contact", style = AppTextStyles.TitleLabel)
                     }
                 }
                 Spacer(modifier = Modifier.height(2.dp))
@@ -297,9 +292,8 @@ private fun RateAppContent(
                 ) {
                     Text(
                         "No thanks",
-                        fontSize = 12.sp,
-                        color = Color.White.copy(alpha = 0.65f),
-                        fontWeight = FontWeight.Medium
+                        style = AppTextStyles.TitleLabel,
+                        color = Color.White.copy(alpha = 0.65f)
                     )
                 }
             }

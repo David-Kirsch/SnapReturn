@@ -88,8 +88,7 @@ fun EmailAuthScreen(
         ) {
             Text(
                 text = if (isLinking) "Link Your Account" else if (isSignUp) "Protect Your Receipts" else "Welcome Back",
-                fontSize = 28.sp,
-                fontWeight = FontWeight.ExtraBold,
+                style = AppTextStyles.ScreenHeader,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
@@ -98,7 +97,7 @@ fun EmailAuthScreen(
                 text = if (isLinking) "Add an email and password to log in with either method." 
                        else if (isSignUp) "Create an account to protect your data." 
                        else "Sign in to access your synced receipts.",
-                fontSize = 14.sp,
+                style = AppTextStyles.Caption,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
@@ -124,8 +123,7 @@ fun EmailAuthScreen(
                     ) {
                         Text(
                             text = "ACCOUNT BENEFITS",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            style = AppTextStyles.TitleLabel,
                             color = MaterialTheme.colorScheme.primary,
                             letterSpacing = 1.sp
                         )
@@ -208,8 +206,7 @@ fun EmailAuthScreen(
                         Text(
                             text = "Forgot Password?",
                             color = MaterialTheme.colorScheme.primary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold
+                            style = AppTextStyles.TitleLabel
                         )
                     }
                 }
@@ -234,9 +231,8 @@ fun EmailAuthScreen(
                         )
                         Text(
                             text = uiState.resetSentMessage ?: "",
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Medium
+                            style = AppTextStyles.Caption,
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
                 }
@@ -246,7 +242,7 @@ fun EmailAuthScreen(
                 Text(
                     text = uiState.error ?: "",
                     color = MaterialTheme.colorScheme.error,
-                    fontSize = 12.sp,
+                    style = AppTextStyles.Caption,
                     modifier = Modifier.padding(top = 4.dp)
                 )
             }
@@ -265,7 +261,7 @@ fun EmailAuthScreen(
                         )
                         Text(
                             text = "This email is already associated with another account (possibly Google). Try signing in with Google instead.",
-                            fontSize = 12.sp,
+                            style = AppTextStyles.Body,
                             color = MaterialTheme.colorScheme.onErrorContainer
                         )
                     }
@@ -294,8 +290,7 @@ fun EmailAuthScreen(
                         if (isLinking) "Link Email" 
                         else if (isSignUp) "Sign Up" 
                         else "Sign In", 
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp
+                        style = AppTextStyles.TitleLabel
                     )
                 }
             }
@@ -375,13 +370,12 @@ private fun AuthFeatureRow(
         Column {
             Text(
                 text = title,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
+                style = AppTextStyles.TitleLabel,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = subtitle,
-                fontSize = 12.sp,
+                style = AppTextStyles.Body,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }

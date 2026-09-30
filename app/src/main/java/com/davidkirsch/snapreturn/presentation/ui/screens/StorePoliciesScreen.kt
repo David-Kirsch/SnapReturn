@@ -32,6 +32,7 @@ import com.davidkirsch.snapreturn.presentation.ui.viewmodel.StorePoliciesViewMod
 import com.davidkirsch.snapreturn.presentation.ui.viewmodel.UserAuthState
 import com.davidkirsch.snapreturn.presentation.utils.horizontalFadingEdges
 import com.davidkirsch.snapreturn.presentation.utils.horizontalScrollbar
+import com.davidkirsch.snapreturn.ui.theme.AppTextStyles
 import com.davidkirsch.snapreturn.ui.theme.PrimaryEmerald
 import com.davidkirsch.snapreturn.ui.theme.SnapReturnTheme
 
@@ -74,8 +75,7 @@ fun StorePoliciesScreen(
         ) {
             Text(
                 text = "Instant return windows & rules",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
+                style = AppTextStyles.TitleLabel,
                 color = MaterialTheme.colorScheme.primary,
             )
             
@@ -240,13 +240,12 @@ fun PolicyCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = policy.storeName,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
+                        style = AppTextStyles.TitleLabel,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = policy.category,
-                        fontSize = 12.sp,
+                        style = AppTextStyles.Caption,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -259,8 +258,7 @@ fun PolicyCard(
                     Text(
                         text = if (isSubscribed) policy.windowDisplay else "Locked",
                         color = if (isSubscribed) Color.Black else MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
+                        style = AppTextStyles.TitleLabel,
                         modifier = Modifier
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                             .blur(if (isSubscribed) 0.dp else 4.dp)
@@ -293,9 +291,8 @@ fun PolicyCard(
                             )
                             Text(
                                 text = if (isSubscribed) policy.restockingFeeAlert ?: "" else "Restocking fee info locked",
-                                fontSize = 12.sp,
-                                color = if (isSubscribed) Color(0xFF92400E) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                                fontWeight = FontWeight.Medium
+                                style = AppTextStyles.Body,
+                                color = if (isSubscribed) Color(0xFF92400E) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                             )
                         }
                         Spacer(modifier = Modifier.height(12.dp))
@@ -338,9 +335,8 @@ fun PolicyCard(
                                 )
                                 Text(
                                     text = policy.holidayExtensionNote,
-                                    fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontWeight = FontWeight.Medium
+                                    style = AppTextStyles.Body,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -366,8 +362,7 @@ fun PolicyCard(
                             )
                             Text(
                                 text = "Premium Feature",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
+                                style = AppTextStyles.TitleLabel,
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
@@ -392,8 +387,7 @@ fun PolicyCard(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "Scan ${policy.storeName} Receipt",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = AppTextStyles.TitleLabel,
                     color = MaterialTheme.colorScheme.primary
                 )
             }
@@ -415,7 +409,7 @@ fun RuleItem(text: String, isLocked: Boolean = false) {
         )
         Text(
             text = text,
-            fontSize = 13.sp,
+            style = AppTextStyles.Body,
             color = if (isLocked) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f) else MaterialTheme.colorScheme.onSurface
         )
     }
@@ -452,14 +446,13 @@ fun EmptySearchState(onScanClick: () -> Unit) {
             
             Text(
                 text = "Store not listed?",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
+                style = AppTextStyles.TitleLabel,
                 color = MaterialTheme.colorScheme.onSurface
             )
             
             Text(
                 text = "Snap a receipt and AI will extract the policy for you automatically.",
-                fontSize = 14.sp,
+                style = AppTextStyles.Body,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 lineHeight = 20.sp

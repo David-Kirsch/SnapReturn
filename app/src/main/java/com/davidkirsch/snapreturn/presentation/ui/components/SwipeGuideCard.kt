@@ -12,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import com.davidkirsch.snapreturn.ui.theme.AppTextStyles
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -41,8 +42,7 @@ fun SwipeGuideCard(
                     )
                     Text(
                         text = "PRO TIP: SWIPING",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        style = AppTextStyles.TitleLabel,
                         color = MaterialTheme.colorScheme.primary,
                         letterSpacing = 1.sp
                     )
@@ -61,8 +61,7 @@ fun SwipeGuideCard(
             
             Text(
                 text = "Manage items faster with gestures:",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
+                style = AppTextStyles.TitleLabel,
                 color = MaterialTheme.colorScheme.primary
             )
             
@@ -70,12 +69,12 @@ fun SwipeGuideCard(
             
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Swipe Right ➡️", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                    Text("to quickly Edit details", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f))
+                    Text("Swipe Right ➡️", style = AppTextStyles.TitleLabel, color = MaterialTheme.colorScheme.primary)
+                    Text("to quickly Edit details", style = AppTextStyles.Caption, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f))
                 }
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("⬅️ Swipe Left", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE11D48))
-                    Text("to Delete an item", fontSize = 12.sp, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f))
+                    Text("⬅️ Swipe Left", style = AppTextStyles.TitleLabel, color = Color(0xFFE11D48))
+                    Text("to Delete an item", style = AppTextStyles.Caption, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f))
                 }
             }
         }

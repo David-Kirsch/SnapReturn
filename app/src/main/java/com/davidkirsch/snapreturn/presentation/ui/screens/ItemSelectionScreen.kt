@@ -105,21 +105,19 @@ fun ItemSelectionScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = "AI RECEIPT EXTRACTION 🧾",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.ExtraBold,
+                                        style = AppTextStyles.TitleLabel,
                                         color = MintAccent,
                                         letterSpacing = 1.2.sp
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
                                     Text(
                                         text = "Select Items to Track",
-                                        fontSize = 22.sp,
-                                        fontWeight = FontWeight.ExtraBold,
+                                        style = AppTextStyles.ScreenHeader,
                                         color = Color.White
                                     )
                                     Text(
                                         text = "Review extracted line items and choose which ones to monitor return deadlines for.",
-                                        fontSize = 12.sp,
+                                        style = AppTextStyles.Caption,
                                         color = Color.White.copy(alpha = 0.75f)
                                     )
                                 }
@@ -149,15 +147,13 @@ fun ItemSelectionScreen(
                                 ) {
                                     Text(
                                         text = "Selected Items",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        style = AppTextStyles.TitleLabel,
                                         color = Color.White
                                     )
 
                                     Text(
                                         text = "${selectedIndices.size} of ${itemsState.size} Selected",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.ExtraBold,
+                                        style = AppTextStyles.TitleLabel,
                                         color = MintAccent
                                     )
                                 }
@@ -182,9 +178,8 @@ fun ItemSelectionScreen(
                     ) {
                         Text(
                             text = "RECEIPT DETAILS",
-                            fontWeight = FontWeight.ExtraBold,
+                            style = AppTextStyles.TitleLabel,
                             color = MaterialTheme.colorScheme.primary,
-                            fontSize = 11.sp,
                             letterSpacing = 0.8.sp
                         )
 
@@ -240,14 +235,12 @@ fun ItemSelectionScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = "Purchase Date",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.ExtraBold,
+                                        style = AppTextStyles.TitleLabel,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Text(
                                         text = purchaseDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy")),
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        style = AppTextStyles.TitleLabel,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                 }
@@ -258,8 +251,7 @@ fun ItemSelectionScreen(
                                 ) {
                                     Text(
                                         text = "Edit Date",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        style = AppTextStyles.TitleLabel,
                                         color = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                     )
@@ -271,8 +263,7 @@ fun ItemSelectionScreen(
                             Text(
                                 text = "⚠️ Purchase date not found on receipt. Tap above to adjust.",
                                 color = Color(0xFFE11D48),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
+                                style = AppTextStyles.Caption,
                                 modifier = Modifier.padding(start = 2.dp)
                             )
                         }
@@ -291,8 +282,7 @@ fun ItemSelectionScreen(
                                         "Free Tier: You have $remainingSlots remaining ${if (remainingSlots == 1) "item" else "items"} available to track ($currentActiveCount/$MAX_ACTIVE_ITEMS used)."
                                     },
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    style = AppTextStyles.Body,
                                     color = Color(0xFFE11D48)
                                 )
                             }
@@ -305,8 +295,7 @@ fun ItemSelectionScreen(
                                 Text(
                                     text = "Limit Reached: You can track a maximum of $MAX_ACTIVE_ITEMS items at once.",
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    style = AppTextStyles.Body,
                                     color = Color(0xFFE11D48)
                                 )
                             }
@@ -329,9 +318,8 @@ fun ItemSelectionScreen(
                 ) {
                     Text(
                         text = "EXTRACTED ITEMS (${itemsState.size})",
-                        fontWeight = FontWeight.ExtraBold,
+                        style = AppTextStyles.TitleLabel,
                         color = MaterialTheme.colorScheme.primary,
-                        fontSize = 11.sp,
                         letterSpacing = 0.8.sp
                     )
 
@@ -347,8 +335,7 @@ fun ItemSelectionScreen(
                             ) {
                                 Text(
                                     text = "Select All",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    style = AppTextStyles.TitleLabel,
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
@@ -360,8 +347,7 @@ fun ItemSelectionScreen(
                             ) {
                                 Text(
                                     text = "Deselect All",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    style = AppTextStyles.TitleLabel,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                 )
@@ -405,8 +391,7 @@ fun ItemSelectionScreen(
 
                                     Text(
                                         text = if (isAllSelected) "Deselect All" else "Select All",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        style = AppTextStyles.TitleLabel,
                                         color = MaterialTheme.colorScheme.primary
                                     )
                                 }
@@ -469,7 +454,7 @@ fun ItemSelectionScreen(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Cancel", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text("Cancel", style = AppTextStyles.TitleLabel)
                 }
 
                 Button(
@@ -500,7 +485,7 @@ fun ItemSelectionScreen(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text(btnText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(btnText, style = AppTextStyles.TitleLabel)
                 }
             }
         }
@@ -626,8 +611,7 @@ private fun ItemSelectionRow(
                     ) {
                         Text(
                             text = item.itemName,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
+                            style = AppTextStyles.TitleLabel,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f),
                             maxLines = 1,
@@ -638,8 +622,7 @@ private fun ItemSelectionRow(
 
                         Text(
                             text = CurrencyFormatter.format(item.totalPrice, item.currency),
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            style = AppTextStyles.TitleLabel,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
@@ -657,8 +640,7 @@ private fun ItemSelectionRow(
                         ) {
                             Text(
                                 text = item.category,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
+                                style = AppTextStyles.TitleLabel,
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
@@ -672,9 +654,8 @@ private fun ItemSelectionRow(
 
                         Text(
                             text = deadlineText,
-                            fontSize = 11.sp,
-                            color = if ((item.returnPolicyDays ?: -1) >= 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Medium
+                            style = AppTextStyles.Caption,
+                            color = if ((item.returnPolicyDays ?: -1) >= 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
                         )
                     }
                 }
@@ -714,8 +695,7 @@ private fun ItemSelectionRow(
                                     ?: if (item.merchantName.contains("Apple", ignoreCase = true)) "AppleCare+" else "Store Protection Plan"
                                 Text(
                                     text = displayPlanTitle,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    style = AppTextStyles.TitleLabel,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
@@ -725,8 +705,7 @@ private fun ItemSelectionRow(
                             ) {
                                 Text(
                                     text = "From Receipt",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    style = AppTextStyles.TitleLabel,
                                     color = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
@@ -790,8 +769,7 @@ private fun ItemSelectionRow(
                                 } else {
                                     "Track $storeMonths-Month Store Protection Plan"
                                 },
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                style = AppTextStyles.TitleLabel,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
@@ -800,7 +778,7 @@ private fun ItemSelectionRow(
                             val expiryDate = purchaseDate.plusMonths(storeMonths.toLong())
                             Text(
                                 "Expires: ${expiryDate.format(DateTimeFormatter.ofPattern("MMM dd, yyyy"))}",
-                                fontSize = 11.sp,
+                                style = AppTextStyles.Caption,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(start = 28.dp)
                             )
@@ -855,8 +833,7 @@ private fun ItemSelectionRow(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Manufacturer Warranty Auto-Tracked",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
+                                style = AppTextStyles.TitleLabel,
                                 color = MaterialTheme.colorScheme.primary
                             )
                             val yrs = if (mfrLayer.durationMonths >= 12 && mfrLayer.durationMonths % 12 == 0) {
@@ -866,7 +843,7 @@ private fun ItemSelectionRow(
                             }
                             Text(
                                 text = "$yrs policy from (${mfrLayer.providerName})",
-                                fontSize = 10.sp,
+                                style = AppTextStyles.Caption,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -887,8 +864,7 @@ fun WarrantyChip(label: String, selected: Boolean, onClick: () -> Unit) {
     ) {
         Text(
             text = label,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
+            style = AppTextStyles.TitleLabel,
             color = if (selected) (if (isSystemInDarkTheme()) Color.Black else Color.White) else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
         )
@@ -931,7 +907,7 @@ fun CustomWarrantyDialog(
         title = { Text("Custom Warranty Duration", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface) },
         text = {
             Column {
-                Text("Enter length of warranty protection:", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Enter length of warranty protection:", style = AppTextStyles.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
@@ -962,8 +938,7 @@ fun CustomWarrantyDialog(
                                 .clickable { unitIsYears = true }
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
                             color = if (unitIsYears) (if (isSystemInDarkTheme()) Color.Black else Color.White) else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
+                            style = AppTextStyles.TitleLabel
                         )
                         Text(
                             "Months",
@@ -972,8 +947,7 @@ fun CustomWarrantyDialog(
                                 .clickable { unitIsYears = false }
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
                             color = if (!unitIsYears) (if (isSystemInDarkTheme()) Color.Black else Color.White) else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
+                            style = AppTextStyles.TitleLabel
                         )
                     }
                 }

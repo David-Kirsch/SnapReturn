@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import com.davidkirsch.snapreturn.ui.theme.AppTextStyles
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -81,8 +82,7 @@ fun ActiveReturnLimitDialog(
                 // Title
                 Text(
                     text = "Active Limit Reached",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    style = AppTextStyles.ScreenHeader,
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center
                 )
@@ -98,8 +98,7 @@ fun ActiveReturnLimitDialog(
                     Text(
                         text = "$maxLimit / $maxLimit Active Return Slots Used",
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
+                        style = AppTextStyles.TitleLabel,
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
@@ -109,7 +108,7 @@ fun ActiveReturnLimitDialog(
                 // Description
                 Text(
                     text = "Subscribers can track up to $maxLimit active return items at a time.\n\nTo add or restore another item, please mark an existing active item as returned or remove an item you no longer need to track.\n\nItems under warranty DO NOT count towards active return item count.",
-                    fontSize = 14.sp,
+                    style = AppTextStyles.Body,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     lineHeight = 20.sp
@@ -131,8 +130,7 @@ fun ActiveReturnLimitDialog(
                 ) {
                     Text(
                         text = "Got It",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
+                        style = AppTextStyles.TitleLabel
                     )
                 }
             }

@@ -230,13 +230,12 @@ fun SettingsScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = "Signed in as",
-                                        fontSize = 12.sp,
+                                        style = AppTextStyles.Caption,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Text(
                                         text = state.user.email ?: "User",
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        style = AppTextStyles.TitleLabel,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                 }
@@ -253,7 +252,7 @@ fun SettingsScreen(
                                         )
                                     )
                                 ) {
-                                    Text("Sign Out", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    Text("Sign Out", style = AppTextStyles.TitleLabel)
                                 }
                             }
 
@@ -274,7 +273,7 @@ fun SettingsScreen(
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
-                                    Text("Add Email Login Option", fontWeight = FontWeight.Bold)
+                                    Text("Add Email Login Option", style = AppTextStyles.TitleLabel)
                                 }
                             }
                         }
@@ -304,13 +303,12 @@ fun SettingsScreen(
                                         Column {
                                             Text(
                                                 "Guest Mode Active",
-                                                fontSize = 14.sp,
-                                                fontWeight = FontWeight.ExtraBold,
+                                                style = AppTextStyles.TitleLabel,
                                                 color = MaterialTheme.colorScheme.primary
                                             )
                                             Text(
                                                 "Receipts are saved locally. Sign in to sync your data and protect against data loss.",
-                                                fontSize = 12.sp,
+                                                style = AppTextStyles.Caption,
                                                 color = MaterialTheme.colorScheme.onSurface.copy(
                                                     alpha = 0.8f
                                                 )
@@ -350,8 +348,7 @@ fun SettingsScreen(
                                         Spacer(modifier = Modifier.width(10.dp))
                                         Text(
                                             "Sign in with Google to Back Up",
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 13.sp
+                                            style = AppTextStyles.TitleLabel
                                         )
                                     }
                                 }
@@ -375,8 +372,7 @@ fun SettingsScreen(
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Text(
                                         "Sign in with Email to Back Up",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 13.sp
+                                        style = AppTextStyles.TitleLabel
                                     )
                                 }
                             }
@@ -406,13 +402,12 @@ fun SettingsScreen(
                                     subscriptionTier.name.lowercase()
                                         .replaceFirstChar { it.uppercase() }
                                 } Tier" else "Get Premium / Pro",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
+                                style = AppTextStyles.TitleLabel,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 text = if (isSubscribed) "Tap to view or switch subscription tiers." else "Unlock unlimited receipts and automated price drop tracking.",
-                                fontSize = 13.sp,
+                                style = AppTextStyles.Caption,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -426,8 +421,7 @@ fun SettingsScreen(
                                 Text(
                                     "Upgrade",
                                     color = if (isSystemInDarkTheme()) Color.Black else Color.White,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp
+                                    style = AppTextStyles.TitleLabel
                                 )
                             }
                         } else {
@@ -469,8 +463,7 @@ fun SettingsScreen(
                     ) {
                         Text(
                             text = "Restore Purchases",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
+                            style = AppTextStyles.TitleLabel,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         if (isRestoringPurchases) {
@@ -522,13 +515,12 @@ fun SettingsScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 "Sync to Calendar",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
+                                style = AppTextStyles.TitleLabel,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 "Automatically sync return deadlines to your device's primary calendar.",
-                                fontSize = 12.sp,
+                                style = AppTextStyles.Caption,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -579,9 +571,8 @@ fun SettingsScreen(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 "Sync Calendar Now",
-                                fontWeight = FontWeight.Bold,
-                                color = if (isSystemInDarkTheme()) Color.Black else Color.White,
-                                fontSize = 14.sp
+                                style = AppTextStyles.TitleLabel,
+                                color = if (isSystemInDarkTheme()) Color.Black else Color.White
                             )
                         }
                     }
@@ -600,8 +591,7 @@ fun SettingsScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             "Country / Region",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
+                            style = AppTextStyles.TitleLabel,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
@@ -610,14 +600,13 @@ fun SettingsScreen(
                                     userLocationConfig.currencyCode
                                 )
                             })",
-                            fontSize = 12.sp,
+                            style = AppTextStyles.Caption,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Text(
                         "Change",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
+                        style = AppTextStyles.TitleLabel,
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
@@ -634,13 +623,12 @@ fun SettingsScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 "Enable Notifications",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
+                                style = AppTextStyles.TitleLabel,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 "Receive push alerts before return deadlines expire",
-                                fontSize = 12.sp,
+                                style = AppTextStyles.Caption,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -665,8 +653,7 @@ fun SettingsScreen(
                             ) {
                                 Text(
                                     "Reminder Lead Time",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
+                                    style = AppTextStyles.TitleLabel,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
 
@@ -681,8 +668,7 @@ fun SettingsScreen(
                                     Text(
                                         text = "$remindersDaysBefore ${if (remindersDaysBefore == 1) "Day Before" else "Days Before"}",
                                         color = MaterialTheme.colorScheme.primary,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.ExtraBold,
+                                        style = AppTextStyles.TitleLabel,
                                         modifier = Modifier.padding(
                                             horizontal = 8.dp,
                                             vertical = 3.dp
@@ -718,7 +704,7 @@ fun SettingsScreen(
                                         amPm
                                     )
                                 },
-                                fontSize = 11.sp,
+                                style = AppTextStyles.Caption,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
                             )
                         }
@@ -736,8 +722,7 @@ fun SettingsScreen(
                             Column {
                                 Text(
                                     "Daily Reminder Time",
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
+                                    style = AppTextStyles.TitleLabel,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
@@ -753,8 +738,7 @@ fun SettingsScreen(
                                             amPm
                                         )
                                     },
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    style = AppTextStyles.TitleLabel,
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
@@ -769,8 +753,7 @@ fun SettingsScreen(
                             ) {
                                 Text(
                                     "Edit Time",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    style = AppTextStyles.TitleLabel,
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
@@ -784,7 +767,7 @@ fun SettingsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         text = "Look up return windows and policy terms for major retailers.",
-                        fontSize = 13.sp,
+                        style = AppTextStyles.Caption,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     OutlinedButton(
@@ -809,7 +792,7 @@ fun SettingsScreen(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Explore Store Policies", fontWeight = FontWeight.Bold)
+                        Text("Explore Store Policies", style = AppTextStyles.TitleLabel)
                     }
                 }
             }
@@ -833,7 +816,7 @@ fun SettingsScreen(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Help & FAQ", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("Help & FAQ", style = AppTextStyles.TitleLabel)
                     }
 
                     OutlinedButton(
@@ -852,7 +835,7 @@ fun SettingsScreen(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Report an Issue", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("Report an Issue", style = AppTextStyles.TitleLabel)
                     }
 
 //                OutlinedButton(
@@ -920,7 +903,7 @@ fun SettingsScreen(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Contact Developer", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("Contact Developer", style = AppTextStyles.TitleLabel)
                     }
                 }
             }
@@ -930,7 +913,7 @@ fun SettingsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         text = "Learn more about the story and vision behind SnapReturn.",
-                        fontSize = 13.sp,
+                        style = AppTextStyles.Caption,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     OutlinedButton(
@@ -949,7 +932,7 @@ fun SettingsScreen(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Meet the Creator", fontWeight = FontWeight.Bold)
+                        Text("Meet the Creator", style = AppTextStyles.TitleLabel)
                     }
                 }
             }
@@ -1025,7 +1008,7 @@ fun SettingsScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
                             text = "Permanently delete your account and all scanned receipts from cloud servers.",
-                            fontSize = 13.sp,
+                            style = AppTextStyles.Caption,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         OutlinedButton(
@@ -1047,8 +1030,7 @@ fun SettingsScreen(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 "Delete Account & Cloud Data",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp
+                                style = AppTextStyles.TitleLabel
                             )
                         }
                     }
@@ -1065,8 +1047,7 @@ fun SettingsScreen(
                     ) {
                         Text(
                             "Version",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
+                            style = AppTextStyles.TitleLabel,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Surface(
@@ -1075,8 +1056,7 @@ fun SettingsScreen(
                         ) {
                             Text(
                                 text = appVersion,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
+                                style = AppTextStyles.TitleLabel,
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
@@ -1106,20 +1086,19 @@ fun SettingsScreen(
                             Column {
                                 Text(
                                     "Support ID",
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    style = AppTextStyles.TitleLabel,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
                                     "Tap to copy for support reference",
-                                    fontSize = 11.sp,
+                                    style = AppTextStyles.Caption,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     text = if (uid.length > 10) "${uid.take(10)}..." else uid,
-                                    fontSize = 12.sp,
+                                    style = AppTextStyles.Caption,
                                     fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -1148,13 +1127,12 @@ fun SettingsScreen(
             ) {
                 Text(
                     "Crafted with ❤️ in New York City by",
-                    fontSize = 12.sp,
+                    style = AppTextStyles.Caption,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
                     "David Kirsch",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = AppTextStyles.TitleLabel,
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
@@ -1305,8 +1283,7 @@ fun SettingsScreen(
                     ) {
                         Text(
                             "❤️ You're Awesome!",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
+                            style = AppTextStyles.ScreenHeader,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
@@ -1322,7 +1299,7 @@ fun SettingsScreen(
                         text = message,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth(),
-                        fontSize = 14.sp,
+                        style = AppTextStyles.Body,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 },
@@ -1409,7 +1386,7 @@ fun SettingsScreen(
                                                 item.currencyCode
                                             )
                                         })",
-                                        fontSize = 11.sp,
+                                        style = AppTextStyles.Caption,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
@@ -1522,21 +1499,19 @@ fun SettingsHeaderBanner(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "ACCOUNT & PREFERENCES",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            style = AppTextStyles.TitleLabel,
                             color = MintAccent,
                             letterSpacing = 1.2.sp
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = tierLabel,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            style = AppTextStyles.ScreenHeader,
                             color = Color.White
                         )
                         Text(
                             text = if (isSignedIn) (userEmail ?: "Signed In") else "Sign in to back up receipts to cloud",
-                            fontSize = 12.sp,
+                            style = AppTextStyles.Caption,
                             color = Color.White.copy(alpha = 0.75f)
                         )
                     }
@@ -1620,8 +1595,7 @@ fun SettingsHeaderBanner(
                             Text(if (isSignedIn) "✅" else "📂", fontSize = 11.sp)
                             Text(
                                 text = if (isSignedIn) "Cloud Sync" else "Local Only",
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.Bold,
+                                style = AppTextStyles.TitleLabel,
                                 color = Color.White,
                                 maxLines = 1,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
@@ -1645,8 +1619,7 @@ fun SettingsHeaderBanner(
                             Text("🔔", fontSize = 11.sp)
                             Text(
                                 text = if (remindersEnabled) "$remindersDaysBefore Days" else "Off",
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.Bold,
+                                style = AppTextStyles.TitleLabel,
                                 color = Color.White,
                                 maxLines = 1,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
@@ -1670,8 +1643,7 @@ fun SettingsHeaderBanner(
                             Text(if (isSubscribed) "⭐" else "🔓", fontSize = 11.sp)
                             Text(
                                 text = if (isSubscribed) subscriptionTier.name else "Free",
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.Bold,
+                                style = AppTextStyles.TitleLabel,
                                 color = Color.White,
                                 maxLines = 1,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
@@ -1706,7 +1678,7 @@ fun TipJarSection(
     SettingsCard(title = "Fuel the Code ⚡") {
         Text(
             text = "Enjoying SnapReturn? Buy the developer a snack to keep late-night development sessions going. Thank you for your support!",
-            fontSize = 13.sp,
+            style = AppTextStyles.Caption,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(modifier = Modifier.height(12.dp))
@@ -1735,8 +1707,7 @@ fun TipJarSection(
                     ) {
                         Text(
                             text = label,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
+                            style = AppTextStyles.TitleLabel,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Surface(
@@ -1745,8 +1716,7 @@ fun TipJarSection(
                         ) {
                             Text(
                                 text = price,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                style = AppTextStyles.TitleLabel,
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
@@ -1770,8 +1740,7 @@ fun SettingsCard(
     ) {
         Text(
             text = title.uppercase(),
-            fontSize = 11.sp,
-            fontWeight = FontWeight.ExtraBold,
+            style = AppTextStyles.TitleLabel,
             color = MaterialTheme.colorScheme.primary,
             letterSpacing = 1.sp,
             modifier = Modifier.padding(start = 4.dp)

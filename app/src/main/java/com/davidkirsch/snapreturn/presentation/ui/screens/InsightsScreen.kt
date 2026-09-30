@@ -32,6 +32,7 @@ import com.davidkirsch.snapreturn.ui.theme.DarkTeal
 import com.davidkirsch.snapreturn.ui.theme.MintAccent
 import com.davidkirsch.snapreturn.ui.theme.PrimaryEmerald
 import com.davidkirsch.snapreturn.ui.theme.TealPrimary
+import com.davidkirsch.snapreturn.ui.theme.AppTextStyles
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -335,8 +336,7 @@ fun InsightsScreen(
                 item {
                     Text(
                         "SPEND BY CATEGORY",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
+                        style = AppTextStyles.TitleLabel,
                         letterSpacing = 0.6.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp)
@@ -371,17 +371,17 @@ fun InsightsScreen(
                     if (isExporting) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                         Spacer(modifier = Modifier.width(10.dp))
-                        Text("Preparing PDF…", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text("Preparing PDF…", style = AppTextStyles.TitleLabel)
                     } else {
                         Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Export Full History (PDF)", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text("Export Full History (PDF)", style = AppTextStyles.TitleLabel)
                     }
                 }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     "Every item you've ever tracked, with purchase date, price, and return status.",
-                    fontSize = 11.sp,
+                    style = AppTextStyles.Caption,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp)
                 )
@@ -417,8 +417,7 @@ private fun InsightsDetailSheetContent(
     ) {
         Text(
             kind.title,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.ExtraBold,
+            style = AppTextStyles.ScreenHeader,
             color = MaterialTheme.colorScheme.onSurface
         )
         Spacer(modifier = Modifier.height(4.dp))
@@ -427,7 +426,7 @@ private fun InsightsDetailSheetContent(
         // unclear shorthand on first use without it.
         Text(
             detailDescription(kind, stats, period),
-            fontSize = 13.sp,
+            style = AppTextStyles.Caption,
             lineHeight = 18.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 4.dp)
@@ -587,14 +586,13 @@ private fun ReturnRateBreakdownRow(label: String, count: Int, iconTint: Color) {
         Spacer(modifier = Modifier.width(10.dp))
         Text(
             label,
-            fontSize = 13.5.sp,
-            fontWeight = FontWeight.SemiBold,
+            style = AppTextStyles.TitleLabel,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f)
         )
         Text(
             "$count item${if (count == 1) "" else "s"}",
-            fontSize = 13.sp,
+            style = AppTextStyles.Caption,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
@@ -610,7 +608,7 @@ private fun InsightsDetailEmptyState(message: String) {
     ) {
         Text(
             message,
-            fontSize = 13.sp,
+            style = AppTextStyles.Body,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
@@ -637,8 +635,7 @@ private fun PriceDropHistoryRow(event: PriceDropSavingsEvent) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     event.itemName,
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    style = AppTextStyles.TitleLabel,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -646,7 +643,7 @@ private fun PriceDropHistoryRow(event: PriceDropSavingsEvent) {
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     "${event.merchantName} · $dateLabel",
-                    fontSize = 11.sp,
+                    style = AppTextStyles.Caption,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -655,7 +652,7 @@ private fun PriceDropHistoryRow(event: PriceDropSavingsEvent) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         CurrencyFormatter.format(event.originalPrice, event.currency),
-                        fontSize = 11.5.sp,
+                        style = AppTextStyles.Caption,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough
                     )
@@ -669,8 +666,7 @@ private fun PriceDropHistoryRow(event: PriceDropSavingsEvent) {
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         CurrencyFormatter.format(event.newPrice, event.currency),
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold,
+                        style = AppTextStyles.TitleLabel,
                         color = Color(0xFF7C3AED)
                     )
                 }
@@ -708,8 +704,7 @@ private fun InsightsItemHistoryRow(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     itemName,
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    style = AppTextStyles.TitleLabel,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -717,7 +712,7 @@ private fun InsightsItemHistoryRow(
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     "$merchantName · $dateLabel",
-                    fontSize = 11.sp,
+                    style = AppTextStyles.Caption,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -733,7 +728,7 @@ private fun InsightsItemHistoryRow(
                 )
                 Text(
                     trailingLabel,
-                    fontSize = 10.sp,
+                    style = AppTextStyles.Caption,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -805,8 +800,7 @@ private fun InsightsHeroStat(label: String, value: String, subtitle: String, onC
                 Text(
                     label,
                     color = Color.White.copy(alpha = 0.75f),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = AppTextStyles.TitleLabel,
                     letterSpacing = 0.6.sp
                 )
                 Spacer(modifier = Modifier.height(6.dp))
@@ -820,8 +814,7 @@ private fun InsightsHeroStat(label: String, value: String, subtitle: String, onC
                 Text(
                     subtitle,
                     color = MintAccent,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    style = AppTextStyles.Caption,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -868,15 +861,14 @@ private fun InsightsStatCard(
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 label,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.SemiBold,
+                style = AppTextStyles.TitleLabel,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 caption,
-                fontSize = 10.5.sp,
+                style = AppTextStyles.Caption,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -909,16 +901,14 @@ private fun CategoryBreakdownCard(categorySpend: List<Pair<String, Double>>, cur
                     ) {
                         Text(
                             category,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            style = AppTextStyles.TitleLabel,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
                         )
                         Text(
                             CurrencyFormatter.format(amount, currency),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold
+                            style = AppTextStyles.TitleLabel
                         )
                     }
                     Spacer(modifier = Modifier.height(6.dp))

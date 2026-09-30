@@ -34,6 +34,7 @@ import com.davidkirsch.snapreturn.presentation.utils.RewardedAdManager
 import com.davidkirsch.snapreturn.ui.theme.DarkTeal
 import com.davidkirsch.snapreturn.ui.theme.MintAccent
 import com.davidkirsch.snapreturn.ui.theme.TealPrimary
+import com.davidkirsch.snapreturn.ui.theme.AppTextStyles
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -115,23 +116,21 @@ fun RewardedAdDialog(
 
                         Text(
                             text = "FREE TIER PRICE DROP ACCESS",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            style = AppTextStyles.TitleLabel,
                             color = MintAccent,
                             letterSpacing = 1.2.sp
                         )
 
                         Text(
                             text = "Watch Short Video Ad",
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            style = AppTextStyles.ScreenHeader,
                             color = Color.White,
                             textAlign = TextAlign.Center
                         )
 
                         Text(
                             text = "Unlock 24 hours of automated price tracking",
-                            fontSize = 12.sp,
+                            style = AppTextStyles.Caption,
                             color = Color.White.copy(alpha = 0.8f),
                             textAlign = TextAlign.Center
                         )
@@ -161,8 +160,7 @@ fun RewardedAdDialog(
                             )
                             Text(
                                 text = "1-Day Price Tracking Granted! 🎉",
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
+                                style = AppTextStyles.TitleLabel,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 textAlign = TextAlign.Center
                             )
@@ -176,13 +174,12 @@ fun RewardedAdDialog(
                             )
                             Text(
                                 text = "Playing Short Video Ad... (${adCountdown}s)",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
+                                style = AppTextStyles.TitleLabel,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 text = "Unlocking 24-hour price drop tracking for:\n$itemName",
-                                fontSize = 13.sp,
+                                style = AppTextStyles.Body,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center,
                                 lineHeight = 18.sp
@@ -207,15 +204,13 @@ fun RewardedAdDialog(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "TARGET ITEM",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                style = AppTextStyles.TitleLabel,
                                 color = MaterialTheme.colorScheme.primary,
                                 letterSpacing = 0.8.sp
                             )
                             Text(
                                 text = itemName,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
+                                style = AppTextStyles.TitleLabel,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
@@ -264,13 +259,12 @@ fun RewardedAdDialog(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Want 24/7 Unlimited Tracking?",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
+                                style = AppTextStyles.TitleLabel,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 text = "SnapReturn Pro tracks prices continuously across all items.",
-                                fontSize = 11.sp,
+                                style = AppTextStyles.Caption,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -315,8 +309,7 @@ fun RewardedAdDialog(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "Watch Short Video Ad",
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 16.sp
+                            style = AppTextStyles.TitleLabel
                         )
                     }
 
@@ -332,8 +325,7 @@ fun RewardedAdDialog(
                             Text(
                                 text = "Skip / No Thanks",
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp
+                                style = AppTextStyles.TitleLabel
                             )
                         }
 
@@ -347,8 +339,7 @@ fun RewardedAdDialog(
                             Text(
                                 text = "Upgrade to Pro ✨",
                                 color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp
+                                style = AppTextStyles.TitleLabel
                             )
                         }
                     }
@@ -367,9 +358,8 @@ private fun FeatureRow(icon: String, text: String) {
         Text(icon, fontSize = 14.sp)
         Text(
             text = text,
-            fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.Medium
+            style = AppTextStyles.Body,
+            color = MaterialTheme.colorScheme.onSurface
         )
     }
 }

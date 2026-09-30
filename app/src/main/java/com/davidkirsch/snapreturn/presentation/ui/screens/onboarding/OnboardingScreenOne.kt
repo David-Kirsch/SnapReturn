@@ -71,13 +71,10 @@ fun OnboardingScreenOne(
                     // Main Headline
                     Text(
                         text = "Stop throwing\nmoney away.",
-                        style = MaterialTheme.typography.headlineLarge.copy(
-                            color = AccentTeal,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 32.sp,
-                            lineHeight = 38.sp,
-                            textAlign = TextAlign.Center
-                        )
+                        style = AppTextStyles.ScreenHeader,
+                        color = AccentTeal,
+                        lineHeight = 38.sp,
+                        textAlign = TextAlign.Center
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -85,12 +82,10 @@ fun OnboardingScreenOne(
                     // Body Text
                     Text(
                         text = "We’ve all been there—missing a return deadline by just a few days. SnapReturn tracks your receipts so stores never pocket your hard-earned money again.",
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            color = TextDark,
-                            fontSize = 15.sp,
-                            lineHeight = 22.sp,
-                            textAlign = TextAlign.Center
-                        ),
+                        style = AppTextStyles.Body,
+                        color = TextDark,
+                        lineHeight = 22.sp,
+                        textAlign = TextAlign.Center,
                         modifier = Modifier.padding(horizontal = 4.dp)
                     )
                 }
@@ -111,10 +106,7 @@ fun OnboardingScreenOne(
                 ) {
                     Text(
                         text = "Next",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 17.sp
-                        )
+                        style = AppTextStyles.TitleLabel
                     )
                 }
             }

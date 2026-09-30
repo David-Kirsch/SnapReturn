@@ -36,6 +36,7 @@ import com.android.billingclient.api.BillingClient
 import com.davidkirsch.snapreturn.data.repository.BillingRepository
 import com.davidkirsch.snapreturn.presentation.ui.utils.BillingUtils
 import com.davidkirsch.snapreturn.presentation.utils.AnalyticsManager
+import com.davidkirsch.snapreturn.ui.theme.AppTextStyles
 import com.davidkirsch.snapreturn.ui.theme.DarkTeal
 import com.davidkirsch.snapreturn.ui.theme.MintAccent
 import com.davidkirsch.snapreturn.ui.theme.TealPrimary
@@ -204,8 +205,7 @@ fun ScanMilestoneOfferDialog(
                 ) {
                     Text(
                         text = "⚡ LIMITED-TIME OFFER",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        style = AppTextStyles.TitleLabel,
                         color = MintAccent,
                         letterSpacing = 1.4.sp,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
@@ -243,8 +243,7 @@ fun ScanMilestoneOfferDialog(
 
                 Text(
                     text = if (displayFirstName != null) "$displayFirstName, you've earned this" else "You've earned this",
-                    fontSize = 30.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    style = AppTextStyles.ScreenHeader,
                     color = Color.White,
                     textAlign = TextAlign.Center,
                     lineHeight = 36.sp
@@ -254,7 +253,7 @@ fun ScanMilestoneOfferDialog(
 
                 Text(
                     text = "You've been putting SnapReturn to work -- subscribe now and save big on Pro.",
-                    fontSize = 15.sp,
+                    style = AppTextStyles.Caption,
                     color = Color.White.copy(alpha = 0.85f),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 12.dp)
@@ -291,14 +290,13 @@ fun ScanMilestoneOfferDialog(
                 ) {
                     Text(
                         text = promoOffer.originalFormattedPrice,
-                        fontSize = 17.sp,
+                        style = AppTextStyles.Caption,
                         color = Color.White.copy(alpha = 0.6f),
                         textDecoration = TextDecoration.LineThrough
                     )
                     Text(
                         text = "${promoOffer.discountedFormattedPrice} / ${promoOffer.billingPeriodLabel}",
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        style = AppTextStyles.TitleLabel,
                         color = Color.White
                     )
                 }
@@ -322,8 +320,7 @@ fun ScanMilestoneOfferDialog(
                     ) {
                         Text(
                             text = "⏳ OFFER EXPIRES IN",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            style = AppTextStyles.TitleLabel,
                             color = MintAccent,
                             letterSpacing = 1.5.sp
                         )
@@ -361,8 +358,7 @@ fun ScanMilestoneOfferDialog(
                 ) {
                     Text(
                         text = "Get Offer Now",
-                        fontWeight = FontWeight.Black,
-                        fontSize = 18.sp
+                        style = AppTextStyles.TitleLabel
                     )
                 }
 
@@ -375,8 +371,7 @@ fun ScanMilestoneOfferDialog(
                     Text(
                         text = "Maybe later",
                         color = Color.White.copy(alpha = 0.7f),
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.sp
+                        style = AppTextStyles.TitleLabel
                     )
                 }
 
@@ -384,7 +379,7 @@ fun ScanMilestoneOfferDialog(
 
                 Text(
                     text = "Secure checkout via Google Play. Cancel anytime.",
-                    fontSize = 12.sp,
+                    style = AppTextStyles.Caption,
                     color = Color.White.copy(alpha = 0.55f),
                     textAlign = TextAlign.Center
                 )

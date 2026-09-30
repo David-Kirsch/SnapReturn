@@ -188,13 +188,12 @@ fun WishlistScreen(
                             Column {
                                 Text(
                                     text = "Select Wishlist Product",
-                                    fontSize = 20.sp,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    style = AppTextStyles.ScreenHeader,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
                                     text = "Choose the exact item to track prices for",
-                                    fontSize = 12.sp,
+                                    style = AppTextStyles.Caption,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -229,12 +228,11 @@ fun WishlistScreen(
                                 Text("🔍", fontSize = 36.sp)
                                 Text(
                                     text = "No matching products found",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp
+                                    style = AppTextStyles.TitleLabel
                                 )
                                 Text(
                                     text = "Try adding more specific terms or brand name.",
-                                    fontSize = 13.sp,
+                                    style = AppTextStyles.Caption,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center
                                 )
@@ -285,8 +283,7 @@ fun WishlistScreen(
 
                                         Text(
                                             text = product.title,
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Bold,
+                                            style = AppTextStyles.TitleLabel,
                                             color = MaterialTheme.colorScheme.onSurface,
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
@@ -300,8 +297,7 @@ fun WishlistScreen(
                                             if (product.price != null && product.price > 0) {
                                                 Text(
                                                     text = CurrencyFormatter.format(product.price, userCurrencyCode),
-                                                    fontSize = 14.sp,
-                                                    fontWeight = FontWeight.ExtraBold,
+                                                    style = AppTextStyles.TitleLabel,
                                                     color = MaterialTheme.colorScheme.primary
                                                 )
                                             }
@@ -311,8 +307,7 @@ fun WishlistScreen(
                                             ) {
                                                 Text(
                                                     text = product.seller,
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Bold,
+                                                    style = AppTextStyles.TitleLabel,
                                                     color = MaterialTheme.colorScheme.primary,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis,
@@ -431,8 +426,7 @@ fun WishlistInfoBanner(isPro: Boolean) {
                         }
                         Text(
                             text = "Smart Price Tracking",
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 17.sp,
+                            style = AppTextStyles.TitleLabel,
                             color = Color.White
                         )
                     }
@@ -444,8 +438,7 @@ fun WishlistInfoBanner(isPro: Boolean) {
                     ) {
                         Text(
                             text = if (isPro) "PRO ACTIVE" else "24H AUTO SYNC",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            style = AppTextStyles.TitleLabel,
                             color = if (isPro) MintAccent else Color(0xFFFFD166),
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
@@ -454,7 +447,7 @@ fun WishlistInfoBanner(isPro: Boolean) {
 
                 Text(
                     text = "Compare prices across major retailers and track the best deals in one place. Your wishlist items are automatically updated with live pricing every 24 hours. Max 5 items.",
-                    fontSize = 13.sp,
+                    style = AppTextStyles.Body,
                     color = Color.White.copy(alpha = 0.85f),
                     lineHeight = 18.sp
                 )
@@ -479,8 +472,7 @@ fun WishlistInfoBanner(isPro: Boolean) {
                             )
                             Text(
                                 text = "Pro Subscription required to view live pricing comparisons & retailer links.",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                style = AppTextStyles.Body,
                                 color = Color.White,
                                 lineHeight = 16.sp
                             )
@@ -550,8 +542,7 @@ fun WishlistItemCard(
                     text = item.itemName.split(" ").joinToString(" ") { word ->
                         word.lowercase().replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
                     },
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = AppTextStyles.TitleLabel,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -562,7 +553,7 @@ fun WishlistItemCard(
                     text = item.brand.split(" ").joinToString(" ") { word ->
                         word.lowercase().replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
                     },
-                    fontSize = 11.sp,
+                    style = AppTextStyles.Caption,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -618,8 +609,7 @@ fun WishlistPlaceholderCard(
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = "Add Item",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
+                style = AppTextStyles.TitleLabel,
                 color = MaterialTheme.colorScheme.primary
             )
         }
@@ -642,9 +632,8 @@ private fun PlaceholderImage() {
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = "No Preview",
-                fontSize = 10.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                fontWeight = FontWeight.Medium
+                style = AppTextStyles.Caption,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
             )
         }
     }
@@ -722,15 +711,13 @@ fun WishlistDetailSheet(
                         text = item.itemName.split(" ").joinToString(" ") { word ->
                             word.lowercase().replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
                         },
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
+                        style = AppTextStyles.ScreenHeader,
                         color = MaterialTheme.colorScheme.onSurface,
                         lineHeight = 22.sp
                     )
                     Text(
                         text = item.brand.uppercase(),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        style = AppTextStyles.Caption,
                         letterSpacing = 0.5.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                     )
@@ -772,8 +759,7 @@ fun WishlistDetailSheet(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "Live Price Comparisons",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
+                                style = AppTextStyles.TitleLabel,
                                 color = Color(0xFF0D9488)
                             )
                         }
@@ -798,7 +784,7 @@ fun WishlistDetailSheet(
                                 } else {
                                     "Item added! \nWe'll have pricing updates for you within the next 24 hours. 🎉"
                                 },
-                                fontSize = 13.sp,
+                                style = AppTextStyles.Body,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
                             )
@@ -807,8 +793,7 @@ fun WishlistDetailSheet(
                                 TextButton(onClick = onResetMatch) {
                                     Text(
                                         text = "Search again",
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold
+                                        style = AppTextStyles.TitleLabel
                                     )
                                 }
                             }
@@ -849,14 +834,13 @@ fun WishlistDetailSheet(
                     ) {
                         Text(
                             text = "📉 Live Price Tracking",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
+                            style = AppTextStyles.TitleLabel,
                             color = MaterialTheme.colorScheme.primary
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = "Unlock SnapReturn Pro to compare prices across major retailers, track deals, and get notified of price drops.",
-                            fontSize = 13.sp,
+                            style = AppTextStyles.Body,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
                             lineHeight = 18.sp
@@ -870,8 +854,7 @@ fun WishlistDetailSheet(
                         ) {
                             Text(
                                 text = "Unlock Pro Features 🌟",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold,
+                                style = AppTextStyles.TitleLabel,
                                 color = Color.Black
                             )
                         }
@@ -905,13 +888,12 @@ fun ListingRow(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = listing.retailer,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = AppTextStyles.TitleLabel,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = listing.title,
-                    fontSize = 12.sp,
+                    style = AppTextStyles.Body,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -919,8 +901,7 @@ fun ListingRow(
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = CurrencyFormatter.format(listing.base_price, currencyCode),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    style = AppTextStyles.TitleLabel,
                     color = Color(0xFF0D9488)
                 )
             }
@@ -949,7 +930,7 @@ fun ListingRow(
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
                 modifier = Modifier.height(32.dp)
             ) {
-                Text("View Deal", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("View Deal", style = AppTextStyles.TitleLabel)
             }
         }
     }
@@ -1038,8 +1019,7 @@ fun AddItemDialog(
                 // Title & Subtitle
                 Text(
                     text = "Add to Wishlist",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    style = AppTextStyles.ScreenHeader,
                     color = MaterialTheme.colorScheme.onSurface
                 )
 
@@ -1047,7 +1027,7 @@ fun AddItemDialog(
 
                 Text(
                     text = "Enter item details below to track prices and automatically discover deals across retailers.",
-                    fontSize = 13.sp,
+                    style = AppTextStyles.Caption,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     lineHeight = 18.sp
                 )
@@ -1104,7 +1084,7 @@ fun AddItemDialog(
                     supportingText = {
                         Text(
                             text = "Optional • Helps improve price match accuracy",
-                            fontSize = 11.sp,
+                            style = AppTextStyles.Caption,
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                         )
                     },
@@ -1153,8 +1133,7 @@ fun AddItemDialog(
                 // Retailer Selector -- single choice, can't select both.
                 Text(
                     text = "Search Retailer",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    style = AppTextStyles.TitleLabel,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
@@ -1196,8 +1175,7 @@ fun AddItemDialog(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = label,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
+                                    style = AppTextStyles.TitleLabel,
                                     color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                                 )
                             }
@@ -1227,10 +1205,9 @@ fun AddItemDialog(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "SnapReturn automatically scans major retailers for price updates every 24 hours.",
-                            fontSize = 12.sp,
+                            style = AppTextStyles.Body,
                             color = Color(0xFF0D9488),
-                            lineHeight = 16.sp,
-                            fontWeight = FontWeight.Medium
+                            lineHeight = 16.sp
                         )
                     }
                 }
@@ -1285,8 +1262,7 @@ fun AddItemDialog(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "Search",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
+                            style = AppTextStyles.TitleLabel
                         )
                     }
                 }
