@@ -22,7 +22,7 @@ android {
         applicationId = "com.davidkirsch.snapreturn"
         minSdk = 26
         targetSdk = 36
-        versionCode = 100
+        versionCode = 101
         versionName = "1.1.0"
 
         testInstrumentationRunner = "com.davidkirsch.snapreturn.HiltTestRunner"
