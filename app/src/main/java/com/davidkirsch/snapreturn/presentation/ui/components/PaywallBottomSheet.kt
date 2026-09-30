@@ -9,8 +9,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AttachMoney
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.RocketLaunch
+import androidx.compose.material.icons.filled.TrendingDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -183,17 +186,21 @@ fun PaywallContent(
 
         // Features List
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            FeatureItem("Unlimited receipt scans*")
+            // "Scan unlimited receipts" (not "unlimited receipt scans*") so this doesn't read as
+            // contradicting the active-item cap explained in the footnote below -- scanning
+            // itself really is uncapped; only how many scanned items stay actively tracked at
+            // once is limited.
+            FeatureItem("Scan unlimited receipts*")
             FeatureItem("Instant store-specific policies")
             FeatureItem("Advanced AI warranty tracking")
             FeatureItem("Smart notifications")
             if (selectedTier == SubscriptionTier.PRO) {
-                FeatureItem("Automated price drop alerts 💰", isHighlight = true)
-                FeatureItem("Wishlist price tracking 📉", isHighlight = true)
-                FeatureItem("Priority concierge support 🚀", isHighlight = true)
+                FeatureItem("Automated price drop alerts", isHighlight = true, icon = Icons.Default.AttachMoney)
+                FeatureItem("Wishlist price tracking", isHighlight = true, icon = Icons.Default.TrendingDown)
+                FeatureItem("Priority concierge support", isHighlight = true, icon = Icons.Default.RocketLaunch)
                 FeatureItem("All ads removed", isHighlight = true)
             } else {
-                FeatureItem("Ads removed (except for Pro tier features)")
+                FeatureItem("Ads removed")
             }
         }
 
@@ -371,7 +378,7 @@ fun PaywallContent(
         Spacer(modifier = Modifier.height(12.dp))
 
         Text(
-            text = "Subscription automatically renews. Cancel anytime in Google Play.\n*Up to $maxActiveItems active return items monitored simultaneously",
+            text = "Subscription automatically renews. Cancel anytime in Google Play.\n*Track up to $maxActiveItems active return items at once",
             fontSize = 11.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -380,7 +387,11 @@ fun PaywallContent(
 }
 
 @Composable
-fun FeatureItem(text: String, isHighlight: Boolean = false) {
+fun FeatureItem(
+    text: String,
+    isHighlight: Boolean = false,
+    icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Default.Check
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -393,7 +404,7 @@ fun FeatureItem(text: String, isHighlight: Boolean = false) {
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
-                    imageVector = Icons.Default.Check,
+                    imageVector = icon,
                     contentDescription = null,
                     tint = if (isHighlight) Color(0xFF6366F1) else MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(14.dp)

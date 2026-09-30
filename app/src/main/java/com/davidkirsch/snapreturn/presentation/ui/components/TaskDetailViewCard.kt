@@ -1071,7 +1071,7 @@ fun TaskDetailViewCard(
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Text(
-                                        text = "You paid the lowest price! Current market price is higher (${CurrencyFormatter.format(lowestMarketPrice, task.currency)}).",
+                                        text = "You paid the lowest price! Current market price is ${CurrencyFormatter.format(lowestMarketPrice, task.currency)}.",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = PrimaryEmerald
