@@ -124,7 +124,7 @@ class AnalyticsManager @Inject constructor(
      * Set user properties for filtering in Analytics.
      */
     fun setUserSubscriptionStatus(isSubscribed: Boolean) {
-        firebaseAnalytics.setUserProperty("subscription_status", if (isSubscribed) "premium" else "free")
+        firebaseAnalytics.setUserProperty("subscription_status", if (isSubscribed) "pro" else "free")
     }
 
     /**

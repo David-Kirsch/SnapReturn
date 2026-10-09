@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.sp
 fun HelpFAQScreen(
     onNavigateBack: () -> Unit,
     onNavigateToReportIssue: () -> Unit = {},
+    // Null hides the assistant button (the remote kill switch is off).
+    onNavigateToAssistant: (() -> Unit)? = null,
     onReplayOnboarding: () -> Unit = {}
 ) {
     val faqItems = remember {
@@ -56,8 +58,8 @@ fun HelpFAQScreen(
                 answer = "If you sign in with Google Sign-In or Email/Password, your receipts and items are securely backed up to the cloud. If you use Guest Mode, your data is only saved locally on your device and will be lost if you uninstall or clear the storage the app."
             ),
             FAQItem(
-                question = "How does the Free tier work?",
-                answer = "In the Free tier, you can track 1 active item at a time (your first scan). All subsequent items will be 'Locked,' meaning you won't be able to view their detailed deadlines, edit them, or view their warranty info until you upgrade to SnapReturn Premium. Advanced features like AI-powered warranty tracking and access to your full archive (Returned and Expired items) are also exclusive to Premium members."
+                question = "What's the difference between Free and Pro?",
+                answer = "Free lets you track up to 10 active items at a time, with return reminders and calendar sync. Items beyond that are 'Locked' until you upgrade. SnapReturn Pro lets you track up to 50 items and adds Price Drop Protection, Wishlist price tracking, AI warranty tracking, your full archive of returned and expired items, more AI assistant questions, and no ads."
             ),
             FAQItem(
                 question = "What if I accidentally clicked on 'Mark as Returned' in the Details screen?",
@@ -130,11 +132,28 @@ fun HelpFAQScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            "If you couldn't find the answer you're looking for, please use the 'Report an Issue' feature to contact the developer directly.",
+                            if (onNavigateToAssistant != null) {
+                                "Ask the SnapReturn Assistant about your items, a store's return policy or a warranty claim. To report a bug, use Report an Issue."
+                            } else {
+                                "To report a bug or suggest a feature, use Report an Issue."
+                            },
                             style = AppTextStyles.Caption,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 8.dp)
                         )
+                        if (onNavigateToAssistant != null) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Button(
+                                onClick = onNavigateToAssistant,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = Color.White
+                                ),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text("Ask the Assistant", fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
                 }
 

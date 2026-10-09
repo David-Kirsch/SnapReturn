@@ -62,7 +62,7 @@ fun SettingsScreen(
     billingViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel = androidx.hilt.navigation.compose.hiltViewModel(),
     onNavigateToEmailAuth: () -> Unit = {},
     onNavigateToReportIssue: () -> Unit = {},
-    onNavigateToSupportChat: () -> Unit = {},
+    onNavigateToAssistant: () -> Unit = {},
     onNavigateToHelpFAQ: () -> Unit = {},
     onNavigateToStorePolicies: () -> Unit = {},
     onNavigateToMeetTheCreator: () -> Unit = {},
@@ -115,8 +115,7 @@ fun SettingsScreen(
 
     val remindersEnabled by viewModel.remindersEnabled.collectAsState()
     val calendarSyncEnabled by emptyStateViewModel.calendarSyncEnabled.collectAsState()
-    val hasUnreadSupportMessage by viewModel.hasUnreadSupportMessage.collectAsState()
-    val supportChatEnabled by viewModel.supportChatEnabled.collectAsState()
+    val assistantChatEnabled by viewModel.assistantChatEnabled.collectAsState()
     val remindersDaysBefore by viewModel.remindersDaysBefore.collectAsState()
     val reminderHour by viewModel.reminderHour.collectAsState()
     val reminderMinute by viewModel.reminderMinute.collectAsState()
@@ -384,8 +383,7 @@ fun SettingsScreen(
             // 2. Subscription & Membership Section
             val tierTitle = when (subscriptionTier) {
                 SubscriptionTier.PRO -> "SnapReturn Pro 🌟"
-                SubscriptionTier.PREMIUM -> "SnapReturn Premium ⭐"
-                else -> "SnapReturn Membership"
+                SubscriptionTier.FREE -> "SnapReturn Membership"
             }
             SettingsCard(title = tierTitle) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -401,12 +399,12 @@ fun SettingsScreen(
                                 text = if (isSubscribed) "Active ${
                                     subscriptionTier.name.lowercase()
                                         .replaceFirstChar { it.uppercase() }
-                                } Tier" else "Get Premium / Pro",
+                                } Tier" else "Get SnapReturn Pro",
                                 style = AppTextStyles.TitleLabel,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = if (isSubscribed) "Tap to view or switch subscription tiers." else "Unlock unlimited receipts and automated price drop tracking.",
+                                text = if (isSubscribed) "Tap to view your subscription." else "Track more items and get automated price drop alerts.",
                                 style = AppTextStyles.Caption,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -427,7 +425,7 @@ fun SettingsScreen(
                         } else {
                             Icon(
                                 imageVector = Icons.Default.Star,
-                                contentDescription = "Premium",
+                                contentDescription = "Pro",
                                 tint = if (subscriptionTier == SubscriptionTier.PRO) Color(
                                     0xFF6366F1
                                 ) else Color(0xFFFACC15),
@@ -819,6 +817,27 @@ fun SettingsScreen(
                         Text("Help & FAQ", style = AppTextStyles.TitleLabel)
                     }
 
+                    if (assistantChatEnabled) {
+                        OutlinedButton(
+                            onClick = onNavigateToAssistant,
+                            modifier = Modifier.fillMaxWidth().height(44.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+                            border = BorderStroke(
+                                1.dp,
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                            ),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.AutoAwesome,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Ask the Assistant", style = AppTextStyles.TitleLabel)
+                        }
+                    }
+
                     OutlinedButton(
                         onClick = onNavigateToReportIssue,
                         modifier = Modifier.fillMaxWidth().height(44.dp),
@@ -839,18 +858,6 @@ fun SettingsScreen(
                     }
 
 //                OutlinedButton(
-//                    onClick = onNavigateToSupportChat,
-//                    modifier = Modifier.fillMaxWidth().height(44.dp),
-//                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
-//                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
-//                    shape = RoundedCornerShape(14.dp)
-//                ) {
-//                    Icon(Icons.Default.ChatBubbleOutline, contentDescription = null, modifier = Modifier.size(16.dp))
-//                    Spacer(modifier = Modifier.width(8.dp))
-//                    Text("Message Support", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-//                }
-
-//                OutlinedButton(
 //                    onClick = {
 //                        viewModel.preferenceManager.resetOnboarding()
 //                        onReplayOnboarding()
@@ -865,46 +872,6 @@ fun SettingsScreen(
 //                    Text("Replay App Onboarding Tour", fontWeight = FontWeight.Bold, fontSize = 13.sp)
 //                }
 
-                    OutlinedButton(
-                        onClick = {
-                            val intent =
-                                android.content.Intent(android.content.Intent.ACTION_SENDTO).apply {
-                                    data = android.net.Uri.parse("mailto:")
-                                    putExtra(
-                                        android.content.Intent.EXTRA_EMAIL,
-                                        arrayOf("David@SnapReturn.app")
-                                    )
-                                    putExtra(
-                                        android.content.Intent.EXTRA_SUBJECT,
-                                        "Contacting you via SnapReturn"
-                                    )
-                                }
-                            try {
-                                context.startActivity(intent)
-                            } catch (e: Exception) {
-                                android.widget.Toast.makeText(
-                                    context,
-                                    "No email client found",
-                                    android.widget.Toast.LENGTH_SHORT
-                                ).show()
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth().height(44.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
-                        border = BorderStroke(
-                            1.dp,
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
-                        ),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.MailOutline,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Contact Developer", style = AppTextStyles.TitleLabel)
-                    }
                 }
             }
 
@@ -1409,13 +1376,12 @@ fun SettingsScreen(
                 }
             )
         }
-        if (isSubscribed && subscriptionTier == SubscriptionTier.PRO && supportChatEnabled) {
+        if (assistantChatEnabled) {
 
-        // --- Support chat bubble FAB (bottom-right) ---
-        // Lets the user jump straight into the support chat from anywhere in Settings.
-        // A small red dot appears when David has replied and the user hasn't seen it yet.
+        // --- AI assistant chat bubble FAB (bottom-right) ---
+        // Lets the user jump straight into the assistant chat from anywhere in Settings.
         FloatingActionButton(
-            onClick = onNavigateToSupportChat,
+            onClick = onNavigateToAssistant,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(
@@ -1430,21 +1396,10 @@ fun SettingsScreen(
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = Color.White
         ) {
-            Box {
-                Icon(
-                    Icons.Default.ChatBubbleOutline,
-                    contentDescription = "Message Support"
-                )
-                if (hasUnreadSupportMessage) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .offset(x = 4.dp, y = (-4).dp)
-                            .size(10.dp)
-                            .background(color = Color(0xFFE11D48), shape = CircleShape)
-                    )
-                }
-            }
+            Icon(
+                Icons.Default.AutoAwesome,
+                contentDescription = "Ask the SnapReturn Assistant"
+            )
         }
     }
     }
@@ -1470,8 +1425,7 @@ fun SettingsHeaderBanner(
     )
 
     val tierLabel = when {
-        isSubscribed && subscriptionTier == SubscriptionTier.PRO -> "Pro Member 🌟"
-        isSubscribed -> "Premium Member ⭐"
+        isSubscribed -> "Pro Member 🌟"
         isSignedIn -> "Free Member 👤"
         else -> "Guest Account 🪪"
     }

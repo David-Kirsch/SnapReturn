@@ -2,6 +2,7 @@ package com.davidkirsch.snapreturn.data.local
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.davidkirsch.snapreturn.data.model.AppConfig
 import com.davidkirsch.snapreturn.data.model.CountryLocationConfig
 import com.davidkirsch.snapreturn.data.model.LocationCodeManager
 import com.davidkirsch.snapreturn.domain.model.SubscriptionTier
@@ -58,7 +59,8 @@ class PreferenceManager @Inject constructor(
         const val KEY_PROFILE_PHOTO_URI = "profile_photo_uri"
         const val KEY_MAX_ACTIVE_ITEMS_SUBSCRIBED = "max_active_items_subscribed"
         const val KEY_MAX_ACTIVE_ITEMS_FREE = "max_active_items_free"
-        const val KEY_SUPPORT_CHAT_ENABLED = "support_chat_enabled"
+        const val KEY_ASSISTANT_CHAT_ENABLED = "assistant_chat_enabled"
+        const val KEY_ASSISTANT_AI_NOTICE_ACCEPTED = "assistant_ai_notice_accepted"
         const val KEY_CALENDAR_SYNC_ENABLED = "calendar_sync_enabled"
         const val KEY_RATE_APP_PROMPT_SHOWN_COUNT = "rate_app_prompt_shown_count"
         const val KEY_RATE_APP_PROMPT_LAST_SHOWN_EPOCH_DAY = "rate_app_prompt_last_shown_epoch_day"
@@ -71,7 +73,6 @@ class PreferenceManager @Inject constructor(
         const val KEY_TEMP_PRICE_TRACKING_ITEM_ID = "temp_price_tracking_item_id"
         const val KEY_TEMP_PRICE_TRACKING_ITEM_NAME = "temp_price_tracking_item_name"
         const val KEY_TEMP_PRICE_TRACKING_RECEIPT_ID = "temp_price_tracking_receipt_id"
-        const val KEY_LAST_SEEN_SUPPORT_MESSAGE_EPOCH_MILLIS = "last_seen_support_message_epoch_millis"
     }
 
     val profilePhotoUriFlow: Flow<String?> = callbackFlow {
@@ -198,28 +199,33 @@ class PreferenceManager @Inject constructor(
         set(value) = sharedPreferences.edit().putBoolean(KEY_IS_SUBSCRIBED, value).apply()
 
     var maxActiveItemsSubscribed: Int
-        get() = sharedPreferences.getInt(KEY_MAX_ACTIVE_ITEMS_SUBSCRIBED, 10)
+        get() = sharedPreferences.getInt(KEY_MAX_ACTIVE_ITEMS_SUBSCRIBED, AppConfig.DEFAULT_MAX_ACTIVE_ITEMS_SUBSCRIBED)
         set(value) = sharedPreferences.edit().putInt(KEY_MAX_ACTIVE_ITEMS_SUBSCRIBED, value).apply()
 
     var maxActiveItemsFree: Int
-        get() = sharedPreferences.getInt(KEY_MAX_ACTIVE_ITEMS_FREE, 1)
+        get() = sharedPreferences.getInt(KEY_MAX_ACTIVE_ITEMS_FREE, AppConfig.DEFAULT_MAX_ACTIVE_ITEMS_FREE)
         set(value) = sharedPreferences.edit().putInt(KEY_MAX_ACTIVE_ITEMS_FREE, value).apply()
 
-    // Support chat feature kill switch, sourced from config/app_config.json in Firebase
-    // Storage (see SyncManager.fetchRemoteConfig()). Defaults to off.
-    var supportChatEnabled: Boolean
-        get() = sharedPreferences.getBoolean(KEY_SUPPORT_CHAT_ENABLED, false)
-        set(value) = sharedPreferences.edit().putBoolean(KEY_SUPPORT_CHAT_ENABLED, value).apply()
+    // Set once the user taps Continue on the assistant's one-time AI data notice
+    var assistantAiNoticeAccepted: Boolean
+        get() = sharedPreferences.getBoolean(KEY_ASSISTANT_AI_NOTICE_ACCEPTED, false)
+        set(value) = sharedPreferences.edit().putBoolean(KEY_ASSISTANT_AI_NOTICE_ACCEPTED, value).apply()
 
-    val supportChatEnabledFlow: Flow<Boolean> = callbackFlow {
+    // AI assistant chat kill switch, sourced from config/app_config.json in Firebase
+    // Storage (see SyncManager.fetchRemoteConfig()). Defaults to on.
+    var assistantChatEnabled: Boolean
+        get() = sharedPreferences.getBoolean(KEY_ASSISTANT_CHAT_ENABLED, true)
+        set(value) = sharedPreferences.edit().putBoolean(KEY_ASSISTANT_CHAT_ENABLED, value).apply()
+
+    val assistantChatEnabledFlow: Flow<Boolean> = callbackFlow {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
-            if (key == KEY_SUPPORT_CHAT_ENABLED) {
-                trySend(prefs.getBoolean(KEY_SUPPORT_CHAT_ENABLED, false))
+            if (key == KEY_ASSISTANT_CHAT_ENABLED) {
+                trySend(prefs.getBoolean(KEY_ASSISTANT_CHAT_ENABLED, true))
             }
         }
         registerPreferenceListener(listener)
         awaitClose { unregisterPreferenceListener(listener) }
-    }.onStart { emit(supportChatEnabled) }
+    }.onStart { emit(assistantChatEnabled) }
 
     // Whether the app is allowed to create/update return-deadline events on the device's
     // calendar. Independent from the OS READ_CALENDAR/WRITE_CALENDAR runtime permission --
@@ -255,11 +261,11 @@ class PreferenceManager @Inject constructor(
     }.onStart { emit(getMaxActiveItems()) }
 
     var subscriptionTier: SubscriptionTier
-        get() = SubscriptionTier.valueOf(sharedPreferences.getString(KEY_SUBSCRIPTION_TIER, SubscriptionTier.FREE.name) ?: SubscriptionTier.FREE.name)
+        get() = SubscriptionTier.fromName(sharedPreferences.getString(KEY_SUBSCRIPTION_TIER, null))
         set(value) = sharedPreferences.edit().putString(KEY_SUBSCRIPTION_TIER, value.name).apply()
 
     var lastSyncedTier: SubscriptionTier
-        get() = SubscriptionTier.valueOf(sharedPreferences.getString(KEY_LAST_SYNCED_TIER, SubscriptionTier.FREE.name) ?: SubscriptionTier.FREE.name)
+        get() = SubscriptionTier.fromName(sharedPreferences.getString(KEY_LAST_SYNCED_TIER, null))
         set(value) = sharedPreferences.edit().putString(KEY_LAST_SYNCED_TIER, value.name).apply()
 
     var subscriptionLastSyncTime: Long
@@ -469,25 +475,6 @@ class PreferenceManager @Inject constructor(
         registerPreferenceListener(listener)
         awaitClose { unregisterPreferenceListener(listener) }
     }.onStart { emit(isTemporaryPriceTrackingActive()) }
-
-    // --- Support chat unread tracking ---
-    // The epoch millis of the newest admin support-chat reply the user has actually seen
-    // (i.e. had the support chat screen open for). Used to show/hide the unread red dot
-    // on the Settings screen's chat bubble FAB.
-    var lastSeenSupportMessageEpochMillis: Long
-        get() = sharedPreferences.getLong(KEY_LAST_SEEN_SUPPORT_MESSAGE_EPOCH_MILLIS, 0L)
-        set(value) = sharedPreferences.edit()
-            .putLong(KEY_LAST_SEEN_SUPPORT_MESSAGE_EPOCH_MILLIS, value).apply()
-
-    val lastSeenSupportMessageEpochMillisFlow: Flow<Long> = callbackFlow {
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
-            if (key == KEY_LAST_SEEN_SUPPORT_MESSAGE_EPOCH_MILLIS) {
-                trySend(prefs.getLong(KEY_LAST_SEEN_SUPPORT_MESSAGE_EPOCH_MILLIS, 0L))
-            }
-        }
-        registerPreferenceListener(listener)
-        awaitClose { unregisterPreferenceListener(listener) }
-    }.onStart { emit(lastSeenSupportMessageEpochMillis) }
 
     // --- "Enjoying the app?" rating prompt (see RateAppBottomSheet) ---
     // How many times the prompt has been shown in total, across all time -- caps the total

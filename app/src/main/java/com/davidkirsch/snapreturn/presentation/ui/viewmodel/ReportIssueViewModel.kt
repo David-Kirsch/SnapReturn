@@ -118,7 +118,7 @@ class ReportIssueViewModel @Inject constructor(
             manufacturer = Build.MANUFACTURER,
             model = Build.MODEL,
             isOnline = isNetworkAvailable(context),
-            subscriptionStatus = if (billingRepository.isSubscribed.value) "Premium" else "Free",
+            subscriptionStatus = if (billingRepository.isSubscribed.value) "Pro" else "Free",
             userId = authRepository.currentUser?.uid,
             imageUrl = imageUrl,
             imageUrls = imageUrls

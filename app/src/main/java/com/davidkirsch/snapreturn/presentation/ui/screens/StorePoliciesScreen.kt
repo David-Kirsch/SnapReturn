@@ -361,7 +361,7 @@ fun PolicyCard(
                                 modifier = Modifier.size(24.dp)
                             )
                             Text(
-                                text = "Premium Feature",
+                                text = "Pro Feature",
                                 style = AppTextStyles.TitleLabel,
                                 color = MaterialTheme.colorScheme.primary
                             )

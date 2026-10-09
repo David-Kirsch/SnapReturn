@@ -182,11 +182,7 @@ class FirestoreRepositoryImpl @Inject constructor(
                 val lastUpdated = document.getTimestamp("subscriptionLastUpdated")?.toDate()?.time
                 
                 if (tierName != null) {
-                    val tier = try {
-                        SubscriptionTier.valueOf(tierName)
-                    } catch (e: Exception) {
-                        SubscriptionTier.FREE
-                    }
+                    val tier = SubscriptionTier.fromName(tierName)
                     Triple(tier, expiration, lastUpdated)
                 } else null
             } else null
