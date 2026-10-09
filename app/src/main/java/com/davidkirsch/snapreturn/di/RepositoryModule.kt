@@ -1,5 +1,7 @@
 package com.davidkirsch.snapreturn.di
 
+import com.davidkirsch.snapreturn.data.repository.AssistantRepository
+import com.davidkirsch.snapreturn.data.repository.AssistantRepositoryImpl
 import com.davidkirsch.snapreturn.data.repository.AuthRepository
 import com.davidkirsch.snapreturn.data.repository.AuthRepositoryImpl
 import com.davidkirsch.snapreturn.data.repository.BillingRepository
@@ -12,8 +14,6 @@ import com.davidkirsch.snapreturn.data.repository.ReceiptRepository
 import com.davidkirsch.snapreturn.data.repository.ReceiptRepositoryImpl
 import com.davidkirsch.snapreturn.data.repository.StorageRepository
 import com.davidkirsch.snapreturn.data.repository.StorageRepositoryImpl
-import com.davidkirsch.snapreturn.data.repository.SupportChatRepository
-import com.davidkirsch.snapreturn.data.repository.SupportChatRepositoryImpl
 import com.davidkirsch.snapreturn.data.repository.WishlistRepository
 import com.davidkirsch.snapreturn.data.repository.WishlistRepositoryImpl
 import dagger.Binds
@@ -70,7 +70,7 @@ abstract class RepositoryModule {
 
     @Binds
     @Singleton
-    abstract fun bindSupportChatRepository(
-        supportChatRepositoryImpl: SupportChatRepositoryImpl
-    ): SupportChatRepository
+    abstract fun bindAssistantRepository(
+        assistantRepositoryImpl: AssistantRepositoryImpl
+    ): AssistantRepository
 }

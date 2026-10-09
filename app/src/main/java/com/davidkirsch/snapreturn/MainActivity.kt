@@ -23,7 +23,7 @@ import com.davidkirsch.snapreturn.data.local.PreferenceManager
 import com.davidkirsch.snapreturn.presentation.ui.screens.HomeScreen
 import com.davidkirsch.snapreturn.presentation.ui.screens.HelpFAQScreen
 import com.davidkirsch.snapreturn.presentation.ui.screens.ReportIssueScreen
-import com.davidkirsch.snapreturn.presentation.ui.screens.SupportChatScreen
+import com.davidkirsch.snapreturn.presentation.ui.screens.AssistantChatScreen
 import com.davidkirsch.snapreturn.presentation.ui.screens.MeetTheCreatorScreen
 import com.davidkirsch.snapreturn.presentation.ui.screens.SplashScreen
 import com.davidkirsch.snapreturn.presentation.ui.screens.InsightsScreen
@@ -98,10 +98,7 @@ class MainActivity : ComponentActivity() {
         }
 
         val action = extras?.getString("action") ?: intent.getStringExtra("action")
-        if (action == "support_reply") {
-            android.util.Log.i("MainActivity", "Support reply notification tapped -- opening support chat")
-            homeViewModel?.handleSupportReplyNotification()
-        } else if (action == "price_drop") {
+        if (action == "price_drop") {
             val receiptId = extras?.getString("receiptId")
             val itemId = extras?.getString("itemId")
             
@@ -245,7 +242,7 @@ fun AppNavigation(
                 viewModel = homeViewModel,
                 onNavigateToEmailAuth = { navController.navigate("email_auth") },
                 onNavigateToReportIssue = { navController.navigate("report_issue") },
-                onNavigateToSupportChat = { navController.navigate("support_chat") },
+                onNavigateToAssistant = { navController.navigate("assistant_chat") },
                 onNavigateToHelpFAQ = { navController.navigate("help_faq") },
                 onNavigateToMeetTheCreator = { navController.navigate("meet_the_creator") },
                 onNavigateToOnboarding = { navController.navigate("onboarding_1") },
@@ -267,8 +264,8 @@ fun AppNavigation(
             )
         }
 
-        composable("support_chat") {
-            SupportChatScreen(
+        composable("assistant_chat") {
+            AssistantChatScreen(
                 onNavigateBack = { navController.popBackStack() }
             )
         }
@@ -277,6 +274,11 @@ fun AppNavigation(
             HelpFAQScreen(
                 onNavigateBack = { navController.popBackStack() },
                 onNavigateToReportIssue = { navController.navigate("report_issue") },
+                onNavigateToAssistant = if (preferenceManager.assistantChatEnabled) {
+                    { navController.navigate("assistant_chat") }
+                } else {
+                    null
+                },
                 onReplayOnboarding = {
                     preferenceManager.resetOnboarding()
                     navController.navigate("onboarding_1")

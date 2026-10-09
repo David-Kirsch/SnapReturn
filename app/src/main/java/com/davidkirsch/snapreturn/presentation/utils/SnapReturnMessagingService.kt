@@ -77,25 +77,6 @@ class SnapReturnMessagingService : FirebaseMessagingService() {
                     customIntent = intent,
                     channelId = NotificationHelper.CHANNEL_ID_PRICE_ALERTS
                 )
-            } else if (action == "support_reply") {
-                // David replied to a support message from his Telegram. Tapping this
-                // notification deep-links straight into the support chat screen via
-                // MainActivity's "action" extra handling -> handleSupportReplyNotification().
-                val title = data["title"] ?: "New reply from Support"
-                val body = data["body"] ?: "David replied to your message."
-
-                val intent = Intent(this, MainActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                    putExtra("action", "support_reply")
-                }
-
-                notificationHelper.showDeadlineReminderWithMessage(
-                    message = body,
-                    title = title,
-                    notificationId = 300003, // Unique ID for support chat replies
-                    customIntent = intent,
-                    channelId = NotificationHelper.CHANNEL_ID_SUPPORT
-                )
             }
         }
     }

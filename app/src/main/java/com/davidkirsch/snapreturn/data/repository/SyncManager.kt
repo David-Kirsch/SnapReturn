@@ -186,8 +186,8 @@ class SyncManager @Inject constructor(
                 result.onSuccess { config ->
                     preferenceManager.maxActiveItemsSubscribed = config.getMaxActiveItems(isSubscribed = true)
                     preferenceManager.maxActiveItemsFree = config.getMaxActiveItems(isSubscribed = false)
-                    preferenceManager.supportChatEnabled = config.supportChatEnabled ?: false
-                    Log.d("SyncManager", "Remote config fetched successfully: maxSubscribed=${preferenceManager.maxActiveItemsSubscribed}, maxFree=${preferenceManager.maxActiveItemsFree}, supportChatEnabled=${preferenceManager.supportChatEnabled}")
+                    preferenceManager.assistantChatEnabled = config.assistantChatEnabled ?: true
+                    Log.d("SyncManager", "Remote config fetched successfully: maxSubscribed=${preferenceManager.maxActiveItemsSubscribed}, maxFree=${preferenceManager.maxActiveItemsFree}, assistantChatEnabled=${preferenceManager.assistantChatEnabled}")
                 }.onFailure { e ->
                     Log.w("SyncManager", "Failed to fetch remote config from Firebase Storage (using cached values)", e)
                 }

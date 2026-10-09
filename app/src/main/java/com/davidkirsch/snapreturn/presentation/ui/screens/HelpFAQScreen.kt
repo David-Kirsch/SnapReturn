@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.sp
 fun HelpFAQScreen(
     onNavigateBack: () -> Unit,
     onNavigateToReportIssue: () -> Unit = {},
+    // Null hides the assistant button (the remote kill switch is off).
+    onNavigateToAssistant: (() -> Unit)? = null,
     onReplayOnboarding: () -> Unit = {}
 ) {
     val faqItems = remember {
@@ -130,11 +132,28 @@ fun HelpFAQScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            "If you couldn't find the answer you're looking for, please use the 'Report an Issue' feature to contact the developer directly.",
+                            if (onNavigateToAssistant != null) {
+                                "Ask the SnapReturn Assistant about your items, a store's return policy or a warranty claim. To report a bug, use Report an Issue."
+                            } else {
+                                "To report a bug or suggest a feature, use Report an Issue."
+                            },
                             style = AppTextStyles.Caption,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 8.dp)
                         )
+                        if (onNavigateToAssistant != null) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Button(
+                                onClick = onNavigateToAssistant,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = Color.White
+                                ),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text("Ask the Assistant", fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
                 }
 
