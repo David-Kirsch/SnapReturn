@@ -990,7 +990,7 @@ fun TaskDetailViewCard(
 
         var showDetailRewardedAdDialog by remember { mutableStateOf(false) }
 
-        // Price-drop tracking (the free/premium ad CTA, and the "tracking active"
+        // Price-drop tracking (the free-tier ad CTA, and the "tracking active"
         // banner for anyone who already watched one) only makes sense while the
         // item can still be returned -- once it's past the return window (e.g. now
         // only in a warranty state), there's no return decision left for a price
@@ -1319,6 +1319,7 @@ fun TaskDetailViewCard(
                         letterSpacing = 0.8.sp
                     )
                     Surface(
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
                         shape = RoundedCornerShape(6.dp),
                         color = statusColor.copy(alpha = 0.12f),
                         border = BorderStroke(1.dp, statusColor.copy(alpha = 0.25f))
@@ -1326,8 +1327,9 @@ fun TaskDetailViewCard(
                         Text(
                             text = statusText.uppercase(),
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                            style = AppTextStyles.TitleLabel,
-                            color = statusColor
+                            style = AppTextStyles.Caption,
+                            color = statusColor,
+                            textAlign = TextAlign.Center
                         )
                     }
                 }
@@ -1519,7 +1521,7 @@ fun TaskDetailViewCard(
             }
         }
 
-        // 4. ITEM METADATA & NOTES CARD
+        // 4. CATEGORY CARD
         Surface(
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surface,
@@ -1527,54 +1529,12 @@ fun TaskDetailViewCard(
             shadowElevation = 2.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Text(
-                    text = "📋 ITEM DETAILS & NOTES",
-                    color = MaterialTheme.colorScheme.primary,
-                    style = AppTextStyles.TitleLabel,
-                    letterSpacing = 0.8.sp
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    val displayCategory = if (task.category == "Returned Items") {
-                        task.originalCategory?.takeIf { it.isNotBlank() && it != "Returned Items" } ?: "Other"
-                    } else {
-                        task.category
-                    }
-                    DetailItem("Category", displayCategory, Modifier.weight(1f))
-                    if (!task.serialNumber.isNullOrBlank()) {
-                        DetailItem("Serial Number", task.serialNumber, Modifier.weight(1f))
-                    }
-                }
-
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "Notes / Instructions",
-                        style = AppTextStyles.TitleLabel,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Surface(
-                        color = MaterialTheme.colorScheme.background,
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = task.notes?.ifBlank { null } ?: "No additional notes added for this item.",
-                            style = AppTextStyles.Body,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            lineHeight = 19.sp,
-                            modifier = Modifier.padding(12.dp)
-                        )
-                    }
-                }
+            val displayCategory = if (task.category == "Returned Items") {
+                task.originalCategory?.takeIf { it.isNotBlank() && it != "Returned Items" } ?: "Other"
+            } else {
+                task.category
             }
+            DetailItem("Category", displayCategory, Modifier.padding(20.dp))
         }
 
         // 5. PRIMARY ACTION BUTTON
@@ -1895,8 +1855,9 @@ fun PriceDropBanner(
                     Text(
                         text = if (!hasPriceDrop) "MONITORING" else if (listings.size > 1) "DEALS FOUND" else "PRICE DROP",
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                        style = AppTextStyles.TitleLabel,
-                        color = Color(0xFF0D9488)
+                        style = AppTextStyles.Caption,
+                        color = Color(0xFF0D9488),
+                        textAlign = TextAlign.Center
                     )
                 }
             }

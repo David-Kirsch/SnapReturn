@@ -383,8 +383,7 @@ fun SettingsScreen(
             // 2. Subscription & Membership Section
             val tierTitle = when (subscriptionTier) {
                 SubscriptionTier.PRO -> "SnapReturn Pro 🌟"
-                SubscriptionTier.PREMIUM -> "SnapReturn Premium ⭐"
-                else -> "SnapReturn Membership"
+                SubscriptionTier.FREE -> "SnapReturn Membership"
             }
             SettingsCard(title = tierTitle) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -400,12 +399,12 @@ fun SettingsScreen(
                                 text = if (isSubscribed) "Active ${
                                     subscriptionTier.name.lowercase()
                                         .replaceFirstChar { it.uppercase() }
-                                } Tier" else "Get Premium / Pro",
+                                } Tier" else "Get SnapReturn Pro",
                                 style = AppTextStyles.TitleLabel,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = if (isSubscribed) "Tap to view or switch subscription tiers." else "Unlock unlimited receipts and automated price drop tracking.",
+                                text = if (isSubscribed) "Tap to view your subscription." else "Track more items and get automated price drop alerts.",
                                 style = AppTextStyles.Caption,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -426,7 +425,7 @@ fun SettingsScreen(
                         } else {
                             Icon(
                                 imageVector = Icons.Default.Star,
-                                contentDescription = "Premium",
+                                contentDescription = "Pro",
                                 tint = if (subscriptionTier == SubscriptionTier.PRO) Color(
                                     0xFF6366F1
                                 ) else Color(0xFFFACC15),
@@ -1426,8 +1425,7 @@ fun SettingsHeaderBanner(
     )
 
     val tierLabel = when {
-        isSubscribed && subscriptionTier == SubscriptionTier.PRO -> "Pro Member 🌟"
-        isSubscribed -> "Premium Member ⭐"
+        isSubscribed -> "Pro Member 🌟"
         isSignedIn -> "Free Member 👤"
         else -> "Guest Account 🪪"
     }

@@ -58,8 +58,8 @@ fun HelpFAQScreen(
                 answer = "If you sign in with Google Sign-In or Email/Password, your receipts and items are securely backed up to the cloud. If you use Guest Mode, your data is only saved locally on your device and will be lost if you uninstall or clear the storage the app."
             ),
             FAQItem(
-                question = "How does the Free tier work?",
-                answer = "In the Free tier, you can track 1 active item at a time (your first scan). All subsequent items will be 'Locked,' meaning you won't be able to view their detailed deadlines, edit them, or view their warranty info until you upgrade to SnapReturn Premium. Advanced features like AI-powered warranty tracking and access to your full archive (Returned and Expired items) are also exclusive to Premium members."
+                question = "What's the difference between Free and Pro?",
+                answer = "Free lets you track up to 10 active items at a time, with return reminders and calendar sync. Items beyond that are 'Locked' until you upgrade. SnapReturn Pro lets you track up to 50 items and adds Price Drop Protection, Wishlist price tracking, AI warranty tracking, your full archive of returned and expired items, more AI assistant questions, and no ads."
             ),
             FAQItem(
                 question = "What if I accidentally clicked on 'Mark as Returned' in the Details screen?",

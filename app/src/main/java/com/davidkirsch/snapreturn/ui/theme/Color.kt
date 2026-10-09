@@ -11,7 +11,7 @@ val TealSurface = Color(0x1A14B8A6)         // Subtle translucent teal wash
 // Premium Accents & Highlights
 val MintAccent = Color(0xFF10B981)          // Emerald Mint Accent
 val PrimaryEmerald = Color(0xFF059669)      // Success Emerald
-val PremiumGold = Color(0xFFF59E0B)         // Luxury Gold for Pro/Premium Badges
+val PremiumGold = Color(0xFFF59E0B)         // Luxury Gold for Pro badges
 val PremiumGoldLight = Color(0xFFFBBF24)    // Radiant Gold Accent
 val DarkTeal = Color(0xFF0D3B40)            // Deep Luxury Teal Background
 val CardBgDark = Color(0xFF132F34)          // Deep Teal Card Surface

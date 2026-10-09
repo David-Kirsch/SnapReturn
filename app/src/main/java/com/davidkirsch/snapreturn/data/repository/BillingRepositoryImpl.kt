@@ -210,15 +210,9 @@ class BillingRepositoryImpl @Inject constructor(
     }
 
     private fun queryProductDetails() {
+        // Only Pro is sold. Existing Premium subscriptions still show up through
+        // queryPurchases() and are honored as Pro (getTierForProducts).
         val subsList = listOf(
-            QueryProductDetailsParams.Product.newBuilder()
-                .setProductId("snapreturn_premium_monthly")
-                .setProductType(BillingClient.ProductType.SUBS)
-                .build(),
-            QueryProductDetailsParams.Product.newBuilder()
-                .setProductId("snapreturn_premium_annual_1")
-                .setProductType(BillingClient.ProductType.SUBS)
-                .build(),
             QueryProductDetailsParams.Product.newBuilder()
                 .setProductId("snapreturn_pro_monthly")
                 .setProductType(BillingClient.ProductType.SUBS)
@@ -498,9 +492,9 @@ class BillingRepositoryImpl @Inject constructor(
     }
 
     private fun getTierForProducts(products: List<String>): SubscriptionTier {
+        // The retired Premium subscriptions (snapreturn_premium_*) are honored as Pro.
         return when {
-            products.any { it.contains("pro") } -> SubscriptionTier.PRO
-            products.any { it.contains("premium") } -> SubscriptionTier.PREMIUM
+            products.any { it.contains("pro") || it.contains("premium") } -> SubscriptionTier.PRO
             else -> SubscriptionTier.FREE
         }
     }
@@ -575,19 +569,10 @@ class BillingRepositoryImpl @Inject constructor(
         val currentToken = _activePurchaseToken.value
         val currentTier = _subscriptionTier.value
         if (isSubscription && currentToken != null && currentTier != SubscriptionTier.FREE) {
-            val targetTier = getTierForProducts(listOf(productDetails.productId))
-            
-            val prorationMode = when {
-                // Upgrade: Premium -> Pro
-                currentTier == SubscriptionTier.PREMIUM && targetTier == SubscriptionTier.PRO -> {
-                    BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.WITH_TIME_PRORATION
-                }
-                // Downgrade: Pro -> Premium
-                currentTier == SubscriptionTier.PRO && targetTier == SubscriptionTier.PREMIUM -> {
-                    BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.DEFERRED
-                }
-                else -> BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.WITH_TIME_PRORATION
-            }
+            // With a single paid tier this only happens when switching billing period
+            // (e.g. a legacy Premium or monthly subscriber moving to Pro yearly); remaining
+            // time is credited toward the new plan.
+            val prorationMode = BillingFlowParams.SubscriptionUpdateParams.ReplacementMode.WITH_TIME_PRORATION
 
             val updateParams = BillingFlowParams.SubscriptionUpdateParams.newBuilder()
                 .setOldPurchaseToken(currentToken)

@@ -739,7 +739,7 @@ fun TaskListItem(
                                 Text("🛡️", fontSize = 11.sp)
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = if (isLocked) "Premium required for warranty tracking" else task.warrantyStatus,
+                                    text = if (isLocked) "Pro required for warranty tracking" else task.warrantyStatus,
                                     style = AppTextStyles.TitleLabel,
                                     color = if (isLocked) Color.Gray else MaterialTheme.colorScheme.primary,
                                     maxLines = 1,

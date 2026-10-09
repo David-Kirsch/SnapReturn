@@ -27,7 +27,8 @@ data class AppConfig(
     }
 
     companion object {
-        const val DEFAULT_MAX_ACTIVE_ITEMS_SUBSCRIBED = 10
-        const val DEFAULT_MAX_ACTIVE_ITEMS_FREE = 1
+        // Used until config/app_config.json has been fetched once.
+        const val DEFAULT_MAX_ACTIVE_ITEMS_SUBSCRIBED = 50
+        const val DEFAULT_MAX_ACTIVE_ITEMS_FREE = 10
     }
 }

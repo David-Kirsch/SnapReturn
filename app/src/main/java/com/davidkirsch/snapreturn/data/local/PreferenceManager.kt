@@ -2,6 +2,7 @@ package com.davidkirsch.snapreturn.data.local
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.davidkirsch.snapreturn.data.model.AppConfig
 import com.davidkirsch.snapreturn.data.model.CountryLocationConfig
 import com.davidkirsch.snapreturn.data.model.LocationCodeManager
 import com.davidkirsch.snapreturn.domain.model.SubscriptionTier
@@ -197,11 +198,11 @@ class PreferenceManager @Inject constructor(
         set(value) = sharedPreferences.edit().putBoolean(KEY_IS_SUBSCRIBED, value).apply()
 
     var maxActiveItemsSubscribed: Int
-        get() = sharedPreferences.getInt(KEY_MAX_ACTIVE_ITEMS_SUBSCRIBED, 10)
+        get() = sharedPreferences.getInt(KEY_MAX_ACTIVE_ITEMS_SUBSCRIBED, AppConfig.DEFAULT_MAX_ACTIVE_ITEMS_SUBSCRIBED)
         set(value) = sharedPreferences.edit().putInt(KEY_MAX_ACTIVE_ITEMS_SUBSCRIBED, value).apply()
 
     var maxActiveItemsFree: Int
-        get() = sharedPreferences.getInt(KEY_MAX_ACTIVE_ITEMS_FREE, 1)
+        get() = sharedPreferences.getInt(KEY_MAX_ACTIVE_ITEMS_FREE, AppConfig.DEFAULT_MAX_ACTIVE_ITEMS_FREE)
         set(value) = sharedPreferences.edit().putInt(KEY_MAX_ACTIVE_ITEMS_FREE, value).apply()
 
     // AI assistant chat kill switch, sourced from config/app_config.json in Firebase
@@ -254,11 +255,11 @@ class PreferenceManager @Inject constructor(
     }.onStart { emit(getMaxActiveItems()) }
 
     var subscriptionTier: SubscriptionTier
-        get() = SubscriptionTier.valueOf(sharedPreferences.getString(KEY_SUBSCRIPTION_TIER, SubscriptionTier.FREE.name) ?: SubscriptionTier.FREE.name)
+        get() = SubscriptionTier.fromName(sharedPreferences.getString(KEY_SUBSCRIPTION_TIER, null))
         set(value) = sharedPreferences.edit().putString(KEY_SUBSCRIPTION_TIER, value.name).apply()
 
     var lastSyncedTier: SubscriptionTier
-        get() = SubscriptionTier.valueOf(sharedPreferences.getString(KEY_LAST_SYNCED_TIER, SubscriptionTier.FREE.name) ?: SubscriptionTier.FREE.name)
+        get() = SubscriptionTier.fromName(sharedPreferences.getString(KEY_LAST_SYNCED_TIER, null))
         set(value) = sharedPreferences.edit().putString(KEY_LAST_SYNCED_TIER, value.name).apply()
 
     var subscriptionLastSyncTime: Long

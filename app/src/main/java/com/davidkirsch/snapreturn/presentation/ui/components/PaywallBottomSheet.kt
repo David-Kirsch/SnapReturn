@@ -103,19 +103,18 @@ fun PaywallContent(
     val isDemoMode = !isLoading && products.isEmpty()
     val scrollState = rememberScrollState()
     
-    var selectedTier by remember { mutableStateOf(SubscriptionTier.PRO) }
+    // Pro is the only paid plan.
+    val selectedTier = SubscriptionTier.PRO
     var selectedProductId by remember { mutableStateOf<String?>(null) }
-    
-    val filteredProducts = remember(products, selectedTier) {
-        if (isDemoMode) products else {
-            products.filter { it.productId.contains(selectedTier.name.lowercase()) }
-        }
+
+    val filteredProducts = remember(products) {
+        if (isDemoMode) products else products.filter { it.productId.contains("pro") }
     }
 
-    // Auto-select yearly for the selected tier
-    LaunchedEffect(filteredProducts, selectedTier) {
+    // Auto-select yearly
+    LaunchedEffect(filteredProducts) {
         selectedProductId = if (isDemoMode) {
-            if (selectedTier == SubscriptionTier.PRO) "pro_annual" else "premium_annual"
+            "pro_annual"
         } else {
             filteredProducts.find { it.productId.contains("annual") }?.productId 
                 ?: filteredProducts.firstOrNull()?.productId
@@ -141,7 +140,7 @@ fun PaywallContent(
         }
 
         Text(
-            text = if (selectedTier == SubscriptionTier.PRO) "Unlock SnapReturn Pro" else "Get SnapReturn Premium",
+            text = "Unlock SnapReturn Pro",
             style = AppTextStyles.ScreenHeader,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center
@@ -149,33 +148,8 @@ fun PaywallContent(
         
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Tier Selector
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
-                .padding(4.dp)
-        ) {
-            TierOption(
-                label = "Premium",
-                isSelected = selectedTier == SubscriptionTier.PREMIUM,
-                modifier = Modifier.weight(1f),
-                onClick = { selectedTier = SubscriptionTier.PREMIUM }
-            )
-            TierOption(
-                label = "Pro",
-                isSelected = selectedTier == SubscriptionTier.PRO,
-                modifier = Modifier.weight(1f),
-                onClick = { selectedTier = SubscriptionTier.PRO }
-            )
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
-        
         Text(
-            text = if (selectedTier == SubscriptionTier.PRO) 
-                "The ultimate toolkit for smart shoppers. Includes everything in Premium plus automated price drop alerts."
-                else "Track unlimited receipts, unlock full store return policies, and get advanced warranty protection.",
+            text = "Get money back when prices drop, keep every warranty in one place, and track up to $maxActiveItems items at once.",
             style = AppTextStyles.Body,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -186,22 +160,13 @@ fun PaywallContent(
 
         // Features List
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            // "Scan unlimited receipts" (not "unlimited receipt scans*") so this doesn't read as
-            // contradicting the active-item cap explained in the footnote below -- scanning
-            // itself really is uncapped; only how many scanned items stay actively tracked at
-            // once is limited.
-            FeatureItem("Scan unlimited receipts*")
-            FeatureItem("Instant store-specific policies")
+            FeatureItem("Automated price drop alerts", isHighlight = true, icon = Icons.Default.AttachMoney)
+            FeatureItem("Wishlist price tracking", isHighlight = true, icon = Icons.Default.TrendingDown)
+            FeatureItem("Track up to $maxActiveItems items at once")
             FeatureItem("Advanced AI warranty tracking")
-            FeatureItem("Smart notifications")
-            if (selectedTier == SubscriptionTier.PRO) {
-                FeatureItem("Automated price drop alerts", isHighlight = true, icon = Icons.Default.AttachMoney)
-                FeatureItem("Wishlist price tracking", isHighlight = true, icon = Icons.Default.TrendingDown)
-                FeatureItem("Priority concierge support", isHighlight = true, icon = Icons.Default.RocketLaunch)
-                FeatureItem("All ads removed", isHighlight = true)
-            } else {
-                FeatureItem("Ads removed")
-            }
+            FeatureItem("Full archive of returned and expired items")
+            FeatureItem("More questions for the AI assistant", icon = Icons.Default.RocketLaunch)
+            FeatureItem("All ads removed")
         }
 
         Spacer(modifier = Modifier.height(28.dp))
@@ -213,9 +178,9 @@ fun PaywallContent(
         ) {
             if (isDemoMode) {
                 // DEMO MODE TILES
-                val prefix = if (selectedTier == SubscriptionTier.PRO) "pro_" else "premium_"
-                val monthlyPrice = if (selectedTier == SubscriptionTier.PRO) "$4.99" else "$2.99"
-                val annualPrice = if (selectedTier == SubscriptionTier.PRO) "$39.99" else "$19.99"
+                val prefix = "pro_"
+                val monthlyPrice = "$7.99"
+                val annualPrice = "$64.99"
 
                 PricingCard(
                     title = "Monthly",
@@ -270,36 +235,6 @@ fun PaywallContent(
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        // Proration Hint for Upgrades
-        if (currentTier == SubscriptionTier.PREMIUM && selectedTier == SubscriptionTier.PRO) {
-            Surface(
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Check,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = "Your remaining Premium time will be applied as a credit toward this upgrade.",
-                        style = AppTextStyles.Caption,
-                        color = MaterialTheme.colorScheme.primary,
-                        lineHeight = 16.sp
-                    )
-                }
-            }
-        }
-
         if (isLoading) {
             Box(
                 modifier = Modifier
@@ -342,28 +277,19 @@ fun PaywallContent(
             ),
             shape = RoundedCornerShape(14.dp)
         ) {
-            val buttonText = remember(selectedProductId, selectedTier, currentTier, products) {
+            val buttonText = remember(selectedProductId, currentTier, products) {
                 if (selectedProductId == null) return@remember "Select a Plan"
                 
                 if (selectedTier == currentTier) {
                     return@remember "Current Plan"
                 }
 
-                val actionText = when {
-                    currentTier == SubscriptionTier.PREMIUM && selectedTier == SubscriptionTier.PRO -> "Upgrade to Pro"
-                    currentTier == SubscriptionTier.PRO && selectedTier == SubscriptionTier.PREMIUM -> "Downgrade at renewal"
-                    else -> if (isDemoMode) {
-                        if (selectedProductId?.contains("annual") == true) "Subscribe Annually" else "Subscribe Monthly"
-                    } else {
-                        val product = products.find { it.productId == selectedProductId }
-                        if (product != null) {
-                            BillingUtils.parseSubscriptionOffer(product)?.ctaText ?: "Subscribe"
-                        } else {
-                            "Subscribe"
-                        }
-                    }
+                if (isDemoMode) {
+                    if (selectedProductId?.contains("annual") == true) "Subscribe Annually" else "Subscribe Monthly"
+                } else {
+                    val product = products.find { it.productId == selectedProductId }
+                    product?.let { BillingUtils.parseSubscriptionOffer(it)?.ctaText } ?: "Subscribe"
                 }
-                actionText
             }
 
             Text(
@@ -376,7 +302,7 @@ fun PaywallContent(
         Spacer(modifier = Modifier.height(12.dp))
 
         Text(
-            text = "Subscription automatically renews. Cancel anytime in Google Play.\n*Track up to $maxActiveItems active return items at once",
+            text = "Subscription automatically renews. Cancel anytime in Google Play.",
             style = AppTextStyles.Caption,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -414,26 +340,6 @@ fun FeatureItem(
             style = AppTextStyles.Body,
             color = if (isHighlight) Color(0xFF6366F1) else MaterialTheme.colorScheme.onSurface
         )
-    }
-}
-
-@Composable
-fun TierOption(
-    label: String,
-    isSelected: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier.height(40.dp),
-        shape = RoundedCornerShape(8.dp),
-        color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-        contentColor = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(label, style = AppTextStyles.TitleLabel)
-        }
     }
 }
 
