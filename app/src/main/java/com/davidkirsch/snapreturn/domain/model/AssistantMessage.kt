@@ -10,12 +10,22 @@ data class AssistantMessage(
     val role: Role,
     val text: String,
     val createdAt: Long, // epoch millis
-    val rating: Rating? = null
+    val rating: Rating? = null,
+    /** True once the user has reported this assistant reply. */
+    val reported: Boolean = false
 ) {
     enum class Role { USER, ASSISTANT }
 
     /** The user's thumbs up / thumbs down on an assistant reply. */
     enum class Rating { UP, DOWN }
+
+    /** Why the user reported an assistant reply. [apiValue] is what the server expects. */
+    enum class ReportReason(val apiValue: String, val label: String) {
+        OFFENSIVE("offensive", "Offensive or inappropriate"),
+        HARMFUL("harmful", "Harmful or unsafe"),
+        INCORRECT("incorrect", "Wrong or misleading"),
+        OTHER("other", "Something else")
+    }
 
     val isFromUser: Boolean get() = role == Role.USER
 }

@@ -60,6 +60,7 @@ class PreferenceManager @Inject constructor(
         const val KEY_MAX_ACTIVE_ITEMS_SUBSCRIBED = "max_active_items_subscribed"
         const val KEY_MAX_ACTIVE_ITEMS_FREE = "max_active_items_free"
         const val KEY_ASSISTANT_CHAT_ENABLED = "assistant_chat_enabled"
+        const val KEY_ASSISTANT_AI_NOTICE_ACCEPTED = "assistant_ai_notice_accepted"
         const val KEY_CALENDAR_SYNC_ENABLED = "calendar_sync_enabled"
         const val KEY_RATE_APP_PROMPT_SHOWN_COUNT = "rate_app_prompt_shown_count"
         const val KEY_RATE_APP_PROMPT_LAST_SHOWN_EPOCH_DAY = "rate_app_prompt_last_shown_epoch_day"
@@ -204,6 +205,11 @@ class PreferenceManager @Inject constructor(
     var maxActiveItemsFree: Int
         get() = sharedPreferences.getInt(KEY_MAX_ACTIVE_ITEMS_FREE, AppConfig.DEFAULT_MAX_ACTIVE_ITEMS_FREE)
         set(value) = sharedPreferences.edit().putInt(KEY_MAX_ACTIVE_ITEMS_FREE, value).apply()
+
+    // Set once the user taps Continue on the assistant's one-time AI data notice
+    var assistantAiNoticeAccepted: Boolean
+        get() = sharedPreferences.getBoolean(KEY_ASSISTANT_AI_NOTICE_ACCEPTED, false)
+        set(value) = sharedPreferences.edit().putBoolean(KEY_ASSISTANT_AI_NOTICE_ACCEPTED, value).apply()
 
     // AI assistant chat kill switch, sourced from config/app_config.json in Firebase
     // Storage (see SyncManager.fetchRemoteConfig()). Defaults to on.

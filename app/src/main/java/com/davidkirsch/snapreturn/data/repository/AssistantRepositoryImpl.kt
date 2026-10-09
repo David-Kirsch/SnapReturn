@@ -67,6 +67,22 @@ class AssistantRepositoryImpl @Inject constructor(
             Unit
         }
 
+    override suspend fun report(
+        messageId: String,
+        reason: AssistantMessage.ReportReason,
+        details: String?
+    ): Result<Unit> = runCatching {
+        call(
+            mapOf(
+                "action" to "report",
+                "messageId" to messageId,
+                "reason" to reason.apiValue,
+                "details" to details?.trim()?.takeIf { it.isNotEmpty() }
+            )
+        )
+        Unit
+    }.onFailure { android.util.Log.e(TAG, "assistantChat report failed", it) }
+
     override suspend fun clearHistory(): Result<Unit> = runCatching {
         call(mapOf("action" to "clear"))
         Unit
@@ -89,7 +105,8 @@ class AssistantRepositoryImpl @Inject constructor(
                 "up" -> AssistantMessage.Rating.UP
                 "down" -> AssistantMessage.Rating.DOWN
                 else -> null
-            }
+            },
+            reported = this["reported"] == true
         )
     }
 

@@ -2,6 +2,8 @@ package com.davidkirsch.snapreturn.presentation.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -12,8 +14,10 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.material.icons.outlined.ThumbUp
 import androidx.compose.material3.*
@@ -21,6 +25,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -50,6 +56,15 @@ fun AssistantChatScreen(
     val uiState by viewModel.uiState.collectAsState()
     val listState = rememberLazyListState()
     var showClearDialog by remember { mutableStateOf(false) }
+    var reportTarget by remember { mutableStateOf<AssistantMessage?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(uiState.transientMessage) {
+        uiState.transientMessage?.let {
+            snackbarHostState.showSnackbar(it)
+            viewModel.onNoticeShown()
+        }
+    }
 
     // Keep the newest message (or the "thinking" bubble) in view.
     val rowCount = uiState.messages.size + if (uiState.isThinking) 1 else 0
@@ -81,6 +96,7 @@ fun AssistantChatScreen(
                 )
             )
         },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
         Column(
@@ -97,7 +113,7 @@ fun AssistantChatScreen(
                 }
                 uiState.messages.isEmpty() && !uiState.isThinking -> {
                     AssistantIntro(
-                        enabled = !uiState.dailyLimitReached,
+                        enabled = !uiState.dailyLimitReached && uiState.aiNoticeAccepted,
                         onQuestionClick = { viewModel.send(suggestion = it) },
                         modifier = Modifier.weight(1f)
                     )
@@ -112,7 +128,8 @@ fun AssistantChatScreen(
                         items(uiState.messages, key = { it.id }) { message ->
                             MessageBubble(
                                 message = message,
-                                onRate = { rating -> viewModel.rate(message, rating) }
+                                onRate = { rating -> viewModel.rate(message, rating) },
+                                onReport = { reportTarget = message }
                             )
                         }
                         if (uiState.isThinking) {
@@ -128,6 +145,23 @@ fun AssistantChatScreen(
                 onSend = { viewModel.send() }
             )
         }
+    }
+
+    if (!uiState.aiNoticeAccepted) {
+        AiDataNoticeDialog(
+            onContinue = viewModel::acceptAiNotice,
+            onDecline = onNavigateBack
+        )
+    }
+
+    reportTarget?.let { target ->
+        ReportReplyDialog(
+            onDismiss = { reportTarget = null },
+            onSubmit = { reason, details ->
+                reportTarget = null
+                viewModel.report(target, reason, details)
+            }
+        )
     }
 
     if (showClearDialog) {
@@ -200,7 +234,8 @@ private fun AssistantIntro(
 @Composable
 private fun MessageBubble(
     message: AssistantMessage,
-    onRate: (AssistantMessage.Rating) -> Unit
+    onRate: (AssistantMessage.Rating) -> Unit,
+    onReport: () -> Unit
 ) {
     val isFromUser = message.isFromUser
     Column(
@@ -247,6 +282,14 @@ private fun MessageBubble(
                     description = "Not helpful",
                     onClick = { onRate(AssistantMessage.Rating.DOWN) }
                 )
+                RatingButton(
+                    selected = message.reported,
+                    selectedIcon = Icons.Filled.Flag,
+                    unselectedIcon = Icons.Outlined.Flag,
+                    description = if (message.reported) "Reported" else "Report this reply",
+                    enabled = !message.reported,
+                    onClick = onReport
+                )
             }
         }
     }
@@ -258,9 +301,10 @@ private fun RatingButton(
     selectedIcon: androidx.compose.ui.graphics.vector.ImageVector,
     unselectedIcon: androidx.compose.ui.graphics.vector.ImageVector,
     description: String,
+    enabled: Boolean = true,
     onClick: () -> Unit
 ) {
-    IconButton(onClick = onClick, modifier = Modifier.size(36.dp)) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(36.dp)) {
         Icon(
             imageVector = if (selected) selectedIcon else unselectedIcon,
             contentDescription = description,
@@ -270,6 +314,99 @@ private fun RatingButton(
         )
     }
 }
+
+/**
+ * One-time notice shown before the first question, as required for AI features that send
+ * user content to a third-party model. Declining leaves the chat.
+ */
+@Composable
+private fun AiDataNoticeDialog(onContinue: () -> Unit, onDecline: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDecline,
+        properties = DialogProperties(dismissOnClickOutside = false),
+        icon = {
+            Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        },
+        title = { Text("Before you start") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Your questions and the items you track are sent to Google's Gemini AI to answer. " +
+                        "Don't include sensitive personal information.",
+                    style = AppTextStyles.Body
+                )
+                Text(
+                    "The assistant is an AI, not a person, and its answers can be wrong. " +
+                        "You can report any reply with the flag icon.",
+                    style = AppTextStyles.Body,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onContinue) { Text("Continue") } },
+        dismissButton = { TextButton(onClick = onDecline) { Text("Not now") } }
+    )
+}
+
+@Composable
+private fun ReportReplyDialog(
+    onDismiss: () -> Unit,
+    onSubmit: (AssistantMessage.ReportReason, String?) -> Unit
+) {
+    var reason by remember { mutableStateOf<AssistantMessage.ReportReason?>(null) }
+    var details by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Report this reply") },
+        text = {
+            Column {
+                Text(
+                    "Why are you reporting it?",
+                    style = AppTextStyles.Body,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(4.dp))
+                Column(Modifier.selectableGroup()) {
+                    AssistantMessage.ReportReason.entries.forEach { option ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .selectable(
+                                    selected = reason == option,
+                                    onClick = { reason = option },
+                                    role = Role.RadioButton
+                                )
+                                .padding(vertical = 2.dp)
+                        ) {
+                            RadioButton(selected = reason == option, onClick = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(option.label, style = AppTextStyles.Body)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = details,
+                    onValueChange = { if (it.length <= MAX_REPORT_DETAILS) details = it },
+                    placeholder = { Text("Add details (optional)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    maxLines = 4
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { reason?.let { onSubmit(it, details) } },
+                enabled = reason != null
+            ) { Text("Report") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+private const val MAX_REPORT_DETAILS = 500
 
 @Composable
 private fun AssistantLabel() {

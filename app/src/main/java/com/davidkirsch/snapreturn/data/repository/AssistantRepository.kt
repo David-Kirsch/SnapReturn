@@ -22,6 +22,16 @@ interface AssistantRepository {
     /** Saves a thumbs up / down on an assistant reply, or clears it with null. */
     suspend fun rate(messageId: String, rating: AssistantMessage.Rating?): Result<Unit>
 
+    /**
+     * Reports an assistant reply (offensive, harmful, wrong…). The report goes to the
+     * developer's review queue; it never opens a conversation with a person.
+     */
+    suspend fun report(
+        messageId: String,
+        reason: AssistantMessage.ReportReason,
+        details: String?
+    ): Result<Unit>
+
     /** Deletes the whole conversation. */
     suspend fun clearHistory(): Result<Unit>
 }
