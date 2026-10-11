@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -60,6 +61,7 @@ fun ScanScreen(
     var showActiveLimitDialog by remember { mutableStateOf(false) }
     var showLeaveDialog by remember { mutableStateOf(false) }
     var showScanOptInDialog by remember { mutableStateOf(false) }
+    var showLongReceiptTip by remember { mutableStateOf(false) }
     var pendingSelection by remember {
         mutableStateOf<Triple<List<com.davidkirsch.snapreturn.domain.model.ReceiptItem>, String, java.time.LocalDate>?>(null)
     }
@@ -161,7 +163,12 @@ fun ScanScreen(
             viewModel.reset()
             if (!hasAutoLaunched) {
                 hasAutoLaunched = true
-                launchScanner()
+                // First scan only: explain multi-page capture before Google's scanner opens.
+                if (viewModel.preferenceManager.longReceiptTipShown) {
+                    launchScanner()
+                } else {
+                    showLongReceiptTip = true
+                }
             }
         }
     }
@@ -268,6 +275,51 @@ fun ScanScreen(
                 },
                 onDismiss = {
                     showLeaveDialog = false
+                }
+            )
+        }
+
+        if (showLongReceiptTip) {
+            AlertDialog(
+                onDismissRequest = {
+                    showLongReceiptTip = false
+                    onBack()
+                },
+                shape = RoundedCornerShape(24.dp),
+                containerColor = MaterialTheme.colorScheme.surface,
+                icon = {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ReceiptLong,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(36.dp)
+                    )
+                },
+                title = {
+                    Text(
+                        text = "Long receipt?",
+                        style = AppTextStyles.ScreenHeader,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                },
+                text = {
+                    Text(
+                        text = "Take overlapping photos from top to bottom. Tap + to add each section, " +
+                            "up to 5 photos. SnapReturn combines them into one receipt.",
+                        style = AppTextStyles.Body,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            viewModel.preferenceManager.longReceiptTipShown = true
+                            showLongReceiptTip = false
+                            launchScanner()
+                        },
+                        shape = RoundedCornerShape(14.dp)
+                    ) { Text("Got it", style = AppTextStyles.TitleLabel) }
                 }
             )
         }

@@ -149,7 +149,7 @@ fun PaywallContent(
         Spacer(modifier = Modifier.height(16.dp))
 
         Text(
-            text = "Get money back when prices drop, keep every warranty in one place, and track up to $maxActiveItems items at once.",
+            text = "Get money back when prices drop, find the lowest price before you buy, and track up to $maxActiveItems items at once.",
             style = AppTextStyles.Body,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -163,7 +163,6 @@ fun PaywallContent(
             FeatureItem("Automated price drop alerts", isHighlight = true, icon = Icons.Default.AttachMoney)
             FeatureItem("Wishlist price tracking", isHighlight = true, icon = Icons.Default.TrendingDown)
             FeatureItem("Track up to $maxActiveItems items at once")
-            FeatureItem("Advanced AI warranty tracking")
             FeatureItem("Full archive of returned and expired items")
             FeatureItem("More questions for the AI assistant", icon = Icons.Default.RocketLaunch)
             FeatureItem("All ads removed")
