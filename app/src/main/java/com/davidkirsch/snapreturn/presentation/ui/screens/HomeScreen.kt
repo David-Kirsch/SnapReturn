@@ -766,21 +766,20 @@ fun HomeScreen(
                         val returnedTasks = remember(tasks) { tasks.filter { it.isReturned } }
 
                         val lifetimeRecovered = remember(returnedTasks) { returnedTasks.sumOf { it.totalPrice } }
-                        val ytdRecovered = remember(returnedTasks, currentDate) {
-                            returnedTasks.filter {
-                                it.returnedAt?.let { ts ->
-                                    val date = Instant.ofEpochMilli(ts).atZone(ZoneId.systemDefault()).toLocalDate()
-                                    date.year == currentDate.year
-                                } ?: false
-                            }.sumOf { it.totalPrice }
-                        }
-                        val monthlyRecovered = remember(returnedTasks, currentDate) {
-                            returnedTasks.filter {
-                                it.returnedAt?.let { ts ->
-                                    val date = Instant.ofEpochMilli(ts).atZone(ZoneId.systemDefault()).toLocalDate()
-                                    date.year == currentDate.year && date.month == currentDate.month
-                                } ?: false
-                            }.sumOf { it.totalPrice }
+                        // Potential savings this month: items returned this month + price drops
+                        // found this month (deduped the same way the Insights screen does).
+                        val savingsEvents by viewModel.priceDropSavingsEvents.collectAsState()
+                        val monthlySavings = remember(tasks, savingsEvents, currentDate) {
+                            val zone = ZoneId.systemDefault()
+                            val monthStart = currentDate.withDayOfMonth(1).atStartOfDay(zone).toInstant().toEpochMilli()
+                            val returnedThisMonth = returnedTasks
+                                .filter { (it.returnedAt ?: 0L) >= monthStart }
+                                .sumOf { it.totalPrice }
+                            val liveIds = tasks.mapNotNull { it.id.toLongOrNull() }.toSet()
+                            val dropsThisMonth = dedupePriceDropEvents(savingsEvents, liveIds)
+                                .filter { it.detectedAt >= monthStart }
+                                .sumOf { it.amountSaved }
+                            returnedThisMonth + dropsThisMonth
                         }
 
                         val lastChanceWindow = maxOf(3, remindersDaysBefore)
@@ -807,9 +806,7 @@ fun HomeScreen(
                                 item {
                                     FinancialSummaryHero(
                                         pendingValue = activeTasks.sumOf { it.totalPrice },
-                                        lifetimeRecovered = lifetimeRecovered,
-                                        ytdRecovered = ytdRecovered,
-                                        monthlyRecovered = monthlyRecovered,
+                                        monthlySavings = monthlySavings,
                                         daysUntilNext = daysUntilNext,
                                         remindersDaysBefore = lastChanceWindow,
                                         onViewInsightsClick = onNavigateToInsights
@@ -1407,27 +1404,22 @@ fun QuickActionsHomeRow(
     }
 }
 
-enum class RecoveredTimeframe {
-    LIFETIME, YTD, MONTHLY
-}
-
+/**
+ * Home tab summary: money still returnable vs. this month's potential savings (items
+ * returned this month + price drops found this month). Longer timeframes live on the
+ * Insights screen, linked at the bottom.
+ */
 @Composable
 fun FinancialSummaryHero(
     pendingValue: Double,
-    lifetimeRecovered: Double,
-    ytdRecovered: Double,
-    monthlyRecovered: Double,
+    monthlySavings: Double,
     daysUntilNext: Int?,
     remindersDaysBefore: Int,
     modifier: Modifier = Modifier,
     onViewInsightsClick: (() -> Unit)? = null
 ) {
-    var timeframe by rememberSaveable { mutableStateOf(RecoveredTimeframe.LIFETIME) }
-
-    val recoveredValue = when (timeframe) {
-        RecoveredTimeframe.LIFETIME -> lifetimeRecovered
-        RecoveredTimeframe.YTD -> ytdRecovered
-        RecoveredTimeframe.MONTHLY -> monthlyRecovered
+    val monthName = remember {
+        LocalDate.now().month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.getDefault())
     }
 
     val gradientBrush = Brush.linearGradient(
@@ -1445,253 +1437,146 @@ fun FinancialSummaryHero(
         elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
         modifier = modifier.fillMaxWidth()
     ) {
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(gradientBrush)
-                .padding(20.dp)
+                .padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                // Timeframe Selector Tabs for Saved Value
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            // Metrics: pending returns | potential savings this month
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Pending Returns",
+                        color = Color.White.copy(alpha = 0.75f),
+                        style = AppTextStyles.TitleLabel
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = CurrencyFormatter.format(pendingValue),
+                        color = Color.White,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .padding(horizontal = 12.dp)
+                        .width(1.dp)
+                        .height(40.dp)
+                        .background(Color.White.copy(alpha = 0.15f))
+                )
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.End
                 ) {
                     Text(
-                        text = "FINANCIAL SUMMARY",
-                        style = AppTextStyles.TitleLabel,
+                        text = "Potential Savings · $monthName",
                         color = MintAccent,
-                        letterSpacing = 1.2.sp
+                        style = AppTextStyles.TitleLabel,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-
-                    Surface(
-                        color = Color.White.copy(alpha = 0.1f),
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.15f))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(2.dp),
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            RecoveredTimeframe.entries.forEach { tf ->
-                                val isSelected = timeframe == tf
-                                val label = when (tf) {
-                                    RecoveredTimeframe.LIFETIME -> "Total"
-                                    RecoveredTimeframe.YTD -> "YTD"
-                                    RecoveredTimeframe.MONTHLY -> "Month"
-                                }
-                                Surface(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable { timeframe = tf },
-                                    color = if (isSelected) MintAccent else Color.Transparent,
-                                    shape = RoundedCornerShape(8.dp)
-                                ) {
-                                    Text(
-                                        text = label,
-                                        style = AppTextStyles.TitleLabel,
-                                        color = if (isSelected) Color(0xFF042F2E) else Color.White.copy(alpha = 0.8f),
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = CurrencyFormatter.format(monthlySavings),
+                        color = MintAccent,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
+            }
 
-                // Main Financial Metrics Split Row
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            // Next deadline, one line
+            if (daysUntilNext != null) {
+                val isUrgent = daysUntilNext <= remindersDaysBefore
+                Surface(
+                    color = if (isUrgent) Color(0xFF2D1016) else Color.White.copy(alpha = 0.1f),
+                    border = BorderStroke(
+                        1.dp,
+                        if (isUrgent) Color(0xFFF43F5E).copy(alpha = 0.6f) else Color.White.copy(alpha = 0.18f)
+                    ),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    // Pending Value Metric
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Surface(
-                                color = Color.White.copy(alpha = 0.15f),
-                                shape = CircleShape,
-                                modifier = Modifier.size(20.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Default.HourglassTop,
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(11.dp)
-                                    )
-                                }
-                            }
-                            Text(
-                                text = "Pending Returns",
-                                color = Color.White.copy(alpha = 0.75f),
-                                style = AppTextStyles.TitleLabel
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isUrgent) Icons.Default.NotificationsActive else Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = if (isUrgent) Color(0xFFFF6B81) else MintAccent,
+                            modifier = Modifier.size(18.dp)
+                        )
                         Text(
-                            text = CurrencyFormatter.format(pendingValue),
+                            text = when (daysUntilNext) {
+                                0 -> "Next return window closes today"
+                                1 -> "Next return window closes tomorrow"
+                                else -> "Next return window closes in $daysUntilNext days"
+                            },
                             color = Color.White,
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            style = AppTextStyles.Caption,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
                         )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .width(1.dp)
-                            .height(48.dp)
-                            .background(Color.White.copy(alpha = 0.15f))
-                    )
-
-                    // Recovered / Saved Metric
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        horizontalAlignment = Alignment.End
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        Surface(
+                            color = if (isUrgent) Color(0xFFE11D48) else MintAccent.copy(alpha = 0.25f),
+                            shape = RoundedCornerShape(6.dp)
                         ) {
                             Text(
-                                text = when (timeframe) {
-                                    RecoveredTimeframe.LIFETIME -> "Total Saved"
-                                    RecoveredTimeframe.YTD -> "YTD Saved"
-                                    RecoveredTimeframe.MONTHLY -> "Monthly Saved"
-                                },
-                                color = MintAccent,
-                                style = AppTextStyles.TitleLabel
-                            )
-                            Surface(
-                                color = MintAccent.copy(alpha = 0.2f),
-                                shape = CircleShape,
-                                modifier = Modifier.size(20.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.TrendingUp,
-                                        contentDescription = null,
-                                        tint = MintAccent,
-                                        modifier = Modifier.size(12.dp)
-                                    )
-                                }
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = CurrencyFormatter.format(recoveredValue),
-                            color = MintAccent,
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-
-                // Alert Banner Strip if active deadlines exist
-                if (daysUntilNext != null) {
-                    val isUrgent = daysUntilNext <= remindersDaysBefore
-                    Surface(
-                        color = if (isUrgent) Color(0xFF2D1016) else Color.White.copy(alpha = 0.1f),
-                        border = BorderStroke(
-                            1.dp,
-                            if (isUrgent) Color(0xFFF43F5E).copy(alpha = 0.6f) else Color.White.copy(alpha = 0.18f)
-                        ),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(
-                                    imageVector = if (isUrgent) Icons.Default.NotificationsActive else Icons.Default.CheckCircle,
-                                    contentDescription = null,
-                                    tint = if (isUrgent) Color(0xFFFF6B81) else MintAccent,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Column {
-                                    Text(
-                                        text = if (isUrgent) "Urgent Return Window" else "Return Window Safe",
-                                        color = Color.White,
-                                        style = AppTextStyles.TitleLabel
-                                    )
-                                    Text(
-                                        text = if (daysUntilNext == 0) "Return window closes Today!" else "$daysUntilNext ${if (daysUntilNext == 1) "day" else "days"} remaining until deadline",
-                                        color = Color.White.copy(alpha = 0.8f),
-                                        style = AppTextStyles.Caption
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.width(8.dp))
-
-                            Surface(
-                                color = if (isUrgent) Color(0xFFE11D48) else MintAccent.copy(alpha = 0.25f),
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Text(
-                                    text = if (daysUntilNext == 0) "DUE TODAY" else if (isUrgent) "ACTION REQ" else "SAFE",
-                                    style = AppTextStyles.TitleLabel,
-                                    color = if (isUrgent) Color.White else MintAccent,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Full Insights Link Bar
-                if (onViewInsightsClick != null) {
-                    Surface(
-                        onClick = onViewInsightsClick,
-                        color = Color.White.copy(alpha = 0.08f),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.BarChart,
-                                    contentDescription = null,
-                                    tint = MintAccent,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = "View Spending & Savings Insights",
-                                    color = Color.White,
-                                    style = AppTextStyles.TitleLabel
-                                )
-                            }
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                contentDescription = null,
-                                tint = MintAccent,
-                                modifier = Modifier.size(14.dp)
+                                text = if (daysUntilNext == 0) "DUE TODAY" else if (isUrgent) "ACT SOON" else "SAFE",
+                                style = AppTextStyles.Caption,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isUrgent) Color.White else MintAccent,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
                     }
+                }
+            }
+
+            // Insights link (all timeframes live there)
+            if (onViewInsightsClick != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onViewInsightsClick)
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.BarChart,
+                        contentDescription = null,
+                        tint = MintAccent,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "View Spending & Savings Insights",
+                        color = Color.White,
+                        style = AppTextStyles.TitleLabel,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = null,
+                        tint = MintAccent,
+                        modifier = Modifier.size(14.dp)
+                    )
                 }
             }
         }
@@ -3030,9 +2915,7 @@ fun PreviewEmptyStateWithReturned() {
             Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 FinancialSummaryHero(
                     pendingValue = 0.0, 
-                    lifetimeRecovered = 124.50,
-                    ytdRecovered = 50.0,
-                    monthlyRecovered = 25.0,
+                    monthlySavings = 124.50,
                     daysUntilNext = 5,
                     remindersDaysBefore = 3
                 )

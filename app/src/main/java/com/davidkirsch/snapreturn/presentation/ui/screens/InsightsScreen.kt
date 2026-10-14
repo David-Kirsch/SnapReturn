@@ -190,7 +190,7 @@ private const val DUPLICATE_PRICE_DROP_EVENT_WINDOW_MS = 48L * 60 * 60 * 1000
  * live events are never dropped, and a group where every item is now gone is left alone
  * entirely, since there's no way to tell a stale duplicate from real history at that point.
  */
-private fun dedupePriceDropEvents(
+internal fun dedupePriceDropEvents(
     events: List<PriceDropSavingsEvent>,
     liveItemIds: Set<Long>
 ): List<PriceDropSavingsEvent> {
