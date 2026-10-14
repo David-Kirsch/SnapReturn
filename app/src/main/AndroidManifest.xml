@@ -70,6 +70,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Share -> SnapReturn: a product link from a store's app or website,
+                 used to match one of the user's items to that exact product. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+
             <!-- App Link: tapping an "Open in SnapReturn" link (e.g. from a calendar
                  event) opens the item straight in the app instead of a browser.
                  Requires https://snapreturn-2026.web.app/.well-known/assetlinks.json

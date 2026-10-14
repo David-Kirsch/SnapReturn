@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
@@ -96,7 +97,9 @@ fun ProductMatchCard(
     onScanBarcode: () -> Unit,
     modifier: Modifier = Modifier,
     // True when the user hasn't set a ZIP code: the "not found" state then suggests adding one.
-    showZipTip: Boolean = false
+    showZipTip: Boolean = false,
+    // Opens the "Use a product link" dialog (paste the item's link from the store's site/app).
+    onUseLink: () -> Unit = {}
 ) {
     val match = remember(item.pendingMatchJson) { PendingProductMatch.parse(item.pendingMatchJson) }
     val store = item.merchantName.ifBlank { "the store" }
@@ -120,7 +123,7 @@ fun ProductMatchCard(
                         Column {
                             Text("Finding this item at $store…", style = AppTextStyles.TitleLabel,
                                 color = MaterialTheme.colorScheme.onSurface)
-                            Text("Price tracking starts once we've matched it. This takes about a minute.",
+                            Text("Price tracking starts once we've matched it. This takes about a couple minutes.",
                                 style = AppTextStyles.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
@@ -169,6 +172,7 @@ fun ProductMatchCard(
                         ) { Text("Yes, track it", fontWeight = FontWeight.Bold) }
                     }
                     ScanBarcodeLink(enabled = !isBusy, onClick = onScanBarcode)
+                    UseLinkButton(enabled = !isBusy, onClick = onUseLink)
                 }
 
                 else -> { // not_found (or a suggestion we couldn't read)
@@ -205,9 +209,21 @@ fun ProductMatchCard(
                             Text("Scan barcode", fontWeight = FontWeight.Bold, maxLines = 1)
                         }
                     }
+                    UseLinkButton(enabled = !isBusy, onClick = onUseLink)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun UseLinkButton(enabled: Boolean, onClick: () -> Unit) {
+    androidx.compose.material3.TextButton(onClick = onClick, enabled = enabled,
+        modifier = Modifier.fillMaxWidth()) {
+        Icon(Icons.Default.Link, null, Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text("Use a link to the product instead", style = AppTextStyles.Caption,
+            fontWeight = FontWeight.Bold)
     }
 }
 

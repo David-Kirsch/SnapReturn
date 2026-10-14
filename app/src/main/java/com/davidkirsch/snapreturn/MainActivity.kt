@@ -76,6 +76,20 @@ class MainActivity : ComponentActivity() {
         
         android.util.Log.d("MainActivity", "Handling intent: ${intent.action}")
 
+        // Share -> SnapReturn from a store's app or website: a product link to match an item to.
+        if (intent.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
+            val shared = listOfNotNull(
+                intent.getStringExtra(Intent.EXTRA_TEXT),
+                intent.getStringExtra(Intent.EXTRA_SUBJECT)
+            ).joinToString(" ")
+            if (shared.isNotBlank()) {
+                homeViewModel?.onProductLinkShared(shared)
+                // Handled -- don't let a re-delivery (e.g. rotation) show the picker again.
+                intent.action = Intent.ACTION_MAIN
+            }
+            return
+        }
+
         // App Link from a calendar event ("Open in SnapReturn: https://snapreturn-2026.web.app/item/<id>?receiptId=<id>")
         if (intent.action == Intent.ACTION_VIEW && intent.data != null) {
             val uri = intent.data!!

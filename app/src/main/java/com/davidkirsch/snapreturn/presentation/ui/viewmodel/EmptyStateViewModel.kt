@@ -345,6 +345,36 @@ class EmptyStateViewModel @Inject constructor(
         _selectedTaskIdForView.value = task?.id
     }
 
+    suspend fun searchProductsFromLink(link: String, merchant: String, receiptId: String?) =
+        receiptParser.searchProductsFromLink(link, merchant, receiptId)
+
+    // A product link shared to the app (Share -> SnapReturn) waiting for the user to pick which
+    // item it's for; then the (itemId, link) pair the item's detail screen should search with.
+    private val _sharedProductLink = MutableStateFlow<String?>(null)
+    val sharedProductLink: StateFlow<String?> = _sharedProductLink
+    private val _pendingItemLink = MutableStateFlow<Pair<String, String>?>(null)
+    val pendingItemLink: StateFlow<Pair<String, String>?> = _pendingItemLink
+
+    fun onProductLinkShared(text: String) {
+        if (Regex("""https?://\S+""").containsMatchIn(text)) _sharedProductLink.value = text
+    }
+
+    fun clearSharedProductLink() {
+        _sharedProductLink.value = null
+    }
+
+    /** The user picked which item the shared link is for: open it and run the link search there. */
+    fun assignSharedLinkToItem(task: ReceiptItem) {
+        val link = _sharedProductLink.value ?: return
+        _sharedProductLink.value = null
+        _pendingItemLink.value = task.id to link
+        selectTaskForView(task)
+    }
+
+    fun consumePendingItemLink() {
+        _pendingItemLink.value = null
+    }
+
     suspend fun searchProducts(query: String, merchant: String, brand: String?, receiptId: String? = null): List<com.davidkirsch.snapreturn.data.local.dao.GeminiReceiptParser.ProductSearchResult> {
         return repository.searchProducts(query, merchant, brand, receiptId).getOrDefault(emptyList())
     }

@@ -152,6 +152,16 @@ fun HomeScreen(
     val swipeHintShown by settingsViewModel.swipeHintShown.collectAsState()
     val isSearchingWarranty by viewModel.isSearchingWarranty.collectAsState()
     val priceDropInfo by viewModel.priceDropInfo.collectAsState()
+    // Share -> SnapReturn with a product link: ask which item it's for.
+    val sharedProductLink by viewModel.sharedProductLink.collectAsState()
+    val pendingItemLink by viewModel.pendingItemLink.collectAsState()
+    if (sharedProductLink != null) {
+        SharedLinkItemPickerDialog(
+            items = tasks,
+            onPick = { viewModel.assignSharedLinkToItem(it) },
+            onDismiss = { viewModel.clearSharedProductLink() }
+        )
+    }
 
     val scanViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.ScanViewModel = androidx.hilt.navigation.compose.hiltViewModel()
     val scanState by scanViewModel.scanState.collectAsState()
@@ -730,7 +740,12 @@ fun HomeScreen(
                                 onCorrectAndEnrich = { itemId, productId, imageUrl, title, brand ->
                                     viewModel.correctAndEnrichItem(itemId, productId, imageUrl, title, brand)
                                 },
-                                showZipTip = viewModel.preferenceManager.userPostalCode.isBlank()
+                                showZipTip = viewModel.preferenceManager.userPostalCode.isBlank(),
+                                onSearchFromLink = { link, merchant ->
+                                    viewModel.searchProductsFromLink(link, merchant, viewTask.receiptId)
+                                },
+                                pendingProductLink = pendingItemLink?.takeIf { it.first == viewTask.id }?.second,
+                                onPendingProductLinkConsumed = { viewModel.consumePendingItemLink() }
                             )
                         }
                     }
@@ -3026,4 +3041,60 @@ fun PreviewEmptyStateWithReturned() {
             }
         }
     }
+}
+
+/**
+ * Shown when a product link is shared to SnapReturn: pick which item the link is for. Items still
+ * returnable come first, and among those the ones without a matched product (most likely the
+ * reason the user went looking for a link).
+ */
+@Composable
+private fun SharedLinkItemPickerDialog(
+    items: List<com.davidkirsch.snapreturn.domain.model.ReceiptItem>,
+    onPick: (com.davidkirsch.snapreturn.domain.model.ReceiptItem) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val choices = remember(items) {
+        items.filter { !it.isReturned }
+            .sortedWith(
+                compareByDescending<com.davidkirsch.snapreturn.domain.model.ReceiptItem> { it.isWithinReturnWindow }
+                    .thenByDescending { it.productId.isNullOrBlank() }
+                    .thenByDescending { it.createdAt }
+            )
+            .take(30)
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Which item is this link for?", fontWeight = FontWeight.Bold) },
+        text = {
+            if (choices.isEmpty()) {
+                Text("Scan a receipt first, then share the product's link to match it to that item.")
+            } else {
+                LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
+                    items(choices) { item ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onPick(item) }
+                                .padding(vertical = 10.dp)
+                        ) {
+                            Text(item.itemName, style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold, maxLines = 2)
+                            Text(
+                                listOfNotNull(
+                                    item.merchantName.takeIf { it.isNotBlank() },
+                                    if (item.productId.isNullOrBlank()) "Not matched yet" else null
+                                ).joinToString(" • "),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
 }

@@ -235,6 +235,49 @@ class GeminiReceiptParser @Inject constructor(
         }
     }
 
+    /** Result of [searchProductsFromLink]. */
+    data class LinkSearchResult(
+        val products: List<ProductSearchResult> = emptyList(),
+        // Store the link is from ("Lowe's"), when recognized -- may differ from the receipt's.
+        val linkStore: String? = null,
+        // Product name read from the link.
+        val productName: String? = null,
+        // "no_link", "no_product_name", or "failed"; null on success.
+        val error: String? = null
+    )
+
+    /**
+     * Re-match from a product page link the user pasted or shared to the app: the server
+     * reads the product name / model number / Amazon ASIN from the link and searches the
+     * receipt's store for it (same search as [searchProducts]).
+     */
+    suspend fun searchProductsFromLink(link: String, merchant: String, receiptId: String?): LinkSearchResult {
+        return try {
+            val data = hashMapOf(
+                "link" to link,
+                "merchant" to merchant,
+                "receiptId" to (receiptId ?: ""),
+                "location_code" to (preferenceManager?.userLocationCode ?: 2840),
+                "language_code" to (preferenceManager?.userLanguageCode ?: "en")
+            )
+            val callable = functions.getHttpsCallable("searchProductsFromLink")
+            callable.setTimeout(240, TimeUnit.SECONDS)
+            val result = callable.call(data).await()
+            val responseText = (result.data as? Map<*, *>)?.get("text") as? String
+                ?: throw Exception("Empty response")
+            val obj = org.json.JSONObject(responseText)
+            val type = com.squareup.moshi.Types.newParameterizedType(List::class.java, ProductSearchResult::class.java)
+            val adapter = moshi.adapter<List<ProductSearchResult>>(type)
+            val products = (adapter.fromJson(obj.optJSONArray("products")?.toString() ?: "[]") ?: emptyList())
+                .map { it.copy(title = it.title.cleanProductTitle()) }
+            fun str(key: String) = obj.optString(key, "").takeIf { it.isNotBlank() && it != "null" }
+            LinkSearchResult(products, str("linkStore"), str("productName"), str("error"))
+        } catch (e: Exception) {
+            Log.e("GeminiReceiptParser", "Failed to search products from link", e)
+            LinkSearchResult(error = "failed")
+        }
+    }
+
     suspend fun searchProducts(query: String, merchant: String, brand: String?, source: String? = null, receiptId: String? = null): List<ProductSearchResult> {
         return try {
             val data = hashMapOf(

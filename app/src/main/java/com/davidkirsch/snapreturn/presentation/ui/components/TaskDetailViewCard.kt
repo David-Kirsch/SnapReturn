@@ -69,7 +69,13 @@ fun TaskDetailViewCard(
     onSearchProducts: suspend (query: String, merchant: String, brand: String?) -> List<GeminiReceiptParser.ProductSearchResult> = { _, _, _ -> emptyList() },
     onCorrectAndEnrich: suspend (itemId: Long, productId: String, stockImageUrl: String?, productTitle: String?, productBrand: String?) -> Result<ReceiptItem> = { _, _, _, _, _ -> Result.failure(Exception("Not implemented")) },
     // Whether the user has no ZIP code set (the product-match card then suggests adding one).
-    showZipTip: Boolean = false
+    showZipTip: Boolean = false,
+    // Re-match from a product page link (pasted here, or shared to the app).
+    onSearchFromLink: suspend (link: String, merchant: String) -> GeminiReceiptParser.LinkSearchResult =
+        { _, _ -> GeminiReceiptParser.LinkSearchResult(error = "failed") },
+    // A link shared to the app for THIS item (Share -> SnapReturn): searched as soon as shown.
+    pendingProductLink: String? = null,
+    onPendingProductLinkConsumed: () -> Unit = {}
 ) {
     val today = LocalDate.now()
     val context = LocalContext.current
@@ -430,6 +436,57 @@ fun TaskDetailViewCard(
                 }
             )
         }
+        // "Use a product link": the user pastes (or shares to the app) the item's page on the
+        // store's site/app; the server reads the exact product name / model number from it.
+        var showLinkDialog by remember { mutableStateOf(false) }
+        val runLinkSearch: (String) -> Unit = { link ->
+            editMerchant = task.merchantName
+            editTitle = task.itemName
+            editBrand = task.brand ?: ""
+            searchedQuery = "your link"
+            isSearching = true
+            coroutineScope.launch {
+                val result = onSearchFromLink(link, task.merchantName)
+                isSearching = false
+                when {
+                    result.error == "no_link" -> android.widget.Toast.makeText(context,
+                        "That doesn't look like a product link. Copy the link from the item's page and try again.",
+                        android.widget.Toast.LENGTH_LONG).show()
+                    result.error != null && result.products.isEmpty() -> android.widget.Toast.makeText(context,
+                        "Couldn't read that link. Try the barcode or a search instead.",
+                        android.widget.Toast.LENGTH_LONG).show()
+                    else -> {
+                        val otherStore = result.linkStore
+                        if (otherStore != null && !otherStore.equals(task.merchantName, ignoreCase = true) &&
+                            !task.merchantName.contains(otherStore, ignoreCase = true) &&
+                            !otherStore.contains(task.merchantName, ignoreCase = true)) {
+                            android.widget.Toast.makeText(context,
+                                "That link is from $otherStore. We looked for the same product at ${task.merchantName}.",
+                                android.widget.Toast.LENGTH_LONG).show()
+                        }
+                        searchResults = result.products
+                    }
+                }
+            }
+        }
+        LaunchedEffect(pendingProductLink) {
+            if (!pendingProductLink.isNullOrBlank()) {
+                onPendingProductLinkConsumed()
+                runLinkSearch(pendingProductLink)
+            }
+        }
+        if (showLinkDialog) {
+            ProductLinkDialog(
+                storeName = task.merchantName,
+                onDismiss = { showLinkDialog = false },
+                onSubmit = { link ->
+                    showLinkDialog = false
+                    showCorrectionDialog = false
+                    runLinkSearch(link)
+                }
+            )
+        }
+
         if (task.needsProductMatchCard()) {
             ProductMatchCard(
                 item = task,
@@ -455,12 +512,17 @@ fun TaskDetailViewCard(
                     showCorrectionDialog = true
                 },
                 onScanBarcode = startBarcodeScan,
-                showZipTip = showZipTip
+                showZipTip = showZipTip,
+                onUseLink = { showLinkDialog = true }
             )
             Spacer(modifier = Modifier.height(12.dp))
         }
 
-        if (subscriptionTier == SubscriptionTier.PRO && !task.isCorrected) {
+        // Only offer "re-match" once there's a matched product to correct. Before that,
+        // the product-match card above has its own search / barcode / link options.
+        if (subscriptionTier == SubscriptionTier.PRO && !task.isCorrected &&
+            !task.productId.isNullOrBlank()
+        ) {
             Button(
                 onClick = {
                     // Start each correction from the item as it is now, then search with
@@ -585,6 +647,17 @@ fun TaskDetailViewCard(
                             singleLine = true,
                             shape = RoundedCornerShape(16.dp)
                         )
+
+                        TextButton(
+                            onClick = { showLinkDialog = true },
+                            enabled = !isSearching,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.Link, null, Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Have a link to the product? Use it instead", style = AppTextStyles.Caption,
+                                fontWeight = FontWeight.Bold)
+                        }
 
                         Spacer(modifier = Modifier.height(4.dp))
 
@@ -1250,7 +1323,9 @@ fun TaskDetailViewCard(
         // Always show the radar while tracking is active and the return
         // window is open, even with no drop yet, so the user always knows
         // monitoring is happening -- not just when there's a deal to show.
-        if (isReturnWindowActive && isPriceTrackingActive) {
+        // ...but only once a real product is matched -- before that we aren't
+        // actually monitoring anything, so don't claim we are.
+        if (isReturnWindowActive && isPriceTrackingActive && !task.productId.isNullOrBlank()) {
             // Chrome Custom Tabs -- same in-app feel as the wishlist ListingRow's
             // "View Deal" button, instead of a plain ACTION_VIEW intent that hands
             // the user off to their default browser app entirely.
@@ -2378,3 +2453,54 @@ fun PriceDropBanner(
 
 /** Longest a product search can take: the searchProductsWithDataForSeo timeout (150s). */
 private const val MAX_PRODUCT_SEARCH_SECONDS = 240
+
+/**
+ * "Use a product link" dialog: the user opens the item on the store's website or app, copies its
+ * link (Share -> Copy link) and pastes it here. Pre-fills from the clipboard when it holds a link.
+ */
+@Composable
+private fun ProductLinkDialog(
+    storeName: String,
+    onDismiss: () -> Unit,
+    onSubmit: (String) -> Unit
+) {
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    var link by remember {
+        mutableStateOf(clipboard.getText()?.text?.takeIf { it.contains("http") }?.trim() ?: "")
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Use a product link", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    "Open this item on ${storeName.ifBlank { "the store" }}'s website or app, tap Share → " +
+                        "Copy link, and paste it here. Store links include the exact product name, so we " +
+                        "can find the right one. Tip: you can also share a link straight to SnapReturn.",
+                    style = AppTextStyles.Caption,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = link,
+                    onValueChange = { link = it },
+                    label = { Text("Product link") },
+                    placeholder = { Text("https://…") },
+                    singleLine = true,
+                    trailingIcon = {
+                        TextButton(onClick = {
+                            clipboard.getText()?.text?.let { link = it.trim() }
+                        }) { Text("Paste") }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSubmit(link.trim()) },
+                enabled = link.contains("http")
+            ) { Text("Find product", fontWeight = FontWeight.Bold) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
