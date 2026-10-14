@@ -1908,6 +1908,53 @@ private fun isMerchantMatch(seller: String?, merchantName: String?): Boolean {
     return false
 }
 
+/** "Price Protection Radar -- we're actively monitoring this item at <store>." No deal to show. */
+@Composable
+private fun RadarMonitoringCard(monitoringMerchantName: String) {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, Color(0xFF0D9488).copy(alpha = 0.3f)),
+        shadowElevation = 2.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = Color(0xFF0D9488).copy(alpha = 0.15f),
+                modifier = Modifier.size(32.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("📡", fontSize = 15.sp)
+                }
+            }
+            Column {
+                Text(
+                    text = "PRICE PROTECTION RADAR",
+                    color = Color(0xFF0D9488),
+                    style = AppTextStyles.TitleLabel,
+                    letterSpacing = 0.8.sp
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = if (monitoringMerchantName.isNotBlank()) {
+                        "We're actively monitoring this item for price changes at $monitoringMerchantName."
+                    } else {
+                        "We're actively monitoring this item for price changes."
+                    },
+                    style = AppTextStyles.Body,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    lineHeight = 16.sp
+                )
+            }
+        }
+    }
+}
+
 @Composable
 fun PriceDropBanner(
     priceDropInfo: PriceDropInfo?,
@@ -1920,51 +1967,8 @@ fun PriceDropBanner(
     onResetMatch: (() -> Unit)? = null
 ) {
     if (priceDropInfo == null) {
-        // Tracking is active but no price check has resolved a listing yet
-        // (e.g. tracking was just enabled) -- reassure the user monitoring
-        // is happening rather than showing nothing until the first result.
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, Color(0xFF0D9488).copy(alpha = 0.3f)),
-            shadowElevation = 2.dp,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
-                modifier = Modifier.padding(18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = Color(0xFF0D9488).copy(alpha = 0.15f),
-                    modifier = Modifier.size(32.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text("📡", fontSize = 15.sp)
-                    }
-                }
-                Column {
-                    Text(
-                        text = "PRICE PROTECTION RADAR",
-                        color = Color(0xFF0D9488),
-                        style = AppTextStyles.TitleLabel,
-                        letterSpacing = 0.8.sp
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = if (monitoringMerchantName.isNotBlank()) {
-                            "We're actively monitoring this item for price changes at $monitoringMerchantName."
-                        } else {
-                            "We're actively monitoring this item for price changes."
-                        },
-                        style = AppTextStyles.Body,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        lineHeight = 16.sp
-                    )
-                }
-            }
-        }
+        // Tracking is active but no price check has resolved a listing yet.
+        RadarMonitoringCard(monitoringMerchantName)
         return
     }
 
@@ -1986,6 +1990,12 @@ fun PriceDropBanner(
     // is what decides whether this render is a genuine drop or a "still
     // watching, no change yet" state.
     val hasPriceDrop = listings.firstOrNull()?.let { it.price > 0 && (unitPrice <= 0.0 || it.price < unitPrice) } ?: false
+    // Only show a found listing when it's actually cheaper than what the user paid;
+    // otherwise just reassure them we're monitoring the store.
+    if (!hasPriceDrop) {
+        RadarMonitoringCard(monitoringMerchantName)
+        return
+    }
     // What the user could get back if the same-merchant price drop pans out --
     // never claimed as guaranteed (see isPriceMatchInfoExpanded below): plenty
     // of stores don't auto-refund the difference even inside the return window.
