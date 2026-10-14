@@ -172,9 +172,9 @@ class ReceiptRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun searchProducts(query: String, merchant: String, brand: String?): Result<List<GeminiReceiptParser.ProductSearchResult>> = withContext(Dispatchers.IO) {
+    override suspend fun searchProducts(query: String, merchant: String, brand: String?, receiptId: String?): Result<List<GeminiReceiptParser.ProductSearchResult>> = withContext(Dispatchers.IO) {
         try {
-            val results = geminiParser.searchProducts(query, merchant, brand)
+            val results = geminiParser.searchProducts(query, merchant, brand, receiptId = receiptId)
             Result.success(results)
         } catch (e: Exception) {
             Result.failure(e)
@@ -198,7 +198,11 @@ class ReceiptRepositoryImpl @Inject constructor(
                 lastAlertedMerchant = null,
                 lastAlertedUrl = null,
                 lastAlertedListingsJson = null,
-                isCorrected = true
+                isCorrected = true,
+                // The user picked (or confirmed) this exact product -- the scan matcher's
+                // suggestion, if any, is settled.
+                matchStatus = "confirmed",
+                pendingMatchJson = null
             )
             updateReceiptItem(updatedItem)
 
@@ -667,6 +671,10 @@ class ReceiptRepositoryImpl @Inject constructor(
             marketListings = this.marketListings ?: emptyList(),
             productId = this.productId,
             blacklistedProductIds = this.blacklistedProductIds,
+            receiptLineText = this.receiptLineText,
+            storeItemNumber = this.storeItemNumber,
+            matchStatus = this.matchStatus,
+            pendingMatchJson = this.pendingMatchJson,
             currency = this.currency,
             createdAt = this.createdAt,
             updatedAt = this.updatedAt
@@ -739,6 +747,10 @@ class ReceiptRepositoryImpl @Inject constructor(
             marketListings = this.marketListings ?: emptyList(),
             productId = this.productId,
             blacklistedProductIds = this.blacklistedProductIds,
+            receiptLineText = this.receiptLineText,
+            storeItemNumber = this.storeItemNumber,
+            matchStatus = this.matchStatus,
+            pendingMatchJson = this.pendingMatchJson,
             currency = this.currency,
             createdAt = this.createdAt,
             updatedAt = this.updatedAt

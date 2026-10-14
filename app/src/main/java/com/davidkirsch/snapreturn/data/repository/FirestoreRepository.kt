@@ -109,6 +109,12 @@ interface FirestoreRepository {
     )
 
     /**
+     * Saves (or, when blank, removes) the user's optional ZIP / postal code on their root
+     * document, where the price-tracking functions read it. Path: users/{userId}
+     */
+    suspend fun updateUserPostalCode(postalCode: String) {}
+
+    /**
      * Updates the user's temporary price tracking expiration timestamp in their root document.
      * Path: users/{userId}
      */

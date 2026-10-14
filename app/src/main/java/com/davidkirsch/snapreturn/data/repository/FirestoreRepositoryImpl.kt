@@ -345,6 +345,10 @@ class FirestoreRepositoryImpl @Inject constructor(
                             lastAlertedUrl = lastAlertedUrl,
                             lastAlertedListingsJson = lastAlertedListingsJson,
                             productId = productId,
+                            receiptLineText = itemMap["receiptLineText"]?.toString(),
+                            storeItemNumber = itemMap["storeItemNumber"]?.toString(),
+                            matchStatus = itemMap["matchStatus"]?.toString(),
+                            pendingMatchJson = itemMap["pendingMatchJson"]?.toString(),
                             currency = currencyItem,
                             createdAt = createdAtItem,
                             updatedAt = updatedAtItem
@@ -400,6 +404,14 @@ class FirestoreRepositoryImpl @Inject constructor(
         } catch (_: Exception) {
             userDocRef.set(updates, com.google.firebase.firestore.SetOptions.merge()).await()
         }
+    }
+
+    override suspend fun updateUserPostalCode(postalCode: String) {
+        val uid = userId ?: return
+        val value: Any = postalCode.trim().ifEmpty { FieldValue.delete() }
+        firestore.collection("users").document(uid)
+            .set(mapOf("postalCode" to value), com.google.firebase.firestore.SetOptions.merge())
+            .await()
     }
 
     override suspend fun updateUserTemporaryPriceTracking(untilMs: Long) {

@@ -345,8 +345,8 @@ class EmptyStateViewModel @Inject constructor(
         _selectedTaskIdForView.value = task?.id
     }
 
-    suspend fun searchProducts(query: String, merchant: String, brand: String?): List<com.davidkirsch.snapreturn.data.local.dao.GeminiReceiptParser.ProductSearchResult> {
-        return repository.searchProducts(query, merchant, brand).getOrDefault(emptyList())
+    suspend fun searchProducts(query: String, merchant: String, brand: String?, receiptId: String? = null): List<com.davidkirsch.snapreturn.data.local.dao.GeminiReceiptParser.ProductSearchResult> {
+        return repository.searchProducts(query, merchant, brand, receiptId).getOrDefault(emptyList())
     }
 
     suspend fun correctAndEnrichItem(itemId: Long, productId: String, stockImageUrl: String?, productTitle: String? = null, productBrand: String? = null): Result<ReceiptItem> {

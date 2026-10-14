@@ -67,7 +67,9 @@ fun TaskDetailViewCard(
     rewardedAdManager: com.davidkirsch.snapreturn.presentation.utils.RewardedAdManager? = null,
     onUpgradeClick: () -> Unit = {},
     onSearchProducts: suspend (query: String, merchant: String, brand: String?) -> List<GeminiReceiptParser.ProductSearchResult> = { _, _, _ -> emptyList() },
-    onCorrectAndEnrich: suspend (itemId: Long, productId: String, stockImageUrl: String?, productTitle: String?, productBrand: String?) -> Result<ReceiptItem> = { _, _, _, _, _ -> Result.failure(Exception("Not implemented")) }
+    onCorrectAndEnrich: suspend (itemId: Long, productId: String, stockImageUrl: String?, productTitle: String?, productBrand: String?) -> Result<ReceiptItem> = { _, _, _, _, _ -> Result.failure(Exception("Not implemented")) },
+    // Whether the user has no ZIP code set (the product-match card then suggests adding one).
+    showZipTip: Boolean = false
 ) {
     val today = LocalDate.now()
     val context = LocalContext.current
@@ -397,6 +399,65 @@ fun TaskDetailViewCard(
                     searchSecondsLeft--
                 }
             }
+        }
+
+        // Right after a scan the server works out which product this is at the store
+        // (matchReceiptItemsOnScan). When it isn't sure -- or couldn't find it -- the user
+        // confirms the suggestion, searches, or scans the product's barcode.
+        val runBarcodeSearch: (String) -> Unit = { upc ->
+            editMerchant = task.merchantName
+            editTitle = task.itemName
+            editBrand = task.brand ?: ""
+            searchedQuery = upc
+            isSearching = true
+            coroutineScope.launch {
+                val results = onSearchProducts(upc, task.merchantName, null)
+                isSearching = false
+                searchResults = results
+            }
+        }
+        val startBarcodeScan: () -> Unit = {
+            launchProductBarcodeScan(
+                context = context,
+                onResult = runBarcodeSearch,
+                onError = { e ->
+                    android.util.Log.w("TaskDetailViewCard", "Barcode scan failed", e)
+                    android.widget.Toast.makeText(
+                        context,
+                        "Couldn't read a product barcode. Try again, or search instead.",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                }
+            )
+        }
+        if (task.needsProductMatchCard()) {
+            ProductMatchCard(
+                item = task,
+                isBusy = isSearching,
+                onConfirm = { match ->
+                    val confirmedId = match.productId ?: return@ProductMatchCard
+                    coroutineScope.launch {
+                        isSearching = true
+                        onCorrectAndEnrich(
+                            task.id.toLongOrNull() ?: 0L,
+                            confirmedId,
+                            match.imageUrl,
+                            match.title,
+                            task.brand
+                        )
+                        isSearching = false
+                    }
+                },
+                onSearch = { prefill ->
+                    editMerchant = task.merchantName
+                    editTitle = prefill
+                    editBrand = ""
+                    showCorrectionDialog = true
+                },
+                onScanBarcode = startBarcodeScan,
+                showZipTip = showZipTip
+            )
+            Spacer(modifier = Modifier.height(12.dp))
         }
 
         if (subscriptionTier == SubscriptionTier.PRO && !task.isCorrected) {
@@ -2316,4 +2377,4 @@ fun PriceDropBanner(
 }
 
 /** Longest a product search can take: the searchProductsWithDataForSeo timeout (150s). */
-private const val MAX_PRODUCT_SEARCH_SECONDS = 150
+private const val MAX_PRODUCT_SEARCH_SECONDS = 240

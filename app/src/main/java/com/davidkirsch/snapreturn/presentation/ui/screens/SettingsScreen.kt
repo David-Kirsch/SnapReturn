@@ -112,6 +112,8 @@ fun SettingsScreen(
 
     val userLocationConfig by viewModel.userLocationConfig.collectAsState()
     var showCountryPicker by remember { mutableStateOf(false) }
+    val userPostalCode by viewModel.userPostalCode.collectAsState()
+    var showPostalCodeDialog by remember { mutableStateOf(false) }
 
     val remindersEnabled by viewModel.remindersEnabled.collectAsState()
     val calendarSyncEnabled by emptyStateViewModel.calendarSyncEnabled.collectAsState()
@@ -604,6 +606,40 @@ fun SettingsScreen(
                     }
                     Text(
                         "Change",
+                        style = AppTextStyles.TitleLabel,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 12.dp),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                )
+
+                // Optional ZIP: lets price tracking find stores near the user (some stores,
+                // like Home Depot, only list their prices for a specific area).
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showPostalCodeDialog = true },
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "ZIP / Postal Code",
+                            style = AppTextStyles.TitleLabel,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            if (userPostalCode.isBlank()) "Optional • Helps find prices at stores near you"
+                            else "$userPostalCode • Used to find prices at stores near you",
+                            style = AppTextStyles.Caption,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Text(
+                        if (userPostalCode.isBlank()) "Add" else "Change",
                         style = AppTextStyles.TitleLabel,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -1311,6 +1347,53 @@ fun SettingsScreen(
                 text = {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         TimePicker(state = timePickerState)
+                    }
+                }
+            )
+        }
+
+        if (showPostalCodeDialog) {
+            var draft by remember { mutableStateOf(userPostalCode) }
+            AlertDialog(
+                onDismissRequest = { showPostalCodeDialog = false },
+                title = { Text("ZIP / Postal Code", fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            "Some stores only show their prices for a specific area. Your ZIP code " +
+                                "helps us check prices at stores near you when a receipt doesn't " +
+                                "show the store's address. It's only used for price searches.",
+                            style = AppTextStyles.Caption,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedTextField(
+                            value = draft,
+                            onValueChange = { draft = it.take(10) },
+                            label = { Text("ZIP / postal code") },
+                            singleLine = true,
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters,
+                                imeAction = androidx.compose.ui.text.input.ImeAction.Done
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        viewModel.updatePostalCode(draft)
+                        showPostalCodeDialog = false
+                    }) { Text("Save", fontWeight = FontWeight.Bold) }
+                },
+                dismissButton = {
+                    Row {
+                        if (userPostalCode.isNotBlank()) {
+                            TextButton(onClick = {
+                                viewModel.updatePostalCode("")
+                                showPostalCodeDialog = false
+                            }) { Text("Remove") }
+                        }
+                        TextButton(onClick = { showPostalCodeDialog = false }) { Text("Cancel") }
                     }
                 }
             )

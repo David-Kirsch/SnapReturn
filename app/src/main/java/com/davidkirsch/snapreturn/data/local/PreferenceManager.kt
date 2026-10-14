@@ -70,6 +70,7 @@ class PreferenceManager @Inject constructor(
         const val KEY_USER_LANGUAGE_CODE = "user_language_code"
         const val KEY_USER_COUNTRY_ISO = "user_country_iso"
         const val KEY_USER_LOCATION_NAME = "user_location_name"
+        const val KEY_USER_POSTAL_CODE = "user_postal_code"
         const val KEY_TEMP_PRICE_TRACKING_EXPIRY_MS = "temp_price_tracking_expiry_ms"
         const val KEY_TEMP_PRICE_TRACKING_ITEM_ID = "temp_price_tracking_item_id"
         const val KEY_TEMP_PRICE_TRACKING_ITEM_NAME = "temp_price_tracking_item_name"
@@ -393,6 +394,23 @@ class PreferenceManager @Inject constructor(
             return defaultConfig.locationName
         }
         set(value) = sharedPreferences.edit().putString(KEY_USER_LOCATION_NAME, value).apply()
+
+    /**
+     * Optional ZIP / postal code the user entered in Settings. The server uses it to look for
+     * prices at stores near the user when a receipt has no store address (some big-box stores
+     * only list their offers for a specific area). Empty when not set.
+     */
+    var userPostalCode: String
+        get() = sharedPreferences.getString(KEY_USER_POSTAL_CODE, null).orEmpty()
+        set(value) = sharedPreferences.edit().putString(KEY_USER_POSTAL_CODE, value).apply()
+
+    val userPostalCodeFlow: Flow<String> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == KEY_USER_POSTAL_CODE) trySend(userPostalCode)
+        }
+        registerPreferenceListener(listener)
+        awaitClose { unregisterPreferenceListener(listener) }
+    }.onStart { emit(userPostalCode) }
 
     fun setLocationConfig(config: CountryLocationConfig) {
         sharedPreferences.edit()

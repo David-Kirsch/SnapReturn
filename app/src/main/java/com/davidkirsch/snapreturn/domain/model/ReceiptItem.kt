@@ -118,6 +118,18 @@ data class ReceiptItem(
     val marketListings: List<PriceDropListing> = emptyList(),
     val productId: String? = null,
     val blacklistedProductIds: List<String> = emptyList(),
+    // The item's line exactly as printed on the receipt ("BTS SOLO BUDS WHT"),
+    // and the store's own item number / UPC when the receipt prints one. Used
+    // server-side to work out which product this is before tracking it.
+    val receiptLineText: String? = null,
+    val storeItemNumber: String? = null,
+    // Product-matching state, set by the server after a scan:
+    // "matching", "matched" (tracked automatically), "needs_confirmation"
+    // (pendingMatchJson holds the suggested product), "not_found",
+    // "confirmed" (the user picked or confirmed the product). Null for items
+    // scanned before matching existed.
+    val matchStatus: String? = null,
+    val pendingMatchJson: String? = null,
     val currency: String = "USD",
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()

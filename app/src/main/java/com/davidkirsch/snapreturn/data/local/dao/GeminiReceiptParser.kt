@@ -75,6 +75,9 @@ class GeminiReceiptParser @Inject constructor(
     @JsonClass(generateAdapter = true)
     data class ParsedReceipt(
         val merchant: String? = null,
+        // The store's street address as printed (null for online orders); the server
+        // geocodes it so price searches look around that store.
+        val merchant_address: String? = null,
         val purchase_date: String? = null,
         val total_amount: Double? = null,
         val return_policy_days: Int? = null,
@@ -95,7 +98,11 @@ class GeminiReceiptParser @Inject constructor(
         val is_protection_plan: Boolean = false,
         val plan_covers_item_name: String? = null,
         val warranty_months: Int? = null,
-        val warranty_type: String? = null
+        val warranty_type: String? = null,
+        // The line exactly as printed, and the store item number / UPC if the
+        // receipt prints one next to it (see parseReceiptWithGemini's prompt).
+        val receipt_line: String? = null,
+        val item_number: String? = null
     )
 
     @Serializable
@@ -228,13 +235,15 @@ class GeminiReceiptParser @Inject constructor(
         }
     }
 
-    suspend fun searchProducts(query: String, merchant: String, brand: String?, source: String? = null): List<ProductSearchResult> {
+    suspend fun searchProducts(query: String, merchant: String, brand: String?, source: String? = null, receiptId: String? = null): List<ProductSearchResult> {
         return try {
             val data = hashMapOf(
                 "query" to query,
                 "merchant" to merchant,
                 "brand" to (brand ?: ""),
                 "source" to (source ?: "google"),
+                // A receipt re-match: the server searches around that receipt's store.
+                "receiptId" to (receiptId ?: ""),
                 "location_code" to (preferenceManager?.userLocationCode ?: 2840),
                 "language_code" to (preferenceManager?.userLanguageCode ?: "en")
             )
@@ -250,7 +259,7 @@ class GeminiReceiptParser @Inject constructor(
             // timeoutSeconds rather than guess -- it costs nothing to allow
             // more time.
             val callable = functions.getHttpsCallable("searchProductsWithDataForSeo")
-            callable.setTimeout(150, TimeUnit.SECONDS)
+            callable.setTimeout(240, TimeUnit.SECONDS)
             val result = callable.call(data).await()
             val resultMap = result.data as? Map<*, *>
             val responseText = resultMap?.get("text") as? String ?: throw Exception("Empty response")
@@ -587,6 +596,8 @@ class GeminiReceiptParser @Inject constructor(
                 notes = if (matchingPlan != null) "Covered by $planName" else null,
                 merchantName = merchantNameValue,
                 brand = item.brand,
+                receiptLineText = item.receipt_line?.trim()?.takeIf { it.isNotEmpty() },
+                storeItemNumber = item.item_number?.trim()?.takeIf { it.isNotEmpty() },
                 merchantFaviconUrl = initialFaviconUrl,
                 purchaseDateString = purchaseDate.toString(),
                 hasWarranty = (finalWarrantyMonths != null && finalWarrantyMonths > 0) || matchingPlan != null,
@@ -607,7 +618,7 @@ class GeminiReceiptParser @Inject constructor(
         return Receipt(
             id = "${System.currentTimeMillis()}",
             merchantName = merchantNameValue,
-            merchantAddress = null,
+            merchantAddress = merchant_address?.trim()?.takeIf { it.isNotEmpty() },
             purchaseDateString = purchaseDate.toString(),
             totalAmount = calculatedTotal,
             items = domainItems.ifEmpty { 
@@ -633,6 +644,8 @@ class GeminiReceiptParser @Inject constructor(
                             notes = null,
                             merchantName = merchantNameValue,
                             brand = item.brand,
+                            receiptLineText = item.receipt_line?.trim()?.takeIf { it.isNotEmpty() },
+                            storeItemNumber = item.item_number?.trim()?.takeIf { it.isNotEmpty() },
                             merchantFaviconUrl = initialFaviconUrl,
                             purchaseDateString = purchaseDate.toString(),
                             hasWarranty = item.warranty_months != null && item.warranty_months > 0,
