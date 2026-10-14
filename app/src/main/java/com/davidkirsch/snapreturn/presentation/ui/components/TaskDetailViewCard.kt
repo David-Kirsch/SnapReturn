@@ -909,6 +909,17 @@ fun TaskDetailViewCard(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         textAlign = TextAlign.Center
                                     )
+                                    if (showZipTip) {
+                                        Text(
+                                            text = "Tip: add your ZIP code in Settings → Shopping Region & " +
+                                                "Currency so we can check stores near you. Some stores " +
+                                                "only show prices for a specific area.",
+                                            style = AppTextStyles.Caption,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            textAlign = TextAlign.Center,
+                                            modifier = Modifier.padding(horizontal = 24.dp)
+                                        )
+                                    }
                                 }
                             }
                         } else {

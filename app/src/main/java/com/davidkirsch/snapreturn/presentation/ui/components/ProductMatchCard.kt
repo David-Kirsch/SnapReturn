@@ -171,6 +171,7 @@ fun ProductMatchCard(
                             shape = RoundedCornerShape(12.dp)
                         ) { Text("Yes, track it", fontWeight = FontWeight.Bold) }
                     }
+                    if (showZipTip) ZipCodeTip(notRightOne = true)
                     ScanBarcodeLink(enabled = !isBusy, onClick = onScanBarcode)
                     UseLinkButton(enabled = !isBusy, onClick = onUseLink)
                 }
@@ -181,12 +182,7 @@ fun ProductMatchCard(
                     Text("Receipts often abbreviate names. Search for it, or scan the barcode on the " +
                         "product or its box, and we'll start tracking its price.",
                         style = AppTextStyles.Caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (showZipTip) {
-                        Text("Tip: add your ZIP code in Settings → Shopping Region so we can check " +
-                            "stores near you. Some stores only show prices for a specific area.",
-                            style = AppTextStyles.Caption,
-                            color = MaterialTheme.colorScheme.primary)
-                    }
+                    if (showZipTip) ZipCodeTip()
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
                             onClick = { onSearch(prefill) },
@@ -214,6 +210,22 @@ fun ProductMatchCard(
             }
         }
     }
+}
+
+/**
+ * Suggests adding a ZIP code (Settings → Shopping Region & Currency) so price tracking
+ * searches stores near the user. Callers show it only while no ZIP is saved.
+ */
+@Composable
+fun ZipCodeTip(notRightOne: Boolean = false, modifier: Modifier = Modifier) {
+    Text(
+        text = (if (notRightOne) "Not the right one? " else "Tip: ") +
+            "Add your ZIP code in Settings → Shopping Region & Currency so we can check " +
+            "stores near you. Some stores only show prices for a specific area.",
+        style = AppTextStyles.Caption,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = modifier
+    )
 }
 
 @Composable

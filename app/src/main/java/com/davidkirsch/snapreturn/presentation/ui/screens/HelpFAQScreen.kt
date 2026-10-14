@@ -62,6 +62,15 @@ fun HelpFAQScreen(
                 answer = "Free lets you track up to 10 active items at a time, with return reminders, calendar sync and the Warranty Passport. Items beyond that are 'Locked' until you upgrade. SnapReturn Pro lets you track up to 50 items and adds Price Drop Protection, Wishlist price tracking, your full archive of returned and expired items, more AI assistant questions, and no ads."
             ),
             FAQItem(
+                question = "Why can't SnapReturn find my item for price tracking?",
+                answer = "Receipts often shorten product names, and some stores only show prices for " +
+                    "a specific area. To help: add your ZIP code in Settings -> Shopping Region & " +
+                    "Currency so we check stores near you. Then open the item and tap Search, scan " +
+                    "the barcode on the product or its box, or use a link to the product from the " +
+                    "store's website or app (you can also share a link to SnapReturn from your " +
+                    "browser). If we suggested the wrong product, tap 'Not it' and pick the right one."
+            ),
+            FAQItem(
                 question = "What if I accidentally clicked on 'Mark as Returned' in the Details screen?",
                 answer = "You can view your items that were returned or past the return window in the Tracking tab when you select the Archive chip. Once you click on that item and are viewing the Detail screen, you can scroll to the bottom of the card and tap 'Revert to Active' "
             ),
