@@ -10,9 +10,14 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.navigation.NavController
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -163,25 +168,71 @@ fun AppNavigation(
 
     val authState by settingsViewModel.authState.collectAsState()
 
+    // Whether the last known state was a permanent account (null until the first state
+    // arrives), so a guest -> account switch can be logged as a login and the reverse as a
+    // sign-out, without counting the session restored on every app launch.
+    var wasSignedIn by remember { mutableStateOf<Boolean?>(null) }
+
     // Sync Analytics User ID whenever Auth State changes
     LaunchedEffect(authState) {
         when (val state = authState) {
             is UserAuthState.Authenticated -> {
                 analyticsManager.setUserId(state.user.uid)
+                analyticsManager.setUserAccountType("signed_in")
+                if (wasSignedIn == false) {
+                    val providers = state.user.providerData.map { it.providerId }
+                    val method = when {
+                        "google.com" in providers -> "google"
+                        "password" in providers -> "email"
+                        else -> "other"
+                    }
+                    analyticsManager.logLogin(method)
+                }
+                wasSignedIn = true
             }
             is UserAuthState.Guest -> {
                 // Anonymous users are tracked by device ID to avoid inflating user counts
                 analyticsManager.setUserId(null)
+                analyticsManager.setUserAccountType("guest")
+                if (wasSignedIn == true) analyticsManager.logSignOut()
+                wasSignedIn = false
             }
             UserAuthState.Unauthenticated -> {
                 analyticsManager.setUserId(null)
             }
         }
     }
+
+    // True while the user is replaying onboarding from Help/Home rather than seeing it on
+    // first launch, so the two can be told apart in the onboarding funnel.
+    var onboardingIsReplay by remember { mutableStateOf(false) }
+
+    // Screen tracking for full-screen destinations. The "home" route hosts the bottom-nav
+    // tabs, which HomeScreen tracks itself (tab_home, tab_tasks, ...).
+    DisposableEffect(navController) {
+        val listener = NavController.OnDestinationChangedListener { _, destination, _ ->
+            val route = destination.route ?: return@OnDestinationChangedListener
+            if (route != "home") {
+                analyticsManager.logScreenView(route)
+            }
+            val stepIndex = ONBOARDING_ROUTES.indexOf(route)
+            if (stepIndex >= 0) {
+                if (stepIndex == 0) analyticsManager.logOnboardingStarted(onboardingIsReplay)
+                analyticsManager.logOnboardingStepViewed(stepIndex + 1, route, onboardingIsReplay)
+            }
+        }
+        navController.addOnDestinationChangedListener(listener)
+        onDispose { navController.removeOnDestinationChangedListener(listener) }
+    }
     
     val calendarPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) {
+    ) { results ->
+        analyticsManager.logOnboardingCompleted(
+            calendarPermissionGranted = results.isNotEmpty() && results.values.all { it },
+            isReplay = onboardingIsReplay
+        )
+        onboardingIsReplay = false
         // Even if denied, we move forward. The app will handle missing perms gracefully.
         preferenceManager.onboardingCompleted = true
         syncManager.fetchRemoteConfig()
@@ -259,7 +310,10 @@ fun AppNavigation(
                 onNavigateToAssistant = { navController.navigate("assistant_chat") },
                 onNavigateToHelpFAQ = { navController.navigate("help_faq") },
                 onNavigateToMeetTheCreator = { navController.navigate("meet_the_creator") },
-                onNavigateToOnboarding = { navController.navigate("onboarding_1") },
+                onNavigateToOnboarding = {
+                    onboardingIsReplay = true
+                    navController.navigate("onboarding_1")
+                },
                 onNavigateToInsights = { navController.navigate("insights") },
                 onLoginSuccess = triggerCalendarSync
             )
@@ -294,6 +348,7 @@ fun AppNavigation(
                     null
                 },
                 onReplayOnboarding = {
+                    onboardingIsReplay = true
                     preferenceManager.resetOnboarding()
                     navController.navigate("onboarding_1")
                 }
@@ -321,3 +376,6 @@ fun AppNavigation(
         }
     }
 }
+
+/** Onboarding routes in order; used for the onboarding_step_viewed funnel. */
+private val ONBOARDING_ROUTES = listOf("onboarding_1", "onboarding_2", "onboarding_gesture", "onboarding_3")

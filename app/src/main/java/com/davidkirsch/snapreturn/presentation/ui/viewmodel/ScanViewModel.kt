@@ -65,7 +65,7 @@ class ScanViewModel @Inject constructor(
      * Shows item selection screen instead of auto-saving
      * @param bitmaps List of images from CameraX (supports multiple pages for long receipts)
      */
-    fun processImages(bitmaps: List<Bitmap>) {
+    fun processImages(bitmaps: List<Bitmap>, method: String = METHOD_CAMERA) {
         _scannedBitmaps.value = bitmaps
         _scanState.value = ScanState.ProcessingImage
 
@@ -90,10 +90,10 @@ class ScanViewModel @Inject constructor(
                     val receipt = result.getOrNull()!!
                     if (receipt.items.isEmpty()) {
                         android.util.Log.w("ScanViewModel", "Scan succeeded but no items were detected.")
-                        analyticsManager.logReceiptScanned(success = false)
+                        analyticsManager.logReceiptScanned(success = false, method = method)
                         _scanState.value = ScanState.ScanError("No items were detected on this receipt. Please ensure the receipt is flat, well-lit, and try again.")
                     } else {
-                        analyticsManager.logReceiptScanned(success = true, merchant = receipt.merchantName)
+                        analyticsManager.logReceiptScanned(success = true, merchant = receipt.merchantName, method = method)
                         preferenceManager.incrementScanCount()
                         // Prioritize ML Kit barcode, fallback to Gemini's OCR extraction
                         val finalBarcodeValue = barcodeData?.first ?: receipt.barcodeValue
@@ -111,13 +111,13 @@ class ScanViewModel @Inject constructor(
                     val throwable = result.exceptionOrNull()
                     val userFriendlyError = getUserFriendlyErrorMessage(throwable)
                     android.util.Log.e("ScanViewModel", "Scan failed: ${throwable?.message}", throwable)
-                    analyticsManager.logReceiptScanned(success = false)
+                    analyticsManager.logReceiptScanned(success = false, method = method)
                     _scanState.value = ScanState.ScanError(userFriendlyError)
                 }
             } catch (e: Exception) {
                 val userFriendlyError = getUserFriendlyErrorMessage(e)
                 android.util.Log.e("ScanViewModel", "Scan exception: ${e.message}", e)
-                analyticsManager.logReceiptScanned(success = false)
+                analyticsManager.logReceiptScanned(success = false, method = method)
                 _scanState.value = ScanState.ScanError(userFriendlyError)
             }
         }
@@ -399,16 +399,19 @@ class ScanViewModel @Inject constructor(
                     }
                     
                     android.util.Log.d("ScanViewModel", "Successfully saved receipt with ${saved.items.size} items. Transitioning to success.")
+                    analyticsManager.logReceiptSaved(itemCount = saved.items.size)
                     _scanState.value = ScanState.ScanSuccess(saved)
                 } else {
                     val throwable = result.exceptionOrNull()
                     val userFriendlyError = getUserFriendlyErrorMessage(throwable)
                     android.util.Log.e("ScanViewModel", "Save failed: ${throwable?.message}", throwable)
+                    analyticsManager.logReceiptSaveFailed()
                     _scanState.value = ScanState.ScanError(userFriendlyError)
                 }
             } catch (e: Exception) {
                 val userFriendlyError = getUserFriendlyErrorMessage(e)
                 android.util.Log.e("ScanViewModel", "Save exception: ${e.message}", e)
+                analyticsManager.logReceiptSaveFailed()
                 _scanState.value = ScanState.ScanError(userFriendlyError)
             }
         }
@@ -434,6 +437,9 @@ class ScanViewModel @Inject constructor(
      * Cancel item selection and go back to camera
      */
     fun cancelItemSelection() {
+        if (_scanState.value is ScanState.SelectItems) {
+            analyticsManager.logItemSelectionCanceled()
+        }
         _scanState.value = ScanState.Idle
     }
 
@@ -461,6 +467,16 @@ class ScanViewModel @Inject constructor(
         }
     }
 
+    /** The document scanner or photo picker was opened. [method]: [METHOD_CAMERA] or [METHOD_GALLERY]. */
+    fun onScanLaunched(method: String) {
+        analyticsManager.logScanStarted(method)
+    }
+
+    /** The scanner/picker was closed without capturing or picking anything. */
+    fun onScanCanceled(method: String) {
+        analyticsManager.logScanCanceled(method)
+    }
+
     /**
      * Mark camera as ready for capture
      */
@@ -468,5 +484,10 @@ class ScanViewModel @Inject constructor(
         if (_scanState.value == ScanState.Idle) {
             _scanState.value = ScanState.CameraReady
         }
+    }
+
+    companion object {
+        const val METHOD_CAMERA = "camera"
+        const val METHOD_GALLERY = "gallery"
     }
 }

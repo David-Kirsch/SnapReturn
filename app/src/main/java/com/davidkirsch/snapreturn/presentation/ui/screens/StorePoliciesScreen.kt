@@ -205,6 +205,7 @@ fun StorePoliciesScreen(
         if (showPaywall) {
             val context = LocalContext.current
             PaywallBottomSheet(
+                source = "store_policies",
                 onDismiss = { showPaywall = false },
                 billingRepository = billingViewModel.billingRepository,
                 activity = context as android.app.Activity,

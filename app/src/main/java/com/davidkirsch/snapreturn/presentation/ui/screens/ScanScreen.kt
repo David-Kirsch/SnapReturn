@@ -103,11 +103,12 @@ fun ScanScreen(
                 }
 
                 if (bitmaps.isNotEmpty()) {
-                    viewModel.processImages(bitmaps)
+                    viewModel.processImages(bitmaps, ScanViewModel.METHOD_CAMERA)
                 }
             }
         } else if (scanState is ScanState.Idle || scanState is ScanState.CameraReady) {
             // Return to previous tab if scanner is dismissed without picking or capturing
+            viewModel.onScanCanceled(ScanViewModel.METHOD_CAMERA)
             onBack()
         }
     }
@@ -121,12 +122,13 @@ fun ScanScreen(
                     android.graphics.BitmapFactory.decodeStream(inputStream)
                 }
                 if (bitmap != null) {
-                    viewModel.processImages(listOf(bitmap))
+                    viewModel.processImages(listOf(bitmap), ScanViewModel.METHOD_GALLERY)
                 }
             } catch (e: Exception) {
                 Log.e("ScanScreen", "Failed to load gallery image", e)
             }
         } else if (scanState is ScanState.Idle || scanState is ScanState.CameraReady) {
+            viewModel.onScanCanceled(ScanViewModel.METHOD_GALLERY)
             onBack()
         }
     }
@@ -134,6 +136,7 @@ fun ScanScreen(
     val launchScanner: () -> Unit = {
         scanner.getStartScanIntent(context as Activity)
             .addOnSuccessListener { intentSender ->
+                viewModel.onScanLaunched(ScanViewModel.METHOD_CAMERA)
                 scannerLauncher.launch(IntentSenderRequest.Builder(intentSender).build())
             }
             .addOnFailureListener { e ->
@@ -143,6 +146,7 @@ fun ScanScreen(
     }
 
     val launchGallery: () -> Unit = {
+        viewModel.onScanLaunched(ScanViewModel.METHOD_GALLERY)
         photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
 
@@ -249,6 +253,7 @@ fun ScanScreen(
 
         if (showPaywall || showLimitReachedPaywall) {
             PaywallBottomSheet(
+                source = "scan",
                 onDismiss = {
                     showPaywall = false
                     showLimitReachedPaywall = false
