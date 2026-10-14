@@ -5,6 +5,7 @@ import com.davidkirsch.snapreturn.data.repository.AssistantRepository
 import com.davidkirsch.snapreturn.domain.model.AssistantDailyLimitException
 import com.davidkirsch.snapreturn.domain.model.AssistantMessage
 import com.davidkirsch.snapreturn.domain.model.AssistantReply
+import com.davidkirsch.snapreturn.presentation.utils.AnalyticsManager
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -32,6 +33,7 @@ class AssistantChatViewModelTest {
     private val testDispatcher = StandardTestDispatcher()
     private val repository = mockk<AssistantRepository>(relaxed = true)
     private val preferences = mockk<PreferenceManager>(relaxed = true)
+    private val analytics = mockk<AnalyticsManager>(relaxed = true)
 
     private val savedQuestion = AssistantMessage("q1", AssistantMessage.Role.USER, "Can I return my headphones?", 1L)
     private val answer = AssistantMessage("a1", AssistantMessage.Role.ASSISTANT, "Yes, until Oct 12.", 2L)
@@ -51,7 +53,7 @@ class AssistantChatViewModelTest {
     @Test
     fun `sending a question shows the saved question and the reply`() = runTest {
         coEvery { repository.ask(any()) } returns Result.success(AssistantReply(savedQuestion, answer, 4, 5))
-        val viewModel = AssistantChatViewModel(repository, preferences)
+        val viewModel = AssistantChatViewModel(repository, preferences, analytics)
         advanceUntilIdle()
 
         viewModel.onInputChange("Can I return my headphones?")
@@ -69,7 +71,7 @@ class AssistantChatViewModelTest {
     @Test
     fun `hitting the daily limit restores the question and blocks sending`() = runTest {
         coEvery { repository.ask(any()) } returns Result.failure(AssistantDailyLimitException(5))
-        val viewModel = AssistantChatViewModel(repository, preferences)
+        val viewModel = AssistantChatViewModel(repository, preferences, analytics)
         advanceUntilIdle()
 
         viewModel.onInputChange("One more question")
@@ -87,7 +89,7 @@ class AssistantChatViewModelTest {
     @Test
     fun `a failed send shows an error and keeps the typed text`() = runTest {
         coEvery { repository.ask(any()) } returns Result.failure(RuntimeException("offline"))
-        val viewModel = AssistantChatViewModel(repository, preferences)
+        val viewModel = AssistantChatViewModel(repository, preferences, analytics)
         advanceUntilIdle()
 
         viewModel.onInputChange("Hello")
@@ -103,7 +105,7 @@ class AssistantChatViewModelTest {
     @Test
     fun `tapping a starter question sends it without touching the input`() = runTest {
         coEvery { repository.ask(any()) } returns Result.success(AssistantReply(savedQuestion, answer, 4, 5))
-        val viewModel = AssistantChatViewModel(repository, preferences)
+        val viewModel = AssistantChatViewModel(repository, preferences, analytics)
         advanceUntilIdle()
 
         viewModel.onInputChange("draft")
@@ -118,7 +120,7 @@ class AssistantChatViewModelTest {
     fun `rating twice clears it, and a failed save rolls back`() = runTest {
         coEvery { repository.loadHistory() } returns Result.success(listOf(savedQuestion, answer))
         coEvery { repository.rate(any(), any()) } returns Result.success(Unit)
-        val viewModel = AssistantChatViewModel(repository, preferences)
+        val viewModel = AssistantChatViewModel(repository, preferences, analytics)
         advanceUntilIdle()
 
         viewModel.rate(answer, AssistantMessage.Rating.UP)
@@ -140,7 +142,7 @@ class AssistantChatViewModelTest {
     fun `nothing is sent until the AI notice is accepted`() = runTest {
         every { preferences.assistantAiNoticeAccepted } returns false
         coEvery { repository.ask(any()) } returns Result.success(AssistantReply(savedQuestion, answer, 4, 5))
-        val viewModel = AssistantChatViewModel(repository, preferences)
+        val viewModel = AssistantChatViewModel(repository, preferences, analytics)
         advanceUntilIdle()
 
         viewModel.onInputChange("Can I return my headphones?")
@@ -163,7 +165,7 @@ class AssistantChatViewModelTest {
         coEvery { repository.loadHistory() } returns Result.success(listOf(savedQuestion, answer))
         coEvery { repository.report("a1", AssistantMessage.ReportReason.INCORRECT, "Wrong date") } returns
             Result.success(Unit)
-        val viewModel = AssistantChatViewModel(repository, preferences)
+        val viewModel = AssistantChatViewModel(repository, preferences, analytics)
         advanceUntilIdle()
 
         viewModel.report(answer, AssistantMessage.ReportReason.INCORRECT, "Wrong date")
@@ -181,7 +183,7 @@ class AssistantChatViewModelTest {
         coEvery { repository.report(any(), any(), any()) } returns Result.failure(RuntimeException("offline"))
         val other = AssistantMessage("a2", AssistantMessage.Role.ASSISTANT, "Another reply", 3L)
         coEvery { repository.loadHistory() } returns Result.success(listOf(other))
-        val second = AssistantChatViewModel(repository, preferences)
+        val second = AssistantChatViewModel(repository, preferences, analytics)
         advanceUntilIdle()
         second.report(other, AssistantMessage.ReportReason.HARMFUL, null)
         advanceUntilIdle()

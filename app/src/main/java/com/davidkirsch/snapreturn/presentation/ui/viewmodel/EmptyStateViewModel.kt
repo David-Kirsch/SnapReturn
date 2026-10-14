@@ -338,10 +338,21 @@ class EmptyStateViewModel @Inject constructor(
     }
 
     fun selectTaskForEdit(task: ReceiptItem?) {
+        if (task != null && task.id != _selectedTaskIdForEdit.value) {
+            analyticsManager.logItemEditOpened()
+        }
         _selectedTaskIdForEdit.value = task?.id
     }
 
-    fun selectTaskForView(task: ReceiptItem?) {
+    /**
+     * Opens (or, with null, closes) an item's detail card. [source] is only used for
+     * analytics: "list", "deep_link", "price_drop" or "shared_link". Re-selecting the item
+     * that's already open (e.g. after it's refreshed) isn't counted as a new open.
+     */
+    fun selectTaskForView(task: ReceiptItem?, source: String = "list") {
+        if (task != null && task.id != _selectedTaskIdForView.value) {
+            analyticsManager.logItemDetailOpened(source)
+        }
         _selectedTaskIdForView.value = task?.id
     }
 
@@ -368,7 +379,7 @@ class EmptyStateViewModel @Inject constructor(
         val link = _sharedProductLink.value ?: return
         _sharedProductLink.value = null
         _pendingItemLink.value = task.id to link
-        selectTaskForView(task)
+        selectTaskForView(task, source = "shared_link")
     }
 
     fun consumePendingItemLink() {
@@ -498,6 +509,9 @@ class EmptyStateViewModel @Inject constructor(
     }
 
     fun selectTaskForWarranty(task: ReceiptItem?) {
+        if (task != null && task.id != _selectedTaskIdForWarranty.value) {
+            analyticsManager.logWarrantyDetailOpened()
+        }
         _selectedTaskIdForWarranty.value = task?.id
     }
 
@@ -586,7 +600,7 @@ class EmptyStateViewModel @Inject constructor(
                     shoppingUrl = shoppingUrl,
                     listingsJson = listingsJson
                 )
-                selectTaskForView(updatedTask)
+                selectTaskForView(updatedTask, source = "price_drop")
             } else {
                 android.util.Log.e("EmptyStateViewModel", "Could not find item $itemId (receipt $receiptId) even after cloud fetch.")
             }
@@ -642,7 +656,7 @@ class EmptyStateViewModel @Inject constructor(
 
             if (task != null) {
                 android.util.Log.i("EmptyStateViewModel", "Deep link resolved to item: ${task!!.itemName}")
-                selectTaskForView(task)
+                selectTaskForView(task, source = "deep_link")
             } else {
                 android.util.Log.e("EmptyStateViewModel", "Deep link could not resolve item $itemId (receiptId: $receiptId)")
             }
@@ -650,6 +664,7 @@ class EmptyStateViewModel @Inject constructor(
     }
 
     fun resetItemMatch(task: ReceiptItem) {
+        analyticsManager.logItemMatchReset()
         viewModelScope.launch {
             val currentProductId = task.productId
             val updatedBlacklist = if (!currentProductId.isNullOrBlank() && !task.blacklistedProductIds.contains(currentProductId)) {
@@ -760,6 +775,7 @@ class EmptyStateViewModel @Inject constructor(
     fun lookupWarrantyForItem(taskId: String) {
         viewModelScope.launch {
             val task = tasks.value.find { it.id == taskId } ?: return@launch
+            analyticsManager.logWarrantyLookup()
             _isSearchingWarranty.value = true
             try {
                 val warranty = receiptParser.findDetailedWarrantyInfo(
@@ -818,6 +834,7 @@ class EmptyStateViewModel @Inject constructor(
             _limitReachedEvent.tryEmit("Limit Reached: You can only track up to $maxLimit active return ${if (maxLimit == 1) "item" else "items"}.")
             return false
         }
+        analyticsManager.logItemEdited()
         viewModelScope.launch {
             val originalTask = tasks.value.find { it.id == task.id }
             val nameChanged = originalTask != null && originalTask.itemName != task.itemName
@@ -1104,6 +1121,7 @@ class EmptyStateViewModel @Inject constructor(
      * Mark an item as returned
      */
     fun markAsReturned(task: ReceiptItem) {
+        analyticsManager.logItemMarkedReturned()
         viewModelScope.launch {
             val receiptId = task.receiptId.toLongOrNull() ?: 0L
             val itemId = task.id.toLongOrNull() ?: 0L
@@ -1139,6 +1157,7 @@ class EmptyStateViewModel @Inject constructor(
             _limitReachedEvent.tryEmit("Limit Reached: You can only track up to $maxLimit active return ${if (maxLimit == 1) "item" else "items"}.")
             return false
         }
+        analyticsManager.logItemReturnReverted()
         viewModelScope.launch {
             val itemId = task.id.toLongOrNull() ?: 0L
             attemptedSyncIds.remove(task.id)

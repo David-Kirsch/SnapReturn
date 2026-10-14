@@ -329,10 +329,11 @@ fun HomeScreen(
         }
     }
 
-    // Screen tracking
+    // Screen tracking. Uses the tab's stable id rather than its label, which differs
+    // between places (e.g. "Tasks" vs "Tracking") and may be renamed.
     LaunchedEffect(selectedNavItem) {
         selectedNavItem?.let {
-            viewModel.analyticsManager.logScreenView(it.label)
+            viewModel.analyticsManager.logScreenView("tab_${it.id}")
         }
     }
 
@@ -1158,6 +1159,7 @@ fun HomeScreen(
 
     if (showLimitPaywall) {
         PaywallBottomSheet(
+            source = "home",
             onDismiss = { showLimitPaywall = false },
             billingRepository = billingRepository,
             activity = context as android.app.Activity,

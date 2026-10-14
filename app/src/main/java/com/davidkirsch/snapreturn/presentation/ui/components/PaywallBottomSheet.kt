@@ -40,6 +40,8 @@ fun PaywallBottomSheet(
     activity: Activity,
     analyticsManager: AnalyticsManager = hiltViewModel<com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel>().analyticsManager,
     currentTier: SubscriptionTier = SubscriptionTier.FREE,
+    /** Where the paywall was opened from, for analytics ("home", "scan", "settings", ...). */
+    source: String = "unknown",
     emptyStateViewModel: com.davidkirsch.snapreturn.presentation.ui.viewmodel.EmptyStateViewModel = hiltViewModel()
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -55,7 +57,7 @@ fun PaywallBottomSheet(
     // Track Paywall Impression & ensure billing connection is active
     LaunchedEffect(Unit) {
         billingRepository.startConnection()
-        analyticsManager.logPaywallOpened(currentTier.name)
+        analyticsManager.logPaywallOpened(source = source, tier = currentTier.name)
     }
 
     ModalBottomSheet(

@@ -1209,6 +1209,7 @@ fun SettingsScreen(
             val activity = context.findActivity()
             if (activity != null) {
                 PaywallBottomSheet(
+                    source = "settings",
                     onDismiss = { showPaywall = false },
                     billingRepository = billingRepository,
                     activity = activity,

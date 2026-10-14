@@ -25,9 +25,15 @@ import com.davidkirsch.snapreturn.ui.theme.AppTextStyles
 fun RegwallBottomSheet(
     onDismiss: () -> Unit,
     onCreateAccountClick: () -> Unit,
-    onSubscribeClick: (() -> Unit)? = null
+    onSubscribeClick: (() -> Unit)? = null,
+    analyticsManager: com.davidkirsch.snapreturn.presentation.utils.AnalyticsManager =
+        androidx.hilt.navigation.compose.hiltViewModel<com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel>().analyticsManager
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        analyticsManager.logRegwallShown()
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -37,7 +43,10 @@ fun RegwallBottomSheet(
     ) {
         RegwallContent(
             onDismiss = onDismiss,
-            onCreateAccountClick = onCreateAccountClick,
+            onCreateAccountClick = {
+                analyticsManager.logRegwallCreateAccountClicked()
+                onCreateAccountClick()
+            },
             onSubscribeClick = onSubscribeClick
         )
     }

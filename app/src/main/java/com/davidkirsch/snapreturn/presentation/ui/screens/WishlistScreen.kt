@@ -368,6 +368,7 @@ fun WishlistScreen(
 
     if (showPaywall) {
         PaywallBottomSheet(
+            source = "wishlist",
             onDismiss = { showPaywall = false },
             billingRepository = viewModel.billingRepository,
             activity = context as Activity,

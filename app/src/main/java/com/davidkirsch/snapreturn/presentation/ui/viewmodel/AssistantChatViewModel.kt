@@ -6,6 +6,7 @@ import com.davidkirsch.snapreturn.data.local.PreferenceManager
 import com.davidkirsch.snapreturn.data.repository.AssistantRepository
 import com.davidkirsch.snapreturn.domain.model.AssistantDailyLimitException
 import com.davidkirsch.snapreturn.domain.model.AssistantMessage
+import com.davidkirsch.snapreturn.presentation.utils.AnalyticsManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,7 +37,8 @@ data class AssistantChatUiState(
 @HiltViewModel
 class AssistantChatViewModel @Inject constructor(
     private val assistantRepository: AssistantRepository,
-    private val preferenceManager: PreferenceManager
+    private val preferenceManager: PreferenceManager,
+    private val analyticsManager: AnalyticsManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -87,8 +89,18 @@ class AssistantChatViewModel @Inject constructor(
             )
         }
 
+        analyticsManager.logAssistantQuestionSent(fromSuggestion = suggestion != null)
+
         viewModelScope.launch {
             val result = assistantRepository.ask(text)
+            result.fold(
+                onSuccess = { analyticsManager.logAssistantAnswerReceived() },
+                onFailure = { error ->
+                    analyticsManager.logAssistantError(
+                        if (error is AssistantDailyLimitException) "daily_limit" else "error"
+                    )
+                }
+            )
             _uiState.update { current ->
                 val withoutPending = current.messages.filterNot { it.id == pending.id }
                 result.fold(
@@ -127,6 +139,7 @@ class AssistantChatViewModel @Inject constructor(
         if (message.isFromUser || message.id.startsWith(PENDING_ID_PREFIX)) return
         val newRating = if (message.rating == rating) null else rating
         setRating(message.id, newRating)
+        analyticsManager.logAssistantReplyRated(newRating?.name?.lowercase() ?: "cleared")
 
         viewModelScope.launch {
             assistantRepository.rate(message.id, newRating).onFailure {
@@ -144,6 +157,7 @@ class AssistantChatViewModel @Inject constructor(
     /** The user tapped Continue on the one-time AI data notice. */
     fun acceptAiNotice() {
         preferenceManager.assistantAiNoticeAccepted = true
+        analyticsManager.logAssistantNoticeAccepted()
         _uiState.update { it.copy(aiNoticeAccepted = true) }
     }
 
@@ -151,6 +165,7 @@ class AssistantChatViewModel @Inject constructor(
     fun report(message: AssistantMessage, reason: AssistantMessage.ReportReason, details: String?) {
         if (message.isFromUser || message.reported || message.id.startsWith(PENDING_ID_PREFIX)) return
         setReported(message.id, true)
+        analyticsManager.logAssistantReplyReported(reason.apiValue)
         viewModelScope.launch {
             assistantRepository.report(message.id, reason, details).fold(
                 onSuccess = {
@@ -176,6 +191,7 @@ class AssistantChatViewModel @Inject constructor(
 
     fun clearChat() {
         val previous = _uiState.value.messages
+        analyticsManager.logAssistantChatCleared()
         _uiState.update { it.copy(messages = emptyList(), error = null) }
         viewModelScope.launch {
             assistantRepository.clearHistory().onFailure {
