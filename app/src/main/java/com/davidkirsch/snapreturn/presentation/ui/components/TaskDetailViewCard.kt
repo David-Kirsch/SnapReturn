@@ -67,7 +67,9 @@ fun TaskDetailViewCard(
     rewardedAdManager: com.davidkirsch.snapreturn.presentation.utils.RewardedAdManager? = null,
     onUpgradeClick: () -> Unit = {},
     onSearchProducts: suspend (query: String, merchant: String, brand: String?) -> List<GeminiReceiptParser.ProductSearchResult> = { _, _, _ -> emptyList() },
-    onCorrectAndEnrich: suspend (itemId: Long, productId: String, stockImageUrl: String?, productTitle: String?, productBrand: String?) -> Result<ReceiptItem> = { _, _, _, _, _ -> Result.failure(Exception("Not implemented")) }
+    onCorrectAndEnrich: suspend (itemId: Long, productId: String, stockImageUrl: String?, productTitle: String?, productBrand: String?) -> Result<ReceiptItem> = { _, _, _, _, _ -> Result.failure(Exception("Not implemented")) },
+    // Whether the user has no ZIP code set (the product-match card then suggests adding one).
+    showZipTip: Boolean = false
 ) {
     val today = LocalDate.now()
     val context = LocalContext.current
@@ -379,10 +381,95 @@ fun TaskDetailViewCard(
         var searchResults by remember { mutableStateOf<List<GeminiReceiptParser.ProductSearchResult>?>(null) }
         var selectedProductForDetail by remember { mutableStateOf<GeminiReceiptParser.ProductSearchResult?>(null) }
         var pendingUnlockPriceTrackingAfterMatch by remember { mutableStateOf(false) }
+        // The exact text the current search was run with (the dialog's input), shown in the
+        // loading overlay, plus a countdown to the longest the search can take.
+        var searchedQuery by remember { mutableStateOf("") }
+        // The server searches Amazon (not Google Shopping) for a receipt re-match when the
+        // merchant is Amazon -- same whole-word check as its matchesMerchant(), so "Amazon",
+        // "Amazon.com" and "Amazon Marketplace" count but a store like "On" doesn't.
+        val searchSourceName = remember(task.merchantName) {
+            if (Regex("""\bamazon\b""").containsMatchIn(task.merchantName.lowercase())) "Amazon" else "Google Shopping"
+        }
+        var searchSecondsLeft by remember { mutableIntStateOf(MAX_PRODUCT_SEARCH_SECONDS) }
+        LaunchedEffect(isSearching, selectedProductForDetail) {
+            if (isSearching && selectedProductForDetail == null) {
+                searchSecondsLeft = MAX_PRODUCT_SEARCH_SECONDS
+                while (searchSecondsLeft > 0) {
+                    kotlinx.coroutines.delay(1000)
+                    searchSecondsLeft--
+                }
+            }
+        }
+
+        // Right after a scan the server works out which product this is at the store
+        // (matchReceiptItemsOnScan). When it isn't sure -- or couldn't find it -- the user
+        // confirms the suggestion, searches, or scans the product's barcode.
+        val runBarcodeSearch: (String) -> Unit = { upc ->
+            editMerchant = task.merchantName
+            editTitle = task.itemName
+            editBrand = task.brand ?: ""
+            searchedQuery = upc
+            isSearching = true
+            coroutineScope.launch {
+                val results = onSearchProducts(upc, task.merchantName, null)
+                isSearching = false
+                searchResults = results
+            }
+        }
+        val startBarcodeScan: () -> Unit = {
+            launchProductBarcodeScan(
+                context = context,
+                onResult = runBarcodeSearch,
+                onError = { e ->
+                    android.util.Log.w("TaskDetailViewCard", "Barcode scan failed", e)
+                    android.widget.Toast.makeText(
+                        context,
+                        "Couldn't read a product barcode. Try again, or search instead.",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                }
+            )
+        }
+        if (task.needsProductMatchCard()) {
+            ProductMatchCard(
+                item = task,
+                isBusy = isSearching,
+                onConfirm = { match ->
+                    val confirmedId = match.productId ?: return@ProductMatchCard
+                    coroutineScope.launch {
+                        isSearching = true
+                        onCorrectAndEnrich(
+                            task.id.toLongOrNull() ?: 0L,
+                            confirmedId,
+                            match.imageUrl,
+                            match.title,
+                            task.brand
+                        )
+                        isSearching = false
+                    }
+                },
+                onSearch = { prefill ->
+                    editMerchant = task.merchantName
+                    editTitle = prefill
+                    editBrand = ""
+                    showCorrectionDialog = true
+                },
+                onScanBarcode = startBarcodeScan,
+                showZipTip = showZipTip
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+        }
 
         if (subscriptionTier == SubscriptionTier.PRO && !task.isCorrected) {
             Button(
-                onClick = { showCorrectionDialog = true },
+                onClick = {
+                    // Start each correction from the item as it is now, then search with
+                    // exactly what the user types in the dialog.
+                    editMerchant = task.merchantName
+                    editTitle = task.itemName
+                    editBrand = task.brand ?: ""
+                    showCorrectionDialog = true
+                },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
@@ -517,9 +604,13 @@ fun TaskDetailViewCard(
 
                             Button(
                                 onClick = {
+                                    val title = editTitle.trim()
+                                    val merchant = editMerchant.trim()
+                                    val brand = editBrand.trim().takeIf { it.isNotBlank() }
+                                    searchedQuery = listOfNotNull(brand?.takeIf { !title.contains(it, ignoreCase = true) }, title).joinToString(" ")
                                     isSearching = true
                                     coroutineScope.launch {
-                                        val results = onSearchProducts(editTitle, editMerchant, editBrand.takeIf { it.isNotBlank() })
+                                        val results = onSearchProducts(title, merchant, brand)
                                         isSearching = false
                                         showCorrectionDialog = false
                                         searchResults = results
@@ -595,7 +686,7 @@ fun TaskDetailViewCard(
                         )
 
                         Text(
-                            text = "Finding matching products on Google Shopping for '${task.itemName}'...",
+                            text = "Finding matching products on $searchSourceName for '${searchedQuery.ifBlank { task.itemName }}'...",
                             style = AppTextStyles.Caption,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
@@ -614,12 +705,33 @@ fun TaskDetailViewCard(
                             ) {
                                 Text("🔎", fontSize = 12.sp)
                                 Text(
-                                    text = "Google Shopping Search",
+                                    text = "$searchSourceName Search",
                                     style = AppTextStyles.TitleLabel,
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
                         }
+
+                        // Countdown to the longest this search can take (the server's limit).
+                        LinearProgressIndicator(
+                            progress = { searchSecondsLeft / MAX_PRODUCT_SEARCH_SECONDS.toFloat() },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(3.dp)),
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                        )
+                        Text(
+                            text = if (searchSecondsLeft > 0) {
+                                "Up to %d:%02d left · usually much sooner".format(searchSecondsLeft / 60, searchSecondsLeft % 60)
+                            } else {
+                                "Almost done…"
+                            },
+                            style = AppTextStyles.Caption,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
                     }
                 }
             }
@@ -678,7 +790,7 @@ fun TaskDetailViewCard(
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                     Text(
-                                        text = "Choose the exact match from Google Shopping",
+                                        text = "Choose the exact match from $searchSourceName",
                                         style = AppTextStyles.Caption,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
@@ -719,7 +831,7 @@ fun TaskDetailViewCard(
                                         style = AppTextStyles.TitleLabel
                                     )
                                     Text(
-                                        text = "Try editing your search query with more specific terms.",
+                                        text = "Try a shorter name with the model number, or leave the brand blank.",
                                         style = AppTextStyles.Caption,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         textAlign = TextAlign.Center
@@ -1151,21 +1263,12 @@ fun TaskDetailViewCard(
                 itemMerchantName = task.merchantName,
                 unitPrice = task.unitPrice,
                 onViewDeal = { url ->
-                    if (url.isNotEmpty()) {
-                        try {
-                            val customTabsIntent = CustomTabsIntent.Builder()
-                                .setDefaultColorSchemeParams(
-                                    CustomTabColorSchemeParams.Builder()
-                                        .setToolbarColor(priceDropPrimaryColor)
-                                        .build()
-                                )
-                                .setShowTitle(true)
-                                .build()
-                            customTabsIntent.launchUrl(context, android.net.Uri.parse(url))
-                        } catch (e: Exception) {
-                            android.util.Log.e("TaskDetailView", "Failed to open deal URL", e)
-                        }
-                    }
+                    com.davidkirsch.snapreturn.presentation.utils.DealLinkOpener.open(
+                        context = context,
+                        rawUrl = url,
+                        fallbackQuery = "${task.itemName} ${task.merchantName}",
+                        toolbarColor = priceDropPrimaryColor
+                    )
                 }
             )
         }
@@ -1187,6 +1290,7 @@ fun TaskDetailViewCard(
                     } else {
                         // Product ID is missing: search products so user can select the exact match first
                         pendingUnlockPriceTrackingAfterMatch = true
+                        searchedQuery = task.itemName
                         isSearching = true
                         coroutineScope.launch {
                             val results = onSearchProducts(task.itemName, task.merchantName, task.brand)
@@ -2271,3 +2375,6 @@ fun PriceDropBanner(
         }
     }
 }
+
+/** Longest a product search can take: the searchProductsWithDataForSeo timeout (150s). */
+private const val MAX_PRODUCT_SEARCH_SECONDS = 240

@@ -118,6 +118,8 @@ class SyncManager @Inject constructor(
                                         cloudItem.lastAlertedListingsJson != localItem.lastAlertedListingsJson ||
                                         cloudItem.marketListings != localItem.marketListings ||
                                         cloudItem.productId != localItem.productId ||
+                                        cloudItem.matchStatus != localItem.matchStatus ||
+                                        cloudItem.pendingMatchJson != localItem.pendingMatchJson ||
                                         cloudItem.blacklistedProductIds != localItem.blacklistedProductIds ||
                                         cloudItem.priceTrackingActive != localItem.priceTrackingActive ||
                                         cloudItem.priceTrackingUntil != localItem.priceTrackingUntil
@@ -209,6 +211,9 @@ class SyncManager @Inject constructor(
                     countryIso = preferenceManager.userCountryIso,
                     locationName = preferenceManager.userLocationName
                 )
+                if (preferenceManager.userPostalCode.isNotBlank()) {
+                    firestoreRepository.updateUserPostalCode(preferenceManager.userPostalCode)
+                }
                 Log.d("SyncManager", "User location and language synced to Firestore.")
             } catch (e: Exception) {
                 Log.e("SyncManager", "Failed to sync user location to Firestore", e)

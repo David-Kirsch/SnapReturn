@@ -163,6 +163,22 @@ class SettingsViewModel @Inject constructor(
             )
         )
 
+    val userPostalCode: StateFlow<String> = preferenceManager.userPostalCodeFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), preferenceManager.userPostalCode)
+
+    /** Saves the optional ZIP / postal code locally and to the user's Firestore doc. */
+    fun updatePostalCode(raw: String) {
+        val code = normalizePostalCode(raw)
+        preferenceManager.userPostalCode = code
+        viewModelScope.launch {
+            try {
+                firestoreRepository.updateUserPostalCode(code)
+            } catch (e: Exception) {
+                android.util.Log.e("SettingsViewModel", "Failed to sync postal code to Firestore", e)
+            }
+        }
+    }
+
     fun updateLocationConfig(config: CountryLocationConfig) {
         preferenceManager.setLocationConfig(config)
         viewModelScope.launch {
@@ -459,3 +475,10 @@ class SettingsViewModel @Inject constructor(
         )
     }
 }
+
+/**
+ * Trims and uppercases a ZIP / postal code and keeps only what postal codes are made of
+ * (letters, digits, a space or dash -- covers US ZIP/ZIP+4, Canada, UK, ...), max 10 chars.
+ */
+fun normalizePostalCode(raw: String): String =
+    raw.trim().uppercase().filter { it.isLetterOrDigit() || it == ' ' || it == '-' }.take(10).trim()

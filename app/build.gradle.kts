@@ -162,6 +162,8 @@ dependencies {
     // Barcode Support
     implementation(libs.zxing.core)
     implementation(libs.mlkit.barcode.scanning)
+    // Google code scanner (no camera permission): scans a product's UPC to re-match it exactly
+    implementation(libs.play.services.code.scanner)
 
     implementation(libs.okhttp)
 

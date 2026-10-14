@@ -41,6 +41,8 @@
     "freeReturnShipping": true,
     "keyRules": [
       "90 days for most items",
+      "Apple & Beats products and mobile phones: 14 days",
+      "Electronics & entertainment: 30 days",
       "120 days with Target Circle Card",
       "Target-owned brands returnable within 1 year"
     ],

@@ -723,11 +723,14 @@ fun HomeScreen(
                                 rewardedAdManager = viewModel.rewardedAdManager,
                                 onUpgradeClick = { showLimitPaywall = true },
                                 onSearchProducts = { query, merchant, brand ->
-                                    viewModel.searchProducts(query, merchant, brand)
+                                    // receiptId lets the server search around the store's
+                                    // address on that receipt (local-only store offers).
+                                    viewModel.searchProducts(query, merchant, brand, viewTask.receiptId)
                                 },
                                 onCorrectAndEnrich = { itemId, productId, imageUrl, title, brand ->
                                     viewModel.correctAndEnrichItem(itemId, productId, imageUrl, title, brand)
-                                }
+                                },
+                                showZipTip = viewModel.preferenceManager.userPostalCode.isBlank()
                             )
                         }
                     }

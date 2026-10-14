@@ -388,17 +388,11 @@ class ScanViewModel @Inject constructor(
                                 firestoreRepository.updateUserTemporaryPriceTracking(maxTempExpiry)
                             }
 
-                            // Trigger instant price drop check on initial save ONLY for PRO users or items with active temporary tracking
-                            val isProUser = preferenceManager.subscriptionTier == com.davidkirsch.snapreturn.domain.model.SubscriptionTier.PRO
-                            saved.items.forEach { item ->
-                                val hasTempTracking = item.priceTrackingActive && item.priceTrackingUntil != null && item.priceTrackingUntil > System.currentTimeMillis()
-                                // Skip items whose return window has already closed (e.g. a
-                                // receipt scanned well after purchase) -- a price drop isn't
-                                // actionable once the item can no longer be returned/rebought.
-                                if ((isProUser || hasTempTracking) && item.isWithinReturnWindow) {
-                                    receiptParser.checkSingleProductPrice(saved.id, item.id)
-                                }
-                            }
+                            // No per-item price check here any more: saving the receipt to
+                            // Firestore starts matchReceiptItemsOnScan on the server, which works
+                            // out which product each item is at the store, starts tracking the
+                            // confident matches (including their first price check), and asks the
+                            // user about the rest on the item card.
                         } catch (e: Exception) {
                             android.util.Log.e("ScanViewModel", "Failed to sync to cloud: ${e.message}")
                         }

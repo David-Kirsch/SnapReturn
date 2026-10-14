@@ -59,7 +59,7 @@ fun HelpFAQScreen(
             ),
             FAQItem(
                 question = "What's the difference between Free and Pro?",
-                answer = "Free lets you track up to 10 active items at a time, with return reminders and calendar sync. Items beyond that are 'Locked' until you upgrade. SnapReturn Pro lets you track up to 50 items and adds Price Drop Protection, Wishlist price tracking, AI warranty tracking, your full archive of returned and expired items, more AI assistant questions, and no ads."
+                answer = "Free lets you track up to 10 active items at a time, with return reminders, calendar sync and the Warranty Passport. Items beyond that are 'Locked' until you upgrade. SnapReturn Pro lets you track up to 50 items and adds Price Drop Protection, Wishlist price tracking, your full archive of returned and expired items, more AI assistant questions, and no ads."
             ),
             FAQItem(
                 question = "What if I accidentally clicked on 'Mark as Returned' in the Details screen?",

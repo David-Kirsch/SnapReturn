@@ -908,19 +908,12 @@ fun ListingRow(
             
             Button(
                 onClick = {
-                    try {
-                        val customTabsIntent = CustomTabsIntent.Builder()
-                            .setDefaultColorSchemeParams(
-                                CustomTabColorSchemeParams.Builder()
-                                    .setToolbarColor(primaryColor)
-                                    .build()
-                            )
-                            .setShowTitle(true)
-                            .build()
-                        customTabsIntent.launchUrl(context, Uri.parse(listing.url))
-                    } catch (_: Exception) {
-                        Toast.makeText(context, "Could not open link", Toast.LENGTH_SHORT).show()
-                    }
+                    com.davidkirsch.snapreturn.presentation.utils.DealLinkOpener.open(
+                        context = context,
+                        rawUrl = listing.url,
+                        fallbackQuery = "${listing.title} ${listing.retailer}",
+                        toolbarColor = primaryColor
+                    )
                 },
                 shape = RoundedCornerShape(8.dp),
                 colors = ButtonDefaults.buttonColors(

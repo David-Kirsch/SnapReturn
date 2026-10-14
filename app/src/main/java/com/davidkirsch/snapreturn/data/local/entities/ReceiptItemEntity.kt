@@ -103,6 +103,11 @@ data class ReceiptItemEntity(
     val productId: String? = null,
     @ColumnInfo(defaultValue = "'[]'")
     val blacklistedProductIds: List<String> = emptyList(),
+    // v23: product matching (see ReceiptItem for what each one means).
+    val receiptLineText: String? = null,
+    val storeItemNumber: String? = null,
+    val matchStatus: String? = null,
+    val pendingMatchJson: String? = null,
     @ColumnInfo(defaultValue = "'USD'")
     val currency: String = "USD",
     val createdAt: Long = System.currentTimeMillis(),

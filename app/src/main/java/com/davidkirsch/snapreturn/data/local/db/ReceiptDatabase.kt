@@ -20,11 +20,11 @@ import com.davidkirsch.snapreturn.data.local.entities.PriceDropSavingsEventEntit
  *
  * Migration Strategy:
  * For production, implement Migration classes and add them via addMigrations().
- * Current version: 22 (added ReceiptItemEntity.warrantyReminderSent)
+ * Current version: 23 (added product-matching columns to ReceiptItemEntity)
  */
 @Database(
     entities = [ReceiptEntity::class, ReceiptItemEntity::class, PriceDropSavingsEventEntity::class],
-    version = 22,
+    version = 23,
     exportSchema = true,
     // Add autoMigrations here whenever you increment the version.
     autoMigrations = [
@@ -47,7 +47,10 @@ import com.davidkirsch.snapreturn.data.local.entities.PriceDropSavingsEventEntit
         AutoMigration(from = 20, to = 21),
         // v22: added ReceiptItemEntity.warrantyReminderSent (nullable-with-default
         // column addition, same auto-migration shape as v19->v20).
-        AutoMigration(from = 21, to = 22)
+        AutoMigration(from = 21, to = 22),
+        // v23: added ReceiptItemEntity.receiptLineText, storeItemNumber,
+        // matchStatus, pendingMatchJson (all nullable column additions).
+        AutoMigration(from = 22, to = 23)
     ]
 )
 @androidx.room.TypeConverters(RoomConverters::class)

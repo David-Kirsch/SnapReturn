@@ -27,6 +27,7 @@ navigation = "2.9.8"
 coil = "2.6.0"
 zxing = "3.5.3"
 mlkit-barcode = "17.3.0"
+play-services-code-scanner = "16.1.0"
 androidx-core-splashscreen = "1.0.1"
 play-services-mlkit-document-scanner = "16.0.0"
 billing = "8.0.0"
@@ -115,6 +116,7 @@ haze = { group = "dev.chrisbanes.haze", name = "haze", version.ref = "haze" }
 haze-materials = { group = "dev.chrisbanes.haze", name = "haze-materials", version.ref = "haze" }
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 mlkit-barcode-scanning = { group = "com.google.mlkit", name = "barcode-scanning", version.ref = "mlkit-barcode" }
+play-services-code-scanner = { group = "com.google.android.gms", name = "play-services-code-scanner", version.ref = "play-services-code-scanner" }
 androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "androidx-core-splashscreen" }
 play-services-mlkit-document-scanner = { group = "com.google.android.gms", name = "play-services-mlkit-document-scanner", version.ref = "play-services-mlkit-document-scanner" }
 billing-ktx = { group = "com.android.billingclient", name = "billing-ktx", version.ref = "billing" }
