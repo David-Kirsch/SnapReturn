@@ -51,6 +51,7 @@ class SnapReturnMessagingService : FirebaseMessagingService() {
                     customIntent = intent,
                     channelId = NotificationHelper.CHANNEL_ID_PRICE_ALERTS
                 )
+                return
             } else if (action == "price_drop") {
                 // Single-item drop (e.g. from checkSingleProductPrice after a
                 // re-match or instant PRO check). Deep-links straight to the
@@ -77,8 +78,29 @@ class SnapReturnMessagingService : FirebaseMessagingService() {
                     customIntent = intent,
                     channelId = NotificationHelper.CHANNEL_ID_PRICE_ALERTS
                 )
+                return
             }
         }
+
+        // Firebase Console campaigns (e.g. holiday tips) are "notification" messages. In the
+        // background Android shows them itself; in the foreground they arrive here, so show
+        // them on the Updates & Tips channel. Optional custom data "screen" (e.g. "scan") is
+        // passed through so MainActivity can open that screen on tap.
+        val notification = message.notification ?: return
+        val title = notification.title ?: "SnapReturn"
+        val body = notification.body ?: return
+        val screen = message.data["screen"]
+        val intent = Intent(this, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            screen?.let { putExtra("screen", it) }
+        }
+        notificationHelper.showDeadlineReminderWithMessage(
+            message = body,
+            title = title,
+            notificationId = 300100, // Console campaigns
+            customIntent = intent,
+            channelId = NotificationHelper.CHANNEL_ID_UPDATES
+        )
     }
 
     override fun onNewToken(token: String) {

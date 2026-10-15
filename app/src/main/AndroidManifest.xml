@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-
-    <!-- Permissions for Camera & ML Kit OCR -->
-    <uses-permission android:name="android.permission.CAMERA" />
     
     <!-- Permission for Internet (Gemini API calls) -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -24,14 +21,6 @@
 
     <!-- Google Play Billing -->
     <uses-permission android:name="com.android.vending.BILLING" />
-
-    <!-- Feature declarations -->
-    <uses-feature
-        android:name="android.hardware.camera"
-        android:required="false" />
-    <uses-feature
-        android:name="android.hardware.camera.autofocus"
-        android:required="false" />
 
     <application
         android:name=".SnapReturnApplication"
@@ -131,6 +120,18 @@
                 <action android:name="com.davidkirsch.snapreturn.ACTION_SHOW_REMINDER" />
             </intent-filter>
         </receiver>
+
+        <!-- Defaults for Firebase Console notification messages shown by the system while
+             the app is in the background. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/snapreturn_icon_outline" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/teal_700" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="snapreturn_updates_v2" />
 
         <service
             android:name=".presentation.utils.SnapReturnMessagingService"

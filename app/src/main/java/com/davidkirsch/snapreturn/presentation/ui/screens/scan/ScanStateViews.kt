@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.PhotoLibrary
@@ -103,68 +102,6 @@ fun ScanErrorView(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Cancel", color = Color.Gray, fontWeight = FontWeight.Medium)
-            }
-        }
-    }
-}
-
-@Composable
-fun PermissionDeniedView(
-    onRequestPermission: () -> Unit,
-    onBack: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(LightCanvas),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth(0.85f)
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Default.Close,
-                contentDescription = "Permission",
-                tint = Color(0xFFE11D48),
-                modifier = Modifier.size(48.dp)
-            )
-
-            Text(
-                text = "Camera Permission Required",
-                style = AppTextStyles.ScreenHeader,
-                color = DarkTeal,
-                textAlign = TextAlign.Center
-            )
-
-            Text(
-                text = "This app needs camera access to scan receipts.",
-                style = AppTextStyles.Caption,
-                color = Color.Gray,
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Button(
-                onClick = onRequestPermission,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = DarkTeal),
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Text("Grant Permission", color = Color.White, fontWeight = FontWeight.Bold)
-            }
-
-            TextButton(
-                onClick = onBack,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Go Back", color = Color.Gray)
             }
         }
     }

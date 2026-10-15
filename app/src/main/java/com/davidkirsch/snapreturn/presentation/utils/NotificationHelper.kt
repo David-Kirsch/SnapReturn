@@ -23,6 +23,13 @@ class NotificationHelper @Inject constructor(
     companion object {
         const val CHANNEL_ID_RETURN_REMINDERS = "snapreturn_return_reminders_v1"
         const val CHANNEL_ID_PRICE_ALERTS = "snapreturn_price_alerts_v1"
+        // General announcements sent from Firebase Console campaigns (holiday tips etc.),
+        // kept separate so users can mute these without losing price/return alerts.
+        // Also the manifest's default_notification_channel_id.
+        const val CHANNEL_ID_UPDATES = "snapreturn_updates_v2"
+        // v1 was created with IMPORTANCE_DEFAULT (no heads-up). Channel importance can't be
+        // raised after creation, so v1 is deleted and replaced by v2 at IMPORTANCE_HIGH.
+        private const val LEGACY_CHANNEL_ID_UPDATES_V1 = "snapreturn_updates_v1"
         // The old human support chat's channel. No longer used; deleted on startup so it
         // doesn't linger in the app's notification settings.
         private const val LEGACY_CHANNEL_ID_SUPPORT = "snapreturn_support_v1"
@@ -65,7 +72,19 @@ class NotificationHelper @Inject constructor(
             }
             notificationManager.createNotificationChannel(priceChannel)
 
+            // 4. Updates & Tips (Firebase Console campaigns)
+            val updatesChannel = NotificationChannel(
+                CHANNEL_ID_UPDATES,
+                "Updates & Tips",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Occasional tips and seasonal reminders from SnapReturn"
+                group = groupId
+            }
+            notificationManager.createNotificationChannel(updatesChannel)
+
             notificationManager.deleteNotificationChannel(LEGACY_CHANNEL_ID_SUPPORT)
+            notificationManager.deleteNotificationChannel(LEGACY_CHANNEL_ID_UPDATES_V1)
         }
     }
 

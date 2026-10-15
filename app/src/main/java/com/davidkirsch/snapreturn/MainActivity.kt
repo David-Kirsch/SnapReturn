@@ -41,6 +41,8 @@ import com.davidkirsch.snapreturn.presentation.ui.viewmodel.SplashViewModel
 import com.davidkirsch.snapreturn.ui.theme.SnapReturnTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DocumentScanner
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -114,6 +116,17 @@ class MainActivity : ComponentActivity() {
             for (key in extras.keySet()) {
                 android.util.Log.d("MainActivity", "Intent Extra: $key = ${extras.get(key)}")
             }
+        }
+
+        // Firebase Console campaigns can carry custom data "screen" (e.g. a holiday
+        // "Snap your receipts" push with screen = scan) to open a specific tab on tap.
+        if ((extras?.getString("screen") ?: intent.getStringExtra("screen")) == "scan") {
+            homeViewModel?.updateSelectedNavItem(
+                com.davidkirsch.snapreturn.presentation.ui.screens.NavigationItem(
+                    "scan", "Scan", Icons.Filled.DocumentScanner, "Scan"
+                )
+            )
+            return
         }
 
         val action = extras?.getString("action") ?: intent.getStringExtra("action")
