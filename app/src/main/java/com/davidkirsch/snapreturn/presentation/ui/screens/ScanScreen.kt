@@ -24,6 +24,7 @@ import com.davidkirsch.snapreturn.ui.theme.AppTextStyles
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.davidkirsch.snapreturn.data.repository.BillingRepository
 import com.davidkirsch.snapreturn.domain.model.Receipt
@@ -56,12 +57,13 @@ fun ScanScreen(
     val activeReturnItemsCount by emptyStateViewModel.activeReturnItemsCount.collectAsState()
     val maxActiveLimit by emptyStateViewModel.maxActiveItemsLimit.collectAsState()
 
-    var showPaywall by remember { mutableStateOf(false) }
-    var showLimitReachedPaywall by remember { mutableStateOf(false) }
-    var showActiveLimitDialog by remember { mutableStateOf(false) }
-    var showLeaveDialog by remember { mutableStateOf(false) }
-    var showScanOptInDialog by remember { mutableStateOf(false) }
-    var showLongReceiptTip by remember { mutableStateOf(false) }
+    // rememberSaveable so an open dialog survives a configuration change (e.g. rotation).
+    var showPaywall by rememberSaveable { mutableStateOf(false) }
+    var showLimitReachedPaywall by rememberSaveable { mutableStateOf(false) }
+    var showActiveLimitDialog by rememberSaveable { mutableStateOf(false) }
+    var showLeaveDialog by rememberSaveable { mutableStateOf(false) }
+    var showScanOptInDialog by rememberSaveable { mutableStateOf(false) }
+    var showLongReceiptTip by rememberSaveable { mutableStateOf(false) }
     var pendingSelection by remember {
         mutableStateOf<Triple<List<com.davidkirsch.snapreturn.domain.model.ReceiptItem>, String, java.time.LocalDate>?>(null)
     }
@@ -151,10 +153,15 @@ fun ScanScreen(
     }
 
     // 3. Trigger Logic
-    var hasAutoLaunched by remember { mutableStateOf(false) }
+    // rememberSaveable, not remember: if the activity is recreated (rotation, dark-mode switch,
+    // etc.) this screen re-enters composition, and the auto-launch below must not run again --
+    // it would reset an in-progress scan (processing / item selection) and reopen the scanner.
+    var hasAutoLaunched by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(autoOpenGallery) {
         if (autoOpenGallery) {
+            // Counts as this visit's auto-launch, so a later recreation doesn't open the scanner.
+            hasAutoLaunched = true
             viewModel.reset()
             launchGallery()
             onGalleryOpened()
@@ -163,9 +170,9 @@ fun ScanScreen(
 
     // Auto-launch the document scanner immediately when entering the Scan tab
     LaunchedEffect(Unit) {
-        if (!autoOpenGallery) {
+        if (!autoOpenGallery && !hasAutoLaunched) {
             viewModel.reset()
-            if (!hasAutoLaunched) {
+            run {
                 hasAutoLaunched = true
                 // First scan only: explain multi-page capture before Google's scanner opens.
                 if (viewModel.preferenceManager.longReceiptTipShown) {
