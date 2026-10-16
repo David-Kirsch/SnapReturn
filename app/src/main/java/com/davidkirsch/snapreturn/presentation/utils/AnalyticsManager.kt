@@ -231,6 +231,14 @@ class AnalyticsManager @Inject constructor(
         logEvent("sign_out")
     }
 
+    /**
+     * User property "build_type": "debug" or "release". Lets your own test installs
+     * (including every reinstall, which GA4 counts as a new user) be excluded from reports.
+     */
+    fun setUserBuildType(isDebug: Boolean) {
+        firebaseAnalytics.setUserProperty("build_type", if (isDebug) "debug" else "release")
+    }
+
     /** User property for comparing guests with signed-in users: "guest" or "signed_in". */
     fun setUserAccountType(type: String) {
         firebaseAnalytics.setUserProperty("account_type", type)

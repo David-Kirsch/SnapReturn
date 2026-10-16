@@ -40,6 +40,7 @@ Automatic screen reporting is off (manifest), so every `screen_view` is one of:
 - `login` (`method`: google / email / other) — a guest switched to a permanent account (not fired for restored sessions)
 - `sign_out` — a signed-in user went back to being a guest (also fires after account deletion)
 - User property `account_type`: guest / signed_in
+- User property `build_type`: debug / release — exclude `debug` to keep your own test installs (and reinstalls) out of reports
 
 ## Monetization
 `paywall_opened` (`source`: home / scan / settings / store_policies / wishlist, `tier`), `regwall_shown`,
@@ -54,6 +55,6 @@ Automatic screen reporting is off (manifest), so every `screen_view` is one of:
 1. Admin → Events → mark `first_item_added` as a **key event**; optionally `onboarding_completed` and `receipt_saved`.
 2. Admin → Custom definitions → create event-scoped dimensions for the params you want to break down by:
    `method`, `source`, `step`, `step_name`, `type`, `success`, `reason`, `rating`, `calendar_granted`, and a
-   user-scoped dimension for `account_type`. (Params aren't reportable until registered; not retroactive.)
+   user-scoped dimensions for `account_type` and `build_type`. (Params aren't reportable until registered; not retroactive.)
 3. Explore → Funnel exploration: `first_open` → `onboarding_completed` → `scan_started` → `receipt_scanned` (success = true) → `receipt_saved`.
 4. Google Ads: Tools → Data manager → link Firebase, then import `first_item_added` as a conversion.
