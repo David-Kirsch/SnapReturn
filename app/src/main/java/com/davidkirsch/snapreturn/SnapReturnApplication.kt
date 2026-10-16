@@ -53,6 +53,7 @@ class SnapReturnApplication : Application(), Configuration.Provider {
 
         // 1. Initialize Analytics with current state
         analyticsManager.setUserBuildType(BuildConfig.DEBUG)
+        analyticsManager.refreshInternalTraffic()
         analyticsManager.setUserSubscriptionStatus(preferenceManager.isSubscribed)
         analyticsManager.setUserSubscriptionTier(preferenceManager.subscriptionTier)
         analyticsManager.logEvent("app_opened")

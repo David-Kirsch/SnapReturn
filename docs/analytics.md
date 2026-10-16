@@ -42,6 +42,15 @@ Automatic screen reporting is off (manifest), so every `screen_view` is one of:
 - User property `account_type`: guest / signed_in
 - User property `build_type`: debug / release — exclude `debug` to keep your own test installs (and reinstalls) out of reports
 
+## Internal (developer) traffic
+Every event from your own installs carries `traffic_type = internal` (a default event parameter), and the GA4
+**Internal traffic** data filter drops them. An install counts as internal when any of these is true:
+- it's a debug build
+- the hidden toggle is on: Settings → App Info → tap **Version** 7 times (7 more to turn it off; resets on reinstall)
+- it's signed in with an account in `AnalyticsManager.INTERNAL_ACCOUNT_EMAILS`
+
+The user property `internal_user` records why (`debug_build` / `device_toggle` / `internal_account` / `no`).
+
 ## Monetization
 `paywall_opened` (`source`: home / scan / settings / store_policies / wishlist, `tier`), `regwall_shown`,
 `regwall_create_account_clicked`, `subscription_option_clicked`, `trial_started`, `billing_flow_canceled`,

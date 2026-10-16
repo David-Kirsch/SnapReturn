@@ -188,6 +188,7 @@ fun AppNavigation(
 
     // Sync Analytics User ID whenever Auth State changes
     LaunchedEffect(authState) {
+        analyticsManager.refreshInternalTraffic()
         when (val state = authState) {
             is UserAuthState.Authenticated -> {
                 analyticsManager.setUserId(state.user.uid)

@@ -1042,9 +1042,32 @@ fun SettingsScreen(
 
             // 10. App Info Section
             SettingsCard(title = "App Info") {
+                // Hidden developer toggle: tap "Version" 7 times to mark this install as
+                // internal, so its analytics are filtered out in GA4 (and 7 more to undo).
+                val analyticsManager = androidx.hilt.navigation.compose.hiltViewModel<
+                    com.davidkirsch.snapreturn.presentation.ui.viewmodel.BillingViewModel>().analyticsManager
+                var versionTapCount by remember { mutableIntStateOf(0) }
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(
+                                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                indication = null
+                            ) {
+                                versionTapCount++
+                                if (versionTapCount >= 7) {
+                                    versionTapCount = 0
+                                    val enabled = !analyticsManager.isInternalDeviceEnabled
+                                    analyticsManager.setInternalDeviceEnabled(enabled)
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        if (enabled) "Internal device ON: analytics from this device are excluded"
+                                        else "Internal device OFF: analytics count normally",
+                                        android.widget.Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            },
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
