@@ -169,18 +169,30 @@ private fun computeInsightsStats(
 }
 
 /**
- * The price-drop events that should count toward savings: only those whose item the user
- * still has (active, expired or returned -- anything still in [liveItemIds]). An item the
- * user deleted no longer counts, and its savings disappear with it.
+ * The price-drop events that should count toward savings:
  *
- * This also takes care of rematch duplicates: when a receipt item gets re-matched or
- * duplicated under a new itemId (see SyncManager.maybeLogPriceDropSavings), the old item
- * is gone, so its copy of the event is dropped and only the live item's event remains.
+ * 1. Only those whose item the user still has (active, expired or returned -- anything
+ *    still in [liveItemIds]). An item the user deleted no longer counts, and its savings
+ *    disappear with it. This also takes care of rematch duplicates: when a receipt item
+ *    gets re-matched or duplicated under a new itemId (see
+ *    SyncManager.maybeLogPriceDropSavings), the old item is gone, so its copy of the event
+ *    is dropped and only the live item's event remains.
+ *
+ * 2. At most one event per item: the deepest drop. Each event's amountSaved is measured
+ *    against what the user paid, not against the previous drop, so successive drops on the
+ *    same item overlap -- a $19.01 drop followed by a $50.00 drop means $50.00 could be
+ *    recovered, not $69.01. The kept event's detectedAt decides which period it counts in.
+ *    On a tie, the most recent event wins.
  */
 internal fun dedupePriceDropEvents(
     events: List<PriceDropSavingsEvent>,
     liveItemIds: Set<Long>
-): List<PriceDropSavingsEvent> = events.filter { it.itemId in liveItemIds }
+): List<PriceDropSavingsEvent> = events
+    .filter { it.itemId in liveItemIds }
+    .groupBy { it.itemId }
+    .map { (_, itemEvents) ->
+        itemEvents.maxWith(compareBy<PriceDropSavingsEvent> { it.amountSaved }.thenBy { it.detectedAt })
+    }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
