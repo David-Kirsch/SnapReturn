@@ -448,7 +448,9 @@ class AnalyticsManager @Inject constructor(
          * never switched on for these. Get a phone's value from Settings -> App Info -> tap
          * Version 7 times (it's shown and copied to the clipboard).
          */
-        val INTERNAL_DEVICE_IDS = setOf<String>(
+        val INTERNAL_DEVICE_IDS = setOf(
+            "ffcc61baa4d60473", // David's phone (Play-signed builds)
+            "0a466caae06a9b0f", // Pixel 4a phone
         )
     }
 }
