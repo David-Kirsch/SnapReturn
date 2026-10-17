@@ -63,6 +63,7 @@ class PreferenceManager @Inject constructor(
         const val KEY_ASSISTANT_AI_NOTICE_ACCEPTED = "assistant_ai_notice_accepted"
         const val KEY_LONG_RECEIPT_TIP_SHOWN = "long_receipt_tip_shown"
         const val KEY_FIRST_ITEM_ADDED_LOGGED = "analytics_first_item_added_logged"
+        const val KEY_INTERNAL_DEVICE = "analytics_internal_device"
         const val KEY_CALENDAR_SYNC_ENABLED = "calendar_sync_enabled"
         const val KEY_RATE_APP_PROMPT_SHOWN_COUNT = "rate_app_prompt_shown_count"
         const val KEY_RATE_APP_PROMPT_LAST_SHOWN_EPOCH_DAY = "rate_app_prompt_last_shown_epoch_day"
@@ -219,6 +220,12 @@ class PreferenceManager @Inject constructor(
     var firstItemAddedLogged: Boolean
         get() = sharedPreferences.getBoolean(KEY_FIRST_ITEM_ADDED_LOGGED, false)
         set(value) = sharedPreferences.edit().putBoolean(KEY_FIRST_ITEM_ADDED_LOGGED, value).apply()
+
+    // Analytics: the developer marked this install as internal (tap Version 7 times in
+    // Settings), so its events are tagged traffic_type=internal and filtered out in GA4.
+    var internalDevice: Boolean
+        get() = sharedPreferences.getBoolean(KEY_INTERNAL_DEVICE, false)
+        set(value) = sharedPreferences.edit().putBoolean(KEY_INTERNAL_DEVICE, value).apply()
 
     // Set once the user taps Continue on the assistant's one-time AI data notice
     var assistantAiNoticeAccepted: Boolean

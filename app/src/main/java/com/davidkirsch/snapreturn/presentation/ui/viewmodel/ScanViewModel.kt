@@ -37,7 +37,6 @@ sealed class ScanState {
 
 /**
  * ScanViewModel - Manages the receipt scanning state machine
- * Coordinates CameraX capture, ML Kit OCR, Gemini parsing, and item selection
  */
 @HiltViewModel
 class ScanViewModel @Inject constructor(

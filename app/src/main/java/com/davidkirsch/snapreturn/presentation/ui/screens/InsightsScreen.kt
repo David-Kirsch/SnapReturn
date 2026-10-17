@@ -137,9 +137,7 @@ private fun computeInsightsStats(
         ((returnedInPeriod.size.toDouble() / decidedCount) * 100).toInt()
     } else null
 
-    // Collapse near-duplicate events before bucketing by period -- see
-    // dedupePriceDropEvents' doc comment for why this only drops events whose item
-    // is no longer live, and never touches events for two genuinely separate items.
+    // Only count price drops for items the user still has -- see dedupePriceDropEvents.
     val liveItemIds = tasks.mapNotNull { it.id.toLongOrNull() }.toSet()
     val dedupedSavingsEvents = dedupePriceDropEvents(savingsEvents, liveItemIds)
     val eventsInPeriod = dedupedSavingsEvents.filter { it.detectedAt.inPeriod() }
@@ -170,50 +168,31 @@ private fun computeInsightsStats(
     )
 }
 
-// How close two events for the same merchant + before/after price need to be in time
-// to be treated as the stale/live pair of one rematch-duplicated item, rather than two
-// independent occurrences of the same drop months apart.
-private const val DUPLICATE_PRICE_DROP_EVENT_WINDOW_MS = 48L * 60 * 60 * 1000
-
 /**
- * Collapses price-drop events that almost certainly describe the same real-world drop
- * logged twice because the underlying receipt item got duplicated or re-matched under a
- * new itemId (see SyncManager.maybeLogPriceDropSavings' doc comment).
+ * The price-drop events that should count toward savings:
  *
- * This can NOT be told apart from a user genuinely owning two of the same product (two
- * separate line items, same merchant, same price) by merchant+price alone -- both cases
- * look identical from the event data. The distinguishing signal is whether the item
- * behind an event still exists: a rematch leaves its old item orphaned (deleted/replaced),
- * while two genuine purchases both still have live items today. So within a group of
- * events that share a merchant and before/after price, an orphaned event is only dropped
- * when a *live* event in that same group is close enough in time to be its replacement;
- * live events are never dropped, and a group where every item is now gone is left alone
- * entirely, since there's no way to tell a stale duplicate from real history at that point.
+ * 1. Only those whose item the user still has (active, expired or returned -- anything
+ *    still in [liveItemIds]). An item the user deleted no longer counts, and its savings
+ *    disappear with it. This also takes care of rematch duplicates: when a receipt item
+ *    gets re-matched or duplicated under a new itemId (see
+ *    SyncManager.maybeLogPriceDropSavings), the old item is gone, so its copy of the event
+ *    is dropped and only the live item's event remains.
+ *
+ * 2. At most one event per item: the deepest drop. Each event's amountSaved is measured
+ *    against what the user paid, not against the previous drop, so successive drops on the
+ *    same item overlap -- a $19.01 drop followed by a $50.00 drop means $50.00 could be
+ *    recovered, not $69.01. The kept event's detectedAt decides which period it counts in.
+ *    On a tie, the most recent event wins.
  */
 internal fun dedupePriceDropEvents(
     events: List<PriceDropSavingsEvent>,
     liveItemIds: Set<Long>
-): List<PriceDropSavingsEvent> {
-    if (events.size <= 1) return events
-    return events
-        .groupBy { "${it.merchantName.trim().lowercase()}|${it.originalPrice}|${it.newPrice}" }
-        .values
-        .flatMap { group ->
-            if (group.size <= 1) return@flatMap group
-            val live = group.filter { it.itemId in liveItemIds }
-            if (live.isEmpty()) {
-                group
-            } else {
-                val orphaned = group - live.toSet()
-                val keptOrphaned = orphaned.filter { orphanedEvent ->
-                    live.none { liveEvent ->
-                        kotlin.math.abs(orphanedEvent.detectedAt - liveEvent.detectedAt) <= DUPLICATE_PRICE_DROP_EVENT_WINDOW_MS
-                    }
-                }
-                live + keptOrphaned
-            }
-        }
-}
+): List<PriceDropSavingsEvent> = events
+    .filter { it.itemId in liveItemIds }
+    .groupBy { it.itemId }
+    .map { (_, itemEvents) ->
+        itemEvents.maxWith(compareBy<PriceDropSavingsEvent> { it.amountSaved }.thenBy { it.detectedAt })
+    }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

@@ -40,6 +40,22 @@ Automatic screen reporting is off (manifest), so every `screen_view` is one of:
 - `login` (`method`: google / email / other) — a guest switched to a permanent account (not fired for restored sessions)
 - `sign_out` — a signed-in user went back to being a guest (also fires after account deletion)
 - User property `account_type`: guest / signed_in
+- User property `build_type`: debug / release — exclude `debug` to keep your own test installs (and reinstalls) out of reports
+
+## Internal (developer) traffic
+**Your own phones (release builds):** analytics is never switched on at all. Collection is off in the manifest
+and `AnalyticsManager.startCollection()` turns it on at startup unless the phone's ID is in
+`AnalyticsManager.INTERNAL_DEVICE_IDS`. The ID survives reinstalls (only a factory reset changes it), so even
+a fresh install's first launch sends nothing. To add a phone: install the release build, Settings → App Info →
+tap **Version** 7 times (shows and copies the Device ID), add it to the list, ship.
+
+**Everything else from you:** every event from your own installs carries `traffic_type = internal` (a default event parameter), and the GA4
+**Internal traffic** data filter drops them. An install counts as internal when any of these is true:
+- it's a debug build
+- the hidden toggle is on: Settings → App Info → tap **Version** 7 times (7 more to turn it off; resets on reinstall)
+- it's signed in with an account in `AnalyticsManager.INTERNAL_ACCOUNT_EMAILS`
+
+The user property `internal_user` records why (`debug_build` / `device_toggle` / `internal_account` / `no`).
 
 ## Monetization
 `paywall_opened` (`source`: home / scan / settings / store_policies / wishlist, `tier`), `regwall_shown`,
@@ -54,6 +70,6 @@ Automatic screen reporting is off (manifest), so every `screen_view` is one of:
 1. Admin → Events → mark `first_item_added` as a **key event**; optionally `onboarding_completed` and `receipt_saved`.
 2. Admin → Custom definitions → create event-scoped dimensions for the params you want to break down by:
    `method`, `source`, `step`, `step_name`, `type`, `success`, `reason`, `rating`, `calendar_granted`, and a
-   user-scoped dimension for `account_type`. (Params aren't reportable until registered; not retroactive.)
+   user-scoped dimensions for `account_type` and `build_type`. (Params aren't reportable until registered; not retroactive.)
 3. Explore → Funnel exploration: `first_open` → `onboarding_completed` → `scan_started` → `receipt_scanned` (success = true) → `receipt_saved`.
 4. Google Ads: Tools → Data manager → link Firebase, then import `first_item_added` as a conversion.

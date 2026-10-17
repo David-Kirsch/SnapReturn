@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-
-    <!-- Permissions for Camera & ML Kit OCR -->
-    <uses-permission android:name="android.permission.CAMERA" />
     
     <!-- Permission for Internet (Gemini API calls) -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -25,14 +22,6 @@
     <!-- Google Play Billing -->
     <uses-permission android:name="com.android.vending.BILLING" />
 
-    <!-- Feature declarations -->
-    <uses-feature
-        android:name="android.hardware.camera"
-        android:required="false" />
-    <uses-feature
-        android:name="android.hardware.camera.autofocus"
-        android:required="false" />
-
     <application
         android:name=".SnapReturnApplication"
         android:allowBackup="false"
@@ -53,6 +42,14 @@
             android:value="barcode_ui" />
 
 
+        <!-- Analytics starts switched off and SnapReturnApplication turns it on at startup,
+             unless this is one of the developer's own devices
+             (AnalyticsManager.INTERNAL_DEVICE_IDS). That way even the first launch of a
+             fresh install on those devices sends nothing. -->
+        <meta-data
+            android:name="firebase_analytics_collection_enabled"
+            android:value="false" />
+
         <!-- Screens are logged manually by route/tab (AnalyticsManager.logScreenView).
              Automatic reporting only ever sees "MainActivity" in this single-activity
              app, so it's turned off to keep screen_view reports clean. -->
@@ -69,6 +66,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:label="@string/app_name"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation"
             android:launchMode="singleTask"
             android:theme="@style/Theme.SnapReturn.Splash"
             android:windowSoftInputMode="adjustResize">
@@ -131,6 +129,18 @@
                 <action android:name="com.davidkirsch.snapreturn.ACTION_SHOW_REMINDER" />
             </intent-filter>
         </receiver>
+
+        <!-- Defaults for Firebase Console notification messages shown by the system while
+             the app is in the background. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/snapreturn_icon_outline" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/teal_700" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="snapreturn_updates_v2" />
 
         <service
             android:name=".presentation.utils.SnapReturnMessagingService"

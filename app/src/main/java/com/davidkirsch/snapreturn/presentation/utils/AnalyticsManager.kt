@@ -1,10 +1,17 @@
 package com.davidkirsch.snapreturn.presentation.utils
 
+import android.annotation.SuppressLint
+import android.content.Context
 import android.os.Bundle
+import android.provider.Settings
+import com.davidkirsch.snapreturn.BuildConfig
 import com.davidkirsch.snapreturn.data.local.PreferenceManager
 import com.davidkirsch.snapreturn.domain.model.SubscriptionTier
 import com.google.firebase.analytics.FirebaseAnalytics
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.crashlytics.FirebaseCrashlytics
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -19,7 +26,8 @@ import javax.inject.Singleton
 class AnalyticsManager @Inject constructor(
     private val firebaseAnalytics: FirebaseAnalytics,
     private val crashlytics: FirebaseCrashlytics,
-    private val preferenceManager: PreferenceManager
+    private val preferenceManager: PreferenceManager,
+    @ApplicationContext private val context: Context
 ) {
 
     /**
@@ -231,6 +239,94 @@ class AnalyticsManager @Inject constructor(
         logEvent("sign_out")
     }
 
+    /**
+     * User property "build_type": "debug" or "release". Lets your own test installs
+     * (including every reinstall, which GA4 counts as a new user) be excluded from reports.
+     */
+    fun setUserBuildType(isDebug: Boolean) {
+        firebaseAnalytics.setUserProperty("build_type", if (isDebug) "debug" else "release")
+    }
+
+    // ------------------------------------------------------------------
+    // Internal (developer) traffic
+    // ------------------------------------------------------------------
+
+    /**
+     * Short, one-way hash of this device's Android ID. On Android 8+ the Android ID is
+     * fixed per device + app signing key, so it survives uninstall/reinstall (only a
+     * factory reset changes it) -- unlike the Analytics app-instance ID. Debug and release
+     * builds are signed differently, so they get different values. Only ever compared on
+     * the device against [INTERNAL_DEVICE_IDS]; never sent anywhere.
+     */
+    val deviceIdHash: String by lazy {
+        try {
+            val androidId = readAndroidId()
+            MessageDigest.getInstance("SHA-256")
+                .digest(("snapreturn:$androidId").toByteArray(Charsets.UTF_8))
+                .take(8)
+                .joinToString("") { "%02x".format(it) }
+        } catch (e: Exception) {
+            ""
+        }
+    }
+
+    @SuppressLint("HardwareIds")
+    private fun readAndroidId(): String =
+        Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID).orEmpty()
+
+    /** True on the developer's own devices (release builds), where analytics stays off. */
+    val isInternalDevice: Boolean
+        get() = !BuildConfig.DEBUG && deviceIdHash.isNotEmpty() && deviceIdHash in INTERNAL_DEVICE_IDS
+
+    /**
+     * Call first thing at startup, before logging anything. Collection is off by default
+     * (manifest); this turns it on for everyone except [INTERNAL_DEVICE_IDS]. Debug builds
+     * keep it on so DebugView works -- their events are tagged internal instead.
+     */
+    fun startCollection() {
+        refreshInternalTraffic()
+        firebaseAnalytics.setAnalyticsCollectionEnabled(!isInternalDevice)
+        // Re-apply now that collection is on, so the user property is recorded.
+        refreshInternalTraffic()
+    }
+
+    /** Whether this install was marked internal by hand (the hidden Settings toggle). */
+    val isInternalDeviceEnabled: Boolean
+        get() = preferenceManager.internalDevice
+
+    fun setInternalDeviceEnabled(enabled: Boolean) {
+        preferenceManager.internalDevice = enabled
+        refreshInternalTraffic()
+    }
+
+    /**
+     * Tags every event from the developer's own installs with traffic_type=internal, which
+     * the GA4 "Internal traffic" data filter drops. Internal when: a debug build, the hidden
+     * Settings toggle is on, or signed in with one of [INTERNAL_ACCOUNT_EMAILS].
+     * Call at startup and whenever the signed-in account changes.
+     */
+    fun refreshInternalTraffic() {
+        val email = try {
+            FirebaseAuth.getInstance().currentUser
+                ?.takeIf { !it.isAnonymous }
+                ?.email
+                ?.lowercase()
+        } catch (e: Exception) {
+            null
+        }
+        val reason = when {
+            BuildConfig.DEBUG -> "debug_build"
+            preferenceManager.internalDevice -> "device_toggle"
+            email != null && email in INTERNAL_ACCOUNT_EMAILS -> "internal_account"
+            else -> null
+        }
+        // A null value removes the default parameter again.
+        firebaseAnalytics.setDefaultEventParameters(Bundle().apply {
+            putString("traffic_type", if (reason != null) "internal" else null)
+        })
+        firebaseAnalytics.setUserProperty("internal_user", reason ?: "no")
+    }
+
     /** User property for comparing guests with signed-in users: "guest" or "signed_in". */
     fun setUserAccountType(type: String) {
         firebaseAnalytics.setUserProperty("account_type", type)
@@ -341,5 +437,18 @@ class AnalyticsManager @Inject constructor(
         firebaseAnalytics.setUserId(userId)
         // Crashlytics expects @NonNull String. Use empty string to reset.
         crashlytics.setUserId(userId ?: "")
+    }
+
+    private companion object {
+        /** Signed in with any of these, an install's analytics are treated as internal. */
+        val INTERNAL_ACCOUNT_EMAILS = setOf("davidjkirsch@gmail.com")
+
+        /**
+         * [deviceIdHash] values of the developer's own phones (release builds). Analytics is
+         * never switched on for these. Get a phone's value from Settings -> App Info -> tap
+         * Version 7 times (it's shown and copied to the clipboard).
+         */
+        val INTERNAL_DEVICE_IDS = setOf<String>(
+        )
     }
 }

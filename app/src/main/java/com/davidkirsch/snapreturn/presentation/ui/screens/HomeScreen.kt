@@ -103,12 +103,11 @@ private const val SCAN_MILESTONE_OFFER_WINDOW_DAYS = 3
 // hit that cap.
 private const val SCAN_MILESTONE_OFFER_ITEM_COUNT_THRESHOLD = 3
 
-// "Enjoying the app?" rating prompt (see RateAppBottomSheet / checkRateAppPrompt): shown
-// right after the user finishes scanning and saving a receipt -- a moment they've just had a
-// win, rather than an interruption the instant they open the app -- once they've proven some
-// real engagement (scan count), spaced out so it never nags, and capped at a handful of total
-// asks across all time.
-private const val RATE_APP_PROMPT_SCAN_COUNT_THRESHOLD = 3
+// "Enjoying the app?" rating prompt (see RateAppBottomSheet / checkRateAppPrompt): shown only
+// right after the app has actually paid off for the user -- they mark an item as returned, or
+// they leave the details of a tracked item that has a price drop -- whichever happens first.
+// Saving receipts alone doesn't tell them whether the app works, so it's no longer a trigger.
+// Repeat asks are spaced out so it never nags, and capped at a handful across all time.
 private const val RATE_APP_PROMPT_COOLDOWN_DAYS = 7
 private const val RATE_APP_PROMPT_MAX_SHOWN_COUNT = 3
 
@@ -286,10 +285,9 @@ fun HomeScreen(
     }
 
     // Independent of the subscription-promo checks above: nudges an engaged user to rate the
-    // app, or send feedback instead if they're not happy. Called right after a scan+save
-    // completes (see the ScanScreen's onReceiptScanned callback below) rather than on app
-    // resume -- catching the user right after a moment of real value instead of the instant
-    // they open the app. Still checked against the promo dialogs' state so at most one
+    // app, or send feedback instead if they're not happy. Called right after the app has paid
+    // off -- an item marked as returned, or leaving the details of an item with a price drop
+    // (see the rating triggers below) -- rather than on app resume. Still checked against the promo dialogs' state so at most one
     // interruption ever fires at a time. See PreferenceManager's rateAppPrompt* fields for how
     // repeats are capped.
     val checkRateAppPrompt = {
@@ -301,7 +299,6 @@ fun HomeScreen(
         val eligible = !showScanMilestoneOffer &&
             !showHolidayOffer &&
             !prefs.rateAppPromptDismissedForGood &&
-            prefs.scanCount >= RATE_APP_PROMPT_SCAN_COUNT_THRESHOLD &&
             prefs.rateAppPromptShownCount < RATE_APP_PROMPT_MAX_SHOWN_COUNT &&
             cooldownElapsed
 
@@ -312,7 +309,6 @@ fun HomeScreen(
             "checkRateAppPrompt: eligible=$eligible " +
                 "showScanMilestoneOffer=$showScanMilestoneOffer showHolidayOffer=$showHolidayOffer " +
                 "dismissedForGood=${prefs.rateAppPromptDismissedForGood} " +
-                "scanCount=${prefs.scanCount} (need >= $RATE_APP_PROMPT_SCAN_COUNT_THRESHOLD) " +
                 "shownCount=${prefs.rateAppPromptShownCount} (need < $RATE_APP_PROMPT_MAX_SHOWN_COUNT) " +
                 "cooldownElapsed=$cooldownElapsed lastShownEpochDay=${prefs.rateAppPromptLastShownEpochDay} today=$todayEpochDay"
         )
@@ -326,6 +322,22 @@ fun HomeScreen(
             }
             showRateAppPrompt = true
             android.util.Log.d("RateAppPrompt", "showRateAppPrompt = true")
+        }
+    }
+
+    // Rating trigger: the user just looked at a tracked item that has a price drop (a current
+    // listing below what they paid -- the same test the details screen's price-drop banner
+    // uses) and is now leaving its details screen. Asking on the way out, rather than the
+    // moment the screen opens, lets them read the deal first.
+    var lastViewedTask by remember { mutableStateOf<ReceiptItem?>(null) }
+    LaunchedEffect(selectedTaskForView) {
+        val closedTask = lastViewedTask
+        lastViewedTask = selectedTaskForView
+        if (selectedTaskForView == null && closedTask != null) {
+            val bestPrice = closedTask.marketListings.firstOrNull { it.price > 0 }?.price
+            if (closedTask.unitPrice > 0.0 && bestPrice != null && bestPrice < closedTask.unitPrice) {
+                checkRateAppPrompt()
+            }
         }
     }
 
@@ -712,6 +724,8 @@ fun HomeScreen(
                                     viewModel.markAsReturned(it)
                                     viewModel.selectTaskForView(null)
                                     viewModel.clearPriceDropInfo()
+                                    // Rating trigger: the user just got their money back.
+                                    checkRateAppPrompt()
                                 },
                                 onRevertReturn = {
                                     if (viewModel.revertReturnedItem(it)) {
@@ -890,7 +904,11 @@ fun HomeScreen(
                                         },
                                         onMarkReturned = {
                                             if (isLocked) showLimitPaywall = true
-                                            else viewModel.markAsReturned(item)
+                                            else {
+                                                viewModel.markAsReturned(item)
+                                                // Rating trigger: the user just got their money back.
+                                                checkRateAppPrompt()
+                                            }
                                         }
                                     )
                                 }
@@ -1099,10 +1117,6 @@ fun HomeScreen(
                                 viewModel.updateTaskTypeFilter("Returns")
                                 viewModel.updateCategoryFilter("All")
                                 viewModel.updateSelectedNavItem(tasksNavItem)
-                                // Ask about rating right after the user's just had a win --
-                                // finished scanning and saving an item -- rather than the
-                                // instant they next open the app.
-                                checkRateAppPrompt()
                             },
                             onBack = { viewModel.updateSelectedNavItem(homeNavItem) },
                             emptyStateViewModel = viewModel

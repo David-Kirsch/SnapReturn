@@ -41,6 +41,8 @@ import com.davidkirsch.snapreturn.presentation.ui.viewmodel.SplashViewModel
 import com.davidkirsch.snapreturn.ui.theme.SnapReturnTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DocumentScanner
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -116,6 +118,17 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        // Firebase Console campaigns can carry custom data "screen" (e.g. a holiday
+        // "Snap your receipts" push with screen = scan) to open a specific tab on tap.
+        if ((extras?.getString("screen") ?: intent.getStringExtra("screen")) == "scan") {
+            homeViewModel?.updateSelectedNavItem(
+                com.davidkirsch.snapreturn.presentation.ui.screens.NavigationItem(
+                    "scan", "Scan", Icons.Filled.DocumentScanner, "Scan"
+                )
+            )
+            return
+        }
+
         val action = extras?.getString("action") ?: intent.getStringExtra("action")
         if (action == "price_drop") {
             val receiptId = extras?.getString("receiptId")
@@ -175,6 +188,7 @@ fun AppNavigation(
 
     // Sync Analytics User ID whenever Auth State changes
     LaunchedEffect(authState) {
+        analyticsManager.refreshInternalTraffic()
         when (val state = authState) {
             is UserAuthState.Authenticated -> {
                 analyticsManager.setUserId(state.user.uid)

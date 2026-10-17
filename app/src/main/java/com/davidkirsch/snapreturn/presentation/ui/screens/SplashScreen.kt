@@ -9,7 +9,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
+import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.davidkirsch.snapreturn.presentation.ui.components.SnapReturnText
@@ -48,6 +54,13 @@ fun SplashScreen(
         label = "TextTranslation"
     )
 
+    // Slogan: fades in just after the app name settles.
+    val sloganAlpha by animateFloatAsState(
+        targetValue = if (startTextAnimation) 1f else 0f,
+        animationSpec = tween(durationMillis = 700, delayMillis = 1000),
+        label = "SloganAlpha"
+    )
+
     LaunchedEffect(Unit) {
         startLogoAnimation = true
         startTextAnimation = true
@@ -83,6 +96,20 @@ fun SplashScreen(
             ) {
                 SnapReturnText(addShadow = true)
             }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(
+                text = stringResource(R.string.app_slogan),
+                color = Color(0xFF263238),
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 0.3.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .padding(horizontal = 32.dp)
+                    .alpha(sloganAlpha)
+            )
         }
     }
 }
