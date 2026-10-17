@@ -258,10 +258,9 @@ class AnalyticsManager @Inject constructor(
      * builds are signed differently, so they get different values. Only ever compared on
      * the device against [INTERNAL_DEVICE_IDS]; never sent anywhere.
      */
-    @SuppressLint("HardwareIds")
     val deviceIdHash: String by lazy {
         try {
-            val androidId = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID).orEmpty()
+            val androidId = readAndroidId()
             MessageDigest.getInstance("SHA-256")
                 .digest(("snapreturn:$androidId").toByteArray(Charsets.UTF_8))
                 .take(8)
@@ -270,6 +269,10 @@ class AnalyticsManager @Inject constructor(
             ""
         }
     }
+
+    @SuppressLint("HardwareIds")
+    private fun readAndroidId(): String =
+        Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID).orEmpty()
 
     /** True on the developer's own devices (release builds), where analytics stays off. */
     val isInternalDevice: Boolean
