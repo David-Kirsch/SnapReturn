@@ -43,7 +43,13 @@ Automatic screen reporting is off (manifest), so every `screen_view` is one of:
 - User property `build_type`: debug / release — exclude `debug` to keep your own test installs (and reinstalls) out of reports
 
 ## Internal (developer) traffic
-Every event from your own installs carries `traffic_type = internal` (a default event parameter), and the GA4
+**Your own phones (release builds):** analytics is never switched on at all. Collection is off in the manifest
+and `AnalyticsManager.startCollection()` turns it on at startup unless the phone's ID is in
+`AnalyticsManager.INTERNAL_DEVICE_IDS`. The ID survives reinstalls (only a factory reset changes it), so even
+a fresh install's first launch sends nothing. To add a phone: install the release build, Settings → App Info →
+tap **Version** 7 times (shows and copies the Device ID), add it to the list, ship.
+
+**Everything else from you:** every event from your own installs carries `traffic_type = internal` (a default event parameter), and the GA4
 **Internal traffic** data filter drops them. An install counts as internal when any of these is true:
 - it's a debug build
 - the hidden toggle is on: Settings → App Info → tap **Version** 7 times (7 more to turn it off; resets on reinstall)

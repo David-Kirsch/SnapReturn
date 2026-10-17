@@ -51,9 +51,10 @@ class SnapReturnApplication : Application(), Configuration.Provider {
             }
         )
 
-        // 1. Initialize Analytics with current state
+        // 1. Initialize Analytics with current state. startCollection() must come first:
+        // collection is off until it decides this isn't one of the developer's devices.
+        analyticsManager.startCollection()
         analyticsManager.setUserBuildType(BuildConfig.DEBUG)
-        analyticsManager.refreshInternalTraffic()
         analyticsManager.setUserSubscriptionStatus(preferenceManager.isSubscribed)
         analyticsManager.setUserSubscriptionTier(preferenceManager.subscriptionTier)
         analyticsManager.logEvent("app_opened")

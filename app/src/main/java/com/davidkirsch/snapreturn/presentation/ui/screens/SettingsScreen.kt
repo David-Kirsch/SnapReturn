@@ -1060,11 +1060,15 @@ fun SettingsScreen(
                                     versionTapCount = 0
                                     val enabled = !analyticsManager.isInternalDeviceEnabled
                                     analyticsManager.setInternalDeviceEnabled(enabled)
+                                    val deviceId = analyticsManager.deviceIdHash
+                                    (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager)
+                                        ?.setPrimaryClip(android.content.ClipData.newPlainText("Device ID", deviceId))
                                     android.widget.Toast.makeText(
                                         context,
-                                        if (enabled) "Internal device ON: analytics from this device are excluded"
-                                        else "Internal device OFF: analytics count normally",
-                                        android.widget.Toast.LENGTH_SHORT
+                                        (if (enabled) "Internal device ON: analytics from this device are excluded"
+                                        else "Internal device OFF: analytics count normally") +
+                                            "\nDevice ID $deviceId (copied)",
+                                        android.widget.Toast.LENGTH_LONG
                                     ).show()
                                 }
                             },
